@@ -4,6 +4,7 @@ import { InteractionPerformanceReport } from './diagnostics/InteractionPerforman
 import { bindInteractionSession } from './diagnostics/interactionPerformanceSession.ts'
 import { createLifecyclePerformanceObserver, isLifecycleTimingEnabled } from './lifecycle/lifecyclePerformanceObserver.ts'
 import { LifecyclePerformanceReport } from './diagnostics/LifecyclePerformanceReport.tsx'
+import { startApplication } from './diagnostics/frontendStartupDiagnostics.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -18,9 +19,10 @@ import {
 } from './applicationMenu/applicationMenuRuntime.ts'
 import './styles/index.css'
 import './styles/layoutFix.css'
+import './styles/frontend-startup-failure.css'
 import App from './app/App.tsx'
 
-function mountApplication() {
+startApplication(document, (root, setStage) => {
   const performanceObserver = isLifecycleTimingEnabled(
     import.meta.env.DEV, import.meta.env.VITE_SBLS_LIFECYCLE_TIMING,
   )
@@ -32,6 +34,7 @@ function mountApplication() {
     performanceObserver, casePresetProjection: true, documentHistoryLimit: 16,
   })
   const unbindInteractionSession = bindInteractionSession(interactionObserver, lifecycleRuntime.root)
+  setStage('menu-initialization')
   const menuRuntime = createApplicationMenuRuntime(lifecycleRuntime.root, {
     observeStartup: lifecycleRuntime.diagnostics.observeMenuStartup,
     onDiagnostic: lifecycleRuntime.diagnostics.recordMenuDiagnostic,
@@ -45,7 +48,8 @@ function mountApplication() {
     })
   }
 
-  createRoot(document.getElementById('root')!).render(
+  setStage('react-mount')
+  createRoot(root).render(
     <ApplicationLifecycleBoundary runtime={lifecycleRuntime}>
       <ApplicationMenuBoundary runtime={menuRuntime}>
         <StrictMode>
@@ -58,6 +62,4 @@ function mountApplication() {
       </ApplicationMenuBoundary>
     </ApplicationLifecycleBoundary>,
   )
-}
-
-mountApplication()
+})

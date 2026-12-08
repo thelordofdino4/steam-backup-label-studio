@@ -1,0 +1,19 @@
+.frontend-startup-failure {
+  max-inline-size: 46rem;
+  margin: 3rem auto;
+  padding: 1.5rem;
+  color: #f9fafb;
+  background: #1f2937;
+  border: 1px solid #4b5563;
+  border-radius: 0.75rem;
+}
+
+.frontend-startup-failure pre {
+  max-inline-size: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  padding: 1rem;
+  background: #111827;
+}
