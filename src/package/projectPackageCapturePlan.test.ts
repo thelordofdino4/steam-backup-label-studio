@@ -7,6 +7,9 @@ import {
   createBlankJewelCaseSavedProject,
 } from '../project/caseInsertProjectAdapters.ts'
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../project/projectSchema.ts'
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
+import { captureLifecycleProjectSnapshot, createCanonicalProjectComparisonValue,
+  isCommittedDiscProject, materializeDiscProject } from '../lifecycle/canonicalProject.ts'
 import type {
   ProjectCaseInsertImageSlot,
   SavedCaseInsertProject,
@@ -158,6 +161,44 @@ test('blank Disc and Case projects use only closed, safe package-v1 decisions', 
       }],
     ],
   )
+})
+
+test('every package artwork binding has an exact revision reference and a lossless portable projection', () => {
+  let count = 0
+  for (const project of [createBlankDiscSavedProject(), createBlankJewelCaseSavedProject('Registry coverage')]) {
+    if (project.projectType === 'caseInsert') {
+      for (const surface of surfaces(project)) {
+        surface.titleArtwork.defaultSteamLogo = {
+          imageDataUrl: DATA_URL, imageSize: { width: 1, height: 1 },
+          steamArtworkAssetId: 'remembered', sourceLabel: 'Fixture',
+        }
+        surface.artworkSlots = [customSlot(surface.background, 'art', false)]
+        surface.logoSlots = [customSlot(surface.background, 'logo', false)]
+        surface.markSlots = [customSlot(surface.background, 'mark', false)]
+      }
+    }
+    // Populate every container this canonical default exposes, independent of
+    // the reference path matcher. The package registry provides the oracle.
+    const supplied = locateProjectPackageCaptures(project).filter(({ container }) => container)
+    for (const { container, key } of supplied) Object.defineProperty(container, key, {
+      value: DATA_URL, writable: true, enumerable: true, configurable: true,
+    })
+    const captured = captureLifecycleProjectSnapshot(project)
+    assert.ok(!createCanonicalProjectComparisonValue(captured).includes(DATA_URL))
+    const portable = isCommittedDiscProject(captured) ? materializeDiscProject(captured) :
+      structuredClone(captured) as typeof project
+    // Case preset attachment data has its own Save projection; the artwork
+    // plan only depends on editor content, not the attachment companion.
+    assert.deepEqual(createPlan(portable), createPlan(project))
+    const bindings = locateProjectPackageCaptures(captured as unknown as typeof project)
+    for (const { capture, container, key } of bindings) {
+      if (capture.decision.kind !== 'project-owned-data-url') continue
+      assert.ok(container)
+      assert.ok(ProjectArtworkReference.forProperty(container, key), capture.ownerId)
+      count++
+    }
+  }
+  assert.ok(count >= 28)
 })
 
 test('Disc traversal includes retained custom alternatives and deterministic arrays', () => {

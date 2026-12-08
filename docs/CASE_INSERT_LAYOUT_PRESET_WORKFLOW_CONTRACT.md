@@ -1946,6 +1946,11 @@ criteria.
    strict validators reject substitution and mixed fragments; and the adoption
    model can return only opaque validated inert evidence that remains
    `not-adopted`.
+   The transient Case aggregate identity v2 substitutes a length and SHA-256
+   digest at registered artwork fields. A live, unchanged document reference
+   can reuse the digest across layout revisions; raw input is still verified.
+   The identity is reconstructed when opened, not stored as project artwork
+   or as a new package/schema version.
 10. Add owner-derived placement/fitting/clamp/reflow services and content-loss
     policy, including #181 integration only when its own decisions are ready.
     **Partially implemented:** the separately versioned pure artwork viewport
