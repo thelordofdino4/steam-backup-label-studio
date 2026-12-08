@@ -19,6 +19,7 @@ import {
   isImageFile,
   readImportedImageAssetFromFile,
   type ImportedImageAsset,
+  type ImportedImagePreparationStage,
 } from '../utils/importedImageAsset.ts'
 import type { CaseInsertImageSlotImageInput } from './types.ts'
 import { normalizeCaseInsertLabel } from './labelText.ts'
@@ -44,7 +45,9 @@ export function getCaseInsertImageSlotUploadFile({
   announceStatus,
   event,
   label,
+  onRejectedFile,
 }: {
+  onRejectedFile?: () => void
   announceStatus: (message: string) => void
   event: CaseInsertImageSlotUploadFileEvent
   label: string
@@ -59,6 +62,7 @@ export function getCaseInsertImageSlotUploadFile({
   const statusLabel = normalizeCaseInsertLabel(label)
 
   if (!isImageFile(file)) {
+    onRejectedFile?.()
     announceStatus(`Choose an image file for the ${statusLabel}.`)
     return null
   }
@@ -83,8 +87,9 @@ export function createCaseInsertImageSlotImageFromImportedAsset(
 export async function createUploadedCaseInsertImageSlotImage(
   file: File,
   fallbackLabel: string,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<CaseInsertImageSlotImageInput> {
-  const importedImage = await readImportedImageAssetFromFile(file)
+  const importedImage = await readImportedImageAssetFromFile(file, onStage)
 
   return createCaseInsertImageSlotImageFromImportedAsset(
     importedImage,
@@ -98,17 +103,20 @@ export async function createUploadedCaseInsertImageSlotImage(
 export async function loadUploadedCaseInsertImageSlotImage({
   announceStatus,
   createImage = createUploadedCaseInsertImageSlotImage,
+  onStage,
   uploadFile,
 }: {
   announceStatus: (message: string) => void
   createImage?: (
     file: File,
     fallbackLabel: string,
+    onStage?: (stage: ImportedImagePreparationStage) => void,
   ) => Promise<CaseInsertImageSlotImageInput>
+  onStage?: (stage: ImportedImagePreparationStage) => void
   uploadFile: CaseInsertImageSlotUploadFileResult
 }): Promise<CaseInsertImageSlotImageInput | null> {
   try {
-    return await createImage(uploadFile.file, uploadFile.statusLabel)
+    return await createImage(uploadFile.file, uploadFile.statusLabel, onStage)
   } catch (error) {
     announceStatus(error instanceof ImportedImagePolicyError
       ? error.message

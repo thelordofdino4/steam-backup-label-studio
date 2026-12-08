@@ -5,6 +5,8 @@
 
 ## Current ownership
 
+Local Case cover, tray, and spine primary and grouped artwork picks use the existing artwork observer with one allowlisted Case workflow identity. Read, validate and decode report progress from the shared importer. Apply finishes only after the selected slot reflects the new image in committed editor state; retired work is cancelled, and a missing target does not count as success. An empty picker result does not create a record. Case-specific Steam, logo, and banner upload owners are not covered by this local artwork slice.
+
 The existing application dispatcher remains the sole command execution, authorization, busy-scope and typed-result owner. Its optional execution observer starts only after scope acquisition and sees the original terminal result after scope release. Joined dispatches share one execution and one observation. Observer failures cannot replace business outcomes, publish feedback or retain scopes. Rejected/disabled/unknown dispatch attempts are not execution records.
 
 One [application runtime](../src/app/applicationLifecycleRuntime.ts) owns one [bounded diagnostic collector](../src/diagnostics/applicationCommandDiagnostics.ts). It records existing command executions, including Open, Save/Save As, PNG export and available Case preset commands, without storing or mutating a project/session snapshot. Disposal clears records; late completions cannot revive cleared or evicted records.
