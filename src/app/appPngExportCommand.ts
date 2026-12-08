@@ -14,6 +14,7 @@ import type {
   ApplicationLifecycleCommandContext,
 } from '../lifecycle/applicationLifecycleCommandPorts.ts'
 import {
+  pngExportFailure,
   runCaseInsertPngExport,
   runDiscPngExport,
   type ApplicationPngExportPhysicalTarget,
@@ -140,24 +141,6 @@ function resolveAdapter(
     : dependencies.getCaseInsertAdapter()
 }
 
-function snapshotFailure(error: unknown): ApplicationCommandResult<never> {
-  return Object.freeze({
-    status: 'failure',
-    error: Object.freeze({
-      code: 'export.snapshot-failed',
-      userMessage: `Export failed: ${String(error)}`,
-      diagnosticMessage: error instanceof Error ? error.message : String(error),
-      cause: error,
-      recoverable: true,
-    }),
-    feedback: Object.freeze({
-      kind: 'error',
-      message: `Export failed: ${String(error)}`,
-      deduplicationKey: 'export.png:failure:snapshot',
-    }),
-  })
-}
-
 export function createApplicationPngExportCommandOwner(
   getDependencies: () => ApplicationPngExportRuntimeDependencies | null,
   getDiscBackgroundEdit: GetApplicationCaseInsertContinuousEditPort = () => null,
@@ -183,20 +166,20 @@ export function createApplicationPngExportCommandOwner(
         ? resolveAdapter(getDependencies(), target)
         : null
       if (!target || !adapter || adapter.physicalTarget !== target) {
-        return snapshotFailure(new Error('The active export target changed before capture.'))
+        return pngExportFailure('snapshot')
       }
 
       try {
         if (adapter.kind === 'disc') {
           const session = current.state.activeSession
           if (session?.kind !== 'disc') {
-            return snapshotFailure(new Error('The active Disc revision changed before capture.'))
+            return pngExportFailure('snapshot')
           }
           return runDiscPngExport({ ...adapter.captureInvocation(session), operation })
         }
         return runCaseInsertPngExport({ ...adapter.captureInvocation(), operation })
-      } catch (error) {
-        return snapshotFailure(error)
+      } catch {
+        return pngExportFailure('snapshot')
       }
     },
   })
