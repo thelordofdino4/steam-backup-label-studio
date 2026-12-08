@@ -235,6 +235,30 @@ function cloneProjectJson(project: SavedProject, previous?: CapturedLifecyclePro
   return value as JsonObject
 }
 
+/** An explicit compatibility projection for persistence and legacy mirrors.
+ * Metadata is kept immutable by its existing snapshot owner; this only
+ * replaces the source accessor with an own saved-schema value. */
+function materializeArtworkFields(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) {
+    const next = value.map(materializeArtworkFields)
+    return next.every((field, index) => field === value[index]) ? value : Object.freeze(next)
+  }
+  if (!isJsonObject(value)) return value
+  let changed = false
+  const entries = Object.keys(value).map(key => {
+    const reference = ProjectArtworkReference.forProperty(value, key)
+    if (reference) {
+      changed = true
+      return [key, ProjectArtworkReference.read(reference)] as const
+    }
+    const current = value[key]!
+    const field = materializeArtworkFields(current)
+    changed ||= field !== current
+    return [key, field] as const
+  })
+  return changed ? Object.freeze(Object.fromEntries(entries)) : value
+}
+
 function removeCaseInsertPresetPersistence(project: JsonObject): JsonObject {
   if (project.projectType !== 'caseInsert') return project
   const content = cloneRecord(project)
@@ -381,12 +405,13 @@ export function isCapturedSavedDiscProject(value: NormalizedPersistableProject):
 export function materializeDiscProject(project: CommittedDiscProject): SavedDiscProject {
   if (!isCommittedDiscProject(project)) throw new TypeError('A committed Disc snapshot is required.')
   const { asset, ...background } = project.background
+  const { background: reserved, ...remainder } = project
+  void reserved
   const projected = Object.freeze({
-    ...project,
+    ...(materializeArtworkFields(remainder as unknown as JsonObject) as JsonObject),
     background: sortedFrozen({ ...background, imageDataUrl: readDiscBackgroundAsset(asset) }),
   })
-  // Portable writer adapters read the compatibility fields without retaining
-  // any reference in the saved schema. Tests also exercise a plain clone.
+  // The older writer API declares mutable arrays although it only reads them.
   return projected as unknown as SavedDiscProject
 }
 

@@ -65,6 +65,8 @@ test('a Disc Title layout edit reuses both artwork references and never serializ
   assert.equal(oldPortable.titleArtwork?.layout?.scale, 1)
   assert.equal(oldPortable.titleArtwork?.imageDataUrl, png.dataUrl)
   assert.equal(oldPortable.titleArtwork?.defaultSteamLogo?.imageDataUrl, png.dataUrl)
+  assert.equal(Object.getOwnPropertyDescriptor(oldPortable.titleArtwork!, 'imageDataUrl')?.value, png.dataUrl)
+  assert.deepEqual(oldPortable.titleArtwork?.imageSize?.contentBounds, png.bounds)
   assert.deepEqual(createProjectPackageCapturePlan(oldPortable).captures.filter(item => item.ownerId.startsWith('disc.title.')),
     ['disc.title.current', 'disc.title.default'].map(ownerId => ({ ownerId, decision: {kind: 'project-owned-data-url'} })))
 })
