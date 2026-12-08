@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { clampProjectPlatformMarksToSafeZone } from '../layout/discElementSafeZone'
 import {
@@ -29,10 +29,6 @@ import type {
 } from '../project/projectTypes'
 import type { SteamImportedGame } from '../steam/steamApi'
 import type { DiscTemplate } from '../types/template'
-import {
-  isImageFile,
-  readImportedImageAssetFromFile,
-} from '../utils/importedImageAsset'
 import { preserveDiscPlatformMarkPlacements } from '../presets/discPresetOwnerPlacement.ts'
 
 type UsePlatformMarksStateOptions = {
@@ -113,27 +109,20 @@ export function usePlatformMarksState({
     if (enabled) completePlatformMarksIfSatisfied(nextMarks)
   }
 
+  const imageImport = useDiscImageImport(projectPlatformMarks, asyncWork, 'image.disc-platform-mark-import', announceStatus)
+
   async function handlePlatformMarkUpload(
     value: PlatformMarkValue,
     event: ChangeEvent<HTMLInputElement>,
     onImported?: (state: ProjectPlatformMarks) => void,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the platform mark.')
-      return
-    }
-
-    const request = asyncWork.begin(`image:platform:${value}`)
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: `image:platform:${value}`,
+      selectSize: state => state.assets[value]?.customImageSize,
+      invalidFileMessage: 'Choose an image file for the platform mark.',
+      successMessage: file => `Using ${file.name} as the platform mark.`,
+      apply: (importedImage) => {
         const nextMarks = finalizeEligibilityChange(
           markCurrentProjectPlatformMarksManual(
             applyImportedPlatformMark(
@@ -149,15 +138,10 @@ export function usePlatformMarksState({
         setProjectPlatformMarks(nextMarks)
         completePlatformMarksIfSatisfied(nextMarks)
 
-        announceStatus(`Using ${file.name} as the platform mark.`)
         onImported?.(nextMarks)
         return nextMarks
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Platform mark import failed: ${String(error)}`)
-      })
-    }
+      },
+    })
   }
 
   function handlePlatformMarkSourceChange(value: PlatformMarkValue, source: PlatformMarkSource) {

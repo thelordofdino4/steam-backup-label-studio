@@ -224,6 +224,7 @@ export function useCaseInsertTemplateEditor({
     handleUseLogoCandidate,
   } = useCaseInsertTemplateLogoEditor({
     uploadCaseArtwork,
+    applyCaseArtworkSource,
     setProjectJewelCase,
     announceStatus,
   })

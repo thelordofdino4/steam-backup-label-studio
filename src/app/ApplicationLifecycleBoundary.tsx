@@ -9,11 +9,14 @@ import {
 export function ApplicationLifecycleBoundary({
   runtime,
   children,
+  onFirstCommit,
 }: Readonly<{
   runtime: ApplicationLifecycleRuntime
   children: ReactNode
+  onFirstCommit?: () => void
 }>) {
   useEffect(() => () => { void runtime.dispose() }, [runtime])
+  useEffect(() => { onFirstCommit?.() }, [onFirstCommit])
 
   return (
     <ApplicationLifecycleRuntimeContext.Provider value={runtime}>

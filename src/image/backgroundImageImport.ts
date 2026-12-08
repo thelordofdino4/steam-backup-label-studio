@@ -91,6 +91,7 @@ export async function createUploadedBackgroundImageImport(
 
 export async function createSteamArtworkBackgroundImport(
   asset: SteamArtworkAsset,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<BackgroundImageImportResult> {
   return createBackgroundImageImportFromDataUrl(
     await downloadSteamArtworkAsDataUrl(asset.url),
@@ -102,11 +103,13 @@ export async function createSteamArtworkBackgroundImport(
       sourceUrl: asset.url,
     }),
     asset.id,
+    onStage,
   )
 }
 
 export async function createLocalSteamScreenshotBackgroundImport(
   asset: LocalSteamScreenshotAsset,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<BackgroundImageImportResult> {
   return createBackgroundImageImportFromDataUrl(
     await readLocalImageAsDataUrl(asset.path),
@@ -117,5 +120,6 @@ export async function createLocalSteamScreenshotBackgroundImport(
       sourceLabel: asset.label,
     }),
     asset.id,
+    onStage,
   )
 }

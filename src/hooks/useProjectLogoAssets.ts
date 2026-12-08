@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
   clampLogoAssetLayoutToSafeZone,
@@ -26,16 +26,12 @@ import {
   type LogoAssetLayoutField,
 } from '../project/projectLogoAssets'
 import { applyImportedLogoAsset } from '../project/projectVisualAssetImport'
+import type { ImportedImageAsset } from '../utils/importedImageAsset.ts'
 import type {
   ProjectImageAssetProvenance,
   ProjectLogoAssets,
 } from '../project/projectTypes'
 import type { DiscTemplate } from '../types/template'
-import {
-  isImageFile,
-  readImportedImageAssetFromFile,
-  type ImportedImageAsset,
-} from '../utils/importedImageAsset'
 import { preserveDiscPointOwnerPlacement } from '../presets/discPresetOwnerPlacement.ts'
 
 type UseProjectLogoAssetsOptions = {
@@ -129,27 +125,20 @@ export function useProjectLogoAssets({
     setProjectLogoAssets(createDefaultProjectLogoAssets(template))
   }
 
+  const imageImport = useDiscImageImport(projectLogoAssets, asyncWork, 'image.disc-logo-import', announceStatus)
+
   async function handleLogoAssetUpload(
     logoKey: LogoAssetKey,
     event: ChangeEvent<HTMLInputElement>,
     additionalLogoId?: string,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the logo asset.')
-      return
-    }
-
-    const request = asyncWork.begin(`image:logo:${logoKey}:${additionalLogoId ?? "primary"}`)
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: `image:logo:${logoKey}:${additionalLogoId ?? "primary"}`,
+      selectSize: state => getLogoAssetSize(state, logoKey, additionalLogoId),
+      invalidFileMessage: 'Choose an image file for the logo asset.',
+      successMessage: file => `Using ${file.name} as the ${additionalLogoId ? `additional ${logoKey}` : logoKey} logo.`,
+      apply: (importedImage, file) => {
         applyLogoAssetImport(
           logoKey,
           importedImage,
@@ -167,16 +156,8 @@ export function useProjectLogoAssets({
               : DISC_GUIDED_COMPLETION_SLOT_IDS.publisherLogo,
           )
         }
-
-        announceStatus(
-          `Using ${file.name} as the ${additionalLogoId ? `additional ${logoKey}` : logoKey} logo.`,
-        )
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Logo import failed: ${String(error)}`)
-      })
-    }
+      },
+    })
   }
 
   function handleLogoAssetLayoutChange(

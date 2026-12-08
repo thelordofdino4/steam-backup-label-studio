@@ -279,9 +279,10 @@ export async function loadWebArtworkCaseInsertImageSlotImage({
 
 export async function createLogoCandidateCaseInsertImageSlotImage(
   candidate: RemoteLogoCandidate,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<CaseInsertImageSlotImageInput> {
   const { importedImage, imageSource } =
-    await importRemoteLogoCandidateAsset(candidate)
+    await importRemoteLogoCandidateAsset(candidate, onStage)
 
   return createCaseInsertImageSlotImageFromImportedAsset(
     importedImage,

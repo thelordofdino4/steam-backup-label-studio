@@ -1,3 +1,5 @@
+import { startArtworkWorkflow } from '../diagnostics/artworkWorkflowDiagnostics.ts'
+import { useApplicationDiagnostics } from './useApplicationDiagnostics.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type { ProjectAsyncRequest } from '../lifecycle/projectAsyncWork.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -17,7 +19,7 @@ type UseLocalSteamScreenshotsOptions = {
   selectedSteamGame: SteamImportedGame | null
   applyBackgroundImageImport: (
     importedBackground: BackgroundImageImportResult,
-  ) => void
+  ) => boolean
   setSelectedArtworkId: (artworkId: string | null) => void
   announceStatus: (message: string) => void
 }
@@ -40,6 +42,7 @@ export function useLocalSteamScreenshots({
   announceStatus,
 }: UseLocalSteamScreenshotsOptions) {
   const asyncWork = useProjectAsyncWork()
+  const diagnostics = useApplicationDiagnostics()
   const sessionId = asyncWork.getCurrentSessionId()
   const appId = selectedSteamGame?.appId ?? null
   const identity = useMemo(() => ({ sessionId, appId }), [sessionId, appId])
@@ -115,6 +118,8 @@ export function useLocalSteamScreenshots({
     }
 
     const request = asyncWork.begin('screenshot-discovery')
+    const observation = startArtworkWorkflow(diagnostics.observeArtworkWorkflow,
+      'artwork.local-screenshot-discovery', request.requestId, 'discover')
     setPendingSearch({ identity, request })
     setResults(current => ({
       ...(current.identity === identity ? current : emptyResults),
@@ -124,17 +129,17 @@ export function useLocalSteamScreenshots({
 
     try {
       const discovery = await createLocalSteamScreenshotDiscovery(selectedSteamGame)
-      if (!isIdentityCurrent(identity)) return
-      asyncWork.publish(request, () => {
+      const accepted = isIdentityCurrent(identity) && asyncWork.publish(request, () => {
         setResults({ identity, screenshots: discovery.screenshots, thumbnails: {}, hasChecked: true })
         announceStatus(discovery.statusMessage)
       })
-    } catch (error) {
-      if (!isIdentityCurrent(identity)) return
-      asyncWork.publish(request, () => {
+      observation.finish(accepted)
+    } catch {
+      const accepted = isIdentityCurrent(identity) && asyncWork.publish(request, () => {
         setResults({ ...emptyResults, identity, hasChecked: true })
-        announceStatus(`Local Steam screenshot check failed: ${String(error)}`)
+        announceStatus('Local Steam screenshots could not be checked. Try again or choose a local image.')
       })
+      observation.finish(accepted, 'failure')
     }
   }
 
@@ -142,19 +147,25 @@ export function useLocalSteamScreenshots({
     if (!isIdentityCurrent(identity) || currentResults.current.identity !== identity ||
       !currentResults.current.screenshots.some(current => current.id === asset.id && current.path === asset.path)) return
     const request = asyncWork.begin('background-artwork')
+    const observation = startArtworkWorkflow(diagnostics.observeArtworkWorkflow,
+      'image.disc-local-screenshot-import', request.requestId, 'read')
     setSelectedArtworkId(asset.id)
-    announceStatus(`Loading ${asset.label}...`)
+    announceStatus('Loading the local Steam screenshot...')
 
     try {
-      const imported = await createLocalSteamScreenshotBackgroundImport(asset)
-      if (!isIdentityCurrent(identity)) return
-      asyncWork.commit(request, () => { applyBackgroundImageImport(imported) })
-    } catch (error) {
-      if (!isIdentityCurrent(identity)) return
-      asyncWork.publish(request, () => {
-        setSelectedArtworkId(null)
-        announceStatus(`Local screenshot could not be applied: ${String(error)}`)
+      const imported = await createLocalSteamScreenshotBackgroundImport(asset, observation.stage)
+      observation.stage('apply')
+      let adopted = false
+      const accepted = isIdentityCurrent(identity) && asyncWork.commit(request, () => {
+        adopted = applyBackgroundImageImport(imported)
       })
+      observation.finish(accepted && adopted)
+    } catch {
+      const accepted = isIdentityCurrent(identity) && asyncWork.publish(request, () => {
+        setSelectedArtworkId(null)
+        announceStatus(observation.failureMessage())
+      })
+      observation.finish(accepted, 'failure')
     }
   }
 
@@ -174,8 +185,8 @@ export function useLocalSteamScreenshots({
     try {
       await openLocalFolder(folderPath)
       if (mayAnnounce()) announceStatus('Opened local Steam screenshot folder.')
-    } catch (error) {
-      if (mayAnnounce()) announceStatus(`Could not open screenshot folder: ${String(error)}`)
+    } catch {
+      if (mayAnnounce()) announceStatus('The Steam screenshot folder could not be opened. Check that it still exists and try again.')
     }
   }
 
