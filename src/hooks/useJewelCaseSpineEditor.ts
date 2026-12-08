@@ -1,4 +1,4 @@
-import { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
+import { useCaseArtworkUpload, type LoadCaseArtworkSource } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
   useCallback,
@@ -32,10 +32,6 @@ import {
   loadSteamArtworkCaseInsertImageSlotImage,
   loadWebArtworkCaseInsertImageSlotImage,
 } from '../caseInsert/imageSlotSourceImport'
-import {
-  applyLoadedCaseInsertImageSlotSource,
-  type LoadedCaseInsertImageSlotSource,
-} from '../caseInsert/imageSlotSourceApply'
 import type {
   CaseInsertTextStyleField,
   CaseInsertTextStyleValue,
@@ -111,7 +107,7 @@ export function useJewelCaseSpineEditor({
   announceStatus,
 }: UseJewelCaseSpineEditorOptions) {
   const asyncWork = useProjectAsyncWork()
-  const uploadCaseArtwork = useCaseArtworkUpload(projectJewelCase, asyncWork, announceStatus)
+  const { upload: uploadCaseArtwork, applySource: applyCaseArtworkSource } = useCaseArtworkUpload(projectJewelCase, asyncWork, announceStatus)
   const updateSpineSides = useCallback((
     side: JewelCaseSpineSide,
     updater: (
@@ -218,36 +214,34 @@ export function useJewelCaseSpineEditor({
   async function applySpineImageSlotSource(
     side: JewelCaseSpineSide,
     slotKey: JewelCaseSpineImageSlotKey,
-    loadSource: (announce: (message: string) => void) => Promise<LoadedCaseInsertImageSlotSource | null>,
+    loadSource: LoadCaseArtworkSource,
+    initialStage: 'download' | 'read' = 'download',
   ) {
-    const request = asyncWork.begin(`image:spine:${side}:${slotKey}:primary`)
-    await applyLoadedCaseInsertImageSlotSource({
-      commitPrepared: (apply) => asyncWork.commit(request, apply),
-      announceStatus,
-      importedImagePromise: loadSource((message) => {
-        if (asyncWork.isCurrent(request)) announceStatus(message)
-      }),
-      applyImage: (image) =>
+    await applyCaseArtworkSource(
+      `image:spine:${side}:${slotKey}:primary`,
+      initialStage,
+      loadSource,
+      project => project.spine[side][slotKey],
+      image =>
         updateSpineImageSlot(side, slotKey, (slot) =>
           setCaseInsertImageSlotImage(slot, image),
         ),
-    })
+    )
   }
 
   async function applySpineGroupedImageSlotSource(
     side: JewelCaseSpineSide,
     slotKey: JewelCaseSpineImageSlotGroupKey,
     slotId: string,
-    loadSource: (announce: (message: string) => void) => Promise<LoadedCaseInsertImageSlotSource | null>,
+    loadSource: LoadCaseArtworkSource,
+    initialStage: 'download' | 'read' = 'download',
   ) {
-    const request = asyncWork.begin(`image:spine:${side}:${slotKey}:${slotId}`)
-    await applyLoadedCaseInsertImageSlotSource({
-      commitPrepared: (apply) => asyncWork.commit(request, apply),
-      announceStatus,
-      importedImagePromise: loadSource((message) => {
-        if (asyncWork.isCurrent(request)) announceStatus(message)
-      }),
-      applyImage: (image) =>
+    await applyCaseArtworkSource(
+      `image:spine:${side}:${slotKey}:${slotId}`,
+      initialStage,
+      loadSource,
+      project => project.spine[side][slotKey].find(slot => slot.id === getJewelCaseSpineSideScopedId(side, slotId)),
+      image =>
         updateSpineGroupedImageSlot(
           side,
           slotKey,
@@ -255,9 +249,10 @@ export function useJewelCaseSpineEditor({
           (slot) => setCaseInsertImageSlotImage(slot, image),
           {
             enableAdditionalArtwork: slotKey === 'artworkSlots',
+            requireExistingSlot: true,
           },
         ),
-    })
+    )
   }
 
   function handleSpineMirroredChange(mirrored: boolean) {
@@ -465,7 +460,7 @@ export function useJewelCaseSpineEditor({
     await applySpineImageSlotSource(
       side,
       slotKey,
-      (announce) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
     )
   }
 
@@ -478,7 +473,8 @@ export function useJewelCaseSpineEditor({
     await applySpineImageSlotSource(
       side,
       slotKey,
-      (announce) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
+      'read',
     )
   }
 
@@ -491,7 +487,7 @@ export function useJewelCaseSpineEditor({
     await applySpineImageSlotSource(
       side,
       slotKey,
-      (announce) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label }),
+      (announce, onStage) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label, onStage }),
     )
   }
 
@@ -740,7 +736,7 @@ export function useJewelCaseSpineEditor({
       side,
       slotKey,
       slotId,
-      (announce) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
     )
   }
 
@@ -755,7 +751,8 @@ export function useJewelCaseSpineEditor({
       side,
       slotKey,
       slotId,
-      (announce) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
+      'read',
     )
   }
 
@@ -770,7 +767,7 @@ export function useJewelCaseSpineEditor({
       side,
       slotKey,
       slotId,
-      (announce) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label }),
+      (announce, onStage) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label, onStage }),
     )
   }
 

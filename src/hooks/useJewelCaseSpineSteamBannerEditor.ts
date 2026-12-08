@@ -26,7 +26,7 @@ import type {
 } from '../project/projectTypes'
 
 type UseJewelCaseSpineSteamBannerEditorOptions = {
-  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>
+  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }

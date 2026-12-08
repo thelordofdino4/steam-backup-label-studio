@@ -39,7 +39,7 @@ import type {
 } from '../steam/steamLogoCandidates'
 
 type UseCaseInsertTemplateLogoEditorOptions = {
-  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>
+  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }

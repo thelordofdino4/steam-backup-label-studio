@@ -31,7 +31,7 @@ import { createDefaultProjectPlatformMarks } from '/src/project/projectPlatformM
 import { createDefaultProjectTechnicalMarks } from '/src/project/projectTechnicalMarks.ts'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let api, metadataInput = createDefaultProjectMetadata()
-const statuses = [], readers = [], metadataRequests = [], adopted = [], queuedAdoptions = []
+const statuses = [], readers = [], sourceRequests = [], metadataRequests = [], adopted = [], queuedAdoptions = []
 const announceStatus = message => statuses.push(message)
 const selectedDiscTemplate = discTemplates.standardPrintableDisc
 const blank = createBlankDiscSavedProject()
@@ -58,6 +58,9 @@ window.__TAURI_INTERNALS__ = { invoke(command, args) {
     }
     const view = new DataView(bytes.buffer)
     return Promise.resolve({status:'success',mimeType:'image/png',width:view.getUint32(16),height:view.getUint32(20)})
+  }
+  if(['download_steam_artwork','download_official_logo_candidate_image','read_local_image_file'].includes(command)) {
+    return new Promise((resolve,reject) => sourceRequests.push({resolve,reject,command}))
   }
   if(command === 'fetch_steam_app_details') return new Promise((resolve,reject) => metadataRequests.push({resolve,reject,appId:args.appid}))
   if(command === 'fetch_steam_store_items') return Promise.resolve('{}')
@@ -119,6 +122,30 @@ window.importHarness = {
   })
  },
  async settle(index,fail) { await act(async()=>{ if(fail)readers[index].reject();else readers[index].resume();await completions[index] }) },
+ async startSource(kind, source) {
+  const url='https://example.invalid/private-image?secret=synthetic-token'
+  const asset={id:'synthetic-id',label:'Fixture',url,path:'C:/synthetic/private-screenshot.png',sourceKind:'official'}
+  await act(async()=>{
+   const isSpine=kind.startsWith('left')||kind.startsWith('right')
+   const [surface, group]=kind.split('-')
+   const owner=isSpine?api.spine:api.caseEditor
+   const method='handleUse'+(isSpine?'Spine':'')+(group?'Grouped':'')+'ImageSlot'+source
+   const args=group?[surface,'artworkSlots',group==='missing'?'missing-slot':'test-slot','Artwork',asset]:[surface,'background','Background',asset]
+   const completion=owner[method](...args)
+   sourceRequests.at(-1).completion=completion
+  })
+ },
+ async settleSource(index,outcome) {
+  await act(async()=>{
+   const request=sourceRequests[index]
+   if(outcome==='reject') request.reject('Synthetic C:/private/path.png?token=synthetic-token')
+   else {
+    const bytes=outcome==='invalid'?[1,2,3]:Array.from(new Uint8Array(await imageFile(outcome).arrayBuffer()))
+    request.resolve({content_type:'image/png',bytes})
+   }
+   await request.completion
+  })
+ },
  async edit() {
   await act(async()=>{
    const session=runtime.root.getLifecycleState().activeSession
@@ -298,3 +325,48 @@ for (const kind of caseBrandingKinds) {
   assert.doesNotMatch(JSON.stringify(records), /[AB]\.png|malformed|not-image|base64|private content/)
  })
 }
+
+const startSource=(kind,source)=>page.evaluate(([kind,source])=>window.importHarness.startSource(kind,source),[kind,source])
+const settleSource=(index,outcome)=>page.evaluate(([index,outcome])=>window.importHarness.settleSource(index,outcome),[index,outcome])
+const sourceDiagnostics=()=>page.evaluate(()=>window.importHarness.diagnostics('image.case-artwork-source-import'))
+for(const [kind,source,initialStage,code] of [
+ ['cover','SteamArtwork','download','artwork.download-failed'],
+ ['tray','LocalSteamScreenshot','read','image.read-failed'],
+ ['left-group','WebArtwork','download','artwork.download-failed'],
+ ['right','WebArtwork','download','artwork.download-failed'],
+]) test(kind+' selected source: stages, retained image and safe failures',async()=>{
+ await startSource(kind,source)
+ assert.equal((await sourceDiagnostics()).at(-1).stage,initialStage)
+ await settleSource(0,'A.png')
+ const good=await snapshot()
+ assert.match(good.statuses.at(-1),/^Using /)
+ assert.equal((await sourceDiagnostics()).at(-1).status,'success')
+ assert.equal((await sourceDiagnostics()).at(-1).stage,'apply')
+ await startSource(kind,source)
+ await settleSource(1,'reject')
+ assert.deepEqual((await snapshot()).caseState,good.caseState)
+ assert.equal((await sourceDiagnostics()).at(-1).failureCode,code)
+ await startSource(kind,source)
+ await settleSource(2,'invalid')
+ assert.equal((await sourceDiagnostics()).at(-1).stage,'validate')
+ assert.equal((await sourceDiagnostics()).at(-1).failureCode,'image.validation-failed')
+ assert.deepEqual((await snapshot()).caseState,good.caseState)
+ assert.doesNotMatch(JSON.stringify(await sourceDiagnostics()),/synthetic-token|private|example[.]invalid|data:image/)
+ assert.doesNotMatch(JSON.stringify((await snapshot()).statuses),/synthetic-token|private/)
+})
+test('Case selected source: older result cannot overwrite the newer image',async()=>{
+ await startSource('cover-group','SteamArtwork')
+ await startSource('cover-group','WebArtwork')
+ await settleSource(1,'B.png')
+ const accepted=await snapshot()
+ await settleSource(0,'A.png')
+ assert.deepEqual(await snapshot(),accepted)
+ assert.deepEqual((await sourceDiagnostics()).map(record=>record.status),['cancelled','success'])
+})
+test('Case selected source: missing grouped target does not report success',async()=>{
+ const initial=await snapshot()
+ await startSource('cover-missing','WebArtwork')
+ await settleSource(0,'A.png')
+ assert.deepEqual((await snapshot()).caseState,initial.caseState)
+ assert.equal((await sourceDiagnostics()).at(-1).failureCode,'image.apply-failed')
+})

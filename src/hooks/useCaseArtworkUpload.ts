@@ -1,3 +1,5 @@
+import type { LoadedCaseInsertImageSlotSource } from '../caseInsert/imageSlotSourceApply.ts'
+import type { ImportedImagePreparationStage } from '../utils/importedImageAsset.ts'
 import { useLayoutEffect, useReducer, useRef } from 'react'
 import {
   getCaseInsertImageSlotUploadFile,
@@ -9,6 +11,11 @@ import { startArtworkWorkflow, type ArtworkWorkflowId } from '../diagnostics/art
 import type { ProjectAsyncLane, ProjectAsyncWork } from '../lifecycle/projectAsyncWork.ts'
 import type { ProjectCaseInsertImageSlot, ProjectJewelCaseState } from '../project/projectTypes.ts'
 import { useApplicationDiagnostics } from './useApplicationDiagnostics.ts'
+
+export type LoadCaseArtworkSource = (
+  announce: (message: string) => void,
+  onStage: (stage: ImportedImagePreparationStage) => void,
+) => Promise<LoadedCaseInsertImageSlotSource | null>
 
 type SelectSlot = (project: ProjectJewelCaseState) => Pick<ProjectCaseInsertImageSlot, 'imageSize'> | null | undefined
 
@@ -26,7 +33,7 @@ export function useCaseArtworkUpload(
     for (const verify of receipts) verify(project)
   }, [project, receiptVersion])
 
-  return async function upload(
+  const upload = async function (
     lane: ProjectAsyncLane,
     label: string,
     event: CaseInsertImageSlotUploadFileEvent,
@@ -62,6 +69,45 @@ export function useCaseArtworkUpload(
       return
     }
 
+    commitImage(request, observation, image, selectSlot, apply,
+      options?.successMessage?.(uploadFile.statusLabel) ?? 'Selected ' + uploadFile.statusLabel + ' image.')
+  }
+
+  async function applySource(
+    lane: ProjectAsyncLane,
+    initialStage: 'download' | 'read',
+    loadSource: LoadCaseArtworkSource,
+    selectSlot: SelectSlot,
+    apply: (image: CaseInsertImageSlotImageInput) => void,
+  ) {
+    const request = asyncWork.begin(lane)
+    const observation = startArtworkWorkflow(observeArtworkWorkflow,
+      'image.case-artwork-source-import', request.requestId, initialStage)
+    let loaded: LoadedCaseInsertImageSlotSource | null
+    try {
+      loaded = await loadSource(
+        message => { if (asyncWork.isCurrent(request)) announceStatus(message) },
+        observation.stage,
+      )
+    } catch {
+      loaded = null
+    }
+    if (!loaded) {
+      const reported = asyncWork.publish(request, () => { announceStatus(observation.failureMessage()) })
+      observation.finish(reported, 'failure')
+      return
+    }
+    commitImage(request, observation, loaded.image, selectSlot, apply, loaded.successStatus)
+  }
+
+  function commitImage(
+    request: ReturnType<ProjectAsyncWork['begin']>,
+    observation: ReturnType<typeof startArtworkWorkflow>,
+    image: CaseInsertImageSlotImageInput,
+    selectSlot: SelectSlot,
+    apply: (image: CaseInsertImageSlotImageInput) => void,
+    successMessage: string,
+  ) {
     observation.stage('apply')
     const continuation = asyncWork.captureSessionContinuation()
     try {
@@ -79,9 +125,8 @@ export function useCaseArtworkUpload(
     }
 
     // The Case setter queues a React update. Only committed state matching the
-    // fresh decoder size object proves this upload was adopted, even on reload
+    // fresh decoder size object proves this image was adopted, even on reload
     // of identical bytes. Never report from a potentially replayed updater.
-    const { statusLabel } = uploadFile
     const imageSize = image.imageSize
     pending.current.push(committed => {
       if (!asyncWork.isSessionContinuationCurrent(continuation)) {
@@ -90,8 +135,10 @@ export function useCaseArtworkUpload(
       }
       const applied = selectSlot(committed)?.imageSize === imageSize
       observation.finish(true, applied ? 'success' : 'failure')
-      announceStatus(applied ? (options?.successMessage?.(statusLabel) ?? `Selected ${statusLabel} image.`) : observation.failureMessage())
+      announceStatus(applied ? successMessage : observation.failureMessage())
     })
     queueReceipt()
   }
+
+  return { upload, applySource }
 }

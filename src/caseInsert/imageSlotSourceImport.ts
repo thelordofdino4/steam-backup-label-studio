@@ -127,9 +127,13 @@ export async function loadUploadedCaseInsertImageSlotImage({
 
 export async function createSteamArtworkCaseInsertImageSlotImage(
   asset: SteamArtworkAsset,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<CaseInsertImageSlotImageInput> {
   const importedImage = await createImportedImageAssetFromDataUrl(
     await downloadSteamArtworkAsDataUrl(asset.url),
+    undefined,
+    undefined,
+    onStage,
   )
 
   return createCaseInsertImageSlotImageFromImportedAsset(
@@ -148,33 +152,39 @@ export async function loadSteamArtworkCaseInsertImageSlotImage({
   asset,
   createImage = createSteamArtworkCaseInsertImageSlotImage,
   label,
+  onStage,
 }: {
   announceStatus: (message: string) => void
   asset: SteamArtworkAsset
   createImage?: (
     asset: SteamArtworkAsset,
+    onStage?: (stage: ImportedImagePreparationStage) => void,
   ) => Promise<CaseInsertImageSlotImageInput>
   label: string
+  onStage?: (stage: ImportedImagePreparationStage) => void
 }): Promise<CaseInsertImageSlotImportedSourceResult | null> {
   const statusLabel = normalizeCaseInsertLabel(label)
   announceStatus(`Downloading ${asset.label} for ${statusLabel}...`)
 
   try {
     return {
-      image: await createImage(asset),
+      image: await createImage(asset, onStage),
       successStatus: `Using ${asset.label} as the ${statusLabel}.`,
     }
-  } catch (error) {
-    announceStatus(`Steam artwork import failed for ${statusLabel}: ${String(error)}`)
+  } catch {
     return null
   }
 }
 
 export async function createLocalSteamScreenshotCaseInsertImageSlotImage(
   asset: LocalSteamScreenshotAsset,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<CaseInsertImageSlotImageInput> {
   const importedImage = await createImportedImageAssetFromDataUrl(
     await readLocalImageAsDataUrl(asset.path),
+    undefined,
+    undefined,
+    onStage,
   )
 
   return createCaseInsertImageSlotImageFromImportedAsset(
@@ -192,34 +202,39 @@ export async function loadLocalSteamScreenshotCaseInsertImageSlotImage({
   asset,
   createImage = createLocalSteamScreenshotCaseInsertImageSlotImage,
   label,
+  onStage,
 }: {
   announceStatus: (message: string) => void
   asset: LocalSteamScreenshotAsset
   createImage?: (
     asset: LocalSteamScreenshotAsset,
+    onStage?: (stage: ImportedImagePreparationStage) => void,
   ) => Promise<CaseInsertImageSlotImageInput>
   label: string
+  onStage?: (stage: ImportedImagePreparationStage) => void
 }): Promise<CaseInsertImageSlotImportedSourceResult | null> {
   const statusLabel = normalizeCaseInsertLabel(label)
   announceStatus(`Loading ${asset.label} for ${statusLabel}...`)
 
   try {
     return {
-      image: await createImage(asset),
+      image: await createImage(asset, onStage),
       successStatus: `Using ${asset.label} as the ${statusLabel}.`,
     }
-  } catch (error) {
-    announceStatus(`Local screenshot import failed for ${statusLabel}: ${String(error)}`)
+  } catch {
     return null
   }
 }
 
 export async function createWebArtworkCaseInsertImageSlotImage(
   candidate: RemoteLogoCandidate,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<CaseInsertImageSlotImageInput> {
   const importedImage = await createImportedImageAssetFromDataUrl(
     await downloadRemoteLogoCandidateAsDataUrl(candidate),
     candidate.label,
+    undefined,
+    onStage,
   )
 
   return createCaseInsertImageSlotImageFromImportedAsset(
@@ -238,24 +253,26 @@ export async function loadWebArtworkCaseInsertImageSlotImage({
   candidate,
   createImage = createWebArtworkCaseInsertImageSlotImage,
   label,
+  onStage,
 }: {
   announceStatus: (message: string) => void
   candidate: RemoteLogoCandidate
   createImage?: (
     candidate: RemoteLogoCandidate,
+    onStage?: (stage: ImportedImagePreparationStage) => void,
   ) => Promise<CaseInsertImageSlotImageInput>
   label: string
+  onStage?: (stage: ImportedImagePreparationStage) => void
 }): Promise<CaseInsertImageSlotImportedSourceResult | null> {
   const statusLabel = normalizeCaseInsertLabel(label)
   announceStatus(`Downloading ${candidate.label} for ${statusLabel}...`)
 
   try {
     return {
-      image: await createImage(candidate),
+      image: await createImage(candidate, onStage),
       successStatus: `Using ${candidate.label} as the ${statusLabel}.`,
     }
-  } catch (error) {
-    announceStatus(`Web artwork import failed for ${statusLabel}: ${String(error)}`)
+  } catch {
     return null
   }
 }
