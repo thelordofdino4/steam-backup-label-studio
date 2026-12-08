@@ -114,7 +114,10 @@ for (const target of ['disc', 'cover', 'tray'] as const) {
     assert.deepEqual(calls, ['destination', 'encode'])
     assert.equal(result.feedback?.kind, 'error')
     assert.equal(statuses.length, 1)
-    assert.match(statuses[0], /Could not encode PNG physical resolution/)
+    if (result.status !== 'failure') assert.fail('Expected render failure')
+    assert.equal(result.error.code, 'export.render-failed')
+    assert.match(statuses[0], /Check that the preview loads/)
+    assert.doesNotMatch(statuses[0], /Could not encode PNG physical resolution/)
     assert.doesNotMatch(statuses[0], /Exported/)
   })
 }
@@ -540,7 +543,7 @@ test('preflight failure is terminal and prevents every dialog and side effect', 
   }))
 
   assert.deepEqual(calls, ['preflight'])
-  assert.deepEqual(statuses, ['Export failed: Error: preflight unavailable'])
+  assert.deepEqual(statuses, ["PNG export couldn’t check this design. Reopen the editor and try again."])
 })
 
 test('warning confirmation failure is terminal and prevents destination selection', async () => {
@@ -571,7 +574,7 @@ test('warning confirmation failure is terminal and prevents destination selectio
   }))
 
   assert.deepEqual(calls, ['preflight', 'confirm'])
-  assert.deepEqual(statuses, ['Export failed: Error: confirmation unavailable'])
+  assert.deepEqual(statuses, ["PNG export couldn’t show the warning dialog. Try Export PNG again."])
 })
 
 test('destination failure is terminal and prevents rendering and writing', async () => {
@@ -598,7 +601,7 @@ test('destination failure is terminal and prevents rendering and writing', async
   }))
 
   assert.deepEqual(calls, ['preflight', 'save'])
-  assert.deepEqual(statuses, ['Export failed: Error: destination unavailable'])
+  assert.deepEqual(statuses, ["PNG export couldn’t open the save dialog. Try Export PNG again."])
 })
 
 test('render failure is terminal and prevents writing', async () => {
@@ -629,7 +632,7 @@ test('render failure is terminal and prevents writing', async () => {
   }))
 
   assert.deepEqual(calls, ['preflight', 'save', 'preview-size', 'export'])
-  assert.deepEqual(statuses, ['Export failed: Error: render unavailable'])
+  assert.deepEqual(statuses, ["PNG export couldn’t render this design. Check that the preview loads and try again."])
 })
 
 test('write failure emits one failure status and no success status', async () => {
@@ -667,7 +670,7 @@ test('write failure emits one failure status and no success status', async () =>
     'export',
     'write',
   ])
-  assert.deepEqual(statuses, ['Export failed: Error: write unavailable'])
+  assert.deepEqual(statuses, ["PNG export couldn’t write the file. Choose a writable folder or a new filename and try again."])
 })
 
 test('workflow adapters return typed cancellation and stage-specific failure results', async () => {
@@ -694,7 +697,7 @@ test('workflow adapters return typed cancellation and stage-specific failure res
     assert.equal(failure.error.code, 'export.preflight-failed')
     assert.equal(
       failure.feedback?.message,
-      'Export failed: Error: preflight unavailable',
+      "PNG export couldn’t check this design. Reopen the editor and try again.",
     )
   }
 })
@@ -715,7 +718,9 @@ for (const kind of ['disc', 'case'] as const) {
       if (result.status !== 'failure') throw new Error('Expected failure')
       assert.equal(result.error.code, `export.${stage}-failed`)
       assert.equal(result.feedback?.kind, 'error')
-      assert.ok(result.feedback?.message.includes(message))
+      assert.equal(result.feedback?.message, result.error.userMessage)
+      assert.doesNotMatch(JSON.stringify(result), new RegExp(message))
+      assert.match(result.error.userMessage, stage === 'render' ? /preview/ : /writable folder/)
       assert.equal(writes, stage === 'render' ? 0 : 1)
     }
   })

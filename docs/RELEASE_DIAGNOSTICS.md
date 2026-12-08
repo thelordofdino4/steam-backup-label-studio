@@ -25,7 +25,7 @@ The [Help hook](../src/app/useApplicationHelp.tsx) owns capability checks, repor
 
 The Help report is available only after React/application construction succeeds. Native startup is handled separately by the Rust startup reporter. Once the frontend entry point runs, its local startup fallback checks for the mount element before constructing the runtime and shows a selectable, allowlisted report from plain DOM when the root is missing or synchronous lifecycle, menu construction, or React mount setup throws. It never includes the exception, asset bytes, or a path. Reload is explicit and local; the fallback does not retry startup on its own. Module-load failures, asynchronous React render errors, and failures before the frontend entry point runs are outside this fallback. Headless component diagnostics are source evidence, not native keyboard, screen-reader, clipboard or packaged visual acceptance.
 
-PNG export retains the existing typed failure, raw PNG transport, and user-feedback owner. The report consumes only the allowlisted export code and its stage. It does not copy user-feedback text or exception contents.
+PNG export retains the existing typed failure, raw PNG transport, and user-feedback owner. The snapshot, preflight, confirmation, destination, render, and write failures use fixed stage-specific recovery text rather than copying exceptions into feedback. The report consumes only the allowlisted export code and stage. Focused dispatcher checks verify render/write stage attribution and safe Save As replacement failure without adopting a failed destination. Native failure-path smoke remains separate.
 
 ## Workflow inventory and remaining work
 

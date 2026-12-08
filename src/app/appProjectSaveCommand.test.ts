@@ -1,3 +1,4 @@
+import { createApplicationCommandDiagnostics } from '../diagnostics/applicationCommandDiagnostics.ts'
 import { DiscBackgroundRaster, readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { captureNormalizedProjectSnapshot } from '../lifecycle/canonicalProject.ts'
 import { createProjectPackageCommandFailure } from '../tauri/packageProjectFile.ts'
@@ -149,8 +150,10 @@ function createHarness(options: Readonly<{
     },
   }
   const owners = createApplicationProjectSaveCommandOwners(() => dependencies)
+  const diagnostics = createApplicationCommandDiagnostics()
   const root = createApplicationLifecycleCompositionRoot({
     initialState: options.state,
+    observeExecution: diagnostics.observeExecution,
     ports: {
       saveProject: owners.saveProject,
       saveProjectAs: owners.saveProjectAs,
@@ -158,6 +161,7 @@ function createHarness(options: Readonly<{
   })
   return {
     root,
+    diagnostics,
     dialogCalls,
     writeCalls,
     synchronizeCurrentProject(project: SavedProject) {
@@ -810,4 +814,38 @@ test('noncanonical legacy image rejection also explains how to replace the image
     assert.equal(result.result.error.cause, expected)
     assert.match(result.result.error.userMessage, /Re-export.*PNG/)
   } else assert.fail('Expected a safe image-format failure')
+})
+
+test('failed Save As replacement leaves both the session and report safe, then recovers', async () => {
+  const initial = stateFor(discProject('private-project-title'), 'sbls-package-v1', 'private-existing.sbls')
+  const failed = createProjectFileCommandFailure(
+    'project.atomic-write.replace-destination', 'private-category', 'private-native-operation',
+  )
+  let writeAttempts = 0
+  const harness = createHarness({
+    state: initial,
+    dialogResult: 'private-new-destination.sbls',
+    write: async () => {
+      if (++writeAttempts === 1) throw failed
+      return { status: 'success' }
+    },
+  })
+  const before = harness.root.getStateSnapshot()
+  const result = await harness.root.dispatch('project.save-as')
+  assert.equal(result.disposition, 'executed')
+  if (result.disposition !== 'executed') assert.fail('Save As did not run')
+  assert.equal(result.result.status, 'failure')
+  assert.equal(result.result.feedback?.message, 'The existing project file could not be replaced safely.')
+  assert.equal(harness.root.getStateSnapshot(), before)
+  assert.deepEqual(harness.root.getBusyState().occupiedScopes, [])
+  const [record] = harness.diagnostics.snapshot().records
+  assert.deepEqual([record.commandId, record.status, record.failureCode, record.stage], [
+    'project.save-as', 'failure', 'project.atomic-write.replace-destination', 'replace-destination',
+  ])
+  assert.match(record.operationId ?? '', /^application-command-\d+$/)
+  assert.doesNotMatch(harness.diagnostics.toJson(), /private-|cause|permission-denied/)
+  const retry = await harness.root.dispatch('project.save-as')
+  assert.equal(retry.disposition === 'executed' && retry.result.status, 'success')
+  assert.equal(harness.root.getLifecycleState().activeSession?.currentPath, 'private-new-destination.sbls')
+  assert.deepEqual(harness.diagnostics.snapshot().records.map(row => row.status), ['failure', 'success'])
 })

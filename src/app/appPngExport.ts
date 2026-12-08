@@ -123,16 +123,22 @@ async function withOptionalScope<Value>(
   return operation ? operation.withScopes([scope], run) : run()
 }
 
-function exportFailure(
-  stage: 'preflight' | 'confirmation' | 'destination' | 'render' | 'write',
-  error: unknown,
+const exportFailureMessages = {
+  preflight: "PNG export couldn’t check this design. Reopen the editor and try again.",
+  confirmation: "PNG export couldn’t show the warning dialog. Try Export PNG again.",
+  destination: "PNG export couldn’t open the save dialog. Try Export PNG again.",
+  render: "PNG export couldn’t render this design. Check that the preview loads and try again.",
+  write: "PNG export couldn’t write the file. Choose a writable folder or a new filename and try again.",
+  snapshot: "PNG export couldn’t capture the active design. Return to the editor and try again.",
+} as const
+
+export function pngExportFailure(
+  stage: keyof typeof exportFailureMessages,
 ): ApplicationCommandResult<never> {
-  const message = `Export failed: ${String(error)}`
+  const message = exportFailureMessages[stage]
   return commandFailed({
     code: `export.${stage}-failed`,
     userMessage: message,
-    diagnosticMessage: error instanceof Error ? error.message : String(error),
-    cause: error,
     recoverable: true,
   }, feedback('error', message, `export.png:failure:${stage}`))
 }
@@ -163,8 +169,8 @@ export async function runCaseInsertPngExport({
       brandingSources,
       dpi,
     })
-  } catch (error) {
-    return finalize(exportFailure('preflight', error))
+  } catch {
+    return finalize(pngExportFailure('preflight'))
   }
 
   if (preflight.hasWarnings) {
@@ -178,8 +184,8 @@ export async function runCaseInsertPngExport({
           getPreflightWarningConfirmOptions(),
         ),
       )
-    } catch (error) {
-      return finalize(exportFailure('confirmation', error))
+    } catch {
+      return finalize(pngExportFailure('confirmation'))
     }
 
     if (!shouldExport) {
@@ -205,8 +211,8 @@ export async function runCaseInsertPngExport({
         filters: PNG_FILTERS,
       }),
     )
-  } catch (error) {
-    return finalize(exportFailure('destination', error))
+  } catch {
+    return finalize(pngExportFailure('destination'))
   }
 
   if (!path) {
@@ -229,8 +235,8 @@ export async function runCaseInsertPngExport({
       brandingSources,
       dpi,
     })
-  } catch (error) {
-    return finalize(exportFailure('render', error))
+  } catch {
+    return finalize(pngExportFailure('render'))
   }
 
   try {
@@ -239,8 +245,8 @@ export async function runCaseInsertPngExport({
       'persistence.export-write',
       () => writePngFileCommand(path, result.bytes),
     )
-  } catch (error) {
-    return finalize(exportFailure('write', error))
+  } catch {
+    return finalize(pngExportFailure('write'))
   }
 
   const message =
@@ -272,8 +278,8 @@ export async function runDiscPngExport({
   let preflightSummary
   try {
     preflightSummary = buildPreflightSummary(preflight)
-  } catch (error) {
-    return finalize(exportFailure('preflight', error))
+  } catch {
+    return finalize(pngExportFailure('preflight'))
   }
 
   if (preflightSummary.hasWarnings) {
@@ -287,8 +293,8 @@ export async function runDiscPngExport({
           getPreflightWarningConfirmOptions(),
         ),
       )
-    } catch (error) {
-      return finalize(exportFailure('confirmation', error))
+    } catch {
+      return finalize(pngExportFailure('confirmation'))
     }
 
     if (!shouldExport) {
@@ -314,8 +320,8 @@ export async function runDiscPngExport({
         filters: PNG_FILTERS,
       }),
     )
-  } catch (error) {
-    return finalize(exportFailure('destination', error))
+  } catch {
+    return finalize(pngExportFailure('destination'))
   }
 
   if (!path) {
@@ -336,8 +342,8 @@ export async function runDiscPngExport({
       ...exportInput,
       previewSize: getPreviewSize(),
     })
-  } catch (error) {
-    return finalize(exportFailure('render', error))
+  } catch {
+    return finalize(pngExportFailure('render'))
   }
 
   try {
@@ -346,8 +352,8 @@ export async function runDiscPngExport({
       'persistence.export-write',
       () => writePngFileCommand(path, result.bytes),
     )
-  } catch (error) {
-    return finalize(exportFailure('write', error))
+  } catch {
+    return finalize(pngExportFailure('write'))
   }
 
   const message =

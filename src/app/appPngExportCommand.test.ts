@@ -1,3 +1,4 @@
+import { createApplicationCommandDiagnostics } from '../diagnostics/applicationCommandDiagnostics.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -65,7 +66,10 @@ function dependenciesFor(adapter: ApplicationPngExportAdapter | null) {
   }
 }
 
-function createDiscRoot(adapter: ApplicationPngExportAdapter | null) {
+function createDiscRoot(
+  adapter: ApplicationPngExportAdapter | null,
+  diagnostics?: ReturnType<typeof createApplicationCommandDiagnostics>,
+) {
   const dependencies = dependenciesFor(adapter)
   return createApplicationLifecycleCompositionRoot({
     initialState: createNewProjectSession({
@@ -73,6 +77,7 @@ function createDiscRoot(adapter: ApplicationPngExportAdapter | null) {
       project: createBlankDiscSavedProject(),
     }),
     exportPng: createApplicationPngExportCommandOwner(() => dependencies),
+    observeExecution: diagnostics?.observeExecution,
   })
 }
 
@@ -377,3 +382,33 @@ test('Case export captures its original zero-argument adapter once', async () =>
   assert.equal(result.disposition === 'executed' && result.result.status, 'cancelled')
   assert.equal(captures, 1)
 })
+
+for (const stage of ['snapshot', 'render', 'write'] as const) {
+  test(`PNG ${stage} failure keeps the project state and redacts report and feedback`, async () => {
+    const diagnostics = createApplicationCommandDiagnostics()
+    const raw = { stage: 'asset-validation', path: 'private-destination.png', bytes: 'private-image-contents' }
+    const calls: string[] = []
+    const adapter = discAdapter(calls, {
+      ...(stage === 'render' ? { exportPngBytes: async () => { throw raw } } : {}),
+      ...(stage === 'write' ? { writePngFileCommand: async () => { calls.push('write'); throw raw } } : {}),
+    }, () => { if (stage === 'snapshot') throw raw })
+    const root = createDiscRoot(adapter, diagnostics)
+    const before = root.getStateSnapshot()
+    const result = await root.dispatch('export.png')
+    assert.equal(result.disposition, 'executed')
+    if (result.disposition !== 'executed') assert.fail('PNG export did not run')
+    assert.equal(result.result.status, 'failure')
+    if (result.result.status !== 'failure') assert.fail('PNG export did not fail')
+    assert.equal(result.result.error.code, `export.${stage}-failed`)
+    assert.equal(result.result.feedback?.message, result.result.error.userMessage)
+    assert.doesNotMatch(JSON.stringify(result.result), /private-|asset-validation|\[object Object\]/)
+    assert.equal(root.getStateSnapshot(), before)
+    assert.deepEqual(root.getBusyState().occupiedScopes, [])
+    assert.equal(calls.includes('write'), stage === 'write')
+    const [record] = diagnostics.snapshot().records
+    assert.deepEqual([record.commandId, record.status, record.failureCode, record.stage], [
+      'export.png', 'failure', `export.${stage}-failed`, stage,
+    ])
+    assert.doesNotMatch(diagnostics.toJson(), /private-|asset-validation|cause/)
+  })
+}
