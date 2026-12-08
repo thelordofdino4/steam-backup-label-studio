@@ -6,6 +6,8 @@ import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
 import { normalizeProjectJewelCaseState } from './normalization.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 
+const validatedFrozenAggregates = new WeakMap<object, Extract<CaseInsertPresetAggregateContentValidationResult, { ok: true }>>()
+
 export const CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX =
   'case:preset-aggregate-content:v1:' as const
 
@@ -179,6 +181,10 @@ function failure(code: string): CaseInsertPresetAggregateContentValidationFailur
 export function validateCaseInsertPresetAggregateContent(
   value: unknown,
 ): CaseInsertPresetAggregateContentValidationResult {
+  if (isRecord(value)) {
+    const cached = validatedFrozenAggregates.get(value)
+    if (cached) return cached
+  }
   const cloned = clonePlainInput(value)
   if (!cloned.ok || !isRecord(cloned.value)) {
     return failure(cloned.ok ? 'aggregate-root-invalid' : cloned.code)
@@ -204,12 +210,16 @@ export function validateCaseInsertPresetAggregateContent(
     return failure('aggregate-identity-unavailable')
   }
 
-  return deepFreeze({
+  const validated = deepFreeze({
     ok: true,
     status: 'validated' as const,
     aggregate: normalized,
     aggregateContentIdentity,
-  })
+  } as const)
+  // The detached result owns every child. Memoize only objects produced by
+  // this validator, never a caller-frozen wrapper around mutable input.
+  validatedFrozenAggregates.set(validated.aggregate, validated)
+  return validated
 }
 
 export function isCaseInsertPresetAggregateContentIdentity(

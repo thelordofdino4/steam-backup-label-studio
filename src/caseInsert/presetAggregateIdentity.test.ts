@@ -283,6 +283,23 @@ test('equivalent clones and record order share one detached immutable identity',
   assert.equal(identity(frozen), first.aggregateContentIdentity)
 })
 
+test('only an owned detached validation result is reused; caller mutation is still observed', () => {
+  const mutable = createBlankJewelCaseSavedProject().caseInsert
+  const first = validateCaseInsertPresetAggregateContent(mutable)
+  assert.ok(first.ok)
+  assert.equal(validateCaseInsertPresetAggregateContent(first.aggregate), first)
+  const wrapper = Object.freeze(mutable)
+  assert.notEqual(validateCaseInsertPresetAggregateContent(wrapper), first)
+  mutable.templates.cover.background.imageDataUrl = 'data:image/png;base64,QkM='
+  mutable.templates.cover.background.imageSize = { width: 2, height: 3 }
+  mutable.templates.cover.background.imageSource = createProjectImageAssetProvenance({
+    source: 'uploaded', sourceLabel: 'Changed fixture',
+  })
+  const changed = validateCaseInsertPresetAggregateContent(wrapper)
+  assert.ok(changed.ok)
+  assert.notEqual(changed.aggregateContentIdentity, first.aggregateContentIdentity)
+})
+
 test('fixed asset fixtures preserve golden v1 identities independently of checkout paths', () => {
   const mutable = createBlankJewelCaseSavedProject().caseInsert
   // Built-in URLs resolve relative to import.meta.url in Node. Pin fixture bytes
