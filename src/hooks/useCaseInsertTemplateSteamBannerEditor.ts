@@ -1,14 +1,10 @@
-import { ImportedImagePolicyError } from '../image/importedImagePolicy'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import type {
   ChangeEvent,
   Dispatch,
   SetStateAction,
 } from 'react'
-import {
-  createUploadedCaseInsertImageSlotImage,
-} from '../caseInsert/imageSlotSourceImport'
 import type {
   CaseInsertSteamBannerColorField,
   CaseInsertSteamBannerLayoutField,
@@ -30,14 +26,15 @@ import type {
 import type {
   ProjectJewelCaseState,
 } from '../project/projectTypes'
-import { isImageFile } from '../utils/importedImageAsset'
 
 type UseCaseInsertTemplateSteamBannerEditorOptions = {
+  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateSteamBannerEditor({
+  uploadCaseArtwork,
   setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateSteamBannerEditorOptions) {
@@ -55,39 +52,14 @@ export function useCaseInsertTemplateSteamBannerEditor({
     paneId: CaseInsertTemplatePaneId,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the Steam banner lockup.')
-      return
-    }
-
-    const request = asyncWork.begin(`image:case:${paneId}:steam-banner`)
-    try {
-      const image = await createUploadedCaseInsertImageSlotImage(
-        file,
-        'Steam banner lockup',
-      )
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectJewelCase((currentCaseInsert) =>
-          setCustomCaseInsertTemplateSteamBannerLockupImage(
-            currentCaseInsert, paneId, image,
-          ),
-        )
-        announceStatus(`Using ${file.name} as the Steam banner lockup.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(error instanceof ImportedImagePolicyError
-          ? error.message
-          : 'The Steam banner lockup image could not be read.')
-      })
-    }
+    return uploadCaseArtwork(
+      `image:case:${paneId}:steam-banner`,
+      'Steam banner lockup',
+      event,
+      state => ({ imageSize: state.templates[paneId].steamBanner.lockupImageSize }),
+      image => setProjectJewelCase(state => setCustomCaseInsertTemplateSteamBannerLockupImage(state, paneId, image)),
+      { workflowId: 'image.case-banner-import', successMessage: () => 'Applied the Steam banner lockup.' },
+    )
   }
 
   function handleClearSteamBannerLockup(paneId: CaseInsertTemplatePaneId) {

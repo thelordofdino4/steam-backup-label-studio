@@ -214,6 +214,7 @@ export function useCaseInsertTemplateEditor({
     handleSteamBannerColorChange,
     handleResetSteamBannerColors,
   } = useCaseInsertTemplateSteamBannerEditor({
+    uploadCaseArtwork,
     setProjectJewelCase,
     announceStatus,
   })
@@ -226,6 +227,7 @@ export function useCaseInsertTemplateEditor({
     handleAddAdditionalLogoSlot,
     handleUseLogoCandidate,
   } = useCaseInsertTemplateLogoEditor({
+    uploadCaseArtwork,
     setProjectJewelCase,
     announceStatus,
   })

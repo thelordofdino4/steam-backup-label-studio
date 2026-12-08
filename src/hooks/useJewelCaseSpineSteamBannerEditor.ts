@@ -1,14 +1,10 @@
-import { ImportedImagePolicyError } from '../image/importedImagePolicy'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import type {
   ChangeEvent,
   Dispatch,
   SetStateAction,
 } from 'react'
-import {
-  createUploadedCaseInsertImageSlotImage,
-} from '../caseInsert/imageSlotSourceImport'
 import {
   resetJewelCaseSpineSteamBannerColors,
   resetJewelCaseSpineSteamBannerLockupDefaultLayout,
@@ -28,14 +24,15 @@ import type { JewelCaseSpineSide } from '../caseInsert/types'
 import type {
   ProjectJewelCaseState,
 } from '../project/projectTypes'
-import { isImageFile } from '../utils/importedImageAsset'
 
 type UseJewelCaseSpineSteamBannerEditorOptions = {
+  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineSteamBannerEditor({
+  uploadCaseArtwork,
   setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineSteamBannerEditorOptions) {
@@ -53,37 +50,14 @@ export function useJewelCaseSpineSteamBannerEditor({
     side: JewelCaseSpineSide,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the Steam spine banner icon.')
-      return
-    }
-
-    const request = asyncWork.begin(`image:spine:${side}:steam-banner`)
-    try {
-      const image = await createUploadedCaseInsertImageSlotImage(
-        file,
-        'Steam spine banner icon',
-      )
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectJewelCase((state) =>
-          setCustomJewelCaseSpineSteamBannerLockupImage(state, side, image),
-        )
-        announceStatus(`Using ${file.name} as the ${side} spine Steam banner icon.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(error instanceof ImportedImagePolicyError
-          ? error.message
-          : 'The Steam spine banner icon could not be read.')
-      })
-    }
+    return uploadCaseArtwork(
+      `image:spine:${side}:steam-banner`,
+      'Steam spine banner icon',
+      event,
+      state => ({ imageSize: state.spine[side].steamBanner.lockupImageSize }),
+      image => setProjectJewelCase(state => setCustomJewelCaseSpineSteamBannerLockupImage(state, side, image)),
+      { workflowId: 'image.case-banner-import', successMessage: () => `Applied the ${side} spine Steam banner icon.` },
+    )
   }
 
   function handleClearSpineSteamBannerLockup(side: JewelCaseSpineSide) {

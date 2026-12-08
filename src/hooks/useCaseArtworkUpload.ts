@@ -5,12 +5,12 @@ import {
   type CaseInsertImageSlotUploadFileEvent,
 } from '../caseInsert/imageSlotSourceImport.ts'
 import type { CaseInsertImageSlotImageInput } from '../caseInsert/types.ts'
-import { startArtworkWorkflow } from '../diagnostics/artworkWorkflowDiagnostics.ts'
+import { startArtworkWorkflow, type ArtworkWorkflowId } from '../diagnostics/artworkWorkflowDiagnostics.ts'
 import type { ProjectAsyncLane, ProjectAsyncWork } from '../lifecycle/projectAsyncWork.ts'
 import type { ProjectCaseInsertImageSlot, ProjectJewelCaseState } from '../project/projectTypes.ts'
 import { useApplicationDiagnostics } from './useApplicationDiagnostics.ts'
 
-type SelectSlot = (project: ProjectJewelCaseState) => ProjectCaseInsertImageSlot | undefined
+type SelectSlot = (project: ProjectJewelCaseState) => Pick<ProjectCaseInsertImageSlot, 'imageSize'> | null | undefined
 
 export function useCaseArtworkUpload(
   project: ProjectJewelCaseState,
@@ -32,7 +32,9 @@ export function useCaseArtworkUpload(
     event: CaseInsertImageSlotUploadFileEvent,
     selectSlot: SelectSlot,
     apply: (image: CaseInsertImageSlotImageInput) => void,
+    options?: { workflowId: ArtworkWorkflowId; successMessage?: (label: string) => string },
   ) {
+    const workflowId = options?.workflowId ?? 'image.case-artwork-import'
     const uploadFile = getCaseInsertImageSlotUploadFile({
       announceStatus,
       event,
@@ -41,7 +43,7 @@ export function useCaseArtworkUpload(
         // Preflight rejects without opening a mutation lane or retiring existing work.
         const request = asyncWork.begin('image:case:preflight')
         const observation = startArtworkWorkflow(observeArtworkWorkflow,
-          'image.case-artwork-import', request.requestId, 'validate')
+          workflowId, request.requestId, 'validate')
         observation.finish(asyncWork.publish(request, () => {}), 'failure')
       },
     })
@@ -49,7 +51,7 @@ export function useCaseArtworkUpload(
 
     const request = asyncWork.begin(lane)
     const observation = startArtworkWorkflow(observeArtworkWorkflow,
-      'image.case-artwork-import', request.requestId, 'read')
+      workflowId, request.requestId, 'read')
     const image = await loadUploadedCaseInsertImageSlotImage({
       announceStatus: message => { if (asyncWork.isCurrent(request)) announceStatus(message) },
       uploadFile,
@@ -88,7 +90,7 @@ export function useCaseArtworkUpload(
       }
       const applied = selectSlot(committed)?.imageSize === imageSize
       observation.finish(true, applied ? 'success' : 'failure')
-      announceStatus(applied ? `Selected ${statusLabel} image.` : observation.failureMessage())
+      announceStatus(applied ? (options?.successMessage?.(statusLabel) ?? `Selected ${statusLabel} image.`) : observation.failureMessage())
     })
     queueReceipt()
   }

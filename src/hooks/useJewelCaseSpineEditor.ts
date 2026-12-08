@@ -196,6 +196,7 @@ export function useJewelCaseSpineEditor({
     handleSpineSteamBannerColorChange,
     handleResetSpineSteamBannerColors,
   } = useJewelCaseSpineSteamBannerEditor({
+    uploadCaseArtwork,
     setProjectJewelCase,
     announceStatus,
   })
@@ -209,6 +210,7 @@ export function useJewelCaseSpineEditor({
     handleClearSpinePrimaryLogoSlot,
     handleUseSpineLogoCandidate,
   } = useJewelCaseSpineLogoEditor({
+    uploadCaseArtwork,
     setProjectJewelCase,
     announceStatus,
   })

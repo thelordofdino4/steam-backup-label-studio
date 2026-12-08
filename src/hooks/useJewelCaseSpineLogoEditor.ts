@@ -1,3 +1,4 @@
+import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
 import type {
@@ -7,14 +8,13 @@ import type {
 } from 'react'
 import {
   getCaseInsertPrimaryLogoLabel,
+  getCaseInsertPrimaryLogoSlot,
 } from '../caseInsert/brandingLogoSlots'
 import {
   normalizeCaseInsertLabel,
 } from '../caseInsert/labelText'
 import {
   createLogoCandidateCaseInsertImageSlotImage,
-  getCaseInsertImageSlotUploadFile,
-  loadUploadedCaseInsertImageSlotImage,
 } from '../caseInsert/imageSlotSourceImport'
 import {
   addJewelCaseSpineAdditionalLogoSlot,
@@ -39,11 +39,13 @@ import type {
 } from '../steam/steamLogoCandidates'
 
 type UseJewelCaseSpineLogoEditorOptions = {
+  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineLogoEditor({
+  uploadCaseArtwork,
   setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineLogoEditorOptions) {
@@ -78,39 +80,14 @@ export function useJewelCaseSpineLogoEditor({
     logoKey: LogoAssetKey,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const label = getCaseInsertPrimaryLogoLabel(logoKey)
-    const uploadFile = getCaseInsertImageSlotUploadFile({
-      announceStatus,
+    return uploadCaseArtwork(
+      `image:spine:${side}:logo:${logoKey}`,
+      getCaseInsertPrimaryLogoLabel(logoKey),
       event,
-      label,
-    })
-
-    if (!uploadFile) {
-      return
-    }
-
-    const request = asyncWork.begin(`image:spine:${side}:logo:${logoKey}`)
-    const image = await loadUploadedCaseInsertImageSlotImage({
-      announceStatus: (message) => { if (asyncWork.isCurrent(request)) announceStatus(message) },
-      uploadFile,
-    })
-    if (!image) {
-      asyncWork.publish(request, () => {})
-      return
-    }
-
-    asyncWork.commit(request, () => {
-      setProjectJewelCase((currentCaseInsert) =>
-        setJewelCaseSpinePrimaryLogoSlotImage(
-          currentCaseInsert,
-          side,
-          logoKey,
-          image,
-        ),
-      )
-      announceStatus(`Selected ${side} spine ${uploadFile.statusLabel} image.`)
-
-    })
+      state => getCaseInsertPrimaryLogoSlot(state.spine[side], logoKey),
+      image => setProjectJewelCase(state => setJewelCaseSpinePrimaryLogoSlotImage(state, side, logoKey, image)),
+      { workflowId: 'image.case-logo-import', successMessage: label => `Selected ${side} spine ${label} image.` },
+    )
   }
 
   function handleSpinePrimaryLogoSlotLayoutChange(
