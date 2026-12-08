@@ -1,6 +1,6 @@
 # Local Release Diagnostics
 
-> Status: CURRENT source checkpoint for the command-observation, menu-readiness, offline Help/report and Steam workflow slices of #379; TARGET for remaining workflow, startup and packaged acceptance.
+> Status: CURRENT source contract and scoped alpha verification for completed #379. Installed distribution remains a post-alpha target in #376.
 > Baseline: diagnostics extend the existing command and async-request owners; project/schema and native acceptance requirements remain independent.
 
 ## Current ownership
@@ -60,4 +60,4 @@ Discovery distinguishes an ordinary empty result from a failed search. If one so
 
 Focused behavioral tests verify shared observation for joined commands, isolation from throwing observers, scope release, actual runtime Open cancellation, bounded eviction, late completions, disposal, invalid/backwards clocks, duration caps, immutable records, known native provenance and omission of private-looking strings/payloads. Existing Disc and Case export tests still cover exact workflow ordering and typed failures. Report-specific tests cover redaction independently of user feedback. Menu tests exercise each named native and runtime prerequisite, pending startup timing, non-native fallback, disposal during startup, projection phases, original native errors, throwing observation callbacks, safe default console output and the shared bounded report budget. Mounted Help diagnostics exercise report privacy and selection, snapshot/refresh behavior, modal rechecks, safe failure messages, one presentation, focus restoration/remount and unchanged lifecycle state. Real-hook Steam tests retain earlier race assertions while exercising failure stage, pending preparation, stale cancellation, numeric request identity, redaction and observer isolation.
 
-The combined verification matrix separates implementation and bounded standalone checks from #376 installer acceptance. Keep #379 open until all required evidence is recorded. Follow [APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md](APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md) and [APPLICATION_MENU_BAR_CONTRACT.md](APPLICATION_MENU_BAR_CONTRACT.md); diagnostics must never become a second command, result, feedback or document owner.
+The combined verification record supports #379 closure on source and bounded Windows standalone evidence. Installer preparation and clean install/uninstall are not alpha gates and remain open under post-alpha #376. Follow [APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md](APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md) and [APPLICATION_MENU_BAR_CONTRACT.md](APPLICATION_MENU_BAR_CONTRACT.md); diagnostics must never become a second command, result, feedback or document owner.

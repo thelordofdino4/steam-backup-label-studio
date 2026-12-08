@@ -1,6 +1,7 @@
 # Project Open baseline acceptance
 
-> Status: Bounded #308 source, automated, and native acceptance complete locally; publication and issue closure remain held.
+> Status: HISTORICAL CHECKPOINT. This records bounded #308 source, automated, and native acceptance at the dated local baseline, not current tracker status or current-checkout acceptance. #308 is now closed; publication holds below describe only the original recording.
+> Current authority: [Lifecycle contract](APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md) and [project file spec](PROJECT_FILE_SPEC.md).
 > Baseline: main `5a899b88e0c4137c6b15839ca0a4cc0e2bbb32c1`.
 > Authority: `APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md` owns session semantics; `PROJECT_FILE_SPEC.md` owns restoration policy.
 

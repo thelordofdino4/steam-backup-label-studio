@@ -4,6 +4,7 @@
 > Purpose: Define the final File/Edit/Tools/Window/Help hierarchy, stable presentation item identities, native Tauri ownership, semantic dispatch, capability projection, workflow launchers, focus behavior, platform placement, and sidebar migration gates.
 > Read when: Designing or implementing the application menu, native menu events, menu capabilities, application shortcuts, rich workflow launchers, Help/About, Window actions, or removal of application-level sidebar controls.
 > Authoritative source: This document for target application-menu presentation and integration; focused lifecycle, navigation, Export, Game, Disc geometry, Disc Layout Preset, project-file, and SDD authorities retain their semantic domains.
+> Focused Help and readiness review: December 8, 2026, at merged #451. Earlier checkpoints below are historical.
 > Evidence baseline: `main` at `32e94b0a343d02bb7dfb74adb6d05d325cd73769`, reviewed 2026-07-26.
 > Focused package/save-load facts reviewed against `main` at `a104825583a1cc03e145a9e460e9abccf4483bf7` on 2026-07-27; this does not re-baseline unrelated menu evidence.
 > Focused lifecycle/navigation facts reviewed after PR #328 merged at `5e320e8b620bf8184db3e5723d0d26f034195c6e`; the subsequent #298/#309 source checkpoint is recorded without claiming native-menu implementation.
@@ -28,8 +29,7 @@ commands plus `export.png` from their descriptor semantic targets and routes
 the five Tools descriptors through one typed editor-navigation router. One
 shared nonmodal host temporarily presents the existing Game, Disc Template,
 Disc Layout Presets, Case Layout Presets, or Export Options controls and focuses their registered
-control after commit. Close Project, Edit, Window, application history,
-and Help surfaces remain unimplemented.
+control after commit. Close Project and unimplemented Edit and Window actions remain unavailable. Offline Help documentation and local diagnostics are connected; About is unavailable and Report an Issue is reserved.
 
 **TARGET REQUIREMENT —** This contract owns:
 
@@ -132,13 +132,13 @@ verification performed against the evidence baseline.
 
 | Claim | Concern | Verified current state | Required target state |
 | --- | --- | --- | --- |
-| CURRENT FACT / TARGET REQUIREMENT | Native application menu | `src-tauri/src/application_menu.rs` constructs the native hierarchy from the TypeScript-owned platform descriptor, retains checkable native item handles, applies enabled/checked/label presentation state, and registers one process-level menu-event handler. Seven lifecycle-routed File items, `Export PNG…`, and the compatible Tools launchers may become enabled from their owner capabilities; all other items remain conservatively disabled and unchecked. | Rust continues to own only presentation/native-window adaptation. |
+| CURRENT FACT / TARGET REQUIREMENT | Native application menu | `src-tauri/src/application_menu.rs` constructs the native hierarchy from the TypeScript-owned platform descriptor, retains checkable native item handles, applies enabled/checked/label presentation state, and registers one process-level menu-event handler. Lifecycle-routed File items, compatible Tools launchers, Export PNG, and Help documentation may become enabled when their semantic owners allow it. Unimplemented items remain disabled. | Rust continues to own only presentation/native-window adaptation. |
 | CURRENT FACT / TARGET REQUIREMENT | Windows accelerator delivery | In the real Windows Tauri window, native Ctrl accelerators do not produce menu events even though clicking the same enabled File items reaches the shared ingress. This matches open upstream Tauri #6981 and Wry #451: WebView2 consumes the key message before the Win32 menu accelerator path. A bounded Windows WebView fallback now derives command-owned chords from the authoritative descriptor, consumes only the latest projected-enabled item after earlier key owners, and enters the same validated ingress with cross-source deduplication. | Keep the native menu as presentation authority. Until upstream delivery is fixed and accepted, the Windows fallback must remain descriptor-derived, window-local, capability-rechecked, modal/default/repeat/composition aware, deduplicated against native events, and disconnected on teardown. It must never become a parallel semantic callback registry or system-global shortcut owner. |
 | CURRENT FACT / TARGET REQUIREMENT | Custom React application menu | No React menubar, `role="menubar"`, or application-menu component exists. Home “menu cards” are ordinary buttons, not an application menu. | No production React imitation is introduced; the native menu is the default target. |
 | CURRENT FACT / TARGET REQUIREMENT | Menu event bridge | One bridge-instance-scoped adapter listens before installation, validates window/bridge/item/invocation identity, rejects duplicate invocations, and forwards typed native envelopes to a frontend ingress. The ingress additionally rechecks bridge/window/projection generation, resolves nine lifecycle targets plus descriptor-owned `export.png`, and resolves Tools navigation from the same authoritative descriptors. | Later semantic owners consume the same ingress without adding a second native registry or callback path. |
 | CURRENT FACT / TARGET REQUIREMENT | Workflow host and navigation router | `applicationWorkflowNavigationStore.ts`, `editorNavigationRouter.ts`, and `ApplicationWorkflowHost.tsx` provide one typed router, committed owner registration, one nonmodal named host, exact post-commit focus, close restoration, and fail-closed modal/readiness behavior. Stable portal containers move each existing owner presentation between its original sidebar slot and the host, so there is one live control/ID and owner state is preserved. | Launchers remain reveal/focus-only adapters; later sidebar removal still requires the migration parity gates. |
 | CURRENT FACT / TARGET REQUIREMENT | Command registry/dispatcher | One application root owns a typed registry/dispatcher and busy coordinator. The lifecycle-only subset stays distinct while `export.png` is registered in the same application catalog. Home, Project File controls, and connected native File items dispatch through one feedback adapter. | Menu, Home, sidebar compatibility adapters, buttons, shortcuts, and native close events share the lifecycle/domain dispatcher. |
-| CURRENT FACT / TARGET REQUIREMENT | Central capabilities | A committed React-owned ingress enables lifecycle, export, and workflow-navigation boundaries only after their dependencies are ready. Nine lifecycle File items, `Export PNG…`, and compatible Tools items consume owner capabilities and recheck at dispatch/navigation; Home, missing host/owner/router, lifecycle transition, application modal, teardown, and remount gaps fail closed. Focused edit, native window sizing, Help, and Close Project remain disabled. Close Window/Quit require a ready native termination port and no modal or conflicting operation. | Semantic owners project centralized capabilities to all adapters and recheck at dispatch. |
+| CURRENT FACT / TARGET REQUIREMENT | Central capabilities | A committed React-owned ingress enables lifecycle, export, and workflow-navigation boundaries only after their dependencies are ready. Nine lifecycle File items, `Export PNG…`, and compatible Tools items consume owner capabilities and recheck at dispatch/navigation; Home, missing host/owner/router, lifecycle transition, application modal, teardown, and remount gaps fail closed. Unimplemented focused edit and native window sizing actions, About, and Close Project remain disabled. Help documentation follows its own modal-aware informational capability. Close Window/Quit require a ready native termination port and no modal or conflicting operation. | Semantic owners project centralized capabilities to all adapters and recheck at dispatch. |
 | CURRENT FACT / TARGET REQUIREMENT | Home | `HomeScreen.tsx` exposes Resume only when one lifecycle session is retained on Home, plus Open, New Disc, and New Case Insert. Its Resume copy projects kind, display name, dirty/clean state, and exact route from the session; its live status surface receives shared command feedback. | Future File items dispatch these same commands and consume the same capabilities; the native menu must not copy Home callbacks. |
 | CURRENT FACT / TARGET REQUIREMENT | Disc Project File | `ProjectPanel.tsx` exposes Main Menu, New Disc, Save Project, Load Project, Export PNG, and New Case Insert. | Those application-level actions move to File; the panel remains until replacement parity is proven. |
 | CURRENT FACT / TARGET REQUIREMENT | Case Project File | `CaseInsertEditorShell.tsx` duplicates Main Menu, New Case Insert, New Disc, Save, Load, and Export PNG. | The same File adapters serve Disc and Case; no Case-only command copies remain. |
@@ -683,7 +683,7 @@ the product does not add inert fillers.
 
 ## 10. Help menu
 
-**CURRENT SOURCE CHECKPOINT (#379) -** The documentation item is connected to an offline, application-owned nonmodal Help surface with local diagnostic text selection and refresh. Home exposes the same owner if the native menu is unavailable. Application/native modal phases block activation; focus and safe informational failure feedback use the existing presentation owners. About remains unavailable pending its runtime metadata owner, and Report an Issue remains omitted. Headless component checks do not establish native or packaged acceptance.
+**CURRENT SOURCE CHECKPOINT (#379) -** The documentation item is connected to an offline, application-owned nonmodal Help surface with local diagnostic text selection and refresh. Home exposes the same owner if the native menu is unavailable. Application/native modal phases block activation; focus and safe informational failure feedback use the existing presentation owners. About remains unavailable pending its runtime metadata owner, and Report an Issue remains omitted. Headless component checks are distinct from Windows standalone Help evidence in [#451](https://github.com/thelordofdino4/steam-backup-label-studio/pull/451). Installed distribution remains post-alpha in #376.
 
 **TARGET REQUIREMENT —** Help contains a documentation/help target and About;
 About includes version information. Report an Issue is an explicitly reserved
@@ -1008,8 +1008,7 @@ rechecks, shared busy arbitration, and exact-once feedback. `export.png`
 preserves PR #332's ordering; Home export, full immutable snapshot isolation,
 typed diagnostics/blockers, Disc DOM-size independence, filename policy, and
 safe PNG replacement retain their separate issue gates. Close Project, Edit,
-Window sizing, and Help remain disabled. Close Window/Quit source is connected
-under #360, with native acceptance pending.
+Window sizing and About remain disabled. Help documentation is connected. Close Window/Quit are source-connected under #360; the [Windows termination receipt](NATIVE_TERMINATION_WINDOWS_ACCEPTANCE.md) is bounded and does not close #360.
 Compatible Tools launchers are connected; no sidebar removal has begun.
 
 ## 14. Issue mapping, migration boundaries, non-goals, and evidence index
@@ -1088,8 +1087,8 @@ current functionality.
 | CURRENT FACT / TARGET REQUIREMENT | Atomic byte writer plus package-safe binary project adapters | Primitive implemented; adapters required | Reuse the merged #312 writer and add bounded binary read/structured atomic binary write before package-aware target Save is accepted. |
 | CURRENT FACT / TARGET REQUIREMENT | Shared result/feedback/focus and modal/shortcut prerequisites | Feedback, Home/editor navigation focus, preview-Space ownership, shared image-candidate-picker focus lifecycle, and bounded Windows command-accelerator fallback implemented | #298/#309 focused source prerequisites are present. Native/assistive-technology acceptance and any broader modal or shortcut owner remain separate. |
 | CURRENT FACT / TARGET REQUIREMENT | Export, Game, geometry, preset target workflows | Existing compatibility owners are host-connected; target workflow redesigns remain dependencies for full migration | Launchers reveal/focus existing owners only; they do not claim the future plan/review/apply workflows exist. |
-| CURRENT FACT / TARGET REQUIREMENT | Descriptor/projection, native bridge, and workflow host | Descriptor/projection, native runtime bridge, ten-command File routing, Windows WebView accelerator fallback, typed Tools routing, and shared nonmodal host implemented | Native construction, projection, typed ingress, lifecycle/export dispatch, Tools navigation, shared feedback, deduplication, readiness, and teardown are connected. Edit, native-window sizing, Help, and Close Project owners remain disconnected. Close Window/Quit use the shared guard and one-use native permit under #360. |
-| TARGET REQUIREMENT | Help and About informational owners | Menu implementation work | IDs and sources are decided here; surfaces remain unimplemented. |
+| CURRENT FACT / TARGET REQUIREMENT | Descriptor/projection, native bridge, and workflow host | Descriptor/projection, native runtime bridge, ten-command File routing, Windows WebView accelerator fallback, typed Tools routing, and shared nonmodal host implemented | Native construction, projection, typed ingress, lifecycle/export dispatch, Tools navigation, shared feedback, deduplication, readiness, and teardown are connected. Unimplemented Edit, native-window sizing, About, and Close Project owners remain disconnected; Help documentation is connected. Close Window/Quit use the shared guard and one-use native permit under #360. |
+| TARGET REQUIREMENT | Help and About informational owners | Menu implementation work | Help documentation uses the shared offline panel and local diagnostics; About and Report an Issue are unavailable. |
 | FUTURE EXTENSION | Application project Undo/Redo | Future owner | Edit placement reserved; history binding omitted until designed/implemented. |
 | FUTURE EXTENSION | Report an Issue | Future configured resource | Item omitted until trusted target and external-navigation policy exist. |
 | FUTURE EXTENSION | Multi-window, recent projects, updates, custom menu, Guided Start, preview context menus | Outside first target | Require separate product/architecture decisions. |
@@ -1126,10 +1125,10 @@ whether Tauri's predefined Cut/Copy/Paste/Select All and macOS Undo/Redo reach
 every relevant webview text/HTML/source owner. A failing role must use the
 focused-edit port; the semantic precedence and visible hierarchy are not open.
 
-**OPEN QUESTION —** The Help implementation must choose the build mechanism
-that packages curated application help and keeps it version-aligned. The
-product decision—offline application-owned Help with no invented external
-URL—is not open.
+**CURRENT FACT:** The frontend bundles curated Help copy maintained in
+[applicationHelpResource.ts](../src/help/applicationHelpResource.ts), derived
+from reviewed documentation. The same offline owner serves Home and the native
+menu.
 
 **OPEN QUESTION —** If a later localized or feature-flagged menu requires
 dynamic structural visibility, implementation must select and test safe

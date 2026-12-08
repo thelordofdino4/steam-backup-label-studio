@@ -1,6 +1,7 @@
 # Project replacement acceptance
 
-> Status: Focused reconciliation and evidence receipt for #303.
+> Status: HISTORICAL CHECKPOINT. This is the original reconciliation and evidence receipt for #303, not current tracker status, policy, or acceptance for later builds. The #308 defect noted below is historical; see the [separate #308 receipt](PROJECT_OPEN_BASELINE_ACCEPTANCE.md).
+> Current authority: [Lifecycle contract](APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md); [software navigation](SOFTWARE_NAVIGATION.md) for current verification policy.
 > Reviewed baseline: main `eff9c026de39cac891759f7dd5182b9209ef8323`.
 > Authority: `APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md` owns lifecycle semantics; this document records the bounded issue criteria and evidence limits.
 > Native acceptance: bounded representative Windows coverage completed on primary `dd06e6f67a62a24ceb4aab1ac3e29a38c9de1fae`; exact coverage and limits are below. The #308 legacy baseline defect remains separate. This receipt does not itself close either issue.
