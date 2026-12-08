@@ -237,7 +237,7 @@ test('local discovery and read receipts use separate workflows and redact native
   ['image.disc-local-screenshot-import','failure','read','image.read-failed'],
   ['artwork.local-screenshot-discovery','failure','discover','artwork.discovery-failed'],
  ])
- assert.doesNotMatch(JSON.stringify(records),/shot-|folder-|image failed|discovery failed/)
+ assert.doesNotMatch(JSON.stringify(records),/shot-[0-9]|folder-[0-9]|image failed|discovery failed/)
  assert.doesNotMatch(JSON.stringify((await snapshot()).statuses),/image failed|discovery failed/)
 })
 
