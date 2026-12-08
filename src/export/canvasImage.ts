@@ -41,8 +41,21 @@ export function loadImage(source: string, description = 'image') {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image()
 
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error(formatImageLoadError(description)))
+    // The caller owns the returned decoded image only for its import/export
+    // operation. Drop pending callbacks at either terminal; no decoded-image
+    // cache or object URL is retained by the project/revision owner.
+    const clearListeners = () => {
+      image.onload = null
+      image.onerror = null
+    }
+    image.onload = () => {
+      clearListeners()
+      resolve(image)
+    }
+    image.onerror = () => {
+      clearListeners()
+      reject(new Error(formatImageLoadError(description)))
+    }
 
     image.src = source
   })

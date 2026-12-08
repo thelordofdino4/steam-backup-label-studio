@@ -3,6 +3,8 @@ import {
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
 } from '../image/discBackgroundAsset.ts'
 import type { EditorProjectType } from '../editor/editorTypes.ts'
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
+import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtworkProjection.ts'
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
@@ -33,7 +35,7 @@ export type NormalizedPersistableProject =
 
 declare const canonicalProjectComparisonBrand: unique symbol
 
-/** For committed Disc state, matching projections require exact snapshot equality. */
+/** Compact comparison hint; a match requires exact snapshot equality. */
 export type CanonicalProjectComparisonValue = string & {
   readonly [canonicalProjectComparisonBrand]: true
 }
@@ -76,6 +78,8 @@ function toJsonValue(
   arrayItem = false,
   ancestors = new WeakSet<object>(),
   depth = 0,
+  artwork?: ProjectArtworkCapture,
+  previous?: unknown,
 ): JsonValue | typeof OMIT_VALUE {
   if (depth > PROJECT_JSON_MAX_DEPTH) {
     throw new TypeError(`${path} exceeds the maximum project nesting depth.`)
@@ -144,6 +148,8 @@ function toJsonValue(
         true,
         ancestors,
         depth + 1,
+        artwork,
+        Array.isArray(previous) ? previous[index] : undefined,
       )
       normalizedArray.push(normalized === OMIT_VALUE ? null : normalized)
     }
@@ -164,15 +170,30 @@ function toJsonValue(
       throw new TypeError(`${path}.${key} is not persisted project content.`)
     }
     const descriptor = descriptors[key]
-    if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) {
+    const reference = ProjectArtworkReference.forProperty(value, key)
+    if (!descriptor || (!('value' in descriptor) && !reference) || !descriptor.enumerable) {
       throw new TypeError(`${path}.${key} must be an enumerable data property.`)
     }
+    const safeKey = artwork ? key.replace(/[.[\]\\]/g, '\\$&') : key
+    const childPath = `${path}.${safeKey}`
+    const previousReference = previous && typeof previous === 'object'
+      ? ProjectArtworkReference.forProperty(previous, key) : undefined
+    if (artwork && isProjectArtworkSourcePath(childPath) &&
+        (reference || typeof descriptor.value === 'string')) {
+      ProjectArtworkReference.defineProperty(normalizedRecord, key, reference
+        ? artwork.retain(reference)
+        : artwork.capture(descriptor.value, previousReference))
+      continue
+    }
     const normalized = toJsonValue(
-      descriptor.value,
-      `${path}.${key}`,
+      reference ? ProjectArtworkReference.read(reference) : descriptor.value,
+      childPath,
       false,
       ancestors,
       depth + 1,
+      artwork,
+      previousReference || !previous || typeof previous !== 'object'
+        ? undefined : Reflect.get(previous, key),
     )
     if (normalized !== OMIT_VALUE) {
       Object.defineProperty(normalizedRecord, key, {
@@ -196,14 +217,16 @@ function deepFreezeJson(value: JsonValue): JsonValue {
   if (Array.isArray(value)) {
     for (const item of value) deepFreezeJson(item)
   } else {
-    for (const item of Object.values(value)) deepFreezeJson(item)
+    for (const key of Object.keys(value)) {
+      if (!ProjectArtworkReference.forProperty(value, key)) deepFreezeJson((value as JsonObject)[key]!)
+    }
   }
 
   return Object.freeze(value)
 }
 
-function cloneProjectJson(project: SavedProject): JsonObject {
-  const value = toJsonValue(project, 'project')
+function cloneProjectJson(project: SavedProject, previous?: CapturedLifecycleProject): JsonObject {
+  const value = toJsonValue(project, 'project', false, new WeakSet(), 0, new ProjectArtworkCapture(), previous)
 
   if (value === OMIT_VALUE || Array.isArray(value) || value === null) {
     throw new TypeError('project must be a JSON object.')
@@ -238,8 +261,13 @@ function sameJsonValue(first: JsonValue, second: JsonValue): boolean {
   const firstKeys = Object.keys(first).sort()
   const secondKeys = Object.keys(second).sort()
   return firstKeys.length === secondKeys.length &&
-    firstKeys.every((key, index) => key === secondKeys[index] &&
-      sameJsonValue(first[key]!, second[key]!))
+    firstKeys.every((key, index) => {
+      if (key !== secondKeys[index]) return false
+      const a = ProjectArtworkReference.forProperty(first, key)
+      const b = ProjectArtworkReference.forProperty(second, key)
+      return a && b ? ProjectArtworkReference.same(a, b) :
+        sameJsonValue(first[key]!, second[key]!)
+    })
 }
 
 /** Cold, scoped comparison for accepted compound mirror values. The candidate
@@ -281,18 +309,29 @@ function createComparisonProjection(
   return projection
 }
 
+function projectArtworkComparisonJson(value: JsonValue): unknown {
+  if (Array.isArray(value)) return value.map(projectArtworkComparisonJson)
+  if (!isJsonObject(value)) return value
+  return Object.fromEntries(Object.keys(value).map(key => {
+    const reference = ProjectArtworkReference.forProperty(value, key)
+    return [key, reference ? { assetEncodedLength: reference.encodedLength } :
+      projectArtworkComparisonJson(value[key]!)]
+  }))
+}
+
 /**
  * Captures an immutable, validated project snapshot. Callers remain responsible
  * for producing the complete snapshot through the existing Disc or Case owner.
  */
 export function captureNormalizedProjectSnapshot(
   project: SavedProject,
+  previous?: CapturedLifecycleProject,
 ): NormalizedPersistableProject {
   if (typeof project === 'object' && project !== null &&
       capturedProjectSnapshots.has(project)) {
     return project as unknown as NormalizedPersistableProject
   }
-  const clone = removeCaseInsertPresetPersistence(cloneProjectJson(project))
+  const clone = removeCaseInsertPresetPersistence(cloneProjectJson(project, previous))
   validateNormalizedProjectSchema(clone)
   const captured = deepFreezeJson(
     clone,
@@ -314,12 +353,13 @@ function sortedFrozen<T extends object>(value: T): Readonly<T> {
 export function captureLifecycleProjectSnapshot(
   value: unknown,
   stagedAsset?: DiscBackgroundAsset,
+  previous?: CapturedLifecycleProject,
 ): CapturedLifecycleProject {
   if (isCommittedDiscProject(value)) {
     if (stagedAsset !== undefined) throw new TypeError('A committed Disc project cannot be restaged.')
     return value
   }
-  const saved = captureNormalizedProjectSnapshot(value as SavedProject)
+  const saved = captureNormalizedProjectSnapshot(value as SavedProject, previous)
   if (!isCapturedSavedDiscProject(saved)) return saved
   const { imageDataUrl, ...background } = saved.background
   if (stagedAsset !== undefined &&
@@ -345,7 +385,8 @@ export function materializeDiscProject(project: CommittedDiscProject): SavedDisc
     ...project,
     background: sortedFrozen({ ...background, imageDataUrl: readDiscBackgroundAsset(asset) }),
   })
-  // The older writer API declares mutable arrays although it only reads them.
+  // Portable writer adapters read the compatibility fields without retaining
+  // any reference in the saved schema. Tests also exercise a plain clone.
   return projected as unknown as SavedDiscProject
 }
 
@@ -376,7 +417,9 @@ export function createCanonicalProjectComparisonValue(
     project,
     getNormalizedProjectKind(project),
   )
-  const comparison = JSON.stringify(projection) as CanonicalProjectComparisonValue
+  // Same-length references may collide in this compact hint. The lifecycle
+  // always verifies exact snapshot content separately before accepting a match.
+  const comparison = JSON.stringify(projectArtworkComparisonJson(projection)) as CanonicalProjectComparisonValue
   if (capturedProjectSnapshots.has(project as object) || isCommittedDiscProject(project)) {
     canonicalComparisonValues.set(project as object, comparison)
   }
@@ -479,7 +522,8 @@ export function captureDiscRemainderWithOwnedBackground(
       Object.hasOwn(remainder, 'background')) {
     throw new TypeError('A Disc remainder cannot write Background.')
   }
-  const normalized = toJsonValue(remainder, 'project')
+  const normalized = toJsonValue(remainder, 'project', false, new WeakSet(), 0,
+    new ProjectArtworkCapture(), owned)
   if (normalized === OMIT_VALUE || !isJsonObject(normalized)) {
     throw new TypeError('A Disc remainder must be a JSON object.')
   }

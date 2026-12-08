@@ -4,6 +4,7 @@ import {
 } from '../presets/caseInsertPresetDeterministicIdentity.ts'
 import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
 import { normalizeProjectJewelCaseState } from './normalization.ts'
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 
 export const CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX =
   'case:preset-aggregate-content:v1:' as const
@@ -119,10 +120,11 @@ function clonePlainInput(value: unknown): PlainCloneResult {
     const result: PlainRecord = {}
     for (const key of keys as string[]) {
       const descriptor = descriptors[key]
-      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) {
+      const reference = ProjectArtworkReference.forProperty(current, key)
+      if (!descriptor || (!('value' in descriptor) && !reference) || !descriptor.enumerable) {
         return { ok: false, code: 'record-accessor-unsupported' }
       }
-      const child = clone(descriptor.value, depth + 1)
+      const child = clone(reference ? ProjectArtworkReference.read(reference) : descriptor.value, depth + 1)
       if (!child.ok) return child
       Object.defineProperty(result, key, {
         value: child.value,

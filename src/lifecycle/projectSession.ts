@@ -782,7 +782,7 @@ export function replaceActiveProjectContent(
   replacement: SavedProject,
 ): ApplicationLifecycleState {
   const session = requireActiveSession(state)
-  const project = captureLifecycleProjectSnapshot(replacement)
+  const project = captureLifecycleProjectSnapshot(replacement, undefined, session.project)
   assertSameProjectKind(session.kind, project)
 
   if (projectContentsAreSemanticallyEqual(project, session.project)) {
@@ -935,7 +935,7 @@ export function synchronizeActiveProjectContent(
 
   let project: CapturedLifecycleProject
   try {
-    project = captureLifecycleProjectSnapshot(captured.project as SavedProject)
+    project = captureLifecycleProjectSnapshot(captured.project, undefined, session.project)
   } catch {
     return state
   }
