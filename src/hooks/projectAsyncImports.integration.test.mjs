@@ -15,6 +15,7 @@ import { createApplicationLifecycleCompositionRoot } from '/src/lifecycle/applic
 import { createNewProjectSession } from '/src/lifecycle/projectSession.ts'
 import { createBlankDiscSavedProject } from '/src/project/blankDiscProject.ts'
 import { createDefaultProjectJewelCaseState } from '/src/project/projectCaseInsert.ts'
+import { createDefaultCaseInsertImageSlot } from '/src/caseInsert/defaults.ts'
 import { createDefaultProjectMetadata } from '/src/project/projectMetadata.ts'
 import { discTemplates } from '/src/templates/discTemplates.ts'
 import { useBackgroundImage } from '/src/hooks/useBackgroundImage.ts'
@@ -64,14 +65,19 @@ window.__TAURI_INTERNALS__ = { invoke(command, args) {
   return Promise.reject('Unexpected native request '+command)
 } }
 function Owner() {
- const [caseState,setCaseState] = useState(() => createDefaultProjectJewelCaseState('Case'))
+ const [caseState,setCaseState] = useState(() => {
+  const state = createDefaultProjectJewelCaseState('Case')
+  state.templates.cover.artworkSlots = [createDefaultCaseInsertImageSlot('test-slot','Artwork')]
+  state.spine.left.artworkSlots = [createDefaultCaseInsertImageSlot('test-slot','Artwork')]
+  return state
+ })
  const background = useBackgroundImage({discPreviewSize:600,steamLogoPlacement:'top',announceStatus})
  const title = useTitleArtwork({selectedDiscTemplate,steamLogoPlacement:'top',announceStatus})
  const logos = useProjectLogoAssets({selectedDiscTemplate,announceStatus})
  const media = useMediaMarkState({selectedDiscTemplate,announceStatus})
  const rating = useRatingBadgeState({selectedDiscTemplate,projectMetadata:metadataInput,announceStatus})
- const caseEditor = useCaseInsertTemplateEditor({setProjectJewelCase:setCaseState,announceStatus})
- const spine = useJewelCaseSpineEditor({setProjectJewelCase:setCaseState,announceStatus})
+ const caseEditor = useCaseInsertTemplateEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,announceStatus})
+ const spine = useJewelCaseSpineEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,announceStatus})
  const metadata = useSteamMetadataAssistance({selectedSteamGame:null,projectMetadata:metadataInput,announceStatus})
  const sources = {projectMetadata:metadataInput,projectLogoAssets:logos.projectLogoAssets,projectRatingBadge:rating.projectRatingBadge,projectMediaMark:media.projectMediaMark,projectPlatformMarks:createDefaultProjectPlatformMarks(),projectTechnicalMarks:createDefaultProjectTechnicalMarks()}
  const queue = useCaseInsertBrandingSyncQueue(sources, updater => { queuedAdoptions.push(runtime.projectAsyncWork.getCurrentSessionId()); setCaseState(updater) })
@@ -90,7 +96,8 @@ function imageFile(name) {
 }
 window.importHarness = {
  async start(kind,name) {
-  const event={target:{files:[name==='malformed.png' ? new File(['invalid PNG'],name,{type:'image/png'}) : imageFile(name)],value:name}}
+  const files=name==='cancelled' ? [] : [name==='not-image.txt' ? new File(['private content'],name,{type:'text/plain'}) : name==='malformed.png' ? new File(['invalid PNG'],name,{type:'image/png'}) : imageFile(name)]
+  const event={target:{files,value:name}}
   await act(async()=>{
    let promise
    if(kind==='background')promise=api.background.handleBackgroundUpload(event)
@@ -101,6 +108,7 @@ window.importHarness = {
    if(kind==='cover'||kind==='tray')promise=api.caseEditor.handleImageSlotUpload(kind,'background','Background',event)
    if(kind==='left'||kind==='right')promise=api.spine.handleSpineImageSlotUpload(kind,'background','Background',event)
    if(kind==='cover-group')promise=api.caseEditor.handleGroupedImageSlotUpload('cover','artworkSlots','test-slot','Artwork',event)
+   if(kind==='cover-missing')promise=api.caseEditor.handleGroupedImageSlotUpload('cover','artworkSlots','missing-slot','Artwork',event)
    if(kind==='left-group')promise=api.spine.handleSpineGroupedImageSlotUpload('left','artworkSlots','test-slot','Artwork',event)
    if(kind==='cover-logo')promise=api.caseEditor.handlePrimaryLogoSlotUpload('cover','developer',event)
    if(kind==='left-logo')promise=api.spine.handleSpinePrimaryLogoSlotUpload('left','developer',event)
@@ -127,6 +135,7 @@ window.importHarness = {
  },
  async metadataSettle(index,fail) {await act(async()=>{const r=metadataRequests[index];if(fail)r.reject('metadata failed');else r.resolve(JSON.stringify({[r.appId]:{success:true,data:{name:'G'+r.appId,developers:['D'],publishers:['P'],ratings:{esrb:{rating:'e'}}}}}));await r.completion;})},
  async queue(revoke) {await act(async()=>{api.queue.scheduleCaseInsertBrandingMarkSlotSync();if(revoke)runtime.projectAsyncWork.invalidateAll()})},
+ diagnostics(){return runtime.diagnostics.snapshot().records.filter(record=>record.workflowId==='image.case-artwork-import')},
  snapshot(){return {sessionId:runtime.projectAsyncWork.getCurrentSessionId(),statuses:[...statuses],adopted:[...adopted],queuedAdoptions:[...queuedAdoptions],background:api.background.backgroundImageUrl,title:api.title.projectTitleArtwork,logos:api.logos.projectLogoAssets,media:api.media.projectMediaMark,rating:api.rating.projectRatingBadge,caseState:api.caseState,metadata:api.metadata.steamMetadataAssistance}},
 }
 </script>`
@@ -195,3 +204,62 @@ for(const kind of ['cover','tray','left','right','cover-group','left-group','cov
   assert.doesNotMatch(accepted.statuses.at(-1), /could not|failed|Unable|invalid/i)
  })
 }
+
+const caseDiagnostics=()=>page.evaluate(()=>window.importHarness.diagnostics())
+
+for(const kind of ['cover','tray','left','right','cover-group','left-group']){
+ test(kind + ': local diagnostics report apply only for the committed image',async()=>{
+  await start(kind,'A.png')
+  const [pending]=await caseDiagnostics()
+  assert.equal(pending.status,'running')
+  assert.equal(pending.stage,'read')
+  await settle(0)
+  const [applied]=await caseDiagnostics()
+  assert.equal(applied.requestId,pending.requestId)
+  assert.equal(applied.status,'success')
+  assert.equal(applied.stage,'apply')
+  assert.doesNotMatch(JSON.stringify(applied),/A\.png|base64|test-slot|Artwork"/)
+ })
+}
+
+test('Case local diagnostics preserve old artwork on validation failure and cancel superseded requests',async()=>{
+ await start('cover','A.png')
+ await start('cover','B.png')
+ await settle(1)
+ const accepted=await snapshot()
+ await settle(0,true)
+ assert.deepEqual(await snapshot(),accepted)
+ await start('cover','malformed.png')
+ await settle(2)
+ assert.deepEqual((await snapshot()).caseState,accepted.caseState)
+ const records=await caseDiagnostics()
+ assert.deepEqual(records.map(({status,stage,failureCode})=>[status,stage,failureCode]),[
+  ['cancelled','read',undefined],
+  ['success','apply',undefined],
+  ['failure','validate','image.validation-failed'],
+ ])
+ assert.doesNotMatch(JSON.stringify(records),/A\.png|B\.png|malformed|invalid PNG|base64/)
+})
+
+test('Case local diagnostics do not count a missing target as adoption',async()=>{
+ const before=await snapshot()
+ await start('cover-missing','A.png')
+ await settle(0)
+ assert.deepEqual((await snapshot()).caseState,before.caseState)
+ const [record]=await caseDiagnostics()
+ assert.equal(record.status,'failure')
+ assert.equal(record.stage,'apply')
+ assert.equal(record.failureCode,'image.apply-failed')
+ assert.doesNotMatch(JSON.stringify(record),/missing-slot|base64|A\.png/)
+})
+
+test('Case local diagnostics distinguish image preflight rejection from closing the picker',async()=>{
+ await start('cover','cancelled')
+ assert.deepEqual(await caseDiagnostics(),[])
+ await start('cover','not-image.txt')
+ const [record]=await caseDiagnostics()
+ assert.equal(record.status,'failure')
+ assert.equal(record.stage,'validate')
+ assert.equal(record.failureCode,'image.validation-failed')
+ assert.doesNotMatch(JSON.stringify(record),/not-image\.txt|private content/)
+})

@@ -36,9 +36,12 @@ export async function createImportedImageAssetFromDataUrl(
 
 export async function readImportedImageAssetFromFile(
   file: File,
+  onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<ImportedImageAsset> {
   return createImportedImageAssetFromDataUrl(
     await readImageFileAsDataUrl(file),
     file.name,
+    undefined,
+    onStage,
   )
 }

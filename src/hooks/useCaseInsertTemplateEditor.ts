@@ -1,3 +1,4 @@
+import { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
   useCallback,
@@ -32,10 +33,8 @@ import {
   setCustomCaseInsertTitleArtworkImage,
 } from '../caseInsert/titleArtwork'
 import {
-  getCaseInsertImageSlotUploadFile,
   loadLocalSteamScreenshotCaseInsertImageSlotImage,
   loadSteamArtworkCaseInsertImageSlotImage,
-  loadUploadedCaseInsertImageSlotImage,
   loadWebArtworkCaseInsertImageSlotImage,
 } from '../caseInsert/imageSlotSourceImport'
 import {
@@ -111,15 +110,18 @@ import {
 } from '../caseInsert/labelText'
 
 type UseCaseInsertTemplateEditorOptions = {
+  projectJewelCase: ProjectJewelCaseState
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateEditor({
+  projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateEditorOptions) {
   const asyncWork = useProjectAsyncWork()
+  const uploadCaseArtwork = useCaseArtworkUpload(projectJewelCase, asyncWork, announceStatus)
   const updatePrimaryImageSlot = useCallback((
     paneId: CaseInsertTemplatePaneId,
     slotKey: CaseInsertPrimaryImageSlotKey,
@@ -142,9 +144,12 @@ export function useCaseInsertTemplateEditor({
     updater: Parameters<typeof updateCaseInsertTemplateImageSlotInGroup>[4],
     options: {
       enableAdditionalArtwork?: boolean
+      requireExistingSlot?: boolean
     } = {},
   ) => {
     setProjectJewelCase((currentCaseInsert) => {
+      if (options.requireExistingSlot &&
+        !currentCaseInsert.templates[paneId][slotKey].some(slot => slot.id === slotId)) return currentCaseInsert
       const nextCaseInsert = updateCaseInsertTemplateImageSlotInGroup(
         currentCaseInsert,
         paneId,
@@ -276,35 +281,16 @@ export function useCaseInsertTemplateEditor({
     label: string,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const uploadFile = getCaseInsertImageSlotUploadFile({
-      announceStatus,
-      event,
+    await uploadCaseArtwork(
+      `image:case:${paneId}:${slotKey}:primary`,
       label,
-    })
-
-    if (!uploadFile) {
-      return
-    }
-
-    const request = asyncWork.begin(`image:case:${paneId}:${slotKey}:primary`)
-    const image = await loadUploadedCaseInsertImageSlotImage({
-      announceStatus: (message) => { if (asyncWork.isCurrent(request)) announceStatus(message) },
-      uploadFile,
-    })
-    if (!image) {
-      asyncWork.publish(request, () => {})
-      return
-    }
-
-    asyncWork.commit(request, () => {
-      updatePrimaryImageSlot(paneId, slotKey, (slot) =>
+      event,
+      project => project.templates[paneId][slotKey],
+      image => updatePrimaryImageSlot(paneId, slotKey, slot =>
         slotKey === 'titleArtwork'
           ? setCustomCaseInsertTitleArtworkImage(slot, image)
-          : setCaseInsertImageSlotImage(slot, image),
-      )
-      announceStatus(`Selected ${uploadFile.statusLabel} image.`)
-
-    })
+          : setCaseInsertImageSlotImage(slot, image)),
+    )
   }
 
   async function handleUseImageSlotSteamArtwork(
@@ -523,42 +509,19 @@ export function useCaseInsertTemplateEditor({
     label: string,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const uploadFile = getCaseInsertImageSlotUploadFile({
-      announceStatus,
-      event,
+    await uploadCaseArtwork(
+      `image:case:${paneId}:${slotKey}:${slotId}`,
       label,
-    })
-
-    if (!uploadFile) {
-      return
-    }
-
-    const request = asyncWork.begin(`image:case:${paneId}:${slotKey}:${slotId}`)
-    const image = await loadUploadedCaseInsertImageSlotImage({
-      announceStatus: (message) => { if (asyncWork.isCurrent(request)) announceStatus(message) },
-      uploadFile,
-    })
-    if (!image) {
-      asyncWork.publish(request, () => {})
-      return
-    }
-
-    asyncWork.commit(request, () => {
-      updateGroupedImageSlot(
+      event,
+      project => project.templates[paneId][slotKey].find(slot => slot.id === slotId),
+      image => updateGroupedImageSlot(
         paneId,
         slotKey,
         slotId,
-        (slot) => setCaseInsertImageSlotImage(
-          slot,
-          preserveCaseInsertTemplateGroupedSlotSource(slotKey, slot, image),
-        ),
-        {
-          enableAdditionalArtwork: slotKey === 'artworkSlots',
-        },
-      )
-      announceStatus(`Selected ${uploadFile.statusLabel} image.`)
-
-    })
+        slot => setCaseInsertImageSlotImage(slot, preserveCaseInsertTemplateGroupedSlotSource(slotKey, slot, image)),
+        { enableAdditionalArtwork: slotKey === 'artworkSlots', requireExistingSlot: true },
+      ),
+    )
   }
 
   async function handleUseGroupedImageSlotSteamArtwork(

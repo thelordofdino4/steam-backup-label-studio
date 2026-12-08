@@ -374,12 +374,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const [selectedCaseInsertTextTarget, setSelectedCaseInsertTextTarget] =
     useState<CaseInsertPreviewTextTarget | null>(null)
   const caseInsertTemplateEditor = useCaseInsertTemplateEditor({
+    projectJewelCase,
     setProjectJewelCase,
     announceStatus,
   })
   const discRoleSectionItems =
     getEditorNavigationShellRoleSectionItems('disc-label')
   const jewelCaseSpineEditor = useJewelCaseSpineEditor({
+    projectJewelCase,
     setProjectJewelCase,
     announceStatus,
   })
