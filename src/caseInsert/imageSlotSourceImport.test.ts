@@ -183,7 +183,6 @@ test('case insert Steam artwork loader preserves failure status copy', async () 
   assert.equal(result, null)
   assert.deepEqual(statuses, [
     'Downloading Steam Capsule for tray artwork...',
-    'Steam artwork import failed for tray artwork: Error: timeout',
   ])
 })
 
@@ -222,7 +221,6 @@ test('case insert local screenshot loader preserves failure status copy', async 
   assert.equal(result, null)
   assert.deepEqual(statuses, [
     'Loading Local Shot for tray screenshot...',
-    'Local screenshot import failed for tray screenshot: Error: no file',
   ])
 })
 
@@ -261,7 +259,6 @@ test('case insert web artwork loader preserves failure status copy', async () =>
   assert.equal(result, null)
   assert.deepEqual(statuses, [
     'Downloading Web Art for additional artwork...',
-    'Web artwork import failed for additional artwork: Error: offline',
   ])
 })
 

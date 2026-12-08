@@ -1,4 +1,4 @@
-import { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
+import { useCaseArtworkUpload, type LoadCaseArtworkSource } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
   useCallback,
@@ -37,10 +37,6 @@ import {
   loadSteamArtworkCaseInsertImageSlotImage,
   loadWebArtworkCaseInsertImageSlotImage,
 } from '../caseInsert/imageSlotSourceImport'
-import {
-  applyLoadedCaseInsertImageSlotSource,
-  type LoadedCaseInsertImageSlotSource,
-} from '../caseInsert/imageSlotSourceApply'
 import {
   applyCaseInsertTextBlockPresetLayout,
   applyCaseInsertTextBlockStylePreset,
@@ -121,7 +117,7 @@ export function useCaseInsertTemplateEditor({
   announceStatus,
 }: UseCaseInsertTemplateEditorOptions) {
   const asyncWork = useProjectAsyncWork()
-  const uploadCaseArtwork = useCaseArtworkUpload(projectJewelCase, asyncWork, announceStatus)
+  const { upload: uploadCaseArtwork, applySource: applyCaseArtworkSource } = useCaseArtworkUpload(projectJewelCase, asyncWork, announceStatus)
   const updatePrimaryImageSlot = useCallback((
     paneId: CaseInsertTemplatePaneId,
     slotKey: CaseInsertPrimaryImageSlotKey,
@@ -235,36 +231,34 @@ export function useCaseInsertTemplateEditor({
   async function applyPrimaryImageSlotSource(
     paneId: CaseInsertTemplatePaneId,
     slotKey: CaseInsertPrimaryImageSlotKey,
-    loadSource: (announce: (message: string) => void) => Promise<LoadedCaseInsertImageSlotSource | null>,
+    loadSource: LoadCaseArtworkSource,
+    initialStage: 'download' | 'read' = 'download',
   ) {
-    const request = asyncWork.begin(`image:case:${paneId}:${slotKey}:primary`)
-    await applyLoadedCaseInsertImageSlotSource({
-      commitPrepared: (apply) => asyncWork.commit(request, apply),
-      announceStatus,
-      importedImagePromise: loadSource((message) => {
-        if (asyncWork.isCurrent(request)) announceStatus(message)
-      }),
-      applyImage: (image) =>
+    await applyCaseArtworkSource(
+      `image:case:${paneId}:${slotKey}:primary`,
+      initialStage,
+      loadSource,
+      project => project.templates[paneId][slotKey],
+      image =>
         updatePrimaryImageSlot(paneId, slotKey, (slot) =>
           setCaseInsertImageSlotImage(slot, image),
         ),
-    })
+    )
   }
 
   async function applyGroupedImageSlotSource(
     paneId: CaseInsertTemplatePaneId,
     slotKey: CaseInsertImageSlotGroupKey,
     slotId: string,
-    loadSource: (announce: (message: string) => void) => Promise<LoadedCaseInsertImageSlotSource | null>,
+    loadSource: LoadCaseArtworkSource,
+    initialStage: 'download' | 'read' = 'download',
   ) {
-    const request = asyncWork.begin(`image:case:${paneId}:${slotKey}:${slotId}`)
-    await applyLoadedCaseInsertImageSlotSource({
-      commitPrepared: (apply) => asyncWork.commit(request, apply),
-      announceStatus,
-      importedImagePromise: loadSource((message) => {
-        if (asyncWork.isCurrent(request)) announceStatus(message)
-      }),
-      applyImage: (image) =>
+    await applyCaseArtworkSource(
+      `image:case:${paneId}:${slotKey}:${slotId}`,
+      initialStage,
+      loadSource,
+      project => project.templates[paneId][slotKey].find(slot => slot.id === slotId),
+      image =>
         updateGroupedImageSlot(
           paneId,
           slotKey,
@@ -272,9 +266,10 @@ export function useCaseInsertTemplateEditor({
           (slot) => setCaseInsertImageSlotImage(slot, image),
           {
             enableAdditionalArtwork: slotKey === 'artworkSlots',
+            requireExistingSlot: true,
           },
         ),
-    })
+    )
   }
 
   async function handleImageSlotUpload(
@@ -304,7 +299,7 @@ export function useCaseInsertTemplateEditor({
     await applyPrimaryImageSlotSource(
       paneId,
       slotKey,
-      (announce) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
     )
   }
 
@@ -317,7 +312,8 @@ export function useCaseInsertTemplateEditor({
     await applyPrimaryImageSlotSource(
       paneId,
       slotKey,
-      (announce) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
+      'read',
     )
   }
 
@@ -330,7 +326,7 @@ export function useCaseInsertTemplateEditor({
     await applyPrimaryImageSlotSource(
       paneId,
       slotKey,
-      (announce) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label }),
+      (announce, onStage) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label, onStage }),
     )
   }
 
@@ -537,7 +533,7 @@ export function useCaseInsertTemplateEditor({
       paneId,
       slotKey,
       slotId,
-      (announce) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadSteamArtworkCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
     )
   }
 
@@ -552,7 +548,8 @@ export function useCaseInsertTemplateEditor({
       paneId,
       slotKey,
       slotId,
-      (announce) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label }),
+      (announce, onStage) => loadLocalSteamScreenshotCaseInsertImageSlotImage({ announceStatus: announce, asset, label, onStage }),
+      'read',
     )
   }
 
@@ -567,7 +564,7 @@ export function useCaseInsertTemplateEditor({
       paneId,
       slotKey,
       slotId,
-      (announce) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label }),
+      (announce, onStage) => loadWebArtworkCaseInsertImageSlotImage({ announceStatus: announce, candidate, label, onStage }),
     )
   }
 
