@@ -407,7 +407,7 @@ export function materializeDiscProject(project: CommittedDiscProject): SavedDisc
   const { asset, ...background } = project.background
   const { background: reserved, ...remainder } = project
   void reserved
-  const projected = Object.freeze({
+  const projected = sortedFrozen({
     ...(materializeArtworkFields(remainder as unknown as JsonObject) as JsonObject),
     background: sortedFrozen({ ...background, imageDataUrl: readDiscBackgroundAsset(asset) }),
   })
