@@ -1,3 +1,4 @@
+import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
 import type {
@@ -7,14 +8,13 @@ import type {
 } from 'react'
 import {
   getCaseInsertPrimaryLogoLabel,
+  getCaseInsertPrimaryLogoSlot,
 } from '../caseInsert/brandingLogoSlots'
 import {
   normalizeCaseInsertLabel,
 } from '../caseInsert/labelText'
 import {
   createLogoCandidateCaseInsertImageSlotImage,
-  getCaseInsertImageSlotUploadFile,
-  loadUploadedCaseInsertImageSlotImage,
 } from '../caseInsert/imageSlotSourceImport'
 import {
   addCaseInsertTemplateAdditionalLogoSlot,
@@ -39,11 +39,13 @@ import type {
 } from '../steam/steamLogoCandidates'
 
 type UseCaseInsertTemplateLogoEditorOptions = {
+  uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateLogoEditor({
+  uploadCaseArtwork,
   setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateLogoEditorOptions) {
@@ -68,39 +70,14 @@ export function useCaseInsertTemplateLogoEditor({
     logoKey: LogoAssetKey,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const label = getCaseInsertPrimaryLogoLabel(logoKey)
-    const uploadFile = getCaseInsertImageSlotUploadFile({
-      announceStatus,
+    return uploadCaseArtwork(
+      `image:case:${paneId}:logo:${logoKey}`,
+      getCaseInsertPrimaryLogoLabel(logoKey),
       event,
-      label,
-    })
-
-    if (!uploadFile) {
-      return
-    }
-
-    const request = asyncWork.begin(`image:case:${paneId}:logo:${logoKey}`)
-    const image = await loadUploadedCaseInsertImageSlotImage({
-      announceStatus: (message) => { if (asyncWork.isCurrent(request)) announceStatus(message) },
-      uploadFile,
-    })
-    if (!image) {
-      asyncWork.publish(request, () => {})
-      return
-    }
-
-    asyncWork.commit(request, () => {
-      setProjectJewelCase((currentCaseInsert) =>
-        setCaseInsertTemplatePrimaryLogoSlotImage(
-          currentCaseInsert,
-          paneId,
-          logoKey,
-          image,
-        ),
-      )
-      announceStatus(`Selected ${uploadFile.statusLabel} image.`)
-
-    })
+      state => getCaseInsertPrimaryLogoSlot(state.templates[paneId], logoKey),
+      image => setProjectJewelCase(state => setCaseInsertTemplatePrimaryLogoSlotImage(state, paneId, logoKey, image)),
+      { workflowId: 'image.case-logo-import' },
+    )
   }
 
   function handlePrimaryLogoSlotLayoutChange(

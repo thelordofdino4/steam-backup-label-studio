@@ -1,6 +1,6 @@
 import { commandFailed, commandSucceeded, type ApplicationCommandResult } from '../lifecycle/applicationCommandTypes.ts'
 
-export const ARTWORK_WORKFLOW_IDS = ['image.disc-background-import', 'image.case-artwork-import', 'artwork.discovery', 'artwork.import', 'company-logo.discovery', 'company-logo.import'] as const
+export const ARTWORK_WORKFLOW_IDS = ['image.disc-background-import', 'image.case-artwork-import', 'image.case-logo-import', 'image.case-banner-import', 'artwork.discovery', 'artwork.import', 'company-logo.discovery', 'company-logo.import'] as const
 export type ArtworkWorkflowId = typeof ARTWORK_WORKFLOW_IDS[number]
 export const ARTWORK_WORKFLOW_FAILURES = {
   read: { code: 'image.read-failed', message: 'The image could not be read. Choose a readable image and try again.' },

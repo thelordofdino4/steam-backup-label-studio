@@ -99,6 +99,7 @@ window.importHarness = {
   const files=name==='cancelled' ? [] : [name==='not-image.txt' ? new File(['private content'],name,{type:'text/plain'}) : name==='malformed.png' ? new File(['invalid PNG'],name,{type:'image/png'}) : imageFile(name)]
   const event={target:{files,value:name}}
   await act(async()=>{
+   const readerIndex = readers.length
    let promise
    if(kind==='background')promise=api.background.handleBackgroundUpload(event)
    if(kind==='title')promise=api.title.handleTitleArtworkUpload(event)
@@ -110,9 +111,11 @@ window.importHarness = {
    if(kind==='cover-group')promise=api.caseEditor.handleGroupedImageSlotUpload('cover','artworkSlots','test-slot','Artwork',event)
    if(kind==='cover-missing')promise=api.caseEditor.handleGroupedImageSlotUpload('cover','artworkSlots','missing-slot','Artwork',event)
    if(kind==='left-group')promise=api.spine.handleSpineGroupedImageSlotUpload('left','artworkSlots','test-slot','Artwork',event)
-   if(kind==='cover-logo')promise=api.caseEditor.handlePrimaryLogoSlotUpload('cover','developer',event)
-   if(kind==='left-logo')promise=api.spine.handleSpinePrimaryLogoSlotUpload('left','developer',event)
-   completions.push(promise)
+   if(kind==='cover-logo'||kind==='tray-logo')promise=api.caseEditor.handlePrimaryLogoSlotUpload(kind.split('-')[0],'developer',event)
+   if(kind==='left-logo'||kind==='right-logo')promise=api.spine.handleSpinePrimaryLogoSlotUpload(kind.split('-')[0],'developer',event)
+   if(kind==='cover-banner'||kind==='tray-banner')promise=api.caseEditor.handleSteamBannerLockupUpload(kind.split('-')[0],event)
+   if(kind==='left-banner'||kind==='right-banner')promise=api.spine.handleSpineSteamBannerLockupUpload(kind.split('-')[0],event)
+   if (readers.length > readerIndex) completions[readerIndex] = promise
   })
  },
  async settle(index,fail) { await act(async()=>{ if(fail)readers[index].reject();else readers[index].resume();await completions[index] }) },
@@ -135,7 +138,7 @@ window.importHarness = {
  },
  async metadataSettle(index,fail) {await act(async()=>{const r=metadataRequests[index];if(fail)r.reject('metadata failed');else r.resolve(JSON.stringify({[r.appId]:{success:true,data:{name:'G'+r.appId,developers:['D'],publishers:['P'],ratings:{esrb:{rating:'e'}}}}}));await r.completion;})},
  async queue(revoke) {await act(async()=>{api.queue.scheduleCaseInsertBrandingMarkSlotSync();if(revoke)runtime.projectAsyncWork.invalidateAll()})},
- diagnostics(){return runtime.diagnostics.snapshot().records.filter(record=>record.workflowId==='image.case-artwork-import')},
+ diagnostics(workflowId='image.case-artwork-import'){return runtime.diagnostics.snapshot().records.filter(record=>record.workflowId===workflowId)},
  snapshot(){return {sessionId:runtime.projectAsyncWork.getCurrentSessionId(),statuses:[...statuses],adopted:[...adopted],queuedAdoptions:[...queuedAdoptions],background:api.background.backgroundImageUrl,title:api.title.projectTitleArtwork,logos:api.logos.projectLogoAssets,media:api.media.projectMediaMark,rating:api.rating.projectRatingBadge,caseState:api.caseState,metadata:api.metadata.steamMetadataAssistance}},
 }
 </script>`
@@ -263,3 +266,35 @@ test('Case local diagnostics distinguish image preflight rejection from closing 
  assert.equal(record.failureCode,'image.validation-failed')
  assert.doesNotMatch(JSON.stringify(record),/not-image\.txt|private content/)
 })
+
+const caseBrandingKinds = ['cover-logo', 'tray-logo', 'left-logo', 'right-logo', 'cover-banner', 'tray-banner', 'left-banner', 'right-banner']
+for (const kind of caseBrandingKinds) {
+ test(kind + ': local report records only committed branding and redacts failed imports', async () => {
+  const workflowId = kind.endsWith('logo') ? 'image.case-logo-import' : 'image.case-banner-import'
+  const diagnostics = () => page.evaluate(id => window.importHarness.diagnostics(id), workflowId)
+  await start(kind, 'cancelled')
+  assert.deepEqual(await diagnostics(), [])
+  await start(kind, 'not-image.txt')
+  await start(kind, 'A.png')
+  assert.equal((await diagnostics()).at(-1).stage, 'read')
+  await start(kind, 'B.png')
+  await settle(1)
+  const accepted = await snapshot()
+  const [pane, type] = kind.split('-')
+  const target = ['left','right'].includes(pane) ? accepted.caseState.spine[pane] : accepted.caseState.templates[pane]
+  assert.match(type === 'logo' ? target.logoSlots.find(slot => slot.imageSource?.sourceLabel === 'B.png')?.imageDataUrl ?? '' : target.steamBanner.lockupImageDataUrl, /^data:image\/png;base64,/)
+  await settle(0, true)
+  assert.deepEqual(await snapshot(), accepted)
+  await start(kind, 'malformed.png')
+  await settle(2)
+  assert.deepEqual((await snapshot()).caseState, accepted.caseState)
+  const records = await diagnostics()
+  assert.deepEqual(records.map(({status,stage,failureCode}) => [status,stage,failureCode]), [
+   ['failure','validate','image.validation-failed'],
+   ['cancelled','read',undefined],
+   ['success','apply',undefined],
+   ['failure','validate','image.validation-failed'],
+  ])
+  assert.doesNotMatch(JSON.stringify(records), /[AB]\.png|malformed|not-image|base64|private content/)
+ })
+}
