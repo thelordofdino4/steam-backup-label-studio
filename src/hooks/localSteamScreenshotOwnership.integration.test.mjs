@@ -48,7 +48,7 @@ function state() {
 function Owner() {
  steam=useSteamImport({announceStatus})
  api=useLocalSteamScreenshots({selectedSteamGame:steam.selectedSteamGame,announceStatus,
- applyBackgroundImageImport:value=>applied.push(value),setSelectedArtworkId:value=>selections.push(value)})
+ applyBackgroundImageImport:value=>{applied.push(value);return true},setSelectedArtworkId:value=>selections.push(value)})
  renders.push(state())
  return null
 }
@@ -90,6 +90,7 @@ window.screenshotHarness={
   await request.completion
  })},
  async clear(kind){await act(async()=>api[kind]())},
+ report(){return runtime.diagnostics.snapshot().records},
  snapshot(){return {...state(),game:steam.selectedSteamGame,session:runtime.projectAsyncWork.getCurrentSessionId(),
  thumbnailRequests:thumbnailRequests.map(request=>request.entries.map(([id])=>id)),statuses:[...statuses],selections:[...selections],applied:[...applied],folders:folders.map(f=>f.path),reads:reads.map(r=>r.path),renders:[...renders]}}
 }
@@ -140,7 +141,7 @@ for(const identity of ['game','session']) {
   const pending=await snapshot();assert.deepEqual(pending.ids,[]);assert.deepEqual(pending.thumbnails,{});assert.equal(pending.loading,true)
   await call('settle',1,true)
   const failed=await snapshot();assert.deepEqual(failed.ids,[]);assert.deepEqual(failed.thumbnails,{});assert.equal(failed.loading,false)
-  assert.match(failed.statuses.at(-1),/discovery failed 1/)
+  assert.match(failed.statuses.at(-1),/screenshots could not be checked/)
  })
 }
 test('same numeric App ID survives replacement object/title and refresh retains accepted arrays',async()=>{
@@ -226,3 +227,25 @@ for(const change of ['game','session','refresh']) {
   const after=await snapshot();assert.deepEqual(after.ids,accepted.ids);assert.deepEqual(after.thumbnails,accepted.thumbnails);assert.deepEqual(after.statuses,accepted.statuses)
  })
 }
+
+test('local discovery and read receipts use separate workflows and redact native error text',async()=>{
+ await accept();await call('capture');await call('useStale');await call('settleRead',true)
+ await call('start');await call('settle',1,true)
+ const records=await call('report')
+ assert.deepEqual(records.map(({workflowId,status,stage,failureCode})=>[workflowId,status,stage,failureCode]),[
+  ['artwork.local-screenshot-discovery','success','discover',undefined],
+  ['image.disc-local-screenshot-import','failure','read','image.read-failed'],
+  ['artwork.local-screenshot-discovery','failure','discover','artwork.discovery-failed'],
+ ])
+ assert.doesNotMatch(JSON.stringify(records),/shot-[0-9]|folder-[0-9]|image failed|discovery failed/)
+ assert.doesNotMatch(JSON.stringify((await snapshot()).statuses),/image failed|discovery failed/)
+})
+
+test('a screenshot completion retired by switching game is cancelled in the report',async()=>{
+ await accept();await call('capture');await call('useStale')
+ await call('change','game');await call('settleRead',false)
+ const record=(await call('report')).at(-1)
+ assert.equal(record.workflowId,'image.disc-local-screenshot-import')
+ assert.equal(record.status,'cancelled')
+ assert.equal((await snapshot()).applied.length,0)
+})

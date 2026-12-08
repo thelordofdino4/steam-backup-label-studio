@@ -1,6 +1,5 @@
 import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
 import type {
   ChangeEvent,
   Dispatch,
@@ -40,12 +39,14 @@ import type {
 
 type UseJewelCaseSpineLogoEditorOptions = {
   uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
+  applyCaseArtworkSource: ReturnType<typeof useCaseArtworkUpload>['applySource']
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineLogoEditor({
   uploadCaseArtwork,
+  applyCaseArtworkSource,
   setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineLogoEditorOptions) {
@@ -143,28 +144,21 @@ export function useJewelCaseSpineLogoEditor({
     logoKey: LogoAssetKey,
     candidate: RemoteLogoCandidate,
   ) {
-    const label = getCaseInsertPrimaryLogoLabel(logoKey)
-    announceStatus(`Adding ${candidate.label} to the ${side} spine...`)
-
-    const request = asyncWork.begin(`image:spine:${side}:logo:${logoKey}`)
-    try {
-      const image = await createLogoCandidateCaseInsertImageSlotImage(candidate)
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectJewelCase((currentCaseInsert) =>
-          setJewelCaseSpinePrimaryLogoSlotImage(
-            currentCaseInsert,
-            side,
-            logoKey,
-            image,
-          ),
-        )
-        announceStatus(`Added ${candidate.label} as the ${side} spine ${normalizeCaseInsertLabel(label)}.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Logo candidate import failed for ${side} spine ${normalizeCaseInsertLabel(label)}: ${String(error)}`)
-      })
-    }
+    const label = normalizeCaseInsertLabel(getCaseInsertPrimaryLogoLabel(logoKey))
+    return applyCaseArtworkSource(
+      `image:spine:${side}:logo:${logoKey}`,
+      'download',
+      async (announce, onStage) => {
+        announce(`Adding ${candidate.label} to the ${side} spine...`)
+        return {
+          image: await createLogoCandidateCaseInsertImageSlotImage(candidate, onStage),
+          successStatus: `Added ${candidate.label} as the ${side} spine ${label}.`,
+        }
+      },
+      state => getCaseInsertPrimaryLogoSlot(state.spine[side], logoKey),
+      image => setProjectJewelCase(state => setJewelCaseSpinePrimaryLogoSlotImage(state, side, logoKey, image)),
+      'image.case-logo-candidate-import',
+    )
   }
 
   return {

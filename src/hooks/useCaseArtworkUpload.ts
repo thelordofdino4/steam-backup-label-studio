@@ -79,10 +79,11 @@ export function useCaseArtworkUpload(
     loadSource: LoadCaseArtworkSource,
     selectSlot: SelectSlot,
     apply: (image: CaseInsertImageSlotImageInput) => void,
+    workflowId: ArtworkWorkflowId = 'image.case-artwork-source-import',
   ) {
     const request = asyncWork.begin(lane)
     const observation = startArtworkWorkflow(observeArtworkWorkflow,
-      'image.case-artwork-source-import', request.requestId, initialStage)
+      workflowId, request.requestId, initialStage)
     let loaded: LoadedCaseInsertImageSlotSource | null
     try {
       loaded = await loadSource(

@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useState, type ChangeEvent } from 'react'
 import {
   clampAdditionalArtworkElementLayoutToSafeZone,
@@ -20,6 +20,7 @@ import {
   updateAdditionalArtworkElementLabel,
   updateAdditionalArtworkElementFrameField,
   updateAdditionalArtworkElementLayoutField,
+  type AdditionalArtworkImportSource,
   type AdditionalArtworkFrameField,
   type AdditionalArtworkLayoutField,
 } from '../project/projectAdditionalArtwork'
@@ -33,8 +34,7 @@ import {
 import type { DiscTemplate } from '../types/template'
 import {
   createImportedImageAssetFromDataUrl,
-  isImageFile,
-  readImportedImageAssetFromFile,
+  type ImportedImageAsset,
 } from '../utils/importedImageAsset'
 
 type UseAdditionalArtworkOptions = {
@@ -77,147 +77,74 @@ export function useAdditionalArtwork({
     announceStatus('Added an additional artwork element.')
   }
 
-  async function handleAdditionalArtworkUpload(
-    elementId: string,
-    event: ChangeEvent<HTMLInputElement>,
-  ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
+  const imageImport = useDiscImageImport(
+    projectAdditionalArtwork, asyncWork, 'image.disc-additional-artwork-import', announceStatus,
+  )
 
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for additional artwork.')
-      return
-    }
-
-    const request = asyncWork.begin(`image:additional:${elementId}`)
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectAdditionalArtwork((currentAdditionalArtwork) =>
-          applyImportedAdditionalArtwork(
-            currentAdditionalArtwork,
-            elementId,
-            importedImage,
-            selectedDiscTemplate,
-            {
-              source: 'custom',
-              sourceId: null,
-              sourceLabel: file.name,
-            },
-          ),
-        )
-
-        announceStatus(`Using ${file.name} as additional artwork.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Additional artwork import failed: ${String(error)}`)
-      })
+  function target(elementId: string) {
+    return {
+      lane: `image:additional:${elementId}` as const,
+      selectSize: (state: ProjectAdditionalArtwork) =>
+        state.elements.find(element => element.id === elementId)?.imageSize,
     }
   }
 
-  async function handleUseSteamArtworkAsAdditionalArtwork(
-    elementId: string,
-    asset: SteamArtworkAsset,
-  ) {
-    const request = asyncWork.begin(`image:additional:${elementId}`)
-    try {
-      const importedImage = await createImportedImageAssetFromDataUrl(
-        await downloadSteamArtworkAsDataUrl(asset.url),
-      )
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectAdditionalArtwork((currentAdditionalArtwork) =>
-          applyImportedAdditionalArtwork(
-            currentAdditionalArtwork,
-            elementId,
-            importedImage,
-            selectedDiscTemplate,
-            {
-              source: 'steam-artwork',
-              sourceId: asset.id,
-              sourceLabel: asset.label,
-            },
-          ),
-        )
-
-        announceStatus(`Using ${asset.label} as additional artwork.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Steam artwork import failed: ${String(error)}`)
-      })
-    }
+  function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource) {
+    setProjectAdditionalArtwork(current =>
+      applyImportedAdditionalArtwork(current, elementId, importedImage, selectedDiscTemplate, source))
   }
 
-  async function handleUseLocalSteamScreenshotAsAdditionalArtwork(
-    elementId: string,
-    asset: LocalSteamScreenshotAsset,
-  ) {
-    const request = asyncWork.begin(`image:additional:${elementId}`)
-    try {
-      const importedImage = await createImportedImageAssetFromDataUrl(
-        await readLocalImageAsDataUrl(asset.path),
-      )
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectAdditionalArtwork((currentAdditionalArtwork) =>
-          applyImportedAdditionalArtwork(
-            currentAdditionalArtwork,
-            elementId,
-            importedImage,
-            selectedDiscTemplate,
-            {
-              source: 'local-steam-screenshot',
-              sourceId: asset.id,
-              sourceLabel: asset.label,
-            },
-          ),
-        )
-
-        announceStatus(`Using ${asset.label} as additional artwork.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Local screenshot import failed: ${String(error)}`)
-      })
-    }
+  function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>) {
+    return imageImport.upload({
+      ...target(elementId),
+      event,
+      invalidFileMessage: 'Choose an image file for additional artwork.',
+      successMessage: file => `Using ${file.name} as additional artwork.`,
+      apply: (image, file) => adoptImage(elementId, image, {
+        source: 'custom',
+        sourceId: null,
+        sourceLabel: file.name,
+      }),
+    })
   }
 
-  async function handleUseWebArtworkCandidateAsAdditionalArtwork(
+  function importArtworkSource(
     elementId: string,
-    candidate: RemoteLogoCandidate,
+    initialStage: 'download' | 'read',
+    load: () => Promise<string>,
+    source: AdditionalArtworkImportSource,
   ) {
-    const request = asyncWork.begin(`image:additional:${elementId}`)
-    try {
-      const importedImage = await createImportedImageAssetFromDataUrl(
-        await downloadRemoteLogoCandidateAsDataUrl(candidate),
-        candidate.label,
-      )
-      return commitProjectAsyncValue(asyncWork, request, () => {
-        setProjectAdditionalArtwork((currentAdditionalArtwork) =>
-          applyImportedAdditionalArtwork(
-            currentAdditionalArtwork,
-            elementId,
-            importedImage,
-            selectedDiscTemplate,
-            {
-              source: 'web-artwork',
-              sourceId: candidate.id,
-              sourceLabel: candidate.label,
-            },
-          ),
-        )
+    return imageImport.applySource({
+      ...target(elementId),
+      initialStage,
+      read: async stage => createImportedImageAssetFromDataUrl(await load(), undefined, undefined, stage),
+      apply: image => adoptImage(elementId, image, source),
+      successMessage: `Using ${source.sourceLabel} as additional artwork.`,
+    })
+  }
 
-        announceStatus(`Using ${candidate.label} as additional artwork.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Web artwork import failed: ${String(error)}`)
-      })
-    }
+  function handleUseSteamArtworkAsAdditionalArtwork(elementId: string, asset: SteamArtworkAsset) {
+    return importArtworkSource(elementId, 'download', () => downloadSteamArtworkAsDataUrl(asset.url), {
+      source: 'steam-artwork',
+      sourceId: asset.id,
+      sourceLabel: asset.label,
+    })
+  }
+
+  function handleUseLocalSteamScreenshotAsAdditionalArtwork(elementId: string, asset: LocalSteamScreenshotAsset) {
+    return importArtworkSource(elementId, 'read', () => readLocalImageAsDataUrl(asset.path), {
+      source: 'local-steam-screenshot',
+      sourceId: asset.id,
+      sourceLabel: asset.label,
+    })
+  }
+
+  function handleUseWebArtworkCandidateAsAdditionalArtwork(elementId: string, candidate: RemoteLogoCandidate) {
+    return importArtworkSource(elementId, 'download', () => downloadRemoteLogoCandidateAsDataUrl(candidate), {
+      source: 'web-artwork',
+      sourceId: candidate.id,
+      sourceLabel: candidate.label,
+    })
   }
 
   function handleAdditionalArtworkLayoutChange(

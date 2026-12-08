@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { startApplication } from './frontendStartupDiagnostics.ts'
+import { loadFrontendApplication, startApplication } from './frontendStartupDiagnostics.ts'
 
 function fixture(hasRoot: boolean) {
   class Node {
@@ -90,4 +90,66 @@ test('healthy startup receives the real root and leaves the document untouched',
   })
   assert.equal(mounts, 1)
   assert.deepEqual(f.body.children, [])
+})
+
+test('a rejected module load reports its own stage without forwarding the error', async () => {
+  const f = fixture(true)
+  const ticks = [100, 127.7]
+  await loadFrontendApplication(f.document, async () => {
+    throw new Error('secret session capture C:/private/fixture-project.sbls')
+  }, () => ticks.shift()!)
+  const { report, details } = f.read()
+  assert.equal(report.stage, 'module-load')
+  assert.equal(report.failureCode, 'startup.frontend-module-load-failed')
+  assert.equal(report.elapsedMs, 27)
+  assert.doesNotMatch(details.textContent, /secret|private|fixture-project/)
+})
+
+test('bootstrap time includes module loading and preserves subsequent mount failure provenance', async () => {
+  const f = fixture(true)
+  let ticks = 10
+  await loadFrontendApplication(f.document, async () => {
+    ticks = 100
+    return {
+      mountFrontendApplication(_root, setStage) {
+        setStage('menu-initialization')
+        ticks = 120
+        throw new Error('private dependency failure')
+      },
+    }
+  }, () => ticks)
+  assert.equal(f.read().report.elapsedMs, 110)
+  assert.equal(f.read().report.stage, 'menu-initialization')
+})
+
+test('async initial rendering failures are classified before a late readiness signal', () => {
+  const f = fixture(true)
+  let ticks = 0
+  let finishFailure: (() => void) | undefined
+  startApplication(f.document, (_root, setStage, observe) => {
+    setStage('react-mount')
+    finishFailure = observe.renderFailed()
+    observe.rendered()
+  }, () => ticks)
+  assert.deepEqual(f.body.children, [])
+  ticks = 17
+  finishFailure?.()
+  const firstPanel = f.read().panel
+  assert.equal(f.read().report.stage, 'react-initial-render')
+  assert.equal(f.read().report.failureCode, 'startup.frontend-initial-render-failed')
+  ticks = 25
+  finishFailure?.()
+  assert.strictEqual(f.read().panel, firstPanel)
+  assert.equal(f.read().report.elapsedMs, 17)
+})
+
+test('a fatal update after React has rendered is not misclassified as startup failure', () => {
+  const f = fixture(true)
+  startApplication(f.document, (_root, _stage, observe) => {
+    observe.rendered()
+    observe.renderFailed()()
+  })
+  assert.equal(f.read().report.stage, 'react-runtime-render')
+  assert.equal(f.read().report.failureCode, 'startup.frontend-runtime-render-failed')
+  assert.doesNotMatch(f.read().heading.textContent, /couldn’t start/)
 })

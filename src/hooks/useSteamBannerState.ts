@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useState, type ChangeEvent } from 'react'
 import { createProjectImageAssetProvenance } from '../project/projectAssetStatus'
 import type {
@@ -20,10 +20,6 @@ import {
   type SteamBannerColorField,
   type SteamBannerLockupLayoutField,
 } from '../branding/steamBanner'
-import {
-  isImageFile,
-  readImportedImageAssetFromFile,
-} from '../utils/importedImageAsset'
 
 type UseSteamBannerStateOptions = {
   announceStatus: (message: string) => void
@@ -73,23 +69,16 @@ export function useSteamBannerState({
     setSteamBannerFallbackText(DEFAULT_STEAM_BANNER_FALLBACK_TEXT)
   }
 
+  const imageImport = useDiscImageImport(steamBannerLockupImageSize, asyncWork, 'image.disc-banner-import', announceStatus)
+
   async function handleSteamBannerLockupUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the banner lockup.')
-      return
-    }
-
-    const request = asyncWork.begin('image:steam-banner')
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: 'image:steam-banner',
+      selectSize: size => size,
+      invalidFileMessage: 'Choose an image file for the banner lockup.',
+      successMessage: file => `Using ${file.name} as the Steam banner lockup.`,
+      apply: (importedImage, file) => {
         const lockupImage = createCustomSteamBannerLockupImageState(
           importedImage.imageDataUrl,
           importedImage.imageSize,
@@ -102,13 +91,8 @@ export function useSteamBannerState({
         }))
         setSteamBannerLockupImageSize(lockupImage.imageSize)
         setSteamBannerUseTextFallback(false)
-        announceStatus(`Using ${file.name} as the Steam banner lockup.`)
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Banner lockup import failed: ${String(error)}`)
-      })
-    }
+      },
+    })
   }
 
   function handleClearSteamBannerLockup() {

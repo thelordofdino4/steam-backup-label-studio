@@ -135,12 +135,31 @@ window.importHarness = {
    sourceRequests.at(-1).completion=completion
   })
  },
+ async startLogoCandidate(surface, logoKey, sourceKind) {
+  const candidate = {
+   id: 'private-candidate-id',
+   label: 'Fixture Company',
+   url: 'https://example.invalid/private-company-logo.png?secret=synthetic-token',
+   sourceKind,
+  }
+  let command
+  await act(async()=>{
+   const completion = (surface === 'left' || surface === 'right')
+    ? api.spine.handleUseSpineLogoCandidate(surface, logoKey, candidate)
+    : api.caseEditor.handleUseLogoCandidate(surface, logoKey, candidate)
+   const native = sourceRequests.at(-1)
+   command = native.command
+   native.completion = completion
+  })
+  return command
+ },
  async settleSource(index,outcome) {
   await act(async()=>{
    const request=sourceRequests[index]
    if(outcome==='reject') request.reject('Synthetic C:/private/path.png?token=synthetic-token')
    else {
     const bytes=outcome==='invalid'?[1,2,3]:Array.from(new Uint8Array(await imageFile(outcome).arrayBuffer()))
+    if(outcome==='bad-decode') bytes.length=24 // PNG header passes the stub; real browser decode rejects.
     request.resolve({content_type:'image/png',bytes})
    }
    await request.completion
@@ -163,7 +182,7 @@ window.importHarness = {
   await act(async()=>render())
   await act(async()=>{const completion=api.metadata.findSteamMetadataCandidates(apply ? result=>{adopted.push({kind:'metadata',count:result.ratingCandidates.length})} : undefined);metadataRequests.at(-1).completion=completion})
  },
- async metadataSettle(index,fail) {await act(async()=>{const r=metadataRequests[index];if(fail)r.reject('metadata failed');else r.resolve(JSON.stringify({[r.appId]:{success:true,data:{name:'G'+r.appId,developers:['D'],publishers:['P'],ratings:{esrb:{rating:'e'}}}}}));await r.completion;})},
+ async metadataSettle(index,fail) {await act(async()=>{const r=metadataRequests[index];if(fail)r.reject('metadata failed at C:/private/token.png?secret=invalid');else r.resolve(JSON.stringify({[r.appId]:{success:true,data:{name:'G'+r.appId,developers:['D'],publishers:['P'],ratings:{esrb:{rating:'e'}}}}}));await r.completion;})},
  async queue(revoke) {await act(async()=>{api.queue.scheduleCaseInsertBrandingMarkSlotSync();if(revoke)runtime.projectAsyncWork.invalidateAll()})},
  diagnostics(workflowId='image.case-artwork-import'){return runtime.diagnostics.snapshot().records.filter(record=>record.workflowId===workflowId)},
  snapshot(){return {sessionId:runtime.projectAsyncWork.getCurrentSessionId(),statuses:[...statuses],adopted:[...adopted],queuedAdoptions:[...queuedAdoptions],background:api.background.backgroundImageUrl,title:api.title.projectTitleArtwork,logos:api.logos.projectLogoAssets,media:api.media.projectMediaMark,rating:api.rating.projectRatingBadge,caseState:api.caseState,metadata:api.metadata.steamMetadataAssistance}},
@@ -369,4 +388,70 @@ test('Case selected source: missing grouped target does not report success',asyn
  await settleSource(0,'A.png')
  assert.deepEqual((await snapshot()).caseState,initial.caseState)
  assert.equal((await sourceDiagnostics()).at(-1).failureCode,'image.apply-failed')
+})
+
+test('rating/legal discovery reports a safe source failure without leaking transport errors',async()=>{
+ await page.evaluate(()=>window.importHarness.metadataStart(1))
+ await page.evaluate(()=>window.importHarness.metadataSettle(0,true))
+ const records=await page.evaluate(()=>window.importHarness.diagnostics('steam.metadata-discovery'))
+ assert.equal(records.at(-1).status,'failure')
+ assert.equal(records.at(-1).stage,'fetch-and-normalize')
+ assert.equal(records.at(-1).failureCode,'steam.metadata-discovery-failed')
+ assert.doesNotMatch(JSON.stringify(records),/private|token|secret/)
+ assert.doesNotMatch(JSON.stringify((await snapshot()).metadata),/private|token|secret/)
+})
+
+const startLogoCandidate=(surface,logoKey,sourceKind)=>page.evaluate(
+ ([surface,logoKey,sourceKind])=>window.importHarness.startLogoCandidate(surface,logoKey,sourceKind),
+ [surface,logoKey,sourceKind],
+)
+const logoCandidateDiagnostics=()=>page.evaluate(()=>window.importHarness.diagnostics('image.case-logo-candidate-import'))
+for(const [surface,logoKey,sourceKind,expectedCommand] of [
+ ['cover','developer','steam-img','download_steam_artwork'],
+ ['tray','publisher','official-site','download_official_logo_candidate_image'],
+ ['left','developer','official-site','download_official_logo_candidate_image'],
+ ['right','publisher','steam-img','download_steam_artwork'],
+]) test(surface+' remote company logo: report committed adoption and safe failure stages',async()=>{
+ const loadCandidate=()=>startLogoCandidate(surface,logoKey,sourceKind)
+ assert.equal(await loadCandidate(),expectedCommand)
+ const pending=(await logoCandidateDiagnostics()).at(-1)
+ assert.equal(pending.status,'running')
+ assert.equal(pending.stage,'download')
+ await settleSource(0,'A.png')
+ const good=await snapshot()
+ const target=surface==='left'||surface==='right' ? good.caseState.spine[surface] : good.caseState.templates[surface]
+ const accepted=target.logoSlots.find(slot=>slot.imageSource?.sourceId==='case-logo:'+logoKey)
+ assert.equal(accepted?.imageSource?.sourceLabel,'Fixture Company')
+ assert.equal(accepted?.imageSource?.source,sourceKind.startsWith('steam-')?'steam-logo-candidate':'official-logo-candidate')
+ assert.match(accepted?.imageDataUrl??'',/^data:image[/]png;base64,/)
+ assert.match(good.statuses.at(-1),/^Added Fixture Company as the /)
+ assert.equal((await logoCandidateDiagnostics()).at(-1).requestId,pending.requestId)
+ for(const [index,outcome] of ['reject','invalid','bad-decode'].entries()){
+  await loadCandidate()
+  await settleSource(index+1,outcome)
+  assert.deepEqual((await snapshot()).caseState,good.caseState)
+ }
+ const records=await logoCandidateDiagnostics()
+ assert.deepEqual(records.map(({status,stage,failureCode})=>[status,stage,failureCode]),[
+  ['success','apply',undefined],
+  ['failure','download','artwork.download-failed'],
+  ['failure','validate','image.validation-failed'],
+  ['failure','decode','image.decode-failed'],
+ ])
+ assert.doesNotMatch(JSON.stringify(records),/Fixture Company|synthetic-token|private|example[.]invalid|data:image/)
+ assert.doesNotMatch(JSON.stringify((await snapshot()).statuses),/synthetic-token|private|example[.]invalid/)
+})
+
+test('Case remote logo cancellation shares the local upload lane and suppresses stale failure feedback',async()=>{
+ await startLogoCandidate('cover','developer','steam-img')
+ await start('cover-logo','B.png')
+ await settle(0)
+ const accepted=await snapshot()
+ const admitted=accepted.caseState.templates.cover.logoSlots.find(slot=>slot.imageSource?.sourceLabel==='B.png')
+ assert.match(admitted?.imageDataUrl??'',/^data:image[/]png;base64,/)
+ await settleSource(0,'reject')
+ assert.deepEqual(await snapshot(),accepted)
+ const [stale]=await logoCandidateDiagnostics()
+ assert.equal(stale.status,'cancelled')
+ assert.equal(stale.stage,'download')
 })

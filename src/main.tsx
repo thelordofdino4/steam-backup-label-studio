@@ -4,7 +4,7 @@ import { InteractionPerformanceReport } from './diagnostics/InteractionPerforman
 import { bindInteractionSession } from './diagnostics/interactionPerformanceSession.ts'
 import { createLifecyclePerformanceObserver, isLifecycleTimingEnabled } from './lifecycle/lifecyclePerformanceObserver.ts'
 import { LifecyclePerformanceReport } from './diagnostics/LifecyclePerformanceReport.tsx'
-import { startApplication } from './diagnostics/frontendStartupDiagnostics.ts'
+import type { MountApplication } from './diagnostics/frontendStartupDiagnostics.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -19,10 +19,9 @@ import {
 } from './applicationMenu/applicationMenuRuntime.ts'
 import './styles/index.css'
 import './styles/layoutFix.css'
-import './styles/frontend-startup-failure.css'
 import App from './app/App.tsx'
 
-startApplication(document, (root, setStage) => {
+export const mountFrontendApplication: MountApplication = (root, setStage, observe) => {
   const performanceObserver = isLifecycleTimingEnabled(
     import.meta.env.DEV, import.meta.env.VITE_SBLS_LIFECYCLE_TIMING,
   )
@@ -40,17 +39,39 @@ startApplication(document, (root, setStage) => {
     onDiagnostic: lifecycleRuntime.diagnostics.recordMenuDiagnostic,
   })
 
-  if (import.meta.hot) {
-    import.meta.hot.dispose(() => {
-      unbindInteractionSession()
-      void menuRuntime.dispose()
-      void lifecycleRuntime.dispose()
-    })
+  let runtimeDisposed = false
+  function disposeRuntime() {
+    if (runtimeDisposed) return
+    runtimeDisposed = true
+    unbindInteractionSession()
+    void menuRuntime.dispose()
+    void lifecycleRuntime.dispose()
   }
 
+  if (import.meta.hot) import.meta.hot.dispose(disposeRuntime)
+
   setStage('react-mount')
-  createRoot(root).render(
-    <ApplicationLifecycleBoundary runtime={lifecycleRuntime}>
+  let fatalRenderScheduled = false
+  const reactRoot = createRoot(root, {
+    onUncaughtError() {
+      if (fatalRenderScheduled) return
+      fatalRenderScheduled = true
+      // React owns the root commit. Do not replace its host synchronously.
+      const report = observe.renderFailed()
+      queueMicrotask(() => {
+        try {
+          reactRoot.unmount()
+        } catch {
+          // Teardown must not prevent the original allowlisted report.
+        } finally {
+          report()
+          disposeRuntime()
+        }
+      })
+    },
+  })
+  reactRoot.render(
+    <ApplicationLifecycleBoundary runtime={lifecycleRuntime} onFirstCommit={observe.rendered}>
       <ApplicationMenuBoundary runtime={menuRuntime}>
         <StrictMode>
           <InteractionPerformanceContext.Provider value={interactionObserver}>
@@ -62,4 +83,4 @@ startApplication(document, (root, setStage) => {
       </ApplicationMenuBoundary>
     </ApplicationLifecycleBoundary>,
   )
-})
+}

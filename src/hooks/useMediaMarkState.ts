@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { clampMediaMarkLayoutToSafeZone } from '../layout/discElementSafeZone'
 import {
@@ -27,10 +27,6 @@ import type {
   ProjectMediaMark,
 } from '../project/projectTypes'
 import type { DiscTemplate } from '../types/template'
-import {
-  isImageFile,
-  readImportedImageAssetFromFile,
-} from '../utils/importedImageAsset'
 import { preserveDiscPointOwnerPlacement } from '../presets/discPresetOwnerPlacement.ts'
 
 type UseMediaMarkStateOptions = {
@@ -112,26 +108,19 @@ export function useMediaMarkState({
     )
   }
 
+  const imageImport = useDiscImageImport(projectMediaMark, asyncWork, 'image.disc-media-mark-import', announceStatus)
+
   async function handleMediaMarkUpload(
     event: ChangeEvent<HTMLInputElement>,
     onImported?: (state: ProjectMediaMark) => void,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the media mark.')
-      return
-    }
-
-    const request = asyncWork.begin('image:media-mark')
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: 'image:media-mark',
+      selectSize: state => state.customImageSize,
+      invalidFileMessage: 'Choose an image file for the media mark.',
+      successMessage: file => `Using ${file.name} as the media mark.`,
+      apply: (importedImage) => {
         const nextMark = applyImportedMediaMark(
           projectMediaMarkRef.current,
           importedImage,
@@ -141,15 +130,10 @@ export function useMediaMarkState({
         const finalMark = applySemanticMediaMarkChange(nextMark)
         completeMediaMarkIfSatisfied(finalMark)
 
-        announceStatus(`Using ${file.name} as the media mark.`)
         onImported?.(finalMark)
         return finalMark
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Media mark import failed: ${String(error)}`)
-      })
-    }
+      },
+    })
   }
 
   function handleMediaMarkValueChange(value: MediaMarkValue) {

@@ -1,9 +1,8 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { InteractionPerformanceContext } from '../diagnostics/InteractionPerformanceContext.ts'
 import { observeInteraction } from '../diagnostics/interactionPerformanceObserver.ts'
 import { useContext, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { ImportedImagePolicyError } from '../image/importedImagePolicy'
 import type { SteamLogoPlacement } from '../discText/index'
 import {
   completeDiscGuidedSlotWhenSatisfied,
@@ -29,10 +28,6 @@ import type { ProjectTitleArtwork } from '../project/projectTypes'
 import { createSteamTitleArtworkImport, type SteamTitleArtworkImportResult } from '../steam/steamTitleArtworkImport'
 import type { SteamImportedGame } from '../steam/steamApi'
 import type { DiscTemplate } from '../types/template'
-import {
-  isImageFile,
-  readImportedImageAssetFromFile,
-} from '../utils/importedImageAsset'
 import { preserveDiscPointOwnerPlacement } from '../presets/discPresetOwnerPlacement.ts'
 
 type UseTitleArtworkOptions = {
@@ -184,23 +179,17 @@ export function useTitleArtwork({
     announceStatus('Restored game logo to the Steam default logo.')
   }
 
+  const imageImport = useDiscImageImport(projectTitleArtwork, asyncWork, 'image.disc-title-import', announceStatus)
+
   async function handleTitleArtworkUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the game logo.')
-      return
-    }
-
-    const request = asyncWork.begin('title-artwork')
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: 'title-artwork',
+      selectSize: state => state.imageSize,
+      readFailureMessage: 'Game logo image could not be read.',
+      invalidFileMessage: 'Choose an image file for the game logo.',
+      successMessage: () => `Custom game logo artwork selected.`,
+      apply: (importedImage) => {
         const nextTitleArtwork = applySemanticTitleArtworkChange(
           clampProjectTitleArtworkToSafeZone(
             setCustomTitleArtworkImage(
@@ -217,15 +206,8 @@ export function useTitleArtwork({
           DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
           isDiscGuidedTitleArtworkOwnerSatisfied(nextTitleArtwork),
         )
-        announceStatus('Custom game logo artwork selected.')
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(error instanceof ImportedImagePolicyError
-          ? error.message
-          : 'Game logo image could not be read.')
-      })
-    }
+      },
+    })
   }
 
   function prepareSteamTitleArtworkImport(importedGame: SteamImportedGame) {

@@ -161,7 +161,7 @@ for(const kind of ['logo','web','metadata']) {
    await settle(1,true)
    const failed=await snapshot(kind)
    assert.equal(failed.state.isLoading,false)
-   assert.match(failed.state.error,kind==='metadata'?/discovery failed/:/Artwork search could not be completed/)
+   assert.match(failed.state.error,kind==='metadata'?/rating and legal information could not be checked/:/Artwork search could not be completed/)
    if(kind!=='metadata'){
     const report=failed.diagnostics.at(-1)
     assert.equal(report.status,'failure')

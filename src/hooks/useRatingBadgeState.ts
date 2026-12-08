@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { clampProjectRatingBadgeToSafeZone } from '../layout/discElementSafeZone'
 import {
@@ -29,10 +29,6 @@ import type {
 } from '../project/projectTypes'
 import type { RatingBoardCandidate } from '../steam/steamMetadataCandidates'
 import type { DiscTemplate } from '../types/template'
-import {
-  isImageFile,
-  readImportedImageAssetFromFile,
-} from '../utils/importedImageAsset'
 import { preserveDiscPointOwnerPlacement } from '../presets/discPresetOwnerPlacement.ts'
 
 type UseRatingBadgeStateOptions = {
@@ -158,26 +154,19 @@ export function useRatingBadgeState({
     if (enabled) completeRatingBadgeIfSatisfied(finalBadge, candidateMetadata)
   }
 
+  const imageImport = useDiscImageImport(projectRatingBadge, asyncWork, 'image.disc-rating-badge-import', announceStatus)
+
   async function handleRatingBadgeUpload(
     event: ChangeEvent<HTMLInputElement>,
     onImported?: (state: ProjectRatingBadge) => void,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the rating badge.')
-      return
-    }
-
-    const request = asyncWork.begin('image:rating-badge')
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: 'image:rating-badge',
+      selectSize: state => state.customImageSize,
+      invalidFileMessage: 'Choose an image file for the rating badge.',
+      successMessage: file => `Using ${file.name} as the rating badge.`,
+      apply: (importedImage) => {
         const nextBadge = applyImportedRatingBadge(
           projectRatingBadgeRef.current,
           importedImage,
@@ -187,15 +176,10 @@ export function useRatingBadgeState({
         const finalBadge = applySemanticRatingBadgeChange(nextBadge)
         completeRatingBadgeIfSatisfied(finalBadge)
 
-        announceStatus(`Using ${file.name} as the rating badge.`)
         onImported?.(finalBadge)
         return finalBadge
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Rating badge import failed: ${String(error)}`)
-      })
-    }
+      },
+    })
   }
 
   function handleRatingBadgeSourceChange(source: RatingBadgeSource) {

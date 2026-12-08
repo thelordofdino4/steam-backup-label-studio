@@ -207,6 +207,7 @@ export function useJewelCaseSpineEditor({
     handleUseSpineLogoCandidate,
   } = useJewelCaseSpineLogoEditor({
     uploadCaseArtwork,
+    applyCaseArtworkSource,
     setProjectJewelCase,
     announceStatus,
   })

@@ -238,6 +238,8 @@ test('opacity slider uses domain units while the percent field converts display 
 
 test('mixed selection stays visible and choosing a mode dispatches the original selection', async () => {
   await page.evaluate(() => window.__contrast.setMixed(true))
+  // React schedules the fixture state update; wait for its actual commit.
+  await select().locator('option:checked').filter({ hasText: /^Mixed$/ }).waitFor({ state: 'attached' })
   assert.equal((await bounds()).text, 'Mixed')
   await select().selectOption('stroke')
   assert.deepEqual(await page.evaluate(() => window.__calls.at(-1)), { value: 'stroke', selection: { start: 0, end: 4 } })

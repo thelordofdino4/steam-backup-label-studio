@@ -1,5 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
-import { commitProjectAsyncValue } from '../lifecycle/projectAsyncWork.ts'
+import { useDiscImageImport } from './useDiscImageImport.ts'
 import {
   useEffect,
   useRef,
@@ -13,6 +13,7 @@ import {
   addTechnicalMarkAsset,
   clearTechnicalMarkImage,
   createDefaultProjectTechnicalMarks,
+  getProjectTechnicalMarkAsset,
   removeTechnicalMarkAsset,
   resetProjectTechnicalMarkLayout,
   updateTechnicalMarkLabel,
@@ -28,7 +29,6 @@ import type {
   TechnicalMarkValue,
 } from '../project/projectTypes'
 import type { DiscTemplate } from '../types/template'
-import { isImageFile, readImportedImageAssetFromFile } from '../utils/importedImageAsset'
 
 type UseTechnicalMarksOptions = {
   selectedDiscTemplate: DiscTemplate
@@ -89,28 +89,21 @@ export function useTechnicalMarks({
     )
   }
 
+  const imageImport = useDiscImageImport(projectTechnicalMarks, asyncWork, 'image.disc-technical-mark-import', announceStatus)
+
   async function handleTechnicalMarkUpload(
     value: TechnicalMarkValue,
     event: ChangeEvent<HTMLInputElement>,
     assetId?: string | null,
     onImported?: (state: ProjectTechnicalMarks) => void,
   ) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    if (!isImageFile(file)) {
-      announceStatus('Choose an image file for the technical mark.')
-      return
-    }
-
-    const request = asyncWork.begin(`image:technical:${value}:${assetId ?? "primary"}`)
-    try {
-      const importedImage = await readImportedImageAssetFromFile(file)
-      return commitProjectAsyncValue(asyncWork, request, () => {
+    return imageImport.upload({
+      event,
+      lane: `image:technical:${value}:${assetId ?? "primary"}`,
+      selectSize: state => getProjectTechnicalMarkAsset(state, value, selectedDiscTemplate, assetId).customImageSize,
+      invalidFileMessage: 'Choose an image file for the technical mark.',
+      successMessage: file => `Using ${file.name} as the technical mark.`,
+      apply: (importedImage) => {
         const nextMarks = applyImportedTechnicalMark(
           projectTechnicalMarksRef.current,
           value,
@@ -120,16 +113,11 @@ export function useTechnicalMarks({
         )
 
         setProjectTechnicalMarks(nextMarks)
-        announceStatus(`Using ${file.name} as the technical mark.`)
 
         onImported?.(nextMarks)
         return nextMarks
-      })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Technical mark import failed: ${String(error)}`)
-      })
-    }
+      },
+    })
   }
 
   function handleTechnicalMarkSourceChange(

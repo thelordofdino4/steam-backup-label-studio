@@ -1,3 +1,6 @@
+import { useApplicationDiagnostics } from './useApplicationDiagnostics.ts'
+import { commandFailed, commandSucceeded } from '../lifecycle/applicationCommandTypes.ts'
+import { observeSteamWorkflowSafely, steamWorkflowError, type SteamWorkflowStage } from '../steam/steamWorkflowDiagnostics.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type { ProjectAsyncRequest } from '../lifecycle/projectAsyncWork.ts'
 import { useCallback, useState } from 'react'
@@ -69,10 +72,6 @@ function getSearchLabel(
   return projectMetadata.title || 'this project'
 }
 
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
-}
-
 function getCandidateCountMessage(
   ratingCount: number,
   legalCount: number,
@@ -102,6 +101,7 @@ export function useSteamMetadataAssistance({
   announceStatus,
 }: UseSteamMetadataAssistanceParams) {
   const asyncWork = useProjectAsyncWork()
+  const { observeSteamWorkflow } = useApplicationDiagnostics()
   const [pendingSearch, setPendingSearch] = useState<ProjectAsyncRequest | null>(null)
   const [metadataAssistance, setMetadataAssistance] =
     useState<SteamMetadataAssistanceState>(EMPTY_METADATA_ASSISTANCE)
@@ -144,6 +144,28 @@ export function useSteamMetadataAssistance({
       return null
     }
 
+    const workflowId = 'steam.metadata-discovery'
+    const observation = observeSteamWorkflowSafely(observeSteamWorkflow, { workflowId, requestId: request.requestId })
+    let stage: SteamWorkflowStage = 'fetch-and-normalize'
+    observation.stage(stage)
+    const cancelled = () => observation.complete({ status: 'cancelled', reason: 'operation-cancelled' })
+    const fail = (error: unknown) => {
+      const failure = steamWorkflowError(workflowId, stage, error)
+      const accepted = asyncWork.publish(request, () => {
+        setMetadataAssistance((currentState) => ({
+          ...currentState,
+          isLoading: false,
+          error: failure.userMessage,
+          lastSearchedLabel,
+          inputKey: discoveryInputKey,
+          sessionId: request.sessionId,
+        }))
+        announceStatus(failure.userMessage)
+      })
+      if (accepted) observation.complete(commandFailed(failure))
+      else cancelled()
+    }
+
     setMetadataAssistance((currentState) => ({
       ...(currentState.inputKey === discoveryInputKey && currentState.sessionId === request.sessionId
         ? currentState
@@ -161,6 +183,13 @@ export function useSteamMetadataAssistance({
         selectedSteamGame,
         projectMetadata,
       })
+      if (result.sourceStatuses.some(source => source.status === 'error') &&
+          !result.sourceStatuses.some(source => source.status === 'searched')) {
+        fail(undefined)
+        return
+      }
+      stage = 'apply'
+      observation.stage(stage)
       const publish = (): undefined => {
         const ratingCount = result.ratingCandidates.length
         const legalCount = result.legalCandidates.length
@@ -176,28 +205,18 @@ export function useSteamMetadataAssistance({
         announceStatus(getCandidateCountMessage(ratingCount, legalCount, lastSearchedLabel))
         applyCandidates?.(result)
       }
-      if (applyCandidates) asyncWork.commit(request, publish)
-      else asyncWork.publish(request, publish)
+      const accepted = applyCandidates ? asyncWork.commit(request, publish) : asyncWork.publish(request, publish)
+      if (accepted) observation.complete(commandSucceeded(undefined))
+      else cancelled()
     } catch (error) {
-      asyncWork.publish(request, () => {
-        const message = getErrorMessage(error)
-
-        setMetadataAssistance((currentState) => ({
-          ...currentState,
-          isLoading: false,
-          error: message,
-          lastSearchedLabel,
-          inputKey: discoveryInputKey,
-          sessionId: request.sessionId,
-        }))
-        announceStatus(`Rating/legal candidate search failed: ${message}`)
-      })
+      fail(error)
     }
   }, [
     asyncWork,
     announceStatus,
     canFindMetadataCandidates,
     discoveryInputKey,
+    observeSteamWorkflow,
     projectMetadata,
     selectedSteamGame,
   ])

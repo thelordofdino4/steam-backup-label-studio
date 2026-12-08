@@ -281,15 +281,21 @@ export function useBackgroundImage({
   async function handleUseSteamArtwork(asset: SteamArtworkAsset) {
     const request = asyncWork.begin('background-artwork')
     setPendingArtwork(request)
-    announceStatus(`Downloading ${asset.label}...`)
+    const observation = startArtworkWorkflow(diagnostics.observeArtworkWorkflow,
+      'image.disc-steam-background-import', request.requestId, 'download')
+    announceStatus('Downloading Steam artwork...')
 
     try {
-      const imported = await createSteamArtworkBackgroundImport(asset)
-      asyncWork.commit(request, () => { applyBackgroundImageImport(imported) })
-    } catch (error) {
-      asyncWork.publish(request, () => {
-        announceStatus(`Steam artwork download failed: ${String(error)}`)
+      const imported = await createSteamArtworkBackgroundImport(asset, observation.stage)
+      observation.stage('apply')
+      let adopted = false
+      const accepted = asyncWork.commit(request, () => { adopted = applyBackgroundImageImport(imported) })
+      observation.finish(accepted && adopted)
+    } catch {
+      const reported = asyncWork.publish(request, () => {
+        announceStatus(observation.failureMessage())
       })
+      observation.finish(reported, 'failure')
     }
   }
 
