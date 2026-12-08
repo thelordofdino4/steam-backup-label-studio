@@ -61,7 +61,7 @@ export function checkMarkdown(file, source, targetExists = existsSync) {
 
 export function checkDocumentation(root) {
   const docs = join(root, 'docs')
-  const historical = new Set(['ISSUE_271_ROLE_NAVIGATION_SHELL.md', 'PROJECT_PACKAGE_FORMAT_DECISION.md', 'refactor-audit-working-log.md'])
+  const historical = new Set(['ISSUE_271_ROLE_NAVIGATION_SHELL.md', 'PROJECT_PACKAGE_FORMAT_DECISION.md', 'PROJECT_OPEN_BASELINE_ACCEPTANCE.md', 'PROJECT_REPLACEMENT_ACCEPTANCE.md', 'refactor-audit-working-log.md'])
   const active = [join(root, 'README.md'), ...readdirSync(docs)
     .filter(name => name.endsWith('.md') && !historical.has(name))
     .map(name => join(docs, name))]

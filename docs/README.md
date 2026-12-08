@@ -4,6 +4,7 @@
 > Purpose: Identify the active, conditional, historical, and merged documentation for this repository.
 > Read when: Always read this after the root `README.md` before repository work.
 > Authoritative source: This file is authoritative for documentation routing; domain documents listed below are authoritative for their own scopes.
+> Focused role navigation, diagnostics and release-scope reconciliation against merged main `c3468e85e70dbda1271182c26db764f07de0c0a1`; older review baselines below remain scoped to their own entries.
 > Last broad documentation-map review against commit: `a104825583a1cc03e145a9e460e9abccf4483bf7`.
 > Package persistence entries reviewed against synchronized parent `607ab5ffc73f22f71105ea7e5434c93f3de439ef` plus the focused uncommitted `agent/sbls-format-identity-package-save` checkpoint on 2026-07-29.
 > Lifecycle entries reviewed against PR #327 merged at `43a6d8f5ca7b1b2e040c68e0a7cace2b111a4172` plus the focused Home Return/Resume and shared-feedback checkpoint on 2026-07-30.
@@ -40,11 +41,11 @@ Source baseline: `31da73e1140bbb5521642dcb81066b99c7357541`, reviewed on 2026-11
 | Sidebar and Guide Legend | [Disc composition](../src/app/App.tsx): Project File, Export Options, Template, Game, Steam Branding, Disc Layout Presets, then roles. [Case setup order](../src/caseInsert/sidebarWorkflow.ts): Project File, Export Options, Template, Case Layout Presets, Game; [Case shell](../src/components/caseInsert/CaseInsertEditorShell.tsx) adds branding and surface roles. [Guide Legend](../src/components/preview/PreviewGuideLegendPanel.tsx) is preview-local in both editors (#124 closed). | Tools may host the same workflow owner. Old sidebar inventory in AGENTS/notes is stale; the no-unrelated-reordering rule remains binding. #380 inspector cleanup is not part of this baseline. |
 | Presets | [Disc model](ROLE_BASED_PRESET_MODEL.md) and [guided slots](GUIDED_PRESET_SLOT_MODEL.md) describe existing Disc owners. [Case contract](CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md) identifies implemented exact revisions 1/2, reviewed Apply/Reapply/Detach, persistence and viewport ownership. | The full [Disc workflow](DISC_LAYOUT_PRESET_WORKFLOW_CONTRACT.md) remains a target. Case alpha/native acceptance and unresolved gaps under #126/#149/#168/#281 remain open. |
 | Home and product identity | [Home](../src/components/home/HomeScreen.tsx) exposes New Disc, New Case, Load and conditional Resume. Case loading is implemented despite stale Home labels. [Tauri config](../src-tauri/tauri.conf.json) identifies Steam Backup Label Studio, version `0.1.0`. [Root license text](../LICENSE) exists. | #381 owns stale Home copy and placeholder manifest cleanup. Publisher/release/license metadata must not be invented. |
-| Platforms and release | [README platform scope](../README.md#platform-targets-and-acceptance), [CI](../.github/workflows/ci.yml), [test inventory](TEST_ORACLE_INVENTORY.md), and [native smoke guide](TEXT_EDITOR_SMOKE_AUTOMATION.md) distinguish source checks from native evidence. | Windows is the exercised native development target; no blanket packaged-release/support claim follows. #333/#334/#376/#382 own remaining platform/release acceptance. |
+| Platforms and release | [README platform scope](../README.md#platform-targets-and-acceptance), [CI](../.github/workflows/ci.yml), [test inventory](TEST_ORACLE_INVENTORY.md), and [native smoke guide](TEXT_EDITOR_SMOKE_AUTOMATION.md) distinguish source checks from native evidence. | Windows is the exercised native development target; no blanket packaged-release/support claim follows. #333/#334/#382 own their platform/release gates. [#376](https://github.com/thelordofdino4/steam-backup-label-studio/issues/376) is deferred until after alpha; installer readiness is not an alpha gate. |
 
 The [desktop scaling matrix](DESKTOP_SCALING_ACCEPTANCE.md) separates CSS evidence from native work-area and monitor checks (#374).
 
-The [editor inspector structure](EDITOR_INSPECTOR_STRUCTURE.md) describes role grouping, preserved feature owners, and remaining native acceptance (#380).
+The [editor inspector structure](EDITOR_INSPECTOR_STRUCTURE.md) describes role grouping and preserved feature owners (#380). Use the [navigation and control ownership contract](EDITOR_NAVIGATION_AND_CONTROL_OWNERSHIP.md) to distinguish implemented routes from targets: Disc role focus uses [typed role identities](../src/editor/editorRoleFocus.ts) and [registered focus targets](../src/components/editor/EditorRoleFocusProvider.tsx); Case surface selection remains in the [Case editor shell](../src/components/caseInsert/CaseInsertEditorShell.tsx). The #271 issue note is historical, not the current component map.
 
 ## Classification Of Active References
 
@@ -58,7 +59,7 @@ The detailed routing tables below still own per-domain conflict rules. This inve
 | TARGET CONTRACT | DISC_LAYOUT_PRESET_WORKFLOW_CONTRACT, DISC_TEMPLATE_AND_PHYSICAL_GEOMETRY_WORKFLOW_CONTRACT, EXPORT_WORKFLOW_CONTRACT, GAME_SEARCH_IMPORT_AND_METADATA_WORKFLOW_CONTRACT. Existing owners may implement part of the target; do not infer full workflow completion. |
 | CURRENT / AS-BUILT AUTHORITY for validation procedure; HISTORICAL CHECKPOINT for recorded runs | TEXT_EDITOR_SMOKE_AUTOMATION, MANUAL_SMOKE_CHECKLISTS, VISUAL_REGRESSION_WORKFLOW. A checklist is not an executed run. |
 | TARGET CONTRACT for maintenance/restart; HISTORICAL CHECKPOINT for evidence | NATIVE_CODEC_MAINTENANCE (same-version source replay, not release certification); ARTWORK_FRAME_MATERIAL_CONTRACT (failed branch is ARCHIVE / EXPERIMENT, future restart requires its gates). |
-| HISTORICAL CHECKPOINT | PROJECT_PACKAGE_FORMAT_DECISION, ISSUE_271_ROLE_NAVIGATION_SHELL, refactor-audit-working-log; dated/commit-scoped receipts in any active document. |
+| HISTORICAL CHECKPOINT | PROJECT_PACKAGE_FORMAT_DECISION, ISSUE_271_ROLE_NAVIGATION_SHELL, refactor-audit-working-log, PROJECT_OPEN_BASELINE_ACCEPTANCE, PROJECT_REPLACEMENT_ACCEPTANCE; dated/commit-scoped receipts in any active document. |
 | ARCHIVE / EXPERIMENT | All documents in [archive/](archive/); failed material branch identified by [the material contract](ARTWORK_FRAME_MATERIAL_CONTRACT.md). |
 
 Local asset/fixture/vendor READMEs remain scoped to their folders and source provenance. They are listed below or linked by their owning subsystem, not alternative architecture authorities.
@@ -81,7 +82,7 @@ Native Close/Quit reconciliation: [`NATIVE_TERMINATION_ACCEPTANCE.md`](NATIVE_TE
 
 ## Current Diagnostics Checkpoint
 
-[Local Release Diagnostics](RELEASE_DIAGNOSTICS.md) records the #379 command-observation slice, its bounded data policy and remaining workflow/native acceptance. It is an implementation checkpoint, not a replacement for the lifecycle/menu contracts or a complete release-diagnostics claim.
+[Local Release Diagnostics](RELEASE_DIAGNOSTICS.md) owns the allowlisted local report and recovery behavior. [#379](https://github.com/thelordofdino4/steam-backup-label-studio/issues/379) closed after [PR #451](https://github.com/thelordofdino4/steam-backup-label-studio/pull/451) merged: the [batch evidence](RELEASE_DIAGNOSTICS_BATCH_VERIFICATION.md) separates regression checks, controlled startup faults, and representative standalone Windows checks. Native setup and [frontend startup](../src/diagnostics/frontendStartupDiagnostics.ts) diagnostics are distinct. Clean installation and uninstall, signing, and other installer policy/acceptance remain deferred under post-alpha #376. Building an unsigned bundle neither verifies an installed app nor authorizes a release.
 
 ## Active Authoritative Documents
 
@@ -120,8 +121,6 @@ Case back copy review preparation: [`CASE_BACK_COPY_FIT_REVIEW.md`](CASE_BACK_CO
 | Document | Status | Purpose | Read when | Conflict rule |
 | --- | --- | --- | --- | --- |
 | [`PROJECT_PACKAGE_SAVE_CAPACITY.md`](PROJECT_PACKAGE_SAVE_CAPACITY.md) | Conditional implementation evidence | Save transport framing, independent capacity limits, regression fixtures, and outstanding native memory gates for #357. | Package save transport or capacity work. | Package policy defers to `PROJECT_PACKAGE_FORMAT_CONTRACT.md`; source checks do not replace native acceptance. |
-| [`PROJECT_REPLACEMENT_ACCEPTANCE.md`](PROJECT_REPLACEMENT_ACCEPTANCE.md) | Conditional reconciliation and acceptance matrix | Current dirty-aware New/Open and retained Home/Resume criteria for #303, behavioral test coverage, and the separate #308 baseline defect. | Replacement guard or #303 acceptance work. | Lifecycle policy defers to `APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md`; source checks do not replace native acceptance. |
-| [`PROJECT_OPEN_BASELINE_ACCEPTANCE.md`](PROJECT_OPEN_BASELINE_ACCEPTANCE.md) | Conditional repair and acceptance evidence | Focused #308 restored Disc Open baseline repair, full aggregate synchronization regressions, and remaining native acceptance. | Open baseline or #308 acceptance work. | Lifecycle and restoration policy defer to their contracts; source checks do not replace native acceptance. |
 | [`COMMITTED_DOCUMENT_OWNERSHIP_CONTRACT.md`](COMMITTED_DOCUMENT_OWNERSHIP_CONTRACT.md) | Target architecture with focused as-built map | One document/transaction boundary, transient UI exclusions and the #365 Disc background deletion ledger. | Before #363/#365 or document/asset migration. | Existing schema/lifecycle/rendering contracts remain binding; no runtime migration is claimed. |
 | [`PERFORMANCE_BASELINE.md`](PERFORMANCE_BASELINE.md) | Canonical reproducibility guide and historical checkpoint | Node/native-code/browser baseline; the [#368 closeout](https://github.com/thelordofdino4/steam-backup-label-studio/issues/368) records later scoped Windows evidence and transfers displayed-frame acceptance to #422. | Before performance comparisons or document/asset migration. | Keep canonical and isolated native lanes distinct; source/DOM evidence does not establish panel presentation. |
 | [`RESOLVED_LAYOUT_INPUTS.md`](RESOLVED_LAYOUT_INPUTS.md) | Implemented representative slice; native acceptance pending | Shared Disc background geometry and the remaining render/interaction owner inventory (#371). | Background layout, preview sizing, pointer/selection and PNG coordinate work. | Architecture defers to the SDD; current behavior defers to focused owners. |
@@ -152,10 +151,12 @@ These files remain active for their local folders but are not general repository
 
 ## Historical / Archive
 
-Archived documents live under [`archive/`](archive/). They preserve audit history, implementation reasoning, and superseded planning context. They are not authoritative for new work.
+Archived documents live under [`archive/`](archive/). A few dated receipts remain at their original paths to preserve citations. Both preserve history and are not authoritative for new work.
 
 | Document | Status | Replacement / current authority |
 | --- | --- | --- |
+| [`PROJECT_OPEN_BASELINE_ACCEPTANCE.md`](PROJECT_OPEN_BASELINE_ACCEPTANCE.md) | Historical checkpoint, not current acceptance | [Lifecycle contract](APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md) and [project file spec](PROJECT_FILE_SPEC.md). |
+| [`PROJECT_REPLACEMENT_ACCEPTANCE.md`](PROJECT_REPLACEMENT_ACCEPTANCE.md) | Historical checkpoint, not current acceptance | [Lifecycle contract](APPLICATION_COMMAND_AND_PROJECT_LIFECYCLE_CONTRACT.md) and [software navigation](SOFTWARE_NAVIGATION.md) for current verification policy. |
 | [`archive/ARCHITECTURE_GUARDRAILS.md`](archive/ARCHITECTURE_GUARDRAILS.md) | Historical/archive | `AGENTS.md` for agent behavior; `SOFTWARE_DESIGN_DOCUMENT.md` for architecture contracts. |
 | [`archive/CASE_INSERT_EDITOR_ARCHITECTURE.md`](archive/CASE_INSERT_EDITOR_ARCHITECTURE.md) | Historical/archive | `SOFTWARE_DESIGN_DOCUMENT.md`, `REPO_ARCHITECTURE_INVENTORY.md`, and `CASE_INSERT_EDITOR_LAYER_ORDER.md`. |
 | [`archive/CURRENT_STATUS.md`](archive/CURRENT_STATUS.md) | Historical/archive | Root `README.md`, `PRD.md`, and active issue/PR state. |

@@ -3,16 +3,14 @@
 > Purpose: Product goals, non-goals, feature surface, and scope decisions.
 > Read when: Product direction, feature-boundary, UX-scope, or roadmap-priority decisions.
 > Authoritative source: This document for product scope; SDD for implemented architecture.
-> Last reviewed against commit: `607ab5ffc73f22f71105ea7e5434c93f3de439ef` plus the focused package Save checkpoint documented below.
+> Current-state review: December 8, 2026, against `c3468e85e70dbda1271182c26db764f07de0c0a1`. Historical implementation checkpoints remain limited to their stated baselines.
 
-
-Last refreshed: 2026-06-08.
 
 ## Product Summary
 
 Steam Backup Label Studio is a cross-platform desktop application for creating standardized, print-ready labels and case artwork for personal Steam game backup discs and physical archive media.
 
-The current app is a Steam backup **disc-label editor**. It lets users choose a real disc template, import Steam metadata and artwork where available, use local or custom assets, arrange real-disc-art elements visually, save projects, review export preflight information, and export print-accurate PNG files.
+The current app combines the alpha-capable Steam backup **disc-label editor** with an in-development **jewel case insert editor**. The disc editor lets users choose a real disc template, import Steam metadata and artwork where available, use local or custom assets, arrange real-disc-art elements visually, save projects, review export preflight information, and export print-accurate PNG files.
 
 The disc-label editor is the first alpha-capable surface. The jewel case insert editor is the active next surface tracked by #126, with structured tray/spine layouts tracked by #149. DVD/Amaray and Blu-ray case editors remain future planned surfaces.
 
@@ -55,10 +53,10 @@ This is current implementation context. Product goals and future requirements el
 3. Search for a Steam game or enter details manually in Game.
 4. Review and edit metadata, including rating/legal candidate suggestions where useful.
 5. Choose a standard disc template or custom dimensions in Template.
-6. Choose background art in Artwork from Steam, web candidates, local Steam screenshots, or local upload.
-7. Add game title/logo artwork and optional additional artwork in Artwork.
-8. Configure Steam banner branding, logo marks, rating badge, media mark, operating-system marks, and technical marks in Branding.
-9. Enable and style optional disc text in Text.
+6. Choose art in Background Image from Steam, web candidates, local Steam screenshots, or local upload.
+7. Add game title/logo artwork in Game Title and other images in Additional Artwork.
+8. Configure the banner in Steam Branding, badges and marks in Game Info Logos, and developer/publisher logos in Company Logos.
+9. Enable and style optional text in its role panel, such as Game Title, Legal Text, or Additional Text.
 10. Use the live preview for placement and guide feedback.
 11. Save the project.
 12. Review export preflight information.
@@ -91,10 +89,12 @@ The project should not bundle official trademarked assets unless licensing is cl
 
 ## Target Platforms
 
-Initial supported platforms:
+Product targets:
 
-- Windows
-- Linux
+- Windows is the currently exercised native target, with bounded standalone evidence.
+- Linux remains a target; installed desktop acceptance has not been established.
+
+Windows installer preparation, signing/update policy, WebView2 deployment, and clean install/uninstall verification are post-alpha work in [#376](https://github.com/thelordofdino4/steam-backup-label-studio/issues/376). A standalone build can be used for alpha acceptance without claiming installer readiness. See #382 for how support claims will be established.
 
 Possible future platforms:
 

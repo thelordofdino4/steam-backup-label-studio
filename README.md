@@ -3,7 +3,7 @@
 > Purpose: Product summary, current feature surface, and top-level repository orientation.
 > Read when: Always, before repository work.
 > Authoritative source: Product/scope details defer to docs/PRD.md; architecture details defer to docs/SOFTWARE_DESIGN_DOCUMENT.md.
-> Current-state corrections reviewed against `31da73e1140bbb5521642dcb81066b99c7357541` on 2026-11-26; no new native acceptance is claimed.
+> Current-state review: December 8, 2026, against `c3468e85e70dbda1271182c26db764f07de0c0a1`. Verification claims are limited to the linked evidence.
 
 
 A desktop app for designing Steam backup disc labels and jewel case inserts for personal Steam backup media. Windows is the exercised native development target; broader platform goals and acceptance are separate below.
@@ -32,7 +32,7 @@ The broader product is still early because the jewel case editor is active but n
 
 Issue #69 is closed as the disc-editor alpha finish-line tracker. The large-file refactor tracker (#266) is also closed after merge commit `6feb262bed2abd36b1371e5c0674013018132d16`. Ongoing polish and future expansion remain tracked separately, including historical mark catalog expansion (#125), the closed schema/migration baseline (#48), the closed project-packaging decision (#56) now specified by `docs/PROJECT_PACKAGE_FORMAT_CONTRACT.md`, and architecture cleanup (#44, #46, #47).
 
-Do not treat historical "recent validation" notes in older docs as proof that native/Tauri manual smoke has happened for the current checkout. For this docs pass, no `npm run tauri dev` verification is claimed.
+The latest diagnostic batch (#451) verified startup and the Help report through representative Windows standalone workflows. See the [diagnostics verification record](docs/RELEASE_DIAGNOSTICS_BATCH_VERIFICATION.md) for exact scope and limits. Historical receipts are not fresh tests of a later checkout.
 
 ## Current Editor Navigation
 
@@ -65,7 +65,7 @@ Preview/export parity is a project rule. User-visible visual layers should use t
 
 ## Current Features
 
-- Tauri + React + TypeScript desktop app shell.
+- Tauri + React + TypeScript desktop app shell, with offline Help and bounded local startup and workflow diagnostics. Reports omit project values, paths, source URLs, and image data.
 - Standard printable disc template support and custom disc dimensions with validation.
 - Physical center hole, inner print boundary, outer print boundary, and safe-zone geometry.
 - Live disc preview with labeled pane and stacked status toasts.
@@ -142,7 +142,7 @@ The project should not bundle official trademarked assets unless licensing is cl
 
 ## Platform Targets And Acceptance
 
-Windows and Linux are product targets. Windows native development and focused historical smoke have been exercised; neither those runs nor a frontend build establish packaged release acceptance for this checkout. Linux native menus/input/packaging remain tracked by #333, macOS by #334, and release/support acceptance by #376/#382. Steam Deck desktop mode, macOS, Flatpak, and AppImage remain possible future targets or distribution formats, not supported-release promises.
+Windows and Linux are product targets. Windows has representative native standalone evidence; neither it nor a frontend build establishes installed release acceptance. Installer preparation, clean install/uninstall, signing, update policy, and WebView2 deployment are deferred until after alpha in [#376](https://github.com/thelordofdino4/steam-backup-label-studio/issues/376). Linux native menus/input/packaging remain tracked by #333, macOS by #334, and release/support acceptance by #376/#382. Steam Deck desktop mode, macOS, Flatpak, and AppImage remain possible future targets or distribution formats, not supported-release promises.
 
 The existing CI builds the frontend on Ubuntu and runs Rust/native checks on Windows. See [CI](.github/workflows/ci.yml) and the [validation inventory](docs/TEST_ORACLE_INVENTORY.md).
 

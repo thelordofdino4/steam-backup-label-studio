@@ -3,7 +3,8 @@
 > Purpose: As-built architecture contracts for state, rendering, editing, save/load, export, and subsystem boundaries.
 > Read when: Architecture-sensitive work, renderer/editor/export changes, schema work, drag/selection, or parity-sensitive changes.
 > Authoritative source: This document for architecture; AGENTS.md for stricter agent workflow rules.
-> Last reviewed against commit: `6feb262bed2abd36b1371e5c0674013018132d16`.
+> Broad refactor baseline: `6feb262bed2abd36b1371e5c0674013018132d16`.
+> Startup, diagnostics, and Windows alpha boundary reviewed against `c3468e85e70dbda1271182c26db764f07de0c0a1` (#379); see §§5.8 and 18.4.
 > Lifecycle/package authority cross-references reviewed against PR #326 merge commit `4db227266695ee0b35d33e1f88e82cd88ad85034` plus the focused `agent/project-session-dirty-replacement-guard` implementation checkpoint on 2026-07-29. The broader as-built inventory below still records its separately identified refactor baseline where stated.
 > Case preset ownership refresh: PR #353 merge commit `dde67fac36de8f473c4ca7082e123ef801810a95` plus the focused reserved-artwork viewport adoption/schema/render and Jewel Case Essentials revision-2 checkpoints through 2026-08-22.
 
@@ -16,7 +17,7 @@ This Software Design Document describes the as-built architecture of Steam Backu
 
 This SDD is based on the repository inventory in `docs/REPO_ARCHITECTURE_INVENTORY.md`, current project documentation, source files, tests, and a live review of open GitHub issues. Because this SDD cites the inventory, `docs/REPO_ARCHITECTURE_INVENTORY.md` must be included with any main-branch commit that includes this SDD.
 
-Branch and commit described by this SDD refresh:
+Historical broad refactor baseline (not the current main tip):
 
 - Branch: `main`
 - HEAD commit: `6feb262bed2abd36b1371e5c0674013018132d16`
@@ -30,7 +31,7 @@ Post-refactor documentation reconciliation note:
   added focused helper modules, and expanded contract tests across app
   orchestration, text editing, case insert, export, project save/load, Steam
   candidate discovery, layout, and smoke diagnostics.
-- This SDD documents the as-built code after that merge. It does not claim
+- This SDD documents the as-built code with the later focused checkpoints identified here. It does not claim
   future architecture is implemented.
 - The later package-codec checkpoint starts from
   `ba89635bc4075b013361feb6af33147f1a4e14e3` and adds one Rust-owned
@@ -96,11 +97,9 @@ This document describes:
 
 This document does not:
 
-- Claim live Tauri runtime behavior was manually verified.
-- Claim case insert alpha completion.
-- Claim native Tauri workflow acceptance was performed for application-connected
-  `.sbls` Open/Save/Save As. Their source paths are connected, but this
-  checkpoint did not run the interactive Tauri application or platform dialogs.
+- Claim that this documentation refresh itself ran live Tauri.
+- Claim Case Insert alpha completion or exhaustive native application acceptance.
+  Representative prior Windows acceptance is bounded in §18.4.
 - Claim DVD/Amaray or Blu-ray editors are implemented.
 - Replace source code, tests, issue descriptions, or manual smoke checklists as the source of detailed implementation truth.
 
@@ -280,11 +279,12 @@ The frontend has three top-level workspaces:
 
 The disc editor is the stable alpha-capable workspace. The case insert editor is active and partially implemented for jewel case layouts.
 
-The frontend contains runtime-connected lifecycle and native application-menu foundations. `src/main.tsx` constructs one application lifecycle runtime and one menu runtime outside React Strict Mode; their focused boundaries own idempotent disposal, while committed React adapters connect lifecycle, feedback, and workflow-navigation dependencies without recreating either root. `src/lifecycle/` supplies the single-session/canonical-baseline primitives and framework-neutral root that owns one immutable lifecycle store, command registry/dispatcher, busy-scope coordinator, typed command-port set, and implementation-aware capability projection. `project.new-disc`, `project.new-case`, `project.open`, `project.save`, `project.save-as`, `workspace.return-home`, and `project.resume` are production-implemented lifecycle ports. The lifecycle session is continuously synchronized with the complete normalized committed Disc or Case editor aggregate and the exact session-only editor route; it is the authoritative dirty/Save/Resume source. `src/applicationMenu/` defines the exact first-release menu descriptors, semantic targets, platform projection, owner-injected capability projection, native transport validation, frontend ingress, and runtime lifecycle. Rust constructs the native hierarchy from that descriptor, applies bridge/window/item-set/generation-validated state, and forwards typed activation envelopes. The seven supported File presentation IDs plus `export.png` dispatch through the existing application root. Five Tools presentation IDs resolve through those same descriptors into one typed editor-navigation router and shared nonmodal workflow host; they reveal/focus single existing owner presentations without executing a domain operation. The fifth is the Case-only `menu.tools.case-layout-presets` destination. The user reported the earlier focused Windows native-Tauri menu checklist passing on 2026-07-31; Linux and macOS remain separately unverified. Guarded native Close Window/Quit is integrated by PR #417. Unimplemented Edit, Window and Help targets remain disabled. No custom React menubar exists.
+The frontend contains runtime-connected lifecycle and native application-menu foundations. `src/main.tsx` constructs one application lifecycle runtime and one menu runtime outside React Strict Mode; their focused boundaries own idempotent disposal, while committed React adapters connect lifecycle, feedback, and workflow-navigation dependencies without recreating either root. `src/lifecycle/` supplies the single-session/canonical-baseline primitives and framework-neutral root that owns one immutable lifecycle store, command registry/dispatcher, busy-scope coordinator, typed command-port set, and implementation-aware capability projection. `project.new-disc`, `project.new-case`, `project.open`, `project.save`, `project.save-as`, `workspace.return-home`, and `project.resume` are production-implemented lifecycle ports. The lifecycle session is continuously synchronized with the complete normalized committed Disc or Case editor aggregate and the exact session-only editor route; it is the authoritative dirty/Save/Resume source. `src/applicationMenu/` defines the exact first-release menu descriptors, semantic targets, platform projection, owner-injected capability projection, native transport validation, frontend ingress, and runtime lifecycle. Rust constructs the native hierarchy from that descriptor, applies bridge/window/item-set/generation-validated state, and forwards typed activation envelopes. The seven supported File presentation IDs plus `export.png` dispatch through the existing application root. Five Tools presentation IDs resolve through those same descriptors into one typed editor-navigation router and shared nonmodal workflow host; they reveal/focus single existing owner presentations without executing a domain operation. The fifth is the Case-only `menu.tools.case-layout-presets` destination. The user reported the earlier focused Windows native-Tauri menu checklist passing on 2026-07-31; Linux and macOS remain separately unverified. Guarded native Close Window/Quit is integrated by PR #417. Help documentation opens offline guidance and a bounded local report; the other unimplemented Edit, Window and Help targets remain disabled. No custom React menubar exists.
 
 ### 5.2 Key Files
 
 - `index.html`
+- `src/frontendEntry.ts`
 - `src/main.tsx`
 - `src/app/App.tsx`
 - `src/app/ApplicationLifecycleBoundary.tsx`
@@ -424,6 +424,30 @@ Disc background rendering now consumes one immutable numeric layout from `image/
 - Open issue `#44` tracks further state extraction.
 - Tauri command behavior was not runtime-verified for this SDD.
 
+### 5.8 Startup diagnostics and local Help
+
+`index.html` loads `src/frontendEntry.ts`, a minimal shell that does not
+depend on React or native ports. It loads `src/main.tsx` through a dynamic
+import. The frontend diagnostics owner distinguishes a missing mount root,
+application-module load failure, lifecycle and menu initialization, React
+mount failure, and fatal React rendering before or after the first commit.
+The fallback provides fixed stage-specific recovery copy and a bounded local
+receipt, not exception text. Rust separately reports safe startup failures
+through `src-tauri/src/startup_diagnostics.rs`; a failure before an owning
+process or the minimal shell starts is outside the in-app reporter's reach.
+
+Once the app is running, the application runtime owns the bounded diagnostic
+snapshot. The existing command dispatcher and async request owners retain
+execution, cancellation and commit authority; observers do not create a
+second execution path. An asset records apply success only after the intended
+editor state reflects it. Rejected or retired work cannot replace the accepted
+asset. Home and the native Help documentation item expose the same read-only
+local report, with explicit refresh. Records use allowlisted operations,
+stages and outcomes, bounded elapsed times, and safe numeric identifiers
+where applicable. They do not include file paths, asset URLs, Steam queries,
+project or asset contents, or raw exceptions. See
+[Local Release Diagnostics](RELEASE_DIAGNOSTICS.md) for owner and event detail.
+
 ## 6. Package Scripts And Validation Commands
 
 ### 6.1 Current Implementation Summary
@@ -449,6 +473,7 @@ preserving the combined failure status.
 - `npm run dev`: Vite dev server.
 - `npm run build`: TypeScript build plus Vite build.
 - `npm run check:cycles`: relative import cycle detector for `src`.
+- `npm run check:docs`: repository documentation policy checks.
 - `npm run lint`: ESLint.
 - `npm run smoke:text-editor`: native text-editor smoke policy guard. The
   required runtime route is `npm run tauri dev` plus Any App / Computer Use
@@ -732,7 +757,7 @@ JPEG fatal `longjmp` remains inside one C wrapper frame. Exact
 versions, source/archive/overlay digests, notices, exclusions, and patch
 rationale live under `src-tauri/crates/sbls-package-codec/vendor/`.
 The root `LICENSE` contains MIT text and the application manifest leaves
-`license` empty; release metadata reconciliation remains under #381/#376.
+`license` empty; release metadata reconciliation remains tracked under #381, with installer-specific metadata deferred to post-alpha #376.
 This documentation does not change licensing policy. The unpublished
 codec manifest currently declares `MIT AND BSD-3-Clause AND IJG`, while the
 checked-in libjpeg-turbo IJG/Modified-BSD notices and libwebp Modified-BSD
@@ -2874,9 +2899,18 @@ Current tests cover broad helper and contract areas:
   against localhost.
 - Manual Tauri behavior is not validated by tests alone.
 - Current fixture coverage does not fully cover every recently added visual system.
-- No docs-specific validation command exists. Documentation-only changes should
-  still run the standard lightweight/full validation when practical:
-  `npm run check:cycles`, `npm run lint`, `npm run test`, and `npm run build`.
+- Documentation changes use `npm run check:docs` and a diff review. Run the
+  relevant build and test checks when the changes affect executable behavior.
+- The [#379 closeout](https://github.com/thelordofdino4/steam-backup-label-studio/issues/379)
+  records exact-head CI and representative standalone Windows evidence:
+  Home/menu, live Steam search and import, Valve Case cover adoption, Disc
+  media-mark rejection preserving the accepted asset, Disc and Case save,
+  Disc reopen and malformed Open preserving the current project, a
+  1423 × 1423 PNG export, and a redaction check for the local Help report.
+  Controlled frontend module and render faults were covered separately in
+  built browser tests; they do not establish native fault coverage for those
+  paths. Standalone checks do not establish installed behavior or coverage on
+  other platforms.
 
 ## 19. Known Fragile Areas And Gaps
 
@@ -2892,9 +2926,6 @@ Current tests cover broad helper and contract areas:
 - CSS can become hidden rendering/layout policy.
 - Optional visual disabled-state behavior is cross-cutting and regression-prone.
 - Case insert global-source branding sync is parity-sensitive.
-- The documentation refresh starts from a clean `main` checkout at
-  `6feb262bed2abd36b1371e5c0674013018132d16`; any future dirty state should be
-  inspected before release claims.
 
 ### 19.2 Known Gaps
 
@@ -2913,8 +2944,8 @@ Current tests cover broad helper and contract areas:
   encoder/write composition, session format identity, and bounded binary I/O.
   New Disc, New Case, and Open use one dirty-aware replacement guard; Home
   Return/Resume, exact session-only route retention, and shared lifecycle
-  feedback are source-connected. Close/termination guarding and native Tauri
-  workflow acceptance remain unimplemented.
+  feedback are source-connected. Guarded native Close/Quit is implemented;
+  acceptance remains bounded to the specific evidence linked in §21.
 - DVD/Amaray and Blu-ray editors are future planned surfaces, not current working editors.
 
 ### 19.3 Areas For User Review
@@ -3173,6 +3204,11 @@ The following are documented future plans or active gaps, not current implemente
   [bounded Windows termination evidence](NATIVE_TERMINATION_WINDOWS_ACCEPTANCE.md).
   Content-recognized `.sbls` Open/Save/Save As and bounded native I/O are
   source-connected.
+- Windows installer and distribution readiness are post-alpha work under
+  [#376](https://github.com/thelordofdino4/steam-backup-label-studio/issues/376),
+  not a blocker for alpha or the closed #379 diagnostics issue. Standalone
+  Windows smoke does not prove installation, upgrade/uninstall retention,
+  signing, WebView2 provisioning, cross-platform support, or publication.
 - DVD/Amaray and Blu-ray case editors.
 - Direct printer integration.
 - Full arbitrary layer management.

@@ -3,6 +3,7 @@
 > Purpose: File ownership and implementation map for finding existing owners.
 > Read when: Before refactors, ownership changes, or architecture-sensitive edits.
 > Authoritative source: Current source for exact facts; SDD for architecture contracts.
+> Startup and diagnostic ownership refresh: `c3468e85e70dbda1271182c26db764f07de0c0a1` (#379). See Tauri/Vite/React entry points below; the historical broad baseline is retained.
 > Last broad repository review against commit: `6feb262bed2abd36b1371e5c0674013018132d16`.
 > Lifecycle/package ownership refresh: PR #326 merge commit `4db227266695ee0b35d33e1f88e82cd88ad85034` plus the focused `agent/project-session-dirty-replacement-guard` checkpoint on 2026-07-29.
 > Case preset ownership refresh: PR #353 merge commit `dde67fac36de8f473c4ca7082e123ef801810a95` plus the focused reserved-artwork viewport adoption/schema/render and Jewel Case Essentials revision-2 checkpoints through 2026-08-22.
@@ -127,7 +128,24 @@ Risks:
 
 ## Tauri, Vite, and React Entry Points
 
-Purpose: launch the React app in Vite and package it through Tauri.
+Purpose: launch the React app in Vite and host it in the native Tauri shell.
+
+- `index.html` loads the minimal `src/frontendEntry.ts` shell. It dynamically
+  imports `src/main.tsx` so a failure in the React application graph can still
+  be reported by `src/diagnostics/frontendStartupDiagnostics.ts`.
+- `src/main.tsx` owns lifecycle/menu construction and React mounting;
+  `src-tauri/src/startup_diagnostics.rs` owns the separate bounded native
+  startup receipt.
+- `src/app/applicationLifecycleRuntime.ts` owns the running diagnostic
+  snapshot via `src/diagnostics/applicationCommandDiagnostics.ts`. Artwork
+  workflow observations are staged by
+  `src/diagnostics/artworkWorkflowDiagnostics.ts` and leave authority with
+  the existing request and commit owners. See
+  [Local Release Diagnostics](RELEASE_DIAGNOSTICS.md) for flow ownership.
+- Standalone Windows smoke is not installer verification. The Windows
+  installer and distribution path is deferred to post-alpha
+  [#376](https://github.com/thelordofdino4/steam-backup-label-studio/issues/376),
+  separate from the closed diagnostics issue #379.
 
 Key files:
 
