@@ -245,8 +245,7 @@ export interface ApplicationLifecycleCompositionRoot {
   commitCaseSpineArtwork(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number
     side: Parameters<typeof replaceCapturedSpineArtwork>[1]
-    groups: Parameters<typeof replaceCapturedSpineArtwork>[2]
-  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  } & Parameters<typeof replaceCapturedSpineArtwork>[2]>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCasePrimaryArtwork(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number
     pane: Parameters<typeof replaceCapturedCasePrimaryArtwork>[1]
@@ -826,7 +825,7 @@ export function createApplicationLifecycleCompositionRoot(
       return commitCaseEdit(edit, project => replaceCapturedCaseExportGuides(project, edit.guideIds, edit.checked))
     },
     commitCaseSpineArtwork(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineArtwork']>[0]) {
-      return commitCaseEdit(edit, project => replaceCapturedSpineArtwork(project, edit.side, edit.groups))
+      return commitCaseEdit(edit, project => replaceCapturedSpineArtwork(project, edit.side, edit))
     },
     commitCasePrimaryArtwork(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCasePrimaryArtwork']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCasePrimaryArtwork(project, edit.pane, edit.key, edit.slot))

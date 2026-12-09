@@ -32,6 +32,7 @@ export function CaseInsertSpineGameTitleControls({
             <EditorFeaturePanel title={CASE_INSERT_ARTWORK_SECTION_LABELS.gameLogo}>
               <CaseInsertTitleArtworkControls
                 slot={state.titleArtwork}
+                rangeGesture={field => actions.getSpinePrimaryArtworkLayoutGesture(side, 'titleArtwork', field)}
                 uploadId={`${side}-spine-title-artwork-upload`}
                 fields={getSpineImageSlotPlacementFields(
                   side,

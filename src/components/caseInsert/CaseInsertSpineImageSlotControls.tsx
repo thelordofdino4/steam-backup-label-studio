@@ -84,6 +84,7 @@ export function SpineImageSlotControls({
   ) => (
     <CaseInsertImageSlotPlacementControls
       featureEnabled={slot.enabled}
+      rangeGesture={field => actions.getSpinePrimaryArtworkLayoutGesture(side, slotKey, field)}
       fields={getSpineImageSlotPlacementFields(
         side,
         slot,

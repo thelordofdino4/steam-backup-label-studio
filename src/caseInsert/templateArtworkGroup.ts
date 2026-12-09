@@ -5,7 +5,11 @@ import type { CaseInsertPrimaryImageSlotKey } from './templateSurfaceTransitions
 
 import type { JewelCaseSpineSide } from './types.ts'
 
-export type EditCaseSpineArtwork = (side: JewelCaseSpineSide, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => boolean
+export type EditCaseSpineArtwork = (
+  side: JewelCaseSpineSide,
+  update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
+  primary?: CaseInsertPrimaryImageSlotKey,
+) => boolean
 export type CaseTemplateArtwork = Pick<ProjectCaseInsertSurfaceState, 'additionalArtworkEnabled' | 'artworkSlots'>
 export type EditCaseTemplateArtwork = (
   pane: CaseInsertTemplatePaneId,

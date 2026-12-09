@@ -221,6 +221,48 @@ test('mirrored spine artwork validates both sides before publishing and shares t
   assert.equal(root.synchronizeCurrentProject({ sessionId: initial.id, kind: 'caseInsert', project: saved }), 'invalid')
 })
 
+test('spine primary logo replacement validates the pair and retains one portable Steam default', () => {
+  const saved = createBlankJewelCaseSavedProject('Spine logo pair')
+  const { older, newer } = makeDiscSteamPngFixtures(2, 3)
+  const size = (png: typeof older) => ({ width: png.width, height: png.height, contentBounds: { ...png.bounds } })
+  for (const side of ['left', 'right'] as const) {
+    const slot = saved.caseInsert.spine[side].titleArtwork
+    slot.imageDataUrl = older.dataUrl
+    slot.imageSource = createEmbeddedProjectImageAssetProvenance('Fixture')
+    slot.imageSize = size(older)
+    slot.defaultSteamLogo = { steamArtworkAssetId: 'original', sourceLabel: 'Original', sourceUrl: null,
+      imageDataUrl: older.dataUrl, imageSize: size(older) }
+  }
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'paired-logo', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const head = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = head(), spine = before.project.caseInsert.spine
+  const basis = { sessionId: before.id, expectedRevision: before.revision, side: 'left' as const, key: 'titleArtwork' as const }
+  const replacement = (side: 'left' | 'right') => ({ ...spine[side].titleArtwork, imageDataUrl: newer.dataUrl, imageSize: size(newer) })
+  const left = replacement('left'), right = replacement('right')
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, slots: { left } }), 'invalid')
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, slots: { left, right: left } }), 'invalid')
+  assert.equal(head(), before)
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, slots: { left, right } }), 'committed')
+  const next = head().project.caseInsert.spine
+  const uploaded = ProjectArtworkReference.forProperty(next.left.titleArtwork, 'imageDataUrl')
+  assert.ok(uploaded)
+  assert.equal(ProjectArtworkReference.forProperty(next.right.titleArtwork, 'imageDataUrl'), uploaded)
+  for (const side of ['left', 'right'] as const) {
+    assert.equal(ProjectArtworkReference.forProperty(next[side].titleArtwork.defaultSteamLogo!, 'imageDataUrl'),
+      ProjectArtworkReference.forProperty(spine[side].titleArtwork, 'imageDataUrl'))
+    assert.equal(next[side].background, spine[side].background)
+    assert.equal(next[side].artworkSlots, spine[side].artworkSlots)
+  }
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, slots: { left, right } }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)
