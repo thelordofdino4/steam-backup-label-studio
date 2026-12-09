@@ -1,3 +1,4 @@
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { discTemplates, type RestorableDiscTemplateState } from '../templates/discTemplateStateModel.ts'
 import type { DiscTemplate } from '../types/template.ts'
@@ -58,7 +59,19 @@ export function prepareDiscHistoryProjection(
     if (key === 'background' || key === 'export' || key === 'discNumberArtwork') continue
     const before = Reflect.get(current.project, key)
     const after = Reflect.get(target, key)
-    if (before === after || normalizedProjectValueMatches(before, after)) continue
+    if (before === after) continue
+    if (key === 'steamBackupLogo') {
+      // The editor subscribes to the palette. No other banner delta can be restored here.
+      for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        if (field === 'bannerColors') continue
+        const priorImage = ProjectArtworkReference.forProperty(before, field)
+        if (priorImage && ProjectArtworkReference.same(priorImage, ProjectArtworkReference.forProperty(after, field))) continue
+        const prior = Reflect.get(before, field), next = Reflect.get(after, field)
+        if (prior !== next && !normalizedProjectValueMatches(prior, next)) return null
+      }
+      continue
+    }
+    if (normalizedProjectValueMatches(before, after)) continue
     switch (key) {
       case 'title':
       case 'game': {

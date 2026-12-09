@@ -1,11 +1,11 @@
+import { useDiscDocumentField } from './useDiscDocumentField.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
-import { useState, type ChangeEvent } from 'react'
+import { useCallback, useState, type ChangeEvent } from 'react'
 import { createProjectImageAssetProvenance } from '../project/projectAssetStatus'
 import type {
   BackgroundImageSize,
   ProjectImageAssetProvenance,
-  SteamBannerColors,
   SteamBannerLockupLayout,
 } from '../project/projectTypes'
 import {
@@ -15,7 +15,6 @@ import {
   createCustomSteamBannerLockupImageState,
   createDefaultSteamBannerLockupImageState,
   getDefaultSteamBannerLockupSourceLabel,
-  updateSteamBannerColor,
   updateSteamBannerLockupLayoutField,
   type SteamBannerColorField,
   type SteamBannerLockupLayoutField,
@@ -36,9 +35,9 @@ export function useSteamBannerState({
   announceStatus,
 }: UseSteamBannerStateOptions) {
   const asyncWork = useProjectAsyncWork()
-  const [steamBannerColors, setSteamBannerColors] = useState<SteamBannerColors>(
-    DEFAULT_STEAM_BANNER_COLORS,
-  )
+  const { value: banner, readField, edit } = useDiscDocumentField('steamBackupLogo')
+  const steamBannerColors = banner?.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS
+  const readSavedBannerColors = useCallback(() => readField()?.bannerColors, [readField])
   const [steamBannerLockupImageUrl, setSteamBannerLockupImageUrl] = useState<
     string | null
   >(() => createDefaultSteamBannerLockupImageState().imageUrl)
@@ -60,7 +59,6 @@ export function useSteamBannerState({
     asyncWork.invalidateAll()
     const defaultLockupImage = createDefaultSteamBannerLockupImageState()
 
-    setSteamBannerColors(DEFAULT_STEAM_BANNER_COLORS)
     setSteamBannerLockupImageUrl(defaultLockupImage.imageUrl)
     setSteamBannerLockupImageSource(createDefaultSteamBannerLockupImageSource())
     setSteamBannerLockupImageSize(defaultLockupImage.imageSize)
@@ -137,20 +135,24 @@ export function useSteamBannerState({
     field: SteamBannerColorField,
     value: string,
   ) {
-    setSteamBannerColors((currentColors) =>
-      updateSteamBannerColor(currentColors, field, value),
-    )
+    edit((root, session) => root.commitDiscSetting({
+      sessionId: session.id, expectedRevision: session.revision,
+      operation: { kind: 'banner-color', field, value },
+    }))
   }
 
   function handleResetSteamBannerColors() {
     asyncWork.invalidateAll()
-    setSteamBannerColors(DEFAULT_STEAM_BANNER_COLORS)
+    edit((root, session) => root.commitDiscSetting({
+      sessionId: session.id, expectedRevision: session.revision,
+      operation: { kind: 'reset-banner-colors' },
+    }))
     announceStatus('Reset Steam banner colors to the default palette.')
   }
 
   return {
     steamBannerColors,
-    setSteamBannerColors,
+    readSavedBannerColors,
     steamBannerLockupImageUrl,
     setSteamBannerLockupImageUrl,
     steamBannerLockupImageSource,

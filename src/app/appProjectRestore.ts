@@ -64,8 +64,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
     setSteamLogoPlacement:
       ValueSetter<RestoredProjectState['steamLogoPlacement']>
-    setSteamBannerColors:
-      ValueSetter<RestoredProjectState['steamBannerColors']>
     setSteamBannerLockupImageUrl:
       ValueSetter<RestoredProjectState['steamBannerLockupImageUrl']>
     setSteamBannerLockupImageSource:
@@ -170,7 +168,6 @@ function applyDiscCandidate(
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)
   dependencies.discProject.setSteamLogoPlacement(restored.steamLogoPlacement)
-  dependencies.discProject.setSteamBannerColors(restored.steamBannerColors)
   dependencies.discProject.setSteamBannerLockupImageUrl(
     restored.steamBannerLockupImageUrl,
   )

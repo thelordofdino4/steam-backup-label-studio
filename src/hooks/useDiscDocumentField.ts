@@ -1,19 +1,19 @@
-import { useContext, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useSyncExternalStore } from 'react'
 import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 
 /** Subscribe only to the persisted field this control displays. An event from
  * a replaced editor cannot commit into the new session. */
-export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' | 'template'>(key: Key) {
+export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' | 'template' | 'steamBackupLogo'>(key: Key) {
   const runtime = useContext(ApplicationLifecycleRuntimeContext)
   if (!runtime) throw new Error('ApplicationLifecycleBoundary is required.')
   const root = runtime.root
-  const readSession = () => {
+  const readSession = useCallback(() => {
     const session = root.getLifecycleState().activeSession
     return session?.kind === 'disc' ? session : null
-  }
-  const readField = () => readSession()?.project[key]
+  }, [root])
+  const readField = useCallback(() => readSession()?.project[key], [readSession, key])
   const readId = () => readSession()?.id
   const value = useSyncExternalStore(root.subscribe, readField, readField)
   const sessionId = useSyncExternalStore(root.subscribe, readId, readId)
@@ -22,5 +22,5 @@ export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' 
     const session = readSession()
     if (session && session.id === sessionId) write(root, session)
   }
-  return { value, edit }
+  return { value, edit, readField }
 }

@@ -83,7 +83,7 @@ type DiscBackgroundProjectionParam =
   | 'backgroundScale' | 'backgroundOffset' | 'backgroundImageUrl'
   | 'backgroundImageSource' | 'backgroundImageSize' | 'isBackgroundArtworkEnabled'
 
-export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
+export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | 'steamBannerColors'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
 export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'discNumberArtwork' | 'template'>
 
 type DocumentProjectionFields = Pick<CreateProjectSnapshotParams, 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
@@ -150,7 +150,7 @@ function projectDiscEditorFields({
     } }),
     steamBackupLogo: {
       placement: steamLogoPlacement,
-      bannerColors: steamBannerColors,
+      ...(steamBannerColors && { bannerColors: steamBannerColors }),
       lockupImageDataUrl: shouldPersistLockupImage ? steamBannerLockupImageUrl : null,
       lockupImageSource: steamBannerLockupImageSource,
       lockupImageSize: shouldPersistLockupImage ? steamBannerLockupImageSize : null,
