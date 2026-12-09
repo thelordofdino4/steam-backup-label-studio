@@ -151,6 +151,7 @@ function offsetTextVisualLines(
 ): CaseInsertTextVisualLine[] {
   return lines.map((line) => ({
     ...line,
+    runs: line.runs?.map((run) => ({ ...run, left: run.left - offset.x })),
     left: line.left - offset.x,
     right: line.right - offset.x,
     x: line.x - offset.x,

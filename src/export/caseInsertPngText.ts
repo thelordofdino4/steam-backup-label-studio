@@ -19,6 +19,7 @@ import {
 } from '../caseInsert/textSizing.ts'
 import {
   getCanvasTextAlign,
+  type CaseInsertTextVisualLine,
 } from '../layout/caseInsertTextVisualLayout.ts'
 import type { JewelCasePixelRect } from '../layout/jewelCaseLayout'
 import type {
@@ -64,27 +65,7 @@ export function drawComputedTextLayout(
     bounds: JewelCasePixelRect
     fontSizePx: number
     lineHeightPx: number
-    lines: Array<{
-      text: string
-      runs?: Array<{
-        text: string
-        bold?: boolean
-        italic?: boolean
-        underline?: boolean
-        color?: string
-        backgroundColor?: string
-        fontFamily?: string
-        fontSizePx?: number
-        fontWeight?: number
-        fontStyle?: 'normal' | 'italic'
-        textDecoration?: 'none' | 'underline'
-        left: number
-        width: number
-      }>
-      width: number
-      x: number
-      y: number
-    }>
+    lines: readonly CaseInsertTextVisualLine[]
   },
   options: {
     align: ProjectCaseInsertTextAlign
@@ -265,23 +246,13 @@ export function drawComputedTextLayout(
 
     if (options.underline) {
       const underlineY = line.y + textLayout.fontSizePx * 0.92
-      const underlineStartX = options.align === 'right'
-        ? line.x - line.width
-        : options.align === 'center'
-          ? line.x - line.width / 2
-          : line.x
-      const underlineEndX = options.align === 'right'
-        ? line.x
-        : options.align === 'center'
-          ? line.x + line.width / 2
-          : line.x + line.width
 
       context.save()
       context.strokeStyle = options.color ?? '#f8fafc'
       context.lineWidth = Math.max(1, textLayout.fontSizePx * 0.06)
       context.beginPath()
-      context.moveTo(underlineStartX, underlineY)
-      context.lineTo(underlineEndX, underlineY)
+      context.moveTo(line.left, underlineY)
+      context.lineTo(line.right, underlineY)
       context.stroke()
       context.restore()
     }

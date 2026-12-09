@@ -41,15 +41,17 @@ import {
 } from '../layout/caseInsertPreviewLayout.ts'
 import type {
   JewelCasePixelRect,
-  JewelCaseSpineSideId,
 } from '../layout/jewelCaseLayout.ts'
 import type {
   ProjectCaseInsertImageSlot,
-  ProjectCaseInsertLayout,
   ProjectCaseInsertTextBlock,
   ProjectCaseInsertTextList,
   ProjectJewelCaseState,
 } from '../project/projectTypes.ts'
+import { createCaseInsertSpineGuideLayout } from '../layout/caseInsertGuideLayout.ts'
+import { getJewelCaseSpineSafeBounds } from '../layout/jewelCaseSpineLayout.ts'
+import type { CaseInsertLayoutSliderRanges } from '../layout/caseInsertElementSafeZone.ts'
+import { getLegacySpineImageDragPlacement, toDragPointRange } from './caseInsertBoxDragPlacement.ts'
 import type { JewelCaseRegionId } from '../templates/caseInsertTemplates.ts'
 import {
   OFFSET_DRAG_POINT_RANGE,
@@ -177,11 +179,13 @@ export type CaseInsertSpinePreviewPointerHandlers = {
   handleSpineTitlePointerDown: (
     event: PointerEvent<Element>,
     side: JewelCaseSpineSide,
+    ranges: CaseInsertLayoutSliderRanges,
   ) => void
   handleSpineTextBlockPointerDown: (
     event: PointerEvent<Element>,
     side: JewelCaseSpineSide,
     textBlockId: string,
+    ranges: CaseInsertLayoutSliderRanges,
   ) => void
   handleSpinePointerMove: (event: PointerEvent<Element>) => void
   handleSpinePointerUp: (event: PointerEvent<Element>) => void
@@ -219,18 +223,6 @@ function getRegionBounds(
 ) {
   return layout.regions.find((region) => region.regionId === regionId)?.bounds ??
     null
-}
-
-function getSpineRegionBounds(
-  layout: CaseInsertPreviewLayout,
-  side: JewelCaseSpineSideId,
-  safe = false,
-) {
-  const regionId: JewelCaseRegionId = side === 'left'
-    ? safe ? 'leftSpineSafe' : 'leftSpine'
-    : safe ? 'rightSpineSafe' : 'rightSpine'
-
-  return getRegionBounds(layout, regionId)
 }
 
 function getTemplateOverlayRegionBounds(
@@ -271,23 +263,6 @@ function getTemplateTextDragRegion(
   return getTemplateOverlayRegionBounds(paneId, layout)
 }
 
-function getSpinePrimaryImageDragRegion(
-  side: JewelCaseSpineSide,
-  slotKey: JewelCaseSpineImageSlotKey,
-  layout: CaseInsertPreviewLayout,
-) {
-  return slotKey === 'background'
-    ? getSpineRegionBounds(layout, side)
-    : getSpineRegionBounds(layout, side, true)
-}
-
-function getSpineOverlayDragRegion(
-  side: JewelCaseSpineSide,
-  layout: CaseInsertPreviewLayout,
-) {
-  return getSpineRegionBounds(layout, side, true)
-}
-
 function getCssDragBounds(
   caseInsertPreviewRef: RefObject<HTMLDivElement | null>,
   layout: CaseInsertPreviewLayout,
@@ -322,7 +297,7 @@ function createCaseInsertDragState({
   bounds: DragBounds
   event: PointerEvent<Element>
   range: CaseInsertDragRange
-  startLayout: ProjectCaseInsertLayout
+  startLayout: CaseInsertLayoutPoint
   target: CaseInsertDragTarget
 }): CaseInsertDragState {
   return {
@@ -512,6 +487,10 @@ export function useCaseInsertPreviewPointerDrag({
     ),
     [activeTemplatePane, caseInsert.templateType],
   )
+  const spineLayout = useMemo(
+    () => createCaseInsertSpineGuideLayout(layout, caseInsert.spine),
+    [layout, caseInsert.spine],
+  )
   const caseInsertPointerDrag = usePercentPointerDrag<
     CaseInsertDragState,
     Element
@@ -539,7 +518,7 @@ export function useCaseInsertPreviewPointerDrag({
     (
       event: PointerEvent<Element>,
       region: JewelCasePixelRect | null,
-      startLayout: ProjectCaseInsertLayout,
+      startLayout: CaseInsertLayoutPoint,
       range: CaseInsertDragRange,
       target: CaseInsertDragTarget,
       activationOptions?: PointerDragActivationOptions,
@@ -624,7 +603,7 @@ export function useCaseInsertPreviewPointerDrag({
         event,
         viewportPlacement?.region ??
           getTemplateGroupedImageDragRegion(paneId, layout),
-        slot.layout,
+        viewportPlacement?.start ?? slot.layout,
         viewportPlacement?.pointRange ?? getTemplateGroupedImageRange(),
         {
           scope: 'templateGroupedImage',
@@ -700,12 +679,20 @@ export function useCaseInsertPreviewPointerDrag({
       slotKey: JewelCaseSpineImageSlotKey,
     ) => {
       const slot = caseInsert.spine[side][slotKey]
+      const placement = slotKey === 'background'
+        ? {
+            region: getRegionBounds(layout, side === 'left' ? 'leftSpine' : 'rightSpine'),
+            start: slot.layout,
+            pointRange: OFFSET_DRAG_POINT_RANGE,
+          }
+        : getLegacySpineImageDragPlacement(side, slot, spineLayout, 'titleArtwork')
+      if (!placement) return
 
       beginDrag(
         event,
-        getSpinePrimaryImageDragRegion(side, slotKey, layout),
-        slot.layout,
-        getPrimaryImageRange(slotKey),
+        placement.region,
+        placement.start,
+        placement.pointRange,
         {
           scope: 'spinePrimaryImage',
           side,
@@ -713,7 +700,7 @@ export function useCaseInsertPreviewPointerDrag({
         },
       )
     },
-    [beginDrag, caseInsert.spine, layout],
+    [beginDrag, caseInsert.spine, layout, spineLayout],
   )
 
   const handleSpineGroupedImageSlotPointerDown = useCallback(
@@ -731,23 +718,23 @@ export function useCaseInsertPreviewPointerDrag({
 
       const hasActiveViewport = slotKey === 'artworkSlots' &&
         slot.reservedArtworkViewport != null
-      const viewportPlacement = hasActiveViewport
+      const placement = hasActiveViewport
         ? getCaseInsertArtworkViewportDragPlacement({
             owner: side === 'left' ? 'left-spine' : 'right-spine',
             slot,
-            layout,
+            layout: spineLayout,
           })
-        : null
-
-      if (hasActiveViewport && !viewportPlacement) {
-        return
-      }
+        : getLegacySpineImageDragPlacement(
+            side, slot, spineLayout,
+            slotKey === 'artworkSlots' ? 'artwork' : slotKey === 'logoSlots' ? 'logo' : 'mark',
+          )
+      if (!placement) return
 
       beginDrag(
         event,
-        viewportPlacement?.region ?? getSpineOverlayDragRegion(side, layout),
-        slot.layout,
-        viewportPlacement?.pointRange ?? 'percent',
+        placement.region,
+        placement.start,
+        placement.pointRange,
         {
           scope: 'spineGroupedImage',
           side,
@@ -756,18 +743,19 @@ export function useCaseInsertPreviewPointerDrag({
         },
       )
     },
-    [beginDrag, caseInsert, layout],
+    [beginDrag, caseInsert, spineLayout],
   )
 
   const handleSpineTitlePointerDown = useCallback(
-    (event: PointerEvent<Element>, side: JewelCaseSpineSide) => {
+    (event: PointerEvent<Element>, side: JewelCaseSpineSide, ranges: CaseInsertLayoutSliderRanges) => {
+      const range = toDragPointRange(ranges)
       const title = caseInsert.spine[side].title
 
       beginDrag(
         event,
-        getSpineOverlayDragRegion(side, layout),
-        title.layout,
-        'percent',
+        getJewelCaseSpineSafeBounds(side, spineLayout),
+        clampDragPointToRange(title.layout, range),
+        range,
         {
           scope: 'spineTitle',
           side,
@@ -775,7 +763,7 @@ export function useCaseInsertPreviewPointerDrag({
         MOVE_HANDLE_DRAG_ACTIVATION_OPTIONS,
       )
     },
-    [beginDrag, caseInsert.spine, layout],
+    [beginDrag, caseInsert.spine, spineLayout],
   )
 
   const handleSpineTextBlockPointerDown = useCallback(
@@ -783,7 +771,9 @@ export function useCaseInsertPreviewPointerDrag({
       event: PointerEvent<Element>,
       side: JewelCaseSpineSide,
       textBlockId: string,
+      ranges: CaseInsertLayoutSliderRanges,
     ) => {
+      const range = toDragPointRange(ranges)
       const textBlock = findSpineTextBlock(caseInsert, side, textBlockId)
 
       if (!textBlock) {
@@ -792,9 +782,9 @@ export function useCaseInsertPreviewPointerDrag({
 
       beginDrag(
         event,
-        getSpineOverlayDragRegion(side, layout),
-        textBlock.layout,
-        'percent',
+        getJewelCaseSpineSafeBounds(side, spineLayout),
+        clampDragPointToRange(textBlock.layout, range),
+        range,
         {
           scope: 'spineTextBlock',
           side,
@@ -803,7 +793,7 @@ export function useCaseInsertPreviewPointerDrag({
         MOVE_HANDLE_DRAG_ACTIVATION_OPTIONS,
       )
     },
-    [beginDrag, caseInsert, layout],
+    [beginDrag, caseInsert, spineLayout],
   )
 
   const cancelCaseInsertPreviewPointerDrag = useCallback(() => {

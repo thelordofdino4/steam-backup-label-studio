@@ -80,8 +80,8 @@ export function getCaseInsertTemplateMarkPlacementFields(
 export function getCaseInsertSpineMarkPlacementFields(
   side: JewelCaseSpineSide,
   slot: ProjectCaseInsertImageSlot,
+  layout = createJewelCasePreviewLayout('jewelCase', 'back'),
 ) {
-  const layout = createJewelCasePreviewLayout('jewelCase', 'back')
   const ranges = getJewelCaseSpineImageSlotLayoutSliderRanges(
     side,
     slot,

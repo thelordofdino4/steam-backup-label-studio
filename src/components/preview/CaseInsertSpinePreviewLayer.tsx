@@ -43,6 +43,7 @@ import {
   getRenderedCaseInsertTextBlock,
 } from '../../caseInsert/textContent'
 import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
+import type { CaseInsertTextVisualLine } from '../../layout/caseInsertTextVisualLayout'
 import type { JewelCasePixelRect } from '../../layout/jewelCaseLayout'
 import type {
   ProjectCaseInsertImageSlot,
@@ -182,7 +183,7 @@ function getSpineTextContentStyle(): CSSProperties {
 }
 
 function getSpineTextLineStyle(
-  line: { left: number; y: number; width: number },
+  line: CaseInsertTextVisualLine,
   textBounds: JewelCasePixelRect,
   lineHeightPx: number,
 ): CSSProperties {
@@ -205,10 +206,7 @@ function getSpineTextLineStyle(
 }
 
 function renderSpineTextLineContent(
-  line: {
-    text: string
-    runs?: Parameters<typeof getRenderableRichTextRuns>[0]
-  },
+  line: CaseInsertTextVisualLine,
   baseFontSizePx: number,
 ) {
   const runs = getRenderableRichTextRuns(line.runs)
@@ -388,6 +386,7 @@ function CaseInsertSpineTextBlock({
     side,
     layoutTextBlock,
     layout,
+    avoidanceRegions,
   )
   const baseFontWeight = getCaseInsertTextEffectiveFontWeight(
     dragKind.kind === 'title' ? 800 : 600,
@@ -551,11 +550,12 @@ function CaseInsertSpineTextBlock({
             onTextTargetValueChange(textTarget, value, options)}
           onMoveHandlePointerDown={(event) =>
             dragKind.kind === 'title'
-              ? pointerHandlers.handleSpineTitlePointerDown(event, side)
+              ? pointerHandlers.handleSpineTitlePointerDown(event, side, layoutRanges)
               : pointerHandlers.handleSpineTextBlockPointerDown(
                   event,
                   side,
                   dragKind.textBlockId,
+                  layoutRanges,
                 )}
           onMoveHandlePointerMove={pointerHandlers.handleSpinePointerMove}
           onMoveHandlePointerUp={pointerHandlers.handleSpinePointerUp}

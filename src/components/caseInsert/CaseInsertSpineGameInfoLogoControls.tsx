@@ -1,3 +1,4 @@
+import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
 import { type ReactNode } from 'react'
 import {
   CASE_INSERT_MARK_BRANDING_SECTIONS,
@@ -121,6 +122,7 @@ function SpineMarkSetupControls({
 
 function SpineMarkPlacementControls({
   side,
+  layout,
   slot,
   idPrefix,
   layoutPresets,
@@ -129,6 +131,7 @@ function SpineMarkPlacementControls({
   actions,
 }: {
   side: JewelCaseSpineSide
+  layout: CaseInsertPreviewLayout
   slot: ProjectCaseInsertImageSlot | null
   idPrefix: string
   layoutPresets?: typeof RATING_BADGE_LAYOUT_PRESETS
@@ -138,7 +141,7 @@ function SpineMarkPlacementControls({
 }) {
   return (
     <CaseInsertMarkPlacementControls
-      fields={slot ? getCaseInsertSpineMarkPlacementFields(side, slot) : []}
+      fields={slot ? getCaseInsertSpineMarkPlacementFields(side, slot, layout) : []}
       idPrefix={idPrefix}
       layoutPresets={layoutPresets}
       presetLabel={presetLabel}
@@ -174,7 +177,7 @@ export function CaseInsertSpineGameInfoLogoControls({
   return (
     <CaseInsertSpineControlSections
       spine={spine}
-      renderControls={({ side }) => {
+      renderControls={({ side, layout }) => {
         const state = spine[side]
         const brandingControls = getBrandingControls(
           { type: 'spine', side },
@@ -198,6 +201,7 @@ export function CaseInsertSpineGameInfoLogoControls({
                     renderSupplementalUskLayoutControls={section.markKind === 'rating'
                       ? () => (
                           <SpineMarkPlacementControls
+                            layout={layout}
                             side={side}
                             slot={getEnabledCaseInsertMarkSlotForSourcePrefix(
                               state.markSlots,
@@ -221,6 +225,7 @@ export function CaseInsertSpineGameInfoLogoControls({
                       if (section.markKind === 'platform') {
                         return (
                           <SpineMarkPlacementControls
+                            layout={layout}
                             side={side}
                             slot={getEnabledCaseInsertMarkSlotForSourcePrefix(
                               state.markSlots,
@@ -237,6 +242,7 @@ export function CaseInsertSpineGameInfoLogoControls({
                       if (section.markKind === 'technical') {
                         return (
                           <SpineMarkPlacementControls
+                            layout={layout}
                             side={side}
                             slot={getEnabledCaseInsertMarkSlotForSourcePrefix(
                               state.markSlots,
@@ -255,6 +261,7 @@ export function CaseInsertSpineGameInfoLogoControls({
                   >
                     {section.markKind === 'rating' ? (
                       <SpineMarkPlacementControls
+                        layout={layout}
                         side={side}
                         slot={getEnabledCaseInsertMarkSlotForKind(
                           state.markSlots,

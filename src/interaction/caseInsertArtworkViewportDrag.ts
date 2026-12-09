@@ -1,6 +1,4 @@
-import {
-  getCenteredRectLayoutSliderRanges,
-} from '../layout/caseInsertElementSafeZone.ts'
+import { getCaseInsertBoxDragPlacement } from './caseInsertBoxDragPlacement.ts'
 import type {
   CaseInsertPreviewLayout,
 } from '../layout/caseInsertPreviewLayout.ts'
@@ -15,6 +13,7 @@ import type { DragPointRange } from './dragGeometry.ts'
 export type CaseInsertArtworkViewportDragPlacement = Readonly<{
   region: JewelCasePixelRect
   pointRange: DragPointRange
+  start: Readonly<{ x: number; y: number }>
 }>
 
 /**
@@ -40,18 +39,9 @@ export function getCaseInsertArtworkViewportDragPlacement({
     return null
   }
 
-  const ranges = getCenteredRectLayoutSliderRanges(
+  return getCaseInsertBoxDragPlacement(
     viewportResult.artifact.basisRect,
     viewportResult.artifact.boundingRect,
+    viewportResult.artifact.box.center,
   )
-
-  return {
-    region: viewportResult.artifact.basisRect,
-    pointRange: {
-      minX: ranges.x.min,
-      maxX: ranges.x.max,
-      minY: ranges.y.min,
-      maxY: ranges.y.max,
-    },
-  }
 }

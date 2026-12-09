@@ -6,6 +6,9 @@ import {
   type JewelCasePixelRect,
 } from './jewelCaseLayout.ts'
 
+import { getTransformedBoundingSize } from './rotatedBoxBounds.ts'
+export { getTransformedBoundingSize } from './rotatedBoxBounds.ts'
+
 export type JewelCaseSpineBoxLayout = {
   center: {
     x: number
@@ -84,29 +87,6 @@ export function transformAvoidanceRegionsToLocal(
       rotationDegrees,
     ),
   }))
-}
-
-function rotationSwapsAxes(rotationDegrees: number) {
-  const normalized = Math.abs(((rotationDegrees % 180) + 180) % 180)
-
-  return normalized > 45 && normalized < 135
-}
-
-export function getTransformedBoundingSize({
-  height,
-  rotationDegrees,
-  width,
-}: {
-  height: number
-  rotationDegrees: number
-  width: number
-}) {
-  const swapsAxes = rotationSwapsAxes(rotationDegrees)
-
-  return {
-    width: swapsAxes ? height : width,
-    height: swapsAxes ? width : height,
-  }
 }
 
 export function getTransformedBoxLayout({

@@ -10,7 +10,10 @@ import {
   getDraggedPercentPoint,
   getDraggedPixelOffset,
 } from './dragGeometry.ts'
-import { createDefaultCaseInsertImageSlot } from '../caseInsert/defaults.ts'
+import { createCaseInsertGuideLayout } from '../layout/caseInsertGuideLayout.ts'
+import { getJewelCaseSpineImageSlotPreviewLayout } from '../layout/jewelCaseSpineLayout.ts'
+import { getLegacySpineImageDragPlacement } from './caseInsertBoxDragPlacement.ts'
+import { createDefaultCaseInsertImageSlot, createDefaultProjectJewelCaseState } from '../caseInsert/defaults.ts'
 import { setCaseInsertImageSlotImage } from '../caseInsert/imageSlotTransitions.ts'
 import { createJewelCasePreviewLayout } from '../layout/caseInsertPreviewLayout.ts'
 import {
@@ -228,3 +231,39 @@ test('Case drag leaves null viewports on the exact legacy percent path', () => {
     maxY: 100,
   })
 })
+
+for (const side of ['left', 'right'] as const) {
+  for (const enabled of [false, true]) {
+    test(`legacy ${side} spine drag follows its painted edge with Steam banner ${enabled}`, () => {
+      const state = createDefaultProjectJewelCaseState('Fixture')
+      state.spine[side].steamBanner.enabled = enabled
+      const layout = createCaseInsertGuideLayout(createJewelCasePreviewLayout('jewelCase', 'back'), state)
+      const slot = setCaseInsertImageSlotImage(
+        createDefaultCaseInsertImageSlot(`${side}-marker`, 'Marker', {
+          enabled: true, fit: 'contain', layout: { x: 100, y: 0, rotation: 30, scale: 0.8 },
+        }),
+        {
+          imageDataUrl: 'data:image/png;base64,fixture',
+          imageSize: { width: 160, height: 160, contentBounds: { x: 12, y: 9, width: 96, height: 32 } },
+        },
+      )
+      const placement = getLegacySpineImageDragPlacement(side, slot, layout, 'artwork')
+      const before = getJewelCaseSpineImageSlotPreviewLayout(side, slot, layout, 'artwork')
+      assert.ok(placement && before)
+      assert.ok(placement.start.x < slot.layout.x && placement.start.y > slot.layout.y)
+
+      for (const zoom of [0.4, 0.75]) {
+        const drag = createPercentDragState(1, 10, 20, placement.start.x, placement.start.y)
+        const point = getDraggedPercentPoint(drag, 10 - 3 * zoom, 20 + 17 * zoom, {
+          width: zoom * placement.region.width,
+          height: zoom * placement.region.height,
+        })
+        const moved = { ...slot, layout: { ...slot.layout, ...clampDragPointToRange(point, placement.pointRange) } }
+        const after = getJewelCaseSpineImageSlotPreviewLayout(side, moved, layout, 'artwork')
+        assert.ok(after)
+        assert.ok(Math.abs(after.center.x - before.center.x + 3) < 0.000001)
+        assert.ok(Math.abs(after.center.y - before.center.y - 17) < 0.000001)
+      }
+    })
+  }
+}
