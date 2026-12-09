@@ -1,4 +1,4 @@
-name: Advisory native Case additional artwork
+name: Advisory native Case primary artwork
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: cover-artwork
-            source: 0355ec90680b574aef23dc5c49f8010ffe7b4f91
+          - surface: primary-artwork
+            source: e94a05f42191da0d36d40e432bc126cbcf60f30d
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +67,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify uploaded screenshot, hide and show, portable Save and reopen
+      - name: Verify custom game logo, hidden background, portable Save and restore
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
