@@ -16,6 +16,7 @@ const isList=surface.startsWith('list-')
 const isCase=surface==='case'||isList
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
+const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
 const evidence = resolve('../evidence',surface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
@@ -293,7 +294,8 @@ try {
         const field=await one('[data-smoke-id="inline-text-input"]')
         assert.match(await prop(field,'value'),/New item/)
         policy(); await cmd('POST',element(field,'value'),{text:'\uE009a\uE000'+listMarker})
-        assert.match(await prop(field,'value'),/Portable feature/)
+        assert.equal(await prop(field,'value'),'\u2022 '+expectedTyped)
+        record('Observed character-by-character entry',{requested:listMarker,actual:expectedTyped})
         await click(await one('[data-smoke-id="inline-text-done"]'))
         await shot('typed-feature-list')
       }
@@ -333,7 +335,7 @@ try {
   else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else assert.deepEqual(saved.caseGuideIds,['backTrimBounds','backPanelBounds'])
-  if(isList)assert.deepEqual(saved.list,{enabled:true,items:[listMarker]})
+  if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
@@ -350,7 +352,7 @@ try {
   if(isList){
     assert.equal(await readGuide(),true)
     await click(await one('[data-smoke-id="case-sidebar-edit-text-list-tray-tray-feature-bullets"]'))
-    assert.match(await prop(await one('[data-smoke-id="inline-text-input"]'),'value'),/Portable feature/)
+    assert.equal(await prop(await one('[data-smoke-id="inline-text-input"]'),'value'),'\u2022 '+expectedTyped)
     await click(await one('[data-smoke-id="inline-text-done"]'))
     record('Reopened preview input retained the authored marker and unrelated trim guides')
   }

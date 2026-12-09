@@ -13,7 +13,7 @@ jobs:
           - surface: list-baseline
             source: 28851177412d28d1f57229355d25d21fbee8f8d4
           - surface: list-candidate
-            source: 12284d06b83da1b3ce14c9d475b2f603fc94244c
+            source: 3387bec426f0397f5b0f8da5cac6d1684c5c2549
     runs-on: windows-2022
     timeout-minutes: 42
     env:
