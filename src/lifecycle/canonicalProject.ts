@@ -11,7 +11,7 @@ import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.t
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
 import { caseTextListContent, caseTextBlockContent, spineTextRecord, type SpineTitlePlacement, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
-import { DEFAULT_STEAM_BANNER_COLORS, updateSteamBannerColor, type SteamBannerColorField } from '../branding/steamBannerDefaults.ts'
+import { editDiscBanner, type DiscBannerEdit } from '../branding/discBannerEdit.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { JEWEL_CASE_GUIDE_IDS } from '../caseInsert/defaults.ts'
@@ -963,27 +963,43 @@ export const discSettingKeys = ['export', 'discNumberArtwork'] as const
 export function discSettingsMatch(echo: object, owned: CommittedDiscProject, partial = false) {
   const banner = Object.getOwnPropertyDescriptor(echo, 'steamBackupLogo')
   if (!banner && !partial) return false
-  if (banner) {
-    if (!('value' in banner) || !banner.value || typeof banner.value !== 'object') return false
-    const colors = Object.getOwnPropertyDescriptor(banner.value, 'bannerColors')
-    if ((colors && !('value' in colors)) ||
-        !normalizedProjectValueMatches(colors?.value, owned.steamBackupLogo.bannerColors)) return false
-  }
+  if (banner && (!('value' in banner) || !discBannerAppearanceMatches(banner.value, owned.steamBackupLogo))) return false
   return discSettingKeys.every(key => (partial && !Object.hasOwn(echo, key)) ||
     normalizedProjectValueMatches(Reflect.get(echo, key), owned[key]))
 }
 
-function withDiscBannerColors(banner: CommittedDiscProject['steamBackupLogo'],
-  colors: NonNullable<CommittedDiscProject['steamBackupLogo']['bannerColors']>) {
-  const next = {} as CommittedDiscProject['steamBackupLogo']
-  for (const key of [...new Set([...Object.keys(banner), 'bannerColors'])].sort()) {
-    const reference = ProjectArtworkReference.forProperty(banner, key)
+type DiscBanner = CommittedDiscProject['steamBackupLogo']
+
+function discBannerAppearanceMatches(candidate: unknown, owned: DiscBanner) {
+  if (candidate === owned) return true
+  if (!candidate || typeof candidate !== 'object') return false
+  for (const key of new Set([...Object.keys(candidate), ...Object.keys(owned)])) {
+    if (key === 'placement') continue
+    const descriptor = Object.getOwnPropertyDescriptor(candidate, key)
+    if (!descriptor || !Object.hasOwn(owned, key)) return false
+    const reference = ProjectArtworkReference.forProperty(candidate, key)
+    if (reference && ProjectArtworkReference.same(reference, ProjectArtworkReference.forProperty(owned, key))) continue
+    if (!reference && !('value' in descriptor)) return false
+    const value = reference ? ProjectArtworkReference.read(reference) : descriptor.value
+    const current = Reflect.get(owned, key)
+    if (value !== current && !normalizedProjectValueMatches(value, current)) return false
+  }
+  return true
+}
+
+function withDiscBannerFields(banner: DiscBanner, fields: Partial<DiscBanner>) {
+  const next = {} as DiscBanner
+  for (const key of [...new Set([...Object.keys(banner), ...Object.keys(fields)])].sort()) {
+    const owner = Object.hasOwn(fields, key) ? fields : banner
+    const reference = ProjectArtworkReference.forProperty(owner, key)
     if (reference) ProjectArtworkReference.defineProperty(next, key, reference)
-    else Object.defineProperty(next, key, {
-      enumerable: true, value: key === 'bannerColors' ? colors : Reflect.get(banner, key),
-    })
+    else Object.defineProperty(next, key, { enumerable: true, value: Reflect.get(owner, key) })
   }
   return Object.freeze(next)
+}
+
+function retainDiscBannerAppearance(owned: DiscBanner, placement: DiscBanner['placement']) {
+  return placement === owned.placement ? owned : withDiscBannerFields(owned, { placement })
 }
 
 function retainedDiscSettings(owned: CommittedDiscProject) {
@@ -1001,9 +1017,8 @@ export function preserveCapturedDiscOwners(
   if (!discSettingsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc settings or template.')
   }
-  const colors = current.steamBackupLogo.bannerColors
-  const retainPalette = colors !== undefined && colors !== project.steamBackupLogo.bannerColors
-  if (!retainPalette && project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
+  const banner = retainDiscBannerAppearance(current.steamBackupLogo, project.steamBackupLogo.placement)
+  if (banner === project.steamBackupLogo && project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
   const remainder = discRemainders.get(project)
   if (!remainder || !discRemainders.has(current)) throw new TypeError('Committed Disc snapshots are required.')
   if (!committedDiscBackgroundsAreExactlyEqual(project.background, current.background)) {
@@ -1011,7 +1026,7 @@ export function preserveCapturedDiscOwners(
   }
   const next = Object.freeze({
     ...project, background: current.background, ...retainedDiscSettings(current),
-    ...(retainPalette && { steamBackupLogo: withDiscBannerColors(project.steamBackupLogo, colors) }),
+    steamBackupLogo: banner,
   })
   discRemainders.set(next, remainder)
   return next
@@ -1039,13 +1054,10 @@ export function captureDiscRemainderWithOwnedBackground(
     throw new TypeError('A legacy remainder cannot change Disc settings.')
   }
   validateNormalizedDiscProjectRemainder(normalized)
-  const colors = owned.steamBackupLogo.bannerColors
-  if (colors && isJsonObject(normalized.steamBackupLogo)) {
-    Object.defineProperty(normalized.steamBackupLogo, 'bannerColors', { value: colors })
-  }
   deepFreezeJson(normalized)
   const captured = sortedFrozen({
     ...normalized,
+    steamBackupLogo: retainDiscBannerAppearance(owned.steamBackupLogo, (normalized.steamBackupLogo as DiscBanner).placement),
     ...retainedDiscSettings(owned),
     background: owned.background,
   }) as CommittedDiscProject
@@ -1055,8 +1067,7 @@ export function captureDiscRemainderWithOwnedBackground(
 
 export type DiscSettingEdit =
   | Readonly<{ kind: 'export-guide'; guide: ExportGuideKey; checked: boolean }>
-  | Readonly<{ kind: 'banner-color'; field: SteamBannerColorField; value: string }>
-  | Readonly<{ kind: 'reset-banner-colors' }>
+  | DiscBannerEdit
   | DiscNumberArtworkEdit
 
 export function replaceCapturedDiscSetting(project: CommittedDiscProject, edit: DiscSettingEdit) {
@@ -1070,21 +1081,19 @@ export function replaceCapturedDiscSetting(project: CommittedDiscProject, edit: 
     if (current[edit.guide] === edit.checked) return project
     const guides = sortedFrozen(setExportGuideSelection(current, edit.guide, edit.checked))
     next = sortedFrozen({ ...project, export: sortedFrozen({ ...project.export, guides }) })
-  } else if (edit.kind === 'banner-color' || edit.kind === 'reset-banner-colors') {
-    const banner = project.steamBackupLogo
-    const current = banner.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS
-    if (edit.kind === 'banner-color' &&
-        (!Object.hasOwn(DEFAULT_STEAM_BANNER_COLORS, edit.field) || typeof edit.value !== 'string' || !/^#[0-9a-f]{6}$/i.test(edit.value))) {
-      throw new TypeError('Invalid Disc banner color.')
-    }
-    const colors = edit.kind === 'banner-color'
-      ? updateSteamBannerColor(current, edit.field, edit.value) : DEFAULT_STEAM_BANNER_COLORS
-    if (normalizedProjectValueMatches(colors, current)) return project
-    next = sortedFrozen({ ...project, steamBackupLogo: withDiscBannerColors(banner, sortedFrozen({ ...colors })) })
-  } else {
+  } else if (edit.kind === 'number-mode' || edit.kind === 'number-badge-set') {
     const artwork = editDiscNumberArtwork(project.discNumberArtwork, edit)
     if (artwork === project.discNumberArtwork || artwork === undefined) return project
     next = sortedFrozen({ ...project, discNumberArtwork: sortedFrozen(artwork) })
+  } else {
+    const banner = project.steamBackupLogo
+    const changes = editDiscBanner(banner, edit)
+    if (!changes) return project
+    const fields = toJsonValue(changes, 'project.steamBackupLogo', false, new WeakSet(), 0, new ProjectArtworkCapture(), banner)
+    if (fields === OMIT_VALUE || !isJsonObject(fields)) throw new TypeError('Invalid Disc banner fields.')
+    if (Object.keys(fields).every(key => sameJsonValue(fields[key]!, Reflect.get(banner, key) as JsonValue))) return project
+    const updated = withDiscBannerFields(banner, deepFreezeJson(fields) as Partial<DiscBanner>)
+    next = sortedFrozen({ ...project, steamBackupLogo: updated })
   }
   // The remainder identity includes these settings for exact dirty comparison.
   discRemainders.set(next, {})

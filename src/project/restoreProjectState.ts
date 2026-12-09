@@ -1,3 +1,4 @@
+import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import {
   normalizeDiscTextLayout,
   normalizeDiscTextHtmlSources,
@@ -25,19 +26,11 @@ import {
   clampProjectTechnicalMarksToSafeZone,
   clampProjectTitleArtworkToSafeZone,
 } from '../layout/discElementSafeZone.ts'
-import {
-  DEFAULT_STEAM_BANNER_COLORS,
-  DEFAULT_STEAM_BANNER_FALLBACK_TEXT,
-  DEFAULT_STEAM_BANNER_LOCKUP_LAYOUT,
-  createSteamBannerLockupImageState,
-  normalizeSteamBannerFallbackText,
-} from '../branding/steamBannerDefaults.ts'
 import { readSavedDiscTemplate } from '../templates/discTemplateStateModel.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
 import type { DiscTemplate } from '../types/template'
 import {
   createEmbeddedProjectImageAssetProvenance,
-  createProjectImageAssetProvenance,
   normalizeProjectImageAssetProvenance,
 } from './projectAssetStatus.ts'
 import {
@@ -158,68 +151,6 @@ async function restoreBackgroundImageSize(
     if (rejectFailure) throw error
     return null
   }
-}
-
-function isDataImageUrl(value: string | null | undefined) {
-  return Boolean(value?.startsWith('data:'))
-}
-
-function isSavedBuiltInSteamBannerLockup(project: SavedDiscProject) {
-  const savedLockupImageUrl = normalizeNullableString(
-    project.steamBackupLogo.lockupImageDataUrl,
-  )
-
-  if (!savedLockupImageUrl || isDataImageUrl(savedLockupImageUrl)) {
-    return false
-  }
-
-  return (
-    project.steamBackupLogo.lockupImageSource?.source === 'built-in' ||
-    !project.steamBackupLogo.lockupImageSize
-  )
-}
-
-function restoreSteamBannerLockupImage(
-  project: SavedDiscProject,
-  defaultImageUrl: string | null,
-) {
-  if (isSavedBuiltInSteamBannerLockup(project)) {
-    return createSteamBannerLockupImageState(null, null, defaultImageUrl)
-  }
-
-  return createSteamBannerLockupImageState(
-    normalizeNullableString(project.steamBackupLogo.lockupImageDataUrl),
-    normalizeImageSize(project.steamBackupLogo.lockupImageSize),
-    defaultImageUrl,
-  )
-}
-
-function restoreSteamBannerLockupImageSource(
-  project: SavedDiscProject,
-  restoredImageUrl: string | null,
-): ProjectImageAssetProvenance | null {
-  const savedImage = project.steamBackupLogo.lockupImageDataUrl
-  const lockupImageDataUrl = normalizeNullableString(savedImage)
-  // Sparse legacy banners restore the app default. Keep that identity so the
-  // normal snapshot omits its runtime URL; never reclassify saved custom evidence.
-  const restoredDefault = !lockupImageDataUrl &&
-    (savedImage == null || typeof savedImage === 'string') &&
-    project.steamBackupLogo.lockupImageSize == null &&
-    project.steamBackupLogo.lockupImageSource == null &&
-    Boolean(restoredImageUrl)
-  const fallback = lockupImageDataUrl && isDataImageUrl(lockupImageDataUrl)
-    ? createEmbeddedProjectImageAssetProvenance('Custom Steam banner lockup')
-    : lockupImageDataUrl || restoredDefault
-      ? createProjectImageAssetProvenance({
-          source: 'built-in',
-          sourceLabel: 'Default Steam banner lockup',
-        })
-      : null
-
-  return normalizeProjectImageAssetProvenance(
-    project.steamBackupLogo.lockupImageSource,
-    fallback,
-  )
 }
 
 function restoreBackgroundImageSource(
@@ -350,10 +281,6 @@ export async function restoreSavedProjectState(
     project.technicalMarks,
     template.selectedDiscTemplate,
   )
-  const steamBannerLockupImage = restoreSteamBannerLockupImage(
-    project,
-    options.defaultSteamBannerLockupImageUrl ?? null,
-  )
   const discTextValues = normalizeDiscTextValues(
     project.discText?.values,
     selectedSteamGame?.appId,
@@ -396,19 +323,7 @@ export async function restoreSavedProjectState(
     selectedSteamGame,
     template,
     steamLogoPlacement: project.steamBackupLogo.placement,
-    steamBannerColors: project.steamBackupLogo.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS,
-    steamBannerLockupImageUrl: steamBannerLockupImage.imageUrl,
-    steamBannerLockupImageSource: restoreSteamBannerLockupImageSource(
-      project,
-      steamBannerLockupImage.imageUrl,
-    ),
-    steamBannerLockupImageSize: steamBannerLockupImage.imageSize,
-    steamBannerLockupLayout:
-      project.steamBackupLogo.lockupLayout ?? DEFAULT_STEAM_BANNER_LOCKUP_LAYOUT,
-    steamBannerUseTextFallback: project.steamBackupLogo.useTextFallback ?? false,
-    steamBannerFallbackText: normalizeSteamBannerFallbackText(
-      project.steamBackupLogo.fallbackText ?? DEFAULT_STEAM_BANNER_FALLBACK_TEXT,
-    ),
+    ...readDiscBannerAppearance(project.steamBackupLogo, options.defaultSteamBannerLockupImageUrl ?? null),
     exportGuides: readDiscExportGuides(project.export),
     discTextSettings: normalizeDiscTextSettings(project.discText?.settings),
     discTextValues,

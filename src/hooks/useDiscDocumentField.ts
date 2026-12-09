@@ -18,9 +18,9 @@ export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' 
   const value = useSyncExternalStore(root.subscribe, readField, readField)
   const sessionId = useSyncExternalStore(root.subscribe, readId, readId)
 
-  function edit(write: (root: ApplicationLifecycleCompositionRoot, session: DiscProjectSession) => void) {
+  function edit<Value>(write: (root: ApplicationLifecycleCompositionRoot, session: DiscProjectSession) => Value) {
     const session = readSession()
-    if (session && session.id === sessionId) write(root, session)
+    if (session && session.id === sessionId) return write(root, session)
   }
   return { value, edit, readField }
 }

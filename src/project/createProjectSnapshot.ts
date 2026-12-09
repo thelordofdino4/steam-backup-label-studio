@@ -83,25 +83,18 @@ type DiscBackgroundProjectionParam =
   | 'backgroundScale' | 'backgroundOffset' | 'backgroundImageUrl'
   | 'backgroundImageSource' | 'backgroundImageSize' | 'isBackgroundArtworkEnabled'
 
-export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | 'steamBannerColors'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
+type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 'steamBannerFallbackText' |
+  'steamBannerLockupImageUrl' | 'steamBannerLockupImageSource' | 'steamBannerLockupImageSize' |
+  'steamBannerLockupLayout' | 'steamBannerUseTextFallback'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
+
+export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
+  'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
+  & (DiscBannerInput | { steamBackupLogo: SavedDiscProject['steamBackupLogo'] })
 export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'discNumberArtwork' | 'template'>
 
 type DocumentProjectionFields = Pick<CreateProjectSnapshotParams, 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
 
-function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams): DiscLegacyProjectProjection
-function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned: DocumentProjectionFields): Omit<SavedDiscProject, 'background'>
-function projectDiscEditorFields({
-  discGuidedWorkflow,
-  manualGameTitle,
-  selectedSteamGame,
-  projectMetadata,
-  projectLogoAssets,
-  projectTitleArtwork,
-  projectAdditionalArtwork,
-  projectRatingBadge,
-  projectMediaMark,
-  projectPlatformMarks,
-  projectTechnicalMarks,
+function saveDiscBanner({
   steamLogoPlacement,
   steamBannerColors,
   steamBannerLockupImageUrl,
@@ -110,20 +103,48 @@ function projectDiscEditorFields({
   steamBannerLockupLayout,
   steamBannerUseTextFallback,
   steamBannerFallbackText,
-  discTextSettings,
-  discTextValues,
-  discTextValueSources,
-  discTextTitleValue,
-  discTextHtmlSources,
-  discTextLayout,
-  discTextStyles,
-}: DiscLegacyProjectProjectionParams, owned?: DocumentProjectionFields): DiscLegacyProjectProjection & Partial<Pick<SavedDiscProject, 'template' | 'export' | 'discNumberArtwork'>> {
-  const guidedLayout = createSavedDiscGuidedLayout(discGuidedWorkflow)
+}: DiscBannerInput): SavedDiscProject['steamBackupLogo'] {
   const shouldPersistLockupImage = shouldPersistSteamBannerLockupImage(
     steamBannerLockupImageUrl,
     steamBannerLockupImageSource,
   )
 
+  return {
+    placement: steamLogoPlacement,
+    ...(steamBannerColors && { bannerColors: steamBannerColors }),
+    lockupImageDataUrl: shouldPersistLockupImage ? steamBannerLockupImageUrl : null,
+    lockupImageSource: steamBannerLockupImageSource,
+    lockupImageSize: shouldPersistLockupImage ? steamBannerLockupImageSize : null,
+    lockupLayout: steamBannerLockupLayout,
+    useTextFallback: steamBannerUseTextFallback,
+    fallbackText: normalizeSteamBannerFallbackText(steamBannerFallbackText),
+  }
+}
+
+function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams): DiscLegacyProjectProjection
+function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned: DocumentProjectionFields): Omit<SavedDiscProject, 'background'>
+function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned?: DocumentProjectionFields): DiscLegacyProjectProjection & Partial<Pick<SavedDiscProject, 'template' | 'export' | 'discNumberArtwork'>> {
+  const {
+    discGuidedWorkflow,
+    manualGameTitle,
+    selectedSteamGame,
+    projectMetadata,
+    projectLogoAssets,
+    projectTitleArtwork,
+    projectAdditionalArtwork,
+    projectRatingBadge,
+    projectMediaMark,
+    projectPlatformMarks,
+    projectTechnicalMarks,
+    discTextSettings,
+    discTextValues,
+    discTextValueSources,
+    discTextTitleValue,
+    discTextHtmlSources,
+    discTextLayout,
+    discTextStyles,
+  } = params
+  const guidedLayout = createSavedDiscGuidedLayout(discGuidedWorkflow)
   return {
     schemaVersion: CURRENT_PROJECT_SCHEMA_VERSION,
     projectType: 'disc' as const,
@@ -148,16 +169,7 @@ function projectDiscEditorFields({
       variant: owned.selectedDiscTemplateId,
       customDimensions: owned.selectedDiscTemplateId === 'custom' ? owned.customDiscTemplate : null,
     } }),
-    steamBackupLogo: {
-      placement: steamLogoPlacement,
-      ...(steamBannerColors && { bannerColors: steamBannerColors }),
-      lockupImageDataUrl: shouldPersistLockupImage ? steamBannerLockupImageUrl : null,
-      lockupImageSource: steamBannerLockupImageSource,
-      lockupImageSize: shouldPersistLockupImage ? steamBannerLockupImageSize : null,
-      lockupLayout: steamBannerLockupLayout,
-      useTextFallback: steamBannerUseTextFallback,
-      fallbackText: normalizeSteamBannerFallbackText(steamBannerFallbackText),
-    },
+    steamBackupLogo: 'steamBackupLogo' in params ? params.steamBackupLogo : saveDiscBanner(params),
     ...(owned && { export: { guides: owned.exportGuides } }),
     discText: {
       settings: discTextSettings,

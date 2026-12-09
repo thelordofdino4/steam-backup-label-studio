@@ -64,18 +64,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
     setSteamLogoPlacement:
       ValueSetter<RestoredProjectState['steamLogoPlacement']>
-    setSteamBannerLockupImageUrl:
-      ValueSetter<RestoredProjectState['steamBannerLockupImageUrl']>
-    setSteamBannerLockupImageSource:
-      ValueSetter<RestoredProjectState['steamBannerLockupImageSource']>
-    setSteamBannerLockupImageSize:
-      ValueSetter<RestoredProjectState['steamBannerLockupImageSize']>
-    setSteamBannerLockupLayout:
-      ValueSetter<RestoredProjectState['steamBannerLockupLayout']>
-    setSteamBannerUseTextFallback:
-      ValueSetter<RestoredProjectState['steamBannerUseTextFallback']>
-    setSteamBannerFallbackText:
-      ValueSetter<RestoredProjectState['steamBannerFallbackText']>
     restoreDiscTextState: ValueSetter<DiscTextRestoreState>
   }>
   transientEditor: Readonly<{
@@ -168,24 +156,6 @@ function applyDiscCandidate(
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)
   dependencies.discProject.setSteamLogoPlacement(restored.steamLogoPlacement)
-  dependencies.discProject.setSteamBannerLockupImageUrl(
-    restored.steamBannerLockupImageUrl,
-  )
-  dependencies.discProject.setSteamBannerLockupImageSource(
-    restored.steamBannerLockupImageSource,
-  )
-  dependencies.discProject.setSteamBannerLockupImageSize(
-    restored.steamBannerLockupImageSize,
-  )
-  dependencies.discProject.setSteamBannerLockupLayout(
-    restored.steamBannerLockupLayout,
-  )
-  dependencies.discProject.setSteamBannerUseTextFallback(
-    restored.steamBannerUseTextFallback,
-  )
-  dependencies.discProject.setSteamBannerFallbackText(
-    restored.steamBannerFallbackText,
-  )
   dependencies.discProject.restoreDiscTextState({
     discTextSettings: restored.discTextSettings,
     discTextValues: restored.discTextValues,

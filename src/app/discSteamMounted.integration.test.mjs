@@ -830,6 +830,7 @@ test('Disc banner lockup image, fallback and layout edits retain independent his
     const history = [await state()]
     await page.locator('#steam-banner-lockup-upload').setInputFiles({ name: 'portable-lockup.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
     await page.waitForFunction(url => window.readDiscHistoryProject().steamBackupLogo.lockupImageDataUrl === url, newer.dataUrl)
+    await page.waitForFunction(() => window.readDiscBannerImport()?.status === 'success')
     history.push(await state())
     assert.deepEqual(history[1].banner.lockupImageSize.contentBounds, newer.bounds)
     await fallback.check()

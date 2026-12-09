@@ -9,6 +9,7 @@ import { useApplicationDiagnostics } from './useApplicationDiagnostics.ts'
 type ApplyImport<State, Value> = {
   lane: ProjectAsyncLane
   selectSize: (state: State) => BackgroundImageSize | null | undefined
+  acceptedSize?: (result: Value | undefined) => BackgroundImageSize | null | undefined
   apply: (image: ImportedImageAsset) => Value
 }
 
@@ -28,7 +29,7 @@ export function useDiscImageImport<State>(
   }, [state, receiptVersion])
 
   async function applySource<Value>({
-    lane, selectSize, apply, read, initialStage, successMessage, readFailureMessage,
+    lane, selectSize, acceptedSize, apply, read, initialStage, successMessage, readFailureMessage,
   }: ApplyImport<State, Value> & {
     read: (stage: (stage: ImportedImagePreparationStage) => void) => Promise<ImportedImageAsset>
     initialStage: 'download' | 'read' | 'validate'
@@ -53,7 +54,8 @@ export function useDiscImageImport<State>(
           observation.finish(false)
           return
         }
-        const adopted = selectSize(committed) === image.imageSize
+        const expected = acceptedSize ? acceptedSize(value) : image.imageSize
+        const adopted = !!expected && selectSize(committed) === expected
         observation.finish(true, adopted ? 'success' : 'failure')
         if (!adopted) announceStatus(observation.failureMessage())
         else if (successMessage) announceStatus(successMessage)
@@ -71,7 +73,7 @@ export function useDiscImageImport<State>(
   }
 
   async function upload<Value>({
-    event, invalidFileMessage, successMessage, apply, lane, selectSize, readFailureMessage,
+    event, invalidFileMessage, successMessage, apply, lane, selectSize, acceptedSize, readFailureMessage,
   }: Omit<ApplyImport<State, Value>, 'apply'> & {
     event: { target: { files?: FileList | null; value: string } }
     invalidFileMessage: string
@@ -90,7 +92,7 @@ export function useDiscImageImport<State>(
       return
     }
     return applySource({
-      lane, selectSize, readFailureMessage,
+      lane, selectSize, acceptedSize, readFailureMessage,
       initialStage: file.size > MAX_IMPORTED_IMAGE_FILE_BYTES ? 'validate' : 'read',
       read: stage => readImportedImageAssetFromFile(file, stage),
       successMessage: successMessage(file),
