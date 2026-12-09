@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: style-cover
+          - surface: style-tray
             source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
     runs-on: windows-2022
     timeout-minutes: 42
