@@ -1,4 +1,4 @@
-name: Advisory native Disc banner palette
+name: Advisory native Disc lockup history
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-palette
-            source: dc593b71f3bdb794c8e6803f75e0a90821c5bc92
+          - surface: disc-lockup
+            source: 9d2ea0d6cc61dba1fe5d68ddd505065a7d2a18fa
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +67,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify Case text layout through native Save, Open and export
+      - name: Verify stored fields and pixels through native Save, Open and export
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}

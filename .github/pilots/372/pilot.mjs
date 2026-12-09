@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -22,6 +22,7 @@ const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const gameCase=surface==='game-fields'
 const discPalette=surface==='disc-palette'
+const discLockup=surface==='disc-lockup'
 const widthCase=surface.startsWith('width-')
 const labelFor = id => 'Archive label ' + id
 const textStyle=surface.startsWith('style-')
@@ -96,13 +97,16 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
   writeFileSync(screenshotPath,screenshotBytes,{flag:'wx'})
-  assert.equal(project.caseInsert.templates[artPane].artworkSlots.length,0)
+  if(!discLockup)assert.equal(project.caseInsert.templates[artPane].artworkSlots.length,0)
 }
+if(discLockup)Object.assign(project.steamBackupLogo,{placement:'top',lockupImageDataUrl:null,lockupImageSize:null,
+  lockupImageSource:{source:'built-in',sourceLabel:'Default Steam banner lockup',sourceId:null,sourceUrl:null},
+  useTextFallback:false,fallbackText:'STEAM',lockupLayout:{scale:1,offsetX:0,offsetY:0}})
 if(primaryArt){
   const {background,titleArtwork}=project.caseInsert.templates.cover
   background.enabled=true
@@ -384,7 +388,7 @@ try {
     return measured[2]
   }
   async function openControl(){
-    if(discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
+    if(discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
     if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
     if(isCase){
@@ -558,6 +562,14 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if(discLockup){
+      const fallback=await named('//label[normalize-space(.)="Use text fallback for lockup"]/input')
+      assert.equal(await prop(fallback,'checked'),edited)
+      assert.equal(Number(await prop(await one('#steam-banner-lockup-offset-x'),'value')),edited?20:0)
+      if(edited)assert.equal(await prop(await one('#steam-banner-fallback-text'),'value'),'Portable lockup')
+      else assert.match(await visibleText(),/Default Steam banner lockup/)
+      record('Disc image, fallback and placement controls verified',{edited});return
+    }
     if(discPalette){
       const banner=await one('.steam-brand-banner')
       for(const [,id,original,authored] of paletteFields){
@@ -689,6 +701,25 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(discLockup){
+      const fallback=await named('//label[normalize-space(.)="Use text fallback for lockup"]/input')
+      if(edited){
+        const file=await one('#steam-banner-lockup-upload')
+        policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await waitFor('uploaded banner source',async()=>(await visibleText()).includes('disposable-screenshot.png'))
+        leftDefaultPixels=await output('custom-image');assert.notEqual(leftDefaultPixels,original)
+        await click(fallback)
+        const text=await one('#steam-banner-fallback-text')
+        policy();await cmd('POST',element(text,'value'),{text:'\uE009a\uE000Portable lockup'})
+        const range=await one('#steam-banner-lockup-offset-x')
+        policy();await cmd('POST',element(range,'value'),{text:'\uE010',value:['\uE010']})
+      }else{
+        await click(await button('Reset lockup layout'));await click(fallback)
+        assert.equal(await output('restored-custom-image'),leftDefaultPixels)
+        await click(await button('Reset to default lockup'))
+      }
+      await verifySetting(edited);return
+    }
     if(discPalette){
       if(edited)await click(await button('Reset banner colors'))
       else{
@@ -1030,6 +1061,14 @@ try {
   const saved=JSON.parse(execFileSync('python',['-c',
     'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"spine":dict(mirrored=p.get("caseInsert",{}).get("spine",{}).get("mirrored"),titles=[dict(value=t.get("value"),source=t.get("source")) for s in ["left","right"] for t in [p.get("caseInsert",{}).get("spine",{}).get(s,{}).get("title",{})]]),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
   if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
+  else if(discLockup){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); b=json.loads(z.read("project.json"))["steamBackupLogo"]; print(json.dumps(dict(size=b["lockupImageSize"],source=b["lockupImageSource"]["sourceLabel"],fallback=b["useTextFallback"],text=b["fallbackText"],x=b["lockupLayout"]["offsetX"],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.equal(archive.copies,1);assert.equal(archive.source,'disposable-screenshot.png');assert.equal(archive.fallback,true)
+    assert.equal(archive.text,'Portable lockup');assert.equal(archive.x,20)
+    assert.deepEqual([archive.size.width,archive.size.height,archive.size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    record('Portable hidden lockup, active bounds, text and offset verified',{archive})
+  }
   else if(discPalette){
     const banner=JSON.parse(execFileSync('python',['-c',
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
