@@ -2576,8 +2576,11 @@ test('linked and independent spine title orientations retain guide history', { t
   } finally { await page.close() }
 })
 
-for (const target of ['cover', 'tray', 'spine', 'list']) {
-  test('Case text visual avoidance preserves history for ' + target, { timeout: 75_000 }, async () => {
+for (const setting of [
+  { name: 'visual avoidance', tab: 'utilities', label: 'Respect visual elements', field: 'avoidVisualElements' },
+  { name: 'text background', tab: 'art', label: 'Enable background', field: 'backgroundEnabled' },
+]) for (const target of ['cover', 'tray', 'spine', 'list']) {
+  test('Case text ' + setting.name + ' preserves history for ' + target, { timeout: 75_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
       await page.goto(origin + route)
@@ -2601,16 +2604,16 @@ for (const target of ['cover', 'tray', 'spine', 'list']) {
         if (list) await card.getByRole('button', { name: 'Add item', exact: true }).click()
         await card.getByRole('button', { name: 'Edit in preview' }).click()
       }
-      await page.locator('[data-smoke-id="inline-text-tab-utilities"]').click()
-      const toggle = page.getByRole('checkbox', { name: 'Respect visual elements', exact: true })
-      const read = () => page.evaluate(target => {
+      await page.locator('[data-smoke-id="inline-text-tab-' + setting.tab + '"]').click()
+      const toggle = page.getByRole('checkbox', { name: setting.label, exact: true })
+      const read = () => page.evaluate(({ target, field }) => {
         const { project, past, revision } = window.readCaseSteamDiagnostic()
         const state = project.caseInsert
         const blocks = target === 'spine' ? [state.spine.left.title, state.spine.right.title]
           : target === 'list' ? [state.templates.tray.textLists.find(x => x.id === 'tray-feature-bullets')]
             : [state.templates[target].textBlocks.find(x => x.id === target + '-title-text')]
-        return { past, revision, values: blocks.map(x => x.avoidVisualElements), guides: state.export.guideIds }
-      }, target)
+        return { past, revision, values: blocks.map(x => field === 'avoidVisualElements' ? x.avoidVisualElements : x.style.backgroundEnabled), guides: state.export.guideIds }
+      }, { target, field: setting.field })
       const before = await read()
       await toggle.setChecked(!before.values[0])
       await drain(page)
