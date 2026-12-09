@@ -106,14 +106,14 @@ import {
 } from '../caseInsert/labelText'
 
 type UseCaseInsertTemplateEditorOptions = {
-  editTextListContent: import('../caseInsert/textListContent.ts').EditCaseTextListContent
+  editTemplateTextContent: import('../caseInsert/templateTextContent.ts').EditCaseTemplateTextContent
   projectJewelCase: ProjectJewelCaseState
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateEditor({
-  editTextListContent, projectJewelCase,
+  editTemplateTextContent, projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateEditorOptions) {
@@ -658,11 +658,9 @@ export function useCaseInsertTemplateEditor({
     textBlockId: string,
     enabled: boolean,
   ) {
-    updateTextBlock(
-      paneId,
-      textBlockId,
-      (textBlock) => setCaseInsertTextBlockEnabled(textBlock, enabled),
-    )
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, state => updateCaseInsertTemplateTextBlock(
+      state, paneId, textBlockId, block => setCaseInsertTextBlockEnabled(block, enabled),
+    ))
   }
 
   function handleTextBlockValueChange(
@@ -671,15 +669,9 @@ export function useCaseInsertTemplateEditor({
     value: string,
     source?: ProjectCaseInsertTextSource,
   ) {
-    updateTextBlock(
-      paneId,
-      textBlockId,
-      (textBlock) => updateCaseInsertTextBlockValue(
-        textBlock,
-        value,
-        source,
-      ),
-    )
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, state => updateCaseInsertTemplateTextBlock(
+      state, paneId, textBlockId, block => updateCaseInsertTextBlockValue(block, value, source),
+    ))
   }
 
   function handleTextBlockAlignChange(
@@ -793,7 +785,7 @@ export function useCaseInsertTemplateEditor({
     textListId: string,
     enabled: boolean,
   ) {
-    editTextListContent(paneId, textListId, state =>
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
       setCaseInsertTemplateTextListEnabled(state, paneId, textListId, enabled))
   }
 
@@ -801,7 +793,7 @@ export function useCaseInsertTemplateEditor({
     paneId: CaseInsertTemplatePaneId,
     textListId: string,
   ) {
-    editTextListContent(paneId, textListId, state =>
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
       addCaseInsertTemplateTextListItem(state, paneId, textListId))
   }
 
@@ -811,7 +803,7 @@ export function useCaseInsertTemplateEditor({
     index: number,
     value: string,
   ) {
-    editTextListContent(paneId, textListId, state =>
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
       updateCaseInsertTemplateTextListItemValue(state, paneId, textListId, index, value))
   }
 
@@ -834,7 +826,7 @@ export function useCaseInsertTemplateEditor({
     index: number,
   ) {
     asyncWork.invalidateAll()
-    editTextListContent(paneId, textListId, state =>
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
       removeCaseInsertTemplateTextListItem(state, paneId, textListId, index))
   }
 

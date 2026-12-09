@@ -79,7 +79,7 @@ function Owner() {
  const logos = useProjectLogoAssets({selectedDiscTemplate,announceStatus})
  const media = useMediaMarkState({selectedDiscTemplate,announceStatus})
  const rating = useRatingBadgeState({selectedDiscTemplate,projectMetadata:metadataInput,announceStatus})
- const caseEditor = useCaseInsertTemplateEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,editTextListContent:(_pane,_id,change)=>setCaseState(change),announceStatus})
+ const caseEditor = useCaseInsertTemplateEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,editTemplateTextContent:(_pane,_collection,_id,change)=>setCaseState(change),announceStatus})
  const spine = useJewelCaseSpineEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,announceStatus})
  const metadata = useSteamMetadataAssistance({selectedSteamGame:null,projectMetadata:metadataInput,announceStatus})
  const sources = {projectMetadata:metadataInput,projectLogoAssets:logos.projectLogoAssets,projectRatingBadge:rating.projectRatingBadge,projectMediaMark:media.projectMediaMark,projectPlatformMarks:createDefaultProjectPlatformMarks(),projectTechnicalMarks:createDefaultProjectTechnicalMarks()}

@@ -1367,6 +1367,16 @@ for (const pane of ['cover', 'tray']) {
       }
       const restored = await captureProjectAndPng(page, 'redo')
       assert.deepEqual(restored.png, saved.png)
+      await card.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-tab-utilities"]').click({ timeout: 5_000 })
+      await page.locator('[data-smoke-id="inline-text-use-metadata-source"]').click({ timeout: 5_000 })
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+      const rebound = await read()
+      assert.equal(rebound.source, 'metadata')
+      assert.equal(rebound.past, typed.past + 1)
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual((await read()).text, typed.text)
     } finally { await page.close() }
   })
 }

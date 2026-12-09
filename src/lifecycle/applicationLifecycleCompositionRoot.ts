@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, caseTextListOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, caseTemplateTextOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -241,6 +241,11 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId
     expectedGeneration: number
     direction: 'undo' | 'redo'
+  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseTextBlockContent(edit: Readonly<{
+    sessionId: ProjectSessionId; expectedRevision: number
+    pane: Parameters<typeof replaceCapturedCaseTextBlockContent>[1]; id: string
+    content: Parameters<typeof replaceCapturedCaseTextBlockContent>[3]
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseTextListContent(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number
@@ -589,7 +594,7 @@ export function createApplicationLifecycleCompositionRoot(
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
         !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export) ||
-        !caseTextListOwnersMatch(project.caseInsert, session.project.caseInsert))) return 'invalid'
+        !caseTemplateTextOwnersMatch(project.caseInsert, session.project.caseInsert))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
@@ -799,6 +804,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseExportGuides(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseExportGuides']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseExportGuides(project, edit.guideIds, edit.checked))
+    },
+    commitCaseTextBlockContent(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseTextBlockContent']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseTextBlockContent(project, edit.pane, edit.id, edit.content))
     },
     commitCaseTextListContent(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseTextListContent']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseTextListContent(project, edit.pane, edit.id, edit.content))
