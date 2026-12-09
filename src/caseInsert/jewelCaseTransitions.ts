@@ -19,7 +19,7 @@ export type JewelCaseSpineImageSlotGroupKey =
 export const JEWEL_CASE_SPINE_SIDES: JewelCaseSpineSide[] = ['left', 'right']
 
 export function getJewelCaseSpineEditSides(
-  spine: ProjectJewelCaseSpineState,
+  spine: Pick<ProjectJewelCaseSpineState, 'mirrored'>,
   side: JewelCaseSpineSide,
 ): JewelCaseSpineSide[] {
   return spine.mirrored ? JEWEL_CASE_SPINE_SIDES : [side]

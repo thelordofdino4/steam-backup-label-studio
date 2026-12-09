@@ -2,6 +2,17 @@ import type { SetStateAction } from 'react'
 import type { ProjectCaseInsertTextBlock, ProjectCaseInsertTextList, ProjectJewelCaseState } from '../project/projectTypes.ts'
 import type { CaseInsertTemplatePaneId } from './templateSurfaces.ts'
 
+import type { CaseInsertPreviewTextTarget } from './previewTextSelection.ts'
+import { getJewelCaseSpineSideScopedId } from './jewelCaseTransitions.ts'
+import type { JewelCaseSpineSide } from './types.ts'
+
+export type SpineTextTarget = Extract<CaseInsertPreviewTextTarget, { scope: 'spineTitle' | 'spineTextBlock' }>
+export type EditSpineTextContent = (target: SpineTextTarget, update: SetStateAction<ProjectJewelCaseState>) => void
+
+export function spineTextRecord<T extends { readonly id: string }>(spine: { title: T; textBlocks: readonly T[] }, side: JewelCaseSpineSide, target: SpineTextTarget) {
+  return target.scope === 'spineTitle' ? spine.title : spine.textBlocks.find(block => block.id === getJewelCaseSpineSideScopedId(side, target.textBlockId))
+}
+
 type TextSource = Pick<ProjectCaseInsertTextBlock, 'enabled' | 'source' | 'contentMode' | 'htmlSource' | 'markdownSource'>
 export type CaseTextListContent = TextSource & Pick<ProjectCaseInsertTextList, 'items'>
 export type CaseTextBlockContent = TextSource & Pick<ProjectCaseInsertTextBlock, 'value'>

@@ -80,7 +80,7 @@ function Owner() {
  const media = useMediaMarkState({selectedDiscTemplate,announceStatus})
  const rating = useRatingBadgeState({selectedDiscTemplate,projectMetadata:metadataInput,announceStatus})
  const caseEditor = useCaseInsertTemplateEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,editTemplateTextContent:(_pane,_collection,_id,change)=>setCaseState(change),announceStatus})
- const spine = useJewelCaseSpineEditor({projectJewelCase:caseState,setProjectJewelCase:setCaseState,announceStatus})
+ const spine = useJewelCaseSpineEditor({editSpineText:(_target,change)=>setCaseState(change),setSpineMirrored:mirrored=>{setCaseState(state=>({...state,spine:{...state.spine,mirrored}}));return true},projectJewelCase:caseState,setProjectJewelCase:setCaseState,announceStatus})
  const metadata = useSteamMetadataAssistance({selectedSteamGame:null,projectMetadata:metadataInput,announceStatus})
  const sources = {projectMetadata:metadataInput,projectLogoAssets:logos.projectLogoAssets,projectRatingBadge:rating.projectRatingBadge,projectMediaMark:media.projectMediaMark,projectPlatformMarks:createDefaultProjectPlatformMarks(),projectTechnicalMarks:createDefaultProjectTechnicalMarks()}
  const queue = useCaseInsertBrandingSyncQueue(sources, updater => { queuedAdoptions.push(runtime.projectAsyncWork.getCurrentSessionId()); setCaseState(updater) })

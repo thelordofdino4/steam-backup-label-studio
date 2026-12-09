@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, caseTemplateTextOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, caseTextOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -242,6 +242,7 @@ export interface ApplicationLifecycleCompositionRoot {
     expectedGeneration: number
     direction: 'undo' | 'redo'
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseSpineText(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; change: CaseSpineTextEdit }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseLegalSuggestion(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number; text: string
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
@@ -597,7 +598,7 @@ export function createApplicationLifecycleCompositionRoot(
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
         !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export) ||
-        !caseTemplateTextOwnersMatch(session.project, project))) return 'invalid'
+        !caseTextOwnersMatch(session.project, project))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
@@ -807,6 +808,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseExportGuides(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseExportGuides']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseExportGuides(project, edit.guideIds, edit.checked))
+    },
+    commitCaseSpineText(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineText']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseSpineText(project, edit.change))
     },
     commitCaseLegalSuggestion(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseLegalSuggestion']>[0]) {
       return commitCaseEdit(edit, project => prepareCaseLegalSuggestion(project, edit.text))

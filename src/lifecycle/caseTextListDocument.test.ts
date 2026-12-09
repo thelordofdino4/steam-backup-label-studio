@@ -40,6 +40,44 @@ test('Case block edits preserve unrelated records and reject stale or malformed 
   assert.deepEqual(read().project.caseInsert.templates.cover.textBlocks.find(item => item.id === id), block)
 })
 
+test('mirrored spine blocks commit as one edit and unlinked edits preserve the opposite side', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-spine', currentPath: 'spines.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }), caseHistoryLimit: 6 })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read(), side = 'right' as const
+  const record = (s: typeof before, key: 'left' | 'right') =>
+    s.project.caseInsert.spine[key].textBlocks.find(block => block.id === key + '-spine-custom-note')!
+  const target = { scope: 'spineTextBlock' as const, side, textBlockId: 'right-spine-custom-note' }
+  const input = { ...caseTextBlockContent(record(before, side)), enabled: true, value: 'Paired', source: 'manual' as const }
+  const basis = { sessionId: before.id, expectedRevision: before.revision }
+  assert.equal(root.commitCaseSpineText({ ...basis, change: { kind: 'content', target, sides: { right: input } } }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitCaseSpineText({ ...basis, change: { kind: 'content', target, sides: { left: input, right: input } } }), 'committed')
+  const both = read()
+  assert.equal(root.getStateSnapshot().caseHistory?.past.length, 1)
+  assert.equal(record(both, 'left').value, 'Paired')
+  assert.equal(record(both, 'right').value, 'Paired')
+  assert.equal(both.project.caseInsert.templates, before.project.caseInsert.templates)
+  assert.equal(both.project.caseInsert.spine.left.titleArtwork, before.project.caseInsert.spine.left.titleArtwork)
+  assert.equal(root.commitCaseSpineText({ ...basis, change: { kind: 'mirror', mirrored: false } }), 'stale')
+  assert.equal(root.commitCaseSpineText({ ...basis, expectedRevision: both.revision, change: { kind: 'mirror', mirrored: false } }), 'committed')
+  const separate = read()
+  assert.equal(root.commitCaseSpineText({ ...basis, expectedRevision: separate.revision,
+    change: { kind: 'content', target, sides: { right: { ...input, value: 'Only right' } } } }), 'committed')
+  const after = read()
+  assert.equal(after.project.caseInsert.spine.left, separate.project.caseInsert.spine.left)
+  assert.equal(record(after, 'right').value, 'Only right')
+  const echo = { sessionId: basis.sessionId, kind: 'caseInsert' as const, project }
+  assert.equal(root.synchronizeCurrentProject(echo), 'invalid')
+  assert.equal(root.getStateSnapshot().caseHistory?.past.length, 3)
+})
+
 test('Case list edits isolate their content, reject stale echoes and preserve current history', () => {
   const project = createBlankJewelCaseSavedProject()
   const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
