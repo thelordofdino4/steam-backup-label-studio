@@ -1228,6 +1228,47 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('Tray feature bullets preserve the preceding guide edit and remain undoable', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
+    await trim.check()
+    await revealInspectorRole(page, 'Feature Bullets / Callouts')
+    const list = page.locator('[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]')
+    const enabled = list.getByRole('checkbox', { name: 'Feature bullets', exact: true })
+    const read = () => page.evaluate(() => {
+      const state = window.readCaseSteamDiagnostic()
+      const field = state.project.caseInsert.templates.tray.textLists.find(value => value.id === 'tray-feature-bullets')
+      return { revision: state.revision, past: state.past, enabled: field.enabled, items: field.items, captures: window.discLegacyCaptureCount }
+    })
+    const seed = await read()
+    assert.equal(seed.past, 1)
+    await enabled.check()
+    await drain(page)
+    const checked = await read()
+    await list.getByRole('button', { name: 'Add item', exact: true }).click()
+    await drain(page)
+    const added = await read()
+    assert.deepEqual(added.items, ['New item'])
+    assert.deepEqual([checked.revision, added.revision], [seed.revision + 1, seed.revision + 2])
+    assert.deepEqual([checked.past, added.past], [2, 3])
+    assert.deepEqual([checked.captures, added.captures], [seed.captures, seed.captures])
+    for (const expected of [checked, seed]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const restored = await read()
+      assert.deepEqual(restored.items, expected.items)
+      assert.equal(restored.enabled, expected.enabled)
+      assert.equal(await trim.isChecked(), true)
+    }
+  } finally { await page.close() }
+})
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
