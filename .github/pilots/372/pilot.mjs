@@ -600,6 +600,14 @@ try {
         const prefix=(spineMarks?'left-spine':artPane)+'-media-media-mark'
         const defaultPixels=await output('enabled-built-in-mark')
         record('Measured authored enabled mark against hidden output',{before:original,after:defaultPixels})
+        if(surface==='tray-marks'){
+          const theme='#'+prefix+'-theme'
+          assert.equal(await prop(await one(theme),'value'),'light')
+          await click(await one(theme+' option[value="dark"]'))
+          assert.notEqual(await output('dark-bundled-mark-on-white-tray'),defaultPixels)
+          await click(await one(theme+' option[value="light"]'))
+          assert.equal(await output('light-bundled-mark-on-white-tray'),defaultPixels)
+        }
         await click(await one('#'+prefix+'-source option[value="custom"]'))
         const file=await one('#'+prefix+'-upload')
         policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
