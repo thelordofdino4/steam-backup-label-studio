@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,11 +21,12 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const isSpine=surface==='spine-content'
+const spineArt=surface==='spine-artwork'
 const primaryArt=surface==='primary-artwork'
 const artPane=surface==='cover-artwork'||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
-const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt
+const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -48,7 +49,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(isScreens||primaryArt) {
+if(isScreens||primaryArt||spineArt) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
@@ -296,6 +297,14 @@ try {
         await one(titleCheckbox);return
       }
       await panel('Export Options')
+      if(spineArt){
+        await click(await named('//*[@role="tab" and normalize-space(.)="Spine"]'))
+        for(const name of ['Vertical Game Logo or Game Title','Additional Artwork']){
+          const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="'+name+'"]]]'
+          if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
+        }
+        return
+      }
       if(primaryArt){
         for(const name of ['Background Image','Game Title']){
           const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="'+name+'"]]]'
@@ -350,7 +359,26 @@ try {
     })
   }
   const primaryToggle=label=>named('//label[normalize-space(.)="'+label+'"]/input[@type="checkbox"]')
+  const spineGroup=index=>named('(//label[normalize-space(.)="Show additional artwork"]/input[@type="checkbox"])['+index+']')
+  async function spineImages(count){
+    await waitFor('visible uploaded spine images '+count,async()=>{
+      let seen=0
+      for(const id of await all('.case-insert-spine-overlay-artwork img')){
+        if(await prop(id,'naturalWidth')===30 && await prop(id,'naturalHeight')===19)seen++
+      }
+      return seen===count
+    })
+  }
   async function verifySetting(edited){
+    if(spineArt){
+      assert.equal(await prop(await spineGroup(1),'checked'),edited)
+      if(edited){
+        assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),'false')
+        assert.equal(await prop(await spineGroup(2),'checked'),false)
+      }
+      await spineImages(edited?1:0)
+      return
+    }
     if(primaryArt){
       assert.equal(await prop(await primaryToggle('Show background image'),'checked'),!edited)
       assert.equal(await prop(await primaryToggle('Show game logo'),'checked'),true)
@@ -392,6 +420,24 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(spineArt){
+      await click(await spineGroup(1))
+      if(edited){
+        assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),'true')
+        await click(await button('Add artwork element'))
+        const input=await one('input[type="file"][id^="left-spine-artwork-"]')
+        policy();await cmd('POST',element(input,'value'),{text:screenshotPath})
+        await spineImages(2)
+        await shot('linked-artwork')
+        const paired=await output('paired')
+        await click(await mirror());await click(await spineGroup(2))
+        await spineImages(1)
+        const single=await output('left-only')
+        assert.notEqual(single,paired)
+      }
+      await verifySetting(edited)
+      return
+    }
     if(primaryArt){
       await click(await primaryToggle('Show background image'))
       if(edited){
@@ -478,7 +524,7 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(isList||isScreens||primaryArt){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(isList||isScreens||primaryArt||spineArt){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -526,6 +572,18 @@ try {
     assert.deepEqual([parsed[2].width,parsed[2].height],[30,19])
     assert.deepEqual(parsed.slice(3),['fixture-logo',1,1])
     record('Hidden background, custom game logo and retained Steam default in the portable file',{custom:sha(screenshotBytes),retained:defaultDigest})
+  }
+  if(spineArt){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); spine=p["caseInsert"]["spine"]; sides=[spine[k] for k in ["left","right"]]; print(json.dumps(dict(mirrored=spine["mirrored"],groups=[s["additionalArtworkEnabled"] for s in sides],slots=[[dict(id=i["id"],enabled=i["enabled"],size=i["imageSize"]) for i in s["artworkSlots"]] for s in sides],embedded=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.equal(archive.mirrored,false);assert.deepEqual(archive.groups,[true,false]);assert.equal(archive.embedded,1)
+    const [left,right]=archive.slots;assert.equal(left.length,1);assert.equal(right.length,1)
+    assert.notEqual(left[0].id,right[0].id)
+    for(const slot of [left[0],right[0]]){
+      assert.equal(slot.enabled,true);assert.deepEqual([slot.size.width,slot.size.height],[30,19])
+      assert.deepEqual(slot.size.contentBounds,{x:7,y:4,width:14,height:8})
+    }
+    record('Portable package retains both unlinked spine slots and one uploaded asset',{archive})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   const packageHash=sha(readFileSync(dest))
