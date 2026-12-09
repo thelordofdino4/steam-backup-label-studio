@@ -79,7 +79,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
       ValueSetter<RestoredProjectState['steamBannerUseTextFallback']>
     setSteamBannerFallbackText:
       ValueSetter<RestoredProjectState['steamBannerFallbackText']>
-    restoreExportGuides: ValueSetter<RestoredProjectState['exportGuides']>
     restoreDiscTextState: ValueSetter<DiscTextRestoreState>
   }>
   caseInsertProject: Readonly<{
@@ -195,7 +194,6 @@ function applyDiscCandidate(
   dependencies.discProject.setSteamBannerFallbackText(
     restored.steamBannerFallbackText,
   )
-  dependencies.discProject.restoreExportGuides(restored.exportGuides)
   dependencies.discProject.restoreDiscTextState({
     projectDiscNumberArtwork: restored.projectDiscNumberArtwork,
     discTextSettings: restored.discTextSettings,

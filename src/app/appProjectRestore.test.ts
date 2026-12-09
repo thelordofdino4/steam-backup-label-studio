@@ -128,7 +128,6 @@ function createRecordingDependencies() {
       setSteamBannerLockupLayout: record('setSteamBannerLockupLayout'),
       setSteamBannerUseTextFallback: record('setSteamBannerUseTextFallback'),
       setSteamBannerFallbackText: record('setSteamBannerFallbackText'),
-      restoreExportGuides: record('restoreExportGuides'),
       restoreDiscTextState: record('restoreDiscTextState'),
     },
     caseInsertProject: {
@@ -194,7 +193,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'setSteamBannerLockupLayout',
     'setSteamBannerUseTextFallback',
     'setSteamBannerFallbackText',
-    'restoreExportGuides',
     'restoreDiscTextState',
     'restoreActiveDiscPresetState',
     'setActiveWorkspace',

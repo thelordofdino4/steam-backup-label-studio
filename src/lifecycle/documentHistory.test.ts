@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import {
   adoptPinnedDiscSave, createLoadedProjectSession, editDiscBackground,
-  pinDiscSaveRevision, restoreHistoryDiscProject, selectIsActiveProjectDirty,
+  pinDiscSaveRevision, replaceActiveDiscDocumentHead, selectIsActiveProjectDirty,
 } from './projectSession.ts'
 import { createDocumentHistory, recordDocumentTransition, stepDocumentHistory } from './documentHistory.ts'
 
@@ -68,7 +68,7 @@ test('history restoration advances content revision without restoring the old Sa
   const h = recordDocumentTransition(createDocumentHistory(id, a, 4), id, a, b)
   const undoneHistory = stepDocumentHistory(h, id, b, 'undo')
   assert.equal(undoneHistory.current, a)
-  const undone = restoreHistoryDiscProject(saved, session, a)
+  const undone = replaceActiveDiscDocumentHead(saved, session, a)
   const u = undone.activeSession
   assert.equal(u?.kind, 'disc')
   assert.equal(u.revision, 2)
@@ -76,8 +76,8 @@ test('history restoration advances content revision without restoring the old Sa
   assert.equal(u.cleanBaseline, session.cleanBaseline)
   assert.equal(u.lastEditorRoute, session.lastEditorRoute)
   assert.equal(selectIsActiveProjectDirty(undone), true)
-  assert.equal(restoreHistoryDiscProject(undone, session, b), undone)
-  const redone = restoreHistoryDiscProject(undone, u, b)
+  assert.equal(replaceActiveDiscDocumentHead(undone, session, b), undone)
+  const redone = replaceActiveDiscDocumentHead(undone, u, b)
   assert.equal(redone.activeSession?.revision, 3)
   assert.equal(redone.activeSession?.project, b)
   assert.equal(selectIsActiveProjectDirty(redone), false)

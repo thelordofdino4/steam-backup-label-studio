@@ -12,7 +12,7 @@ import {
   getNormalizedProjectKind,
   normalizedProjectSnapshotsAreExactlyEqual,
   projectContentsAreSemanticallyEqual,
-  preserveCapturedDiscBackground,
+  preserveCapturedDiscOwners,
   replaceCapturedDiscBackground,
   type CanonicalProjectComparisonValue,
   type CapturedLifecycleProject,
@@ -419,10 +419,10 @@ function replaceSessionProject(
   })
 }
 
-/** Restore the already captured Disc content chosen by the history owner.
- * Navigation and Save metadata belong to the current session, not to history.
+/** Install an already captured Disc edit or history target.
+ * The current session retains its navigation and Save metadata.
  * The successor is a new revision, never a rollback of the revision counter. */
-export function restoreHistoryDiscProject(
+export function replaceActiveDiscDocumentHead(
   state: ApplicationLifecycleState,
   expected: DiscProjectSession,
   target: CommittedDiscProject,
@@ -942,7 +942,7 @@ export function synchronizeActiveProjectContent(
   if (getNormalizedProjectKind(project) !== captured.kind) return state
   if (session.kind === 'disc') {
     try {
-      project = preserveCapturedDiscBackground(project as NormalizedDiscProject, session.project)
+      project = preserveCapturedDiscOwners(project as NormalizedDiscProject, session.project)
     } catch {
       return state
     }

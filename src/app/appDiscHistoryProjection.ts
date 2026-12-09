@@ -54,8 +54,8 @@ export function prepareDiscHistoryProjection(
   const keys = new Set([...Object.keys(current.project), ...Object.keys(target)])
   const plan: { -readonly [Key in keyof DiscHistoryProjection]: DiscHistoryProjection[Key] } = {}
   for (const key of keys) {
-    // The committed background is consumed directly, including its owned asset.
-    if (key === 'background') continue
+    // These fields are selected directly from the accepted history head.
+    if (key === 'background' || key === 'export') continue
     const before = Reflect.get(current.project, key)
     const after = Reflect.get(target, key)
     if (before === after || normalizedProjectValueMatches(before, after)) continue

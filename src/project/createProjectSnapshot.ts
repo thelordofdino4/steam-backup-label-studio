@@ -83,8 +83,8 @@ type DiscBackgroundProjectionParam =
   | 'backgroundScale' | 'backgroundOffset' | 'backgroundImageUrl'
   | 'backgroundImageSource' | 'backgroundImageSize' | 'isBackgroundArtworkEnabled'
 
-export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam>
-export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background'>
+export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam | 'exportGuides'>
+export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export'>
 
 export function createDiscLegacyProjectProjection({
   discGuidedWorkflow,
@@ -109,7 +109,6 @@ export function createDiscLegacyProjectProjection({
   steamBannerLockupLayout,
   steamBannerUseTextFallback,
   steamBannerFallbackText,
-  exportGuides,
   discTextSettings,
   discTextValues,
   discTextValueSources,
@@ -158,9 +157,6 @@ export function createDiscLegacyProjectProjection({
       useTextFallback: steamBannerUseTextFallback,
       fallbackText: normalizeSteamBannerFallbackText(steamBannerFallbackText),
     },
-    export: {
-      guides: exportGuides,
-    },
     discText: {
       settings: discTextSettings,
       values: discTextValues,
@@ -177,10 +173,13 @@ export function createDiscLegacyProjectProjection({
 export function createProjectSnapshot(params: CreateProjectSnapshotParams): SavedDiscProject {
   const {
     backgroundScale, backgroundOffset, backgroundImageUrl, backgroundImageSource,
-    backgroundImageSize, isBackgroundArtworkEnabled, ...legacy
+    backgroundImageSize, isBackgroundArtworkEnabled, exportGuides, ...legacy
   } = params
+  const { discText, ...project } = createDiscLegacyProjectProjection(legacy)
   return {
-    ...createDiscLegacyProjectProjection(legacy),
+    ...project,
+    export: { guides: exportGuides },
+    discText,
     background: {
       enabled: isBackgroundArtworkEnabled,
       scale: backgroundScale,
