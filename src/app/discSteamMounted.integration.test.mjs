@@ -1229,6 +1229,49 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('paired spine developer logos add one history entry and preserve earlier edits', { timeout: 75_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+    await revealInspectorRole(page, 'Company Logo')
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      const { left, right, mirrored } = project.caseInsert.spine
+      return { past, mirrored, guides: project.caseInsert.export.guideIds,
+        slots: [left, right].map(side => side.logoSlots.map(s => ({ id: s.id, label: s.label, enabled: s.enabled }))) }
+    })
+    const guide = await read()
+    assert.equal(guide.mirrored, true)
+    const developer = page.getByRole('checkbox', { name: 'Show developer logo', exact: true })
+    assert.equal(await developer.isChecked(), false)
+    await developer.check()
+    await drain(page)
+    const enabled = await read()
+    const section = page.getByRole('region', { name: 'Additional developer logos', exact: true })
+    await section.getByRole('button', { name: 'Add additional logo', exact: true }).click()
+    await drain(page)
+    const added = await read()
+    assert.deepEqual(added.guides, guide.guides)
+    for (const [i, slots] of added.slots.entries()) {
+      assert.ok(enabled.slots[i].some(s => s.enabled && s.label === 'Developer logo'))
+      assert.equal(slots.length, enabled.slots[i].length + 1)
+    }
+    assert.notEqual(added.slots[0].at(-1).id, added.slots[1].at(-1).id)
+    assert.deepEqual([guide.past, enabled.past, added.past], [1, 2, 3])
+    for (const prior of [enabled, guide]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual(await read(), prior)
+    }
+  } finally { await page.close() }
+})
+
 test('Tray company logos preserve the guide Undo through a primary toggle and an additional developer logo', { timeout: 75_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
