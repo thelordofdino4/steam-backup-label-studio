@@ -152,3 +152,25 @@ test('spine placement validates both linked layouts before publishing and reject
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project }), 'invalid')
   assert.equal(read(), after)
 })
+
+test('older content writers keep the current avoidance flag and malformed values are rejected', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const cover = project.caseInsert.templates.cover.textBlocks[0]
+  const list = project.caseInsert.templates.tray.textLists[0]
+  cover.avoidVisualElements = true
+  list.avoidVisualElements = true
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-avoid', currentPath: 'flags.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }) })
+  const session = root.getLifecycleState().activeSession!
+  const basis = { sessionId: session.id, expectedRevision: session.revision }
+  const oldBlock = { enabled: cover.enabled, source: cover.source, value: cover.value }
+  const oldList = { enabled: list.enabled, source: list.source, items: list.items }
+  assert.equal(root.commitCaseTextBlockContent({ ...basis, pane: 'cover', id: cover.id, content: oldBlock }), 'no-op')
+  assert.equal(root.commitCaseTextListContent({ ...basis, pane: 'tray', id: list.id, content: oldList }), 'no-op')
+  assert.equal(root.commitCaseTextBlockContent({ ...basis, pane: 'cover', id: cover.id,
+    content: { ...oldBlock, avoidVisualElements: 'true' as never } }), 'invalid')
+  assert.equal(root.commitCaseTextListContent({ ...basis, pane: 'tray', id: list.id,
+    content: { ...oldList, avoidVisualElements: null as never } }), 'invalid')
+  assert.equal(root.getLifecycleState().activeSession, session)
+})

@@ -287,7 +287,7 @@ export function useJewelCaseSpineEditor({
     side: JewelCaseSpineSide,
     avoidVisualElements: boolean,
   ) {
-    applySpineTextAction(setJewelCaseSpineTitleAvoidVisualElements, side, avoidVisualElements)
+    editSpineText({ scope: 'spineTitle', side }, state => setJewelCaseSpineTitleAvoidVisualElements(state, side, avoidVisualElements))
   }
 
   function handleSpineTitleLayoutChange(
@@ -347,7 +347,7 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
     avoidVisualElements: boolean,
   ) {
-    applySpineTextAction(setJewelCaseSpineTextBlockAvoidVisualElements, side, textBlockId, avoidVisualElements)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state => setJewelCaseSpineTextBlockAvoidVisualElements(state, side, textBlockId, avoidVisualElements))
   }
 
   function handleSpineTextBlockLayoutChange(

@@ -2575,3 +2575,61 @@ test('linked and independent spine title orientations retain guide history', { t
     assert.deepEqual(afterRange.layouts.map(layout => layout.x), [displayed, displayed])
   } finally { await page.close() }
 })
+
+for (const target of ['cover', 'tray', 'spine', 'list']) {
+  test('Case text visual avoidance preserves history for ' + target, { timeout: 75_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+      if (target !== 'cover') {
+        await reveal(page, 'Template')
+        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+      }
+      await reveal(page, 'Export Options')
+      await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+      if (target === 'spine') {
+        await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+        await revealInspectorRole(page, 'Vertical Game Logo or Game Title')
+        await page.locator('[data-smoke-id="case-sidebar-edit-spine-title-left"]').click()
+      } else {
+        const list = target === 'list'
+        await revealInspectorRole(page, list ? 'Feature Bullets / Callouts' : 'Game Title')
+        const card = page.locator(list ? '[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
+          : '[data-smoke-id="case-sidebar-text-block-' + target + '-' + target + '-title-text"]')
+        await card.getByRole('checkbox', { name: list ? 'Feature bullets' : 'Game title', exact: true }).check()
+        if (list) await card.getByRole('button', { name: 'Add item', exact: true }).click()
+        await card.getByRole('button', { name: 'Edit in preview' }).click()
+      }
+      await page.locator('[data-smoke-id="inline-text-tab-utilities"]').click()
+      const toggle = page.getByRole('checkbox', { name: 'Respect visual elements', exact: true })
+      const read = () => page.evaluate(target => {
+        const { project, past, revision } = window.readCaseSteamDiagnostic()
+        const state = project.caseInsert
+        const blocks = target === 'spine' ? [state.spine.left.title, state.spine.right.title]
+          : target === 'list' ? [state.templates.tray.textLists.find(x => x.id === 'tray-feature-bullets')]
+            : [state.templates[target].textBlocks.find(x => x.id === target + '-title-text')]
+        return { past, revision, values: blocks.map(x => x.avoidVisualElements), guides: state.export.guideIds }
+      }, target)
+      const before = await read()
+      await toggle.setChecked(!before.values[0])
+      await drain(page)
+      const changed = await read()
+      await toggle.setChecked(before.values[0])
+      await drain(page)
+      const restored = await read()
+      assert.deepEqual(changed.values, before.values.map(() => !before.values[0]))
+      assert.deepEqual(restored.values, before.values)
+      assert.deepEqual(restored.guides, before.guides)
+      assert.deepEqual([changed.revision, restored.revision], [before.revision + 1, before.revision + 2])
+      assert.deepEqual([changed.past, restored.past], [Math.min(4, before.past + 1), Math.min(4, before.past + 2)])
+      for (const expected of [changed, before]) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+        const actual = await read()
+        assert.deepEqual(actual.values, expected.values)
+        assert.deepEqual(actual.guides, expected.guides)
+      }
+    } finally { await page.close() }
+  })
+}
