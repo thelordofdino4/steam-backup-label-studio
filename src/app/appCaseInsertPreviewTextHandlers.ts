@@ -46,6 +46,7 @@ type SpineTitleTarget = Extract<
 type SetProjectJewelCase = Dispatch<SetStateAction<ProjectJewelCaseState>>
 
 export type CreateCaseInsertPreviewTextHandlersParams = {
+  editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
   editTemplateTextContent: import('../caseInsert/templateTextContent.ts').EditCaseTemplateTextContent
   projectJewelCase: ProjectJewelCaseState
   projectMetadata: ProjectMetadata
@@ -61,7 +62,7 @@ export type CreateCaseInsertPreviewTextHandlersParams = {
 }
 
 export function createCaseInsertPreviewTextHandlers({
-  editTemplateTextContent, projectJewelCase,
+  editSpineText, editTemplateTextContent, projectJewelCase,
   projectMetadata,
   setProjectJewelCase,
   setSelectedCaseInsertTextTarget,
@@ -71,7 +72,7 @@ export function createCaseInsertPreviewTextHandlers({
   function updateContent(target: CaseInsertPreviewTextTarget, update: SetStateAction<ProjectJewelCaseState>) {
     if (target.scope === 'templateTextList') editTemplateTextContent(target.paneId, 'textLists', target.textListId, update)
     else if (target.scope === 'templateTextBlock') editTemplateTextContent(target.paneId, 'textBlocks', target.textBlockId, update)
-    else setProjectJewelCase(update)
+    else editSpineText(target, update)
   }
 
   function handleCaseInsertPreviewTextValueChange(

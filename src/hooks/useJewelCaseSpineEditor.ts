@@ -8,7 +8,6 @@ import {
 } from 'react'
 import {
   getJewelCaseSpineSideScopedId,
-  setJewelCaseSpineMirrored,
   updateProjectJewelCaseSpineSides,
   type JewelCaseSpineImageSlotGroupKey,
   type JewelCaseSpineImageSlotKey,
@@ -96,13 +95,15 @@ import {
 } from '../caseInsert/labelText'
 
 type UseJewelCaseSpineEditorOptions = {
+  editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
+  setSpineMirrored: (mirrored: boolean) => boolean
   projectJewelCase: ProjectJewelCaseState
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineEditor({
-  projectJewelCase,
+  editSpineText, setSpineMirrored, projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineEditorOptions) {
@@ -257,9 +258,7 @@ export function useJewelCaseSpineEditor({
   }
 
   function handleSpineMirroredChange(mirrored: boolean) {
-    setProjectJewelCase((currentCaseInsert) =>
-      setJewelCaseSpineMirrored(currentCaseInsert, mirrored),
-    )
+    if (!setSpineMirrored(mirrored)) return
     announceStatus(
       mirrored
         ? 'Mirrored spine editing enabled.'
@@ -271,7 +270,7 @@ export function useJewelCaseSpineEditor({
     side: JewelCaseSpineSide,
     enabled: boolean,
   ) {
-    applySpineTextAction(setJewelCaseSpineTitleEnabled, side, enabled)
+    editSpineText({ scope: 'spineTitle', side }, state => setJewelCaseSpineTitleEnabled(state, side, enabled))
   }
 
   function handleSpineTitleValueChange(
@@ -279,7 +278,7 @@ export function useJewelCaseSpineEditor({
     value: string,
     source?: ProjectCaseInsertTextSource,
   ) {
-    applySpineTextAction(updateJewelCaseSpineTitleValue, side, value, source)
+    editSpineText({ scope: 'spineTitle', side }, state => updateJewelCaseSpineTitleValue(state, side, value, source))
   }
 
   function handleSpineTitleAlignChange(
@@ -328,7 +327,7 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
     enabled: boolean,
   ) {
-    applySpineTextAction(setJewelCaseSpineTextBlockEnabled, side, textBlockId, enabled)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state => setJewelCaseSpineTextBlockEnabled(state, side, textBlockId, enabled))
   }
 
   function handleSpineTextBlockValueChange(
@@ -337,7 +336,7 @@ export function useJewelCaseSpineEditor({
     value: string,
     source?: ProjectCaseInsertTextSource,
   ) {
-    applySpineTextAction(updateJewelCaseSpineTextBlockValue, side, textBlockId, value, source)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state => updateJewelCaseSpineTextBlockValue(state, side, textBlockId, value, source))
   }
 
   function handleSpineTextBlockAlignChange(

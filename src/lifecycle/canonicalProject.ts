@@ -2,7 +2,9 @@ import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
 } from '../image/discBackgroundAsset.ts'
-import { caseTextListContent, caseTextBlockContent, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
+import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.ts'
+import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
+import { caseTextListContent, caseTextBlockContent, spineTextRecord, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
@@ -375,10 +377,19 @@ export function isCapturedCaseProject(value: unknown): value is NormalizedCaseIn
     getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
 }
 
-export function caseTemplateTextOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
+export function caseTextOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
   // Older complete projections materialize the metadata-backed Cover title on rename.
   // Accept only the derived value. An authored override still owns its text.
   const renaming = previous.title !== next.title && next.title === next.game.manualTitle && next.title === next.metadata?.title
+  const titleMatches = (prev: CaseTextBlockContent, proposed: CaseTextBlockContent) => {
+    if (renaming && prev.source === 'metadata' && proposed.source === 'metadata' && prev.value === previous.title && proposed.value === next.title)
+      return normalizedProjectValueMatches({ ...prev, value: next.title }, proposed)
+    return normalizedProjectValueMatches(prev, proposed)
+  }
+  const a = previous.caseInsert.spine, b = next.caseInsert.spine
+  if (a.mirrored !== b.mirrored || !(['left', 'right'] as const).every(side =>
+    a[side] === b[side] || (a[side].title.id === b[side].title.id && titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
+      textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
     if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
@@ -387,10 +398,7 @@ export function caseTemplateTextOwnersMatch(previous: NormalizedCaseInsertProjec
       const other = right[index]
       if (block.id !== other.id) return false
       const prior = caseTextBlockContent(block), proposed = caseTextBlockContent(other)
-      if (renaming && pane === 'cover' && block.id === 'cover-title-text' &&
-          prior.source === 'metadata' && proposed.source === 'metadata' && prior.value === previous.title && proposed.value === next.title) {
-        return normalizedProjectValueMatches({ ...prior, value: next.title }, proposed)
-      }
+      if (pane === 'cover' && block.id === 'cover-title-text') return titleMatches(prior, proposed)
       return normalizedProjectValueMatches(prior, proposed)
     }))
   })
@@ -425,17 +433,58 @@ function replaceCapturedCaseTextSurface(project: NormalizedCaseInsertProject, pa
   return captured
 }
 
+type SpineDocument = NormalizedCaseInsertProject['caseInsert']['spine']
+type BlockRecord = SpineDocument['left']['title']
+export type CaseSpineTextEdit = { kind: 'mirror'; mirrored: boolean } |
+  { kind: 'content'; target: SpineTextTarget; sides: Partial<Record<JewelCaseSpineSide, CaseTextBlockContent>> }
+
+function replaceBlockContent(previous: BlockRecord, content: CaseTextBlockContent) {
+  const next = caseTextBlockContent(content)
+  if (typeof next.value !== 'string' || !validTextSource(next)) throw new TypeError('Invalid Case text content.')
+  return normalizedProjectValueMatches(caseTextBlockContent(previous), next) ? previous : sortedFrozen({ ...withoutRichSource(previous), ...next })
+}
+
+export function replaceCapturedCaseSpineText(project: NormalizedCaseInsertProject, edit: CaseSpineTextEdit) {
+  if (!isCapturedCaseProject(project)) throw new TypeError('Invalid Case target.')
+  const current = project.caseInsert.spine
+  let spine: SpineDocument = current
+  if (edit.kind === 'mirror') {
+    if (typeof edit.mirrored !== 'boolean') throw new TypeError('Invalid spine mirror state.')
+    if (edit.mirrored !== current.mirrored) spine = sortedFrozen({ ...current, mirrored: edit.mirrored })
+  } else {
+    const { target } = edit
+    if (edit.kind !== 'content' || !['spineTitle', 'spineTextBlock'].includes(target.scope) || !['left', 'right'].includes(target.side))
+      throw new TypeError('Invalid spine text target.')
+    const sides = getJewelCaseSpineEditSides(current, target.side).filter(side => spineTextRecord(current[side], side, target))
+    if (!sides.includes(target.side) || Object.keys(edit.sides).length !== sides.length) throw new TypeError('Mismatched spine edit sides.')
+    for (const side of sides) {
+      const original = current[side]
+      const previous = spineTextRecord(original, side, target), content = edit.sides[side]
+      if (!previous || !content) throw new TypeError('Missing spine text.')
+      const next = replaceBlockContent(previous, content)
+      if (next === previous) continue
+      const nextSide = target.scope === 'spineTitle' ? { ...original, title: next }
+        : { ...original, textBlocks: Object.freeze(original.textBlocks.map(block => block === previous ? next : block)) }
+      spine = sortedFrozen({ ...spine, [side]: sortedFrozen(nextSide) })
+    }
+  }
+  if (spine === current) return project
+  const captured = sortedFrozen({ ...project, caseInsert: sortedFrozen({ ...project.caseInsert, spine }) })
+  capturedProjectSnapshots.add(captured)
+  return captured
+}
+
 export function replaceCapturedCaseTextBlockContent(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
   id: string, content: CaseTextBlockContent) {
   if (!isCapturedCaseProject(project) || (pane !== 'cover' && pane !== 'tray')) throw new TypeError('Invalid Case text target.')
   const surface = project.caseInsert.templates[pane]
   const index = surface.textBlocks.findIndex(block => block.id === id)
-  const next = caseTextBlockContent(content)
-  if (index < 0 || typeof next.value !== 'string' || !validTextSource(next)) throw new TypeError('Invalid Case text content.')
+  if (index < 0) throw new TypeError('Unknown Case text block.')
   const previous = surface.textBlocks[index]
-  if (normalizedProjectValueMatches(caseTextBlockContent(previous), next)) return project
+  const next = replaceBlockContent(previous, content)
+  if (next === previous) return project
   const blocks = [...surface.textBlocks]
-  blocks[index] = sortedFrozen({ ...withoutRichSource(previous), ...next })
+  blocks[index] = next
   return replaceCapturedCaseTextSurface(project, pane, { ...surface, textBlocks: Object.freeze(blocks) })
 }
 

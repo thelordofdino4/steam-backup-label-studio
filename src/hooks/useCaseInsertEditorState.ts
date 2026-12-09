@@ -1,9 +1,11 @@
 import { useCallback, useContext, useMemo, useState, useSyncExternalStore, type SetStateAction } from 'react'
 import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
 import { createDefaultProjectJewelCaseState, DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
+import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.ts'
+import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
 import { caseTextListContent, caseTextListPresentation, type CaseTextListPresentation,
   caseTextBlockContent, caseTextBlockPresentation, type CaseTextBlockPresentation,
-  type EditCaseTemplateTextContent } from '../caseInsert/templateTextContent.ts'
+  spineTextRecord, type CaseTextBlockContent, type EditSpineTextContent, type EditCaseTemplateTextContent } from '../caseInsert/templateTextContent.ts'
 import type { ProjectCaseInsertSurfaceState, ProjectJewelCaseState } from '../project/projectTypes.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { normalizedProjectValueMatches, type NormalizedCaseInsertProject } from '../lifecycle/canonicalProject.ts'
@@ -11,7 +13,10 @@ import { normalizedProjectValueMatches, type NormalizedCaseInsertProject } from 
 type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists' | 'textBlocks'> & {
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
-type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates'> & {
+type SpineSide = ProjectJewelCaseState['spine']['left']
+type LegacySpineSide = Omit<SpineSide, 'title' | 'textBlocks'> & { title: CaseTextBlockPresentation; textBlocks: CaseTextBlockPresentation[] }
+type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates' | 'spine'> & {
+  spine: Record<JewelCaseSpineSide, LegacySpineSide>
   templates: { cover: LegacySurface; tray: LegacySurface }
 }
 type CaseDocument = NormalizedCaseInsertProject['caseInsert']
@@ -21,11 +26,23 @@ function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
   return { ...surface, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
 }
 
-function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
-  return { ...surface, textBlocks: surface.textBlocks.map(layout => {
-    const block = document.textBlocks.find(item => item.id === layout.id)
+function legacySpineSide(side: SpineSide): LegacySpineSide {
+  return { ...side, title: caseTextBlockPresentation(side.title), textBlocks: side.textBlocks.map(caseTextBlockPresentation) }
+}
+
+function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['spine']['left']['textBlocks']): SpineSide['textBlocks'] {
+  return layouts.map(layout => {
+    const block = blocks.find(item => item.id === layout.id)
     return block ? { ...layout, ...caseTextBlockContent(block) } : { ...layout, enabled: false, value: '', source: 'manual' }
-  }), textLists: surface.textLists.map(layout => {
+  })
+}
+
+function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']['left']): SpineSide {
+  return { ...side, title: { ...side.title, ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
+}
+
+function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
+  return { ...surface, textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
     const list = document.textLists.find(item => item.id === layout.id)
     return list ? { ...layout, ...caseTextListContent(list), items: [...list.items] }
       : { ...layout, enabled: false, items: [], source: 'manual' }
@@ -33,7 +50,9 @@ function withTextContent(surface: LegacySurface, document: CaseDocument['templat
 }
 
 function withDocument(fields: LegacyFields, document: CaseDocument): ProjectJewelCaseState {
-  return { ...fields, templates: {
+  return { ...fields, spine: { mirrored: document.spine.mirrored,
+    left: withSpineContent(fields.spine.left, document.spine.left), right: withSpineContent(fields.spine.right, document.spine.right),
+  }, templates: {
     cover: withTextContent(fields.templates.cover, document.templates.cover),
     tray: withTextContent(fields.templates.tray, document.templates.tray),
   }, export: { ...document.export, surfaces: [...document.export.surfaces], guideIds: [...document.export.guideIds] } }
@@ -52,7 +71,7 @@ export function useCaseInsertEditorState() {
   const id = useSyncExternalStore(root.subscribe, readId, readId)
   const selected = useSyncExternalStore(root.subscribe, document, document)
   const [fields, setFields] = useState<LegacyFields>(() => ({
-    templateType: defaults.templateType, spine: defaults.spine,
+    templateType: defaults.templateType, spine: { left: legacySpineSide(defaults.spine.left), right: legacySpineSide(defaults.spine.right) },
     templates: { cover: legacySurface(defaults.templates.cover), tray: legacySurface(defaults.templates.tray) },
   }))
   const projectJewelCase = useMemo(() => withDocument(fields, selected), [fields, selected])
@@ -65,9 +84,11 @@ export function useCaseInsertEditorState() {
       const surface = (pane: 'cover' | 'tray') => updated.templates[pane] === shown.templates[pane]
         ? previous.templates[pane] : legacySurface(updated.templates[pane])
       const cover = surface('cover'), tray = surface('tray')
-      return previous.templateType === updated.templateType && previous.spine === updated.spine &&
+      const side = (key: JewelCaseSpineSide) => updated.spine[key] === shown.spine[key] ? previous.spine[key] : legacySpineSide(updated.spine[key])
+      const left = side('left'), right = side('right')
+      return previous.templateType === updated.templateType && previous.spine.left === left && previous.spine.right === right &&
         previous.templates.cover === cover && previous.templates.tray === tray ? previous
-        : { templateType: updated.templateType, spine: updated.spine, templates: { cover, tray } }
+        : { templateType: updated.templateType, spine: { left, right }, templates: { cover, tray } }
     })
   }, [document])
 
@@ -87,11 +108,36 @@ export function useCaseInsertEditorState() {
     else root.commitCaseTextBlockContent({ ...target, content: caseTextBlockContent(after) })
   }
 
+  const editSpineText: EditSpineTextContent = (target, update) => {
+    const current = session()
+    if (!current || current.id !== id) return
+    const shown = projectJewelCase.spine, head = current.project.caseInsert.spine
+    if (shown.mirrored !== head.mirrored) return
+    const sides = getJewelCaseSpineEditSides(head, target.side)
+    const content: Partial<Record<JewelCaseSpineSide, CaseTextBlockContent>> = {}
+    const updated = typeof update === 'function' ? update(readProjectJewelCase()) : update
+    for (const side of sides) {
+      const before = spineTextRecord(shown[side], side, target), live = spineTextRecord(head[side], side, target)
+      if (!before && !live && side !== target.side) continue
+      const after = spineTextRecord(updated.spine[side], side, target)
+      if (!before || !live || !after || !normalizedProjectValueMatches(caseTextBlockContent(before), caseTextBlockContent(live))) return
+      content[side] = caseTextBlockContent(after)
+    }
+    root.commitCaseSpineText({ sessionId: id, expectedRevision: current.revision, change: { kind: 'content', target, sides: content } })
+  }
+
+  function setSpineMirrored(mirrored: boolean) {
+    const current = session()
+    if (!current || current.id !== id) return false
+    const result = root.commitCaseSpineText({ sessionId: id, expectedRevision: current.revision, change: { kind: 'mirror', mirrored } })
+    return result === 'committed' || result === 'no-op'
+  }
+
   function handleCaseInsertExportGuideToggle(guideIds: readonly JewelCaseGuideId[], checked: boolean) {
     const current = session()
     if (current && current.id === id) root.commitCaseExportGuides({
       sessionId: id, expectedRevision: current.revision, guideIds, checked,
     })
   }
-  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTemplateTextContent, handleCaseInsertExportGuideToggle }
+  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle }
 }
