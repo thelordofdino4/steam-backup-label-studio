@@ -1,3 +1,4 @@
+import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
@@ -133,6 +134,7 @@ import {
 import {
   completeDiscGuidedRatingBadgeAction,
   completeDiscGuidedSlotsForMetadataAction,
+  getSatisfiedDiscGuidedSlotIdsForMetadataAction,
 } from '../guidedPresets/discGuidedCompletion'
 import type { DiscGuidedSlotState } from '../guidedPresets/discGuidedSlots'
 import { getNextDiscGuidedWorkflowForPresetApplication, useDiscGuidedPlaceholderPreview } from '../hooks/useDiscGuidedPlaceholderPreview'
@@ -593,6 +595,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     planDiscTextLayoutClamp,
     setDiscTextSettings,
     planDiscTextForSteamLogoPlacement,
+    planDiscMetadataTextLayouts,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
@@ -1347,7 +1350,31 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function handleProjectMetadataChange(field: keyof ProjectMetadata, value: string) {
-    handleProjectMetadataFieldsChange({ [field]: value } as Partial<ProjectMetadata>)
+    if (activeWorkspace !== 'disc' || field === 'ratingSystem' || field === 'ratingValue') {
+      handleProjectMetadataFieldsChange({ [field]: value } as Partial<ProjectMetadata>)
+      return
+    }
+    if (finishBackgroundDrag().status !== 'success') return
+    const snapshot = applicationLifecycleRoot.getStateSnapshot()
+    const session = snapshot.state.activeSession
+    if (!applicationLifecycleRoot.canCommitDiscBackground() || session?.kind !== 'disc' ||
+        session !== applicationCommandSnapshot.lifecycle.activeSession ||
+        !normalizedProjectValueMatches(projectMetadata, session.project.metadata)) return
+    const basis = { current: session, expectedGeneration: snapshot.generation }
+    const metadata = { ...projectMetadata, [field]: value }
+    const { layout } = planDiscMetadataTextLayouts([field], metadata)
+    const [key] = getDiscTextKeysForProjectMetadataField(field)
+    const completeSlot = getSatisfiedDiscGuidedSlotIdsForMetadataAction({ ...discGuidedSlotState, metadata }, [field]).length > 0
+    applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, {
+      kind: 'game-text-field', field, value, completeSlot,
+      ...(key && layout[key] !== discTextLayout[key] && { textLayout: layout[key] }),
+    }, unstable_batchedUpdates, accepted => {
+      if (accepted.revision === basis.current.revision) return
+      setProjectMetadata(metadata)
+      if (field === 'title') setManualGameTitle(value)
+      if (layout !== discTextLayout) setDiscTextLayout(layout)
+      if (completeSlot) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
+    })
   }
 
   function applyRatingCandidateToProject(
@@ -2279,9 +2306,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     await dispatchApplicationCommand('export.png')
   }
 
+  const displayedDisc = applicationCommandSnapshot.lifecycle.activeSession
   const gamePanelProps: GamePanelProps = {
-    manualGameTitle,
-    projectMetadata,
+    manualGameTitle: displayedDisc?.kind === 'disc' ? displayedDisc.project.game.manualTitle : manualGameTitle,
+    projectMetadata: displayedDisc?.kind === 'disc' ? displayedDisc.project.metadata ?? projectMetadata : projectMetadata,
     handleProjectMetadataChange,
     handleProjectMetadataFieldsChange,
     gameSearchQuery,

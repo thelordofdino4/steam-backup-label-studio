@@ -181,7 +181,7 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
 
   const metadataFit = getFunctionSource(
     discTextSource,
-    'clampMetadataBoundDiscTextLayoutsForContent',
+    'planMetadataBoundDiscTextLayoutsForContent',
   )
   assert.match(
     metadataFit,

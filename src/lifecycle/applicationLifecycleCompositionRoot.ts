@@ -75,6 +75,7 @@ import {
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
+  replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit,
   discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
 
@@ -200,6 +201,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
+   DiscGameTextFieldEdit |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -755,6 +757,11 @@ export function createApplicationLifecycleCompositionRoot(
           })
           if (prepared.status !== 'prepared') return prepared.status
           return stateStore.commitTransition(snapshot.generation, () => prepared.state,
+            'record-disc-transaction-with-projection').status
+        }
+        if (edit.kind === 'game-text-field') {
+          const project = replaceCapturedDiscGameTextField(session.project, edit)
+          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction-with-projection').status
         }
         const remainder = discRemainderOf(session.project)

@@ -488,7 +488,7 @@ export function useDiscTextState({
     })
   }
 
-  function clampMetadataBoundDiscTextLayoutsForContent(
+  function planMetadataBoundDiscTextLayoutsForContent(
     keys: MetadataBoundDiscTextKey[],
     values: DiscTextValues,
     title: string,
@@ -543,12 +543,10 @@ export function useDiscTextState({
       }
     }
 
-    if (nextLayout !== discTextLayout) {
-      setDiscTextLayout(nextLayout)
-    }
+    return nextLayout
   }
 
-  function clampMetadataBoundDiscTextLayoutsForProjectMetadataFields(
+  function planDiscMetadataTextLayouts(
     fields: Array<keyof ProjectMetadata>,
     metadata: ProjectMetadata,
     input: DiscTextResolutionInput = {},
@@ -558,13 +556,23 @@ export function useDiscTextState({
     )
     const nextResolution = resolveDiscTextForMetadata(metadata, input)
 
-    clampMetadataBoundDiscTextLayoutsForContent(
+    const layout = planMetadataBoundDiscTextLayoutsForContent(
       affectedTextKeys,
       nextResolution.metadataBoundDiscTextValues,
       nextResolution.resolvedDiscTextTitle,
       nextResolution.discTextValueSources,
     )
 
+    return { layout, nextResolution }
+  }
+
+  function clampMetadataBoundDiscTextLayoutsForProjectMetadataFields(
+    fields: Array<keyof ProjectMetadata>,
+    metadata: ProjectMetadata,
+    input: DiscTextResolutionInput = {},
+  ) {
+    const { layout, nextResolution } = planDiscMetadataTextLayouts(fields, metadata, input)
+    if (layout !== discTextLayout) setDiscTextLayout(layout)
     return nextResolution
   }
 
@@ -1327,7 +1335,7 @@ export function useDiscTextState({
     setDiscTextSettings,
     planDiscTextForSteamLogoPlacement,
     clampDiscTextLayoutForContent,
-    clampMetadataBoundDiscTextLayoutsForContent,
+    planDiscMetadataTextLayouts,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
