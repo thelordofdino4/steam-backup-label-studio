@@ -1,5 +1,8 @@
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
-import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
+import { DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
+import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
+import { normalizeString } from '../project/savedProjectNormalization.ts'
+import { createDefaultProjectMetadata, normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
@@ -18,6 +21,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
+  ProjectMetadata,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -379,7 +383,11 @@ export function isCapturedCaseProject(value: unknown): value is NormalizedCaseIn
     getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
 }
 
-export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
+export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject, acceptsGameChange = false) {
+  const same = (a: unknown, b: unknown) => sameJsonValue(a as JsonValue, b as JsonValue)
+  if (!same(previous.game.selectedSteamGame, next.game.selectedSteamGame)) return false
+  if (!acceptsGameChange && (previous.title !== next.title || previous.game.manualTitle !== next.game.manualTitle ||
+      !same(previous.metadata, next.metadata))) return false
   const before = previous.caseInsert
   const after = next.caseInsert
   const matches = (expected: typeof before) => sameJsonValue(expected as unknown as JsonValue, after as unknown as JsonValue)
@@ -388,7 +396,7 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
   }
 
   // Legacy metadata renames may materialize the new title in the cover and
-  // spine title records. Remove this exception with the shared metadata mirror.
+  // spine title records. This compatibility path requires the source revision.
   function renamedTitle<T extends { readonly source: string; readonly value: string }>(old: T, proposed?: T): T {
     return old.source === 'metadata' && old.value === previous.title && proposed?.value === next.title
       ? { ...old, value: next.title } : old
@@ -499,6 +507,26 @@ function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonl
 
 type CaseMarkSurface = CaseInsertTemplatePaneId | JewelCaseSpineSide
 export type CaseMarkChanges = Partial<Record<CaseMarkSurface, readonly CapturedCaseSlot[]>>
+
+const caseMetadataKeys = new Set(Object.keys(createDefaultProjectMetadata()))
+
+export function replaceCapturedCaseMetadata(project: NormalizedCaseInsertProject, input: Partial<ProjectMetadata>) {
+  const fields = readClosedDataFootprint(input, caseMetadataKeys)
+  if (!isCapturedCaseProject(project) || !fields || Object.values(fields).some(value => typeof value !== 'string') ||
+      ('ratingSystem' in fields && !['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(String(fields.ratingSystem)))) {
+    throw new TypeError('Invalid Case metadata edit.')
+  }
+  const before = project.metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
+  const title = typeof fields.title === 'string' ? normalizeString(fields.title, DEFAULT_CASE_INSERT_PROJECT_TITLE) : project.title
+  const game = typeof fields.title === 'string' && title !== project.game.manualTitle
+    ? sortedFrozen({ ...project.game, manualTitle: title }) : project.game
+  const metadata = Object.entries(fields).some(([key, value]) => before[key as keyof ProjectMetadata] !== value)
+    ? sortedFrozen({ ...before, ...fields } as ProjectMetadata) : project.metadata
+  if (metadata === project.metadata && title === project.title && game === project.game) return project
+  const next = sortedFrozen({ ...project, ...(metadata && { metadata }), title, game })
+  capturedProjectSnapshots.add(next)
+  return next
+}
 
 export type CaseMarkRating = Pick<import('../project/projectTypes.ts').ProjectMetadata, 'ratingSystem' | 'ratingValue'>
 

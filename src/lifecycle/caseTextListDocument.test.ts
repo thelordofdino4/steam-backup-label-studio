@@ -40,6 +40,39 @@ test('Case block edits preserve unrelated records and reject stale or malformed 
   assert.deepEqual(read().project.caseInsert.templates.cover.textBlocks.find(item => item.id === id), block)
 })
 
+test('Case Game edits retain the layout and reject stale projects and malformed metadata', () => {
+  const project = createBlankJewelCaseSavedProject('Old title')
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-game', currentPath: 'case.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }), caseHistoryLimit: 4 })
+  const before = root.getLifecycleState().activeSession
+  assert.ok(before?.kind === 'caseInsert')
+  const basis = { sessionId: before.id, expectedRevision: before.revision }
+  assert.equal(root.commitCaseMetadata({ ...basis, fields: { title: 'Old title' } }), 'no-op')
+  assert.equal(root.commitCaseMetadata({ ...basis, fields: { ratingSystem: 'invalid' as never } }), 'invalid')
+  assert.equal(root.commitCaseMetadata({ ...basis, fields: { title: 12 as never } }), 'invalid')
+  assert.equal(root.commitCaseMetadata({ ...basis, fields: { extra: 'invalid' } as never }), 'invalid')
+  assert.equal(root.getLifecycleState().activeSession, before)
+  assert.equal(root.commitCaseMetadata({ ...basis, fields: { title: 'New title', developer: 'Studio' } }), 'committed')
+  const after = root.getStateSnapshot()
+  const changed = after.state.activeSession
+  assert.ok(changed?.kind === 'caseInsert')
+  assert.equal(changed.project.caseInsert, before.project.caseInsert)
+  assert.equal(changed.project.game.selectedSteamGame, before.project.game.selectedSteamGame)
+  assert.equal(changed.caseInsertPresetApplication, before.caseInsertPresetApplication)
+  assert.equal(changed.project.game.manualTitle, 'New title')
+  assert.equal(changed.project.metadata?.title, 'New title')
+  assert.equal(changed.project.metadata?.developer, 'Studio')
+  assert.equal(after.caseHistory?.past.length, 1)
+  assert.equal(root.commitCaseMetadata({ ...basis, fields: { title: 'Stale' } }), 'stale')
+  const echo = { sessionId: before.id, kind: 'caseInsert' as const, project }
+  assert.equal(root.synchronizeCurrentProject(echo), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ ...echo, expectedRevision: before.revision }), 'stale-session')
+  assert.equal(root.getStateSnapshot(), after)
+  assert.equal(root.synchronizeCurrentProject({ ...echo, expectedRevision: changed.revision }), 'synchronized')
+  assert.equal(root.getStateSnapshot().caseHistory?.past.length, 2)
+})
+
 test('a whole-project echo cannot replace Case labels or discard earlier Undo', () => {
   const project = createBlankJewelCaseSavedProject()
   const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({

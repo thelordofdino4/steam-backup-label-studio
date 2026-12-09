@@ -52,7 +52,7 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { normalizeUskRatingValue } from '../project/projectMetadata.ts'
 import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.ts'
-import type { RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, SavedCaseInsertProject, TitleArtworkLayout } from '../project/projectTypes.ts'
+import type { ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, SavedCaseInsertProject, TitleArtworkLayout } from '../project/projectTypes.ts'
 import {
   replaceActiveDiscDocumentHead,
   replaceActiveCaseDocumentHead,
@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedTemplateLogoSlots, replaceCapturedCaseBanner, type CaseBannerEdit, replaceCapturedCaseMarks, type CaseMarkChanges, type CaseMarkRating, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, replaceCapturedCaseMetadata, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedTemplateLogoSlots, replaceCapturedCaseBanner, type CaseBannerEdit, replaceCapturedCaseMarks, type CaseMarkChanges, type CaseMarkRating, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -245,6 +245,7 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId; expectedRevision: number
     side: Parameters<typeof replaceCapturedSpineArtwork>[1]
   } & Parameters<typeof replaceCapturedSpineArtwork>[2]>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseMetadata(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; fields: Partial<ProjectMetadata> }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseMarks(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; changes: CaseMarkChanges; rating?: CaseMarkRating }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseBanner(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; change: CaseBannerEdit }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseTemplateLogos(edit: Readonly<{
@@ -305,6 +306,7 @@ export interface ApplicationLifecycleCompositionRoot {
     ratingBasis?: DiscRatingLayoutSyncBasis
   }>): ReturnType<ApplicationLifecycleCompositionRoot['synchronizeCurrentProject']>
   synchronizeCurrentProject(input: Readonly<{
+    expectedRevision?: number
     sessionId: ProjectSessionId
     kind: EditorProjectType
     project: SavedProject
@@ -594,6 +596,7 @@ export function createApplicationLifecycleCompositionRoot(
   }
 
   function synchronizeCurrentProject(input: Readonly<{
+    expectedRevision?: number
     sessionId: ProjectSessionId
     kind: EditorProjectType
     project: SavedProject
@@ -616,13 +619,15 @@ export function createApplicationLifecycleCompositionRoot(
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
         !savedDiscBackgroundMatches(project.background, session.project.background) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
+      if (session.kind === 'caseInsert' && input.expectedRevision !== undefined && input.expectedRevision !== session.revision) return 'stale-session'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
-        !caseDocumentOwnersMatch(session.project, project))) return 'invalid'
+        !caseDocumentOwnersMatch(session.project, project, input.expectedRevision === session.revision))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
-        : synchronizeActiveProjectContent(snapshot.state, { sessionId: input.sessionId, kind: input.kind, project: project as unknown as SavedProject })
-      result = stateStore.commitTransition(snapshot.generation, () => prepared)
+        : synchronizeActiveProjectContent(snapshot.state, { sessionId: input.sessionId, kind: input.kind, project: project as unknown as SavedProject,
+          ...(input.expectedRevision !== undefined && { expectedRevision: input.expectedRevision }) })
+      result = stateStore.commitTransition(snapshot.generation, () => prepared, session.kind === 'caseInsert' ? 'case-transaction' : undefined)
     } catch {
       return 'invalid'
     }
@@ -848,6 +853,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseSpineText(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineText']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseSpineText(project, edit.change))
+    },
+    commitCaseMetadata(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseMetadata']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseMetadata(project, edit.fields))
     },
     commitCaseLegalSuggestion(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseLegalSuggestion']>[0]) {
       return commitCaseEdit(edit, project => prepareCaseLegalSuggestion(project, edit.text))

@@ -2024,7 +2024,7 @@ test('Case Game fields retain earlier guide history through title, subtitle and 
     assert.deepEqual(states.map(state => state.past), [1, 2, 3, 4])
     assert.deepEqual(states.map(state => state.captures), states.map(() => seed.captures))
     assert.deepEqual(states.map(state => state.revision), states.map((_, index) => seed.revision + index))
-    const saved = await captureProjectAndPng(page, 'case-game-edited')
+    const saved = await captureProjectAndPng(page, 'applied')
     assert.equal(saved.project.project.metadata.developer, 'Archive Studio')
     for (const expected of states.slice(0, -1).reverse()) {
       assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
@@ -2054,7 +2054,7 @@ test('Case tray guide pair commits as one edit and survives Save, PNG and histor
     await trim.check()
     await drain(page)
     const changed = await read()
-    assert.ok(start.captures > 0)
+    assert.equal(start.captures, 0)
     assert.equal(changed.captures, start.captures)
     assert.equal(changed.history.revision, start.history.revision + 1)
     assert.equal(changed.history.past, start.history.past + 1)

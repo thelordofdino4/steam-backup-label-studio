@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   formatRatingValueForSystem,
   getRatingMetadataForSystemChange,
@@ -15,7 +16,6 @@ import { MetadataAssistanceControls } from './MetadataAssistanceControls'
 
 export type GamePanelProps = {
   manualGameTitle: string
-  setManualGameTitle: (value: string) => void
   projectMetadata: ProjectMetadata
   handleProjectMetadataChange: (field: keyof ProjectMetadata, value: string) => void
   handleProjectMetadataFieldsChange: (fields: Partial<ProjectMetadata>) => void
@@ -40,7 +40,6 @@ export type GamePanelProps = {
 
 export function GamePanel({
   manualGameTitle,
-  setManualGameTitle,
   projectMetadata,
   handleProjectMetadataChange,
   handleProjectMetadataFieldsChange,
@@ -59,6 +58,7 @@ export function GamePanel({
   handleApplyLegalCandidate,
   handleCopyLegalCandidate,
 }: GamePanelProps) {
+  const [emptyTitleDraft, setEmptyTitleDraft] = useState<string | null>(null)
   const { detailsRef, controlRef } =
     useRegisteredWorkflowNavigationControl<HTMLInputElement>({
       workflowId: 'workflow.game',
@@ -163,11 +163,13 @@ export function GamePanel({
       <input
         id="game-title"
         type="text"
-        value={manualGameTitle}
+        value={emptyTitleDraft !== null && projectMetadata.title === emptyTitleDraft ? emptyTitleDraft : manualGameTitle}
         onChange={(event) => {
-          setManualGameTitle(event.target.value)
-          handleProjectMetadataChange('title', event.target.value)
+          const value = event.target.value
+          setEmptyTitleDraft(value.trim() ? null : value)
+          handleProjectMetadataChange('title', value)
         }}
+        onBlur={() => setEmptyTitleDraft(null)}
       />
 
       <label className="field-label spacing-top" htmlFor="game-subtitle">

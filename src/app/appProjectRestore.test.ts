@@ -215,8 +215,6 @@ test('Case candidate applies the route and transient resets in the lifecycle com
   assert.equal(recording.observedBatches.length, 1)
   assert.deepEqual(recording.calls.map(({ name }) => name), [
     'clearPreviewSelections',
-    'setManualGameTitle',
-    'setProjectMetadata',
     'setSelectedSteamGame',
     'restoreCaseInsertRoute',
     'restoreActiveDiscPresetState',

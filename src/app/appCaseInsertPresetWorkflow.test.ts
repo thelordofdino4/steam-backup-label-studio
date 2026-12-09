@@ -372,7 +372,7 @@ test('a content edit after review makes authorization stale and replay cannot in
   const edited = structuredClone(staleSetup.source.project)
   edited.title = 'Edited after review'
   const sync = staleSetup.root.synchronizeCurrentProject({
-    sessionId: staleSetup.source.id,
+    sessionId: staleSetup.source.id, expectedRevision: staleSetup.source.revision,
     kind: 'caseInsert',
     project: edited,
   })

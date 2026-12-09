@@ -1,4 +1,4 @@
-import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
+import type { ProjectJewelCaseState, ProjectMetadata } from '../project/projectTypes.ts'
 import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import { updateCaseInsertPreviewTextTargetLayoutField } from '../caseInsert/previewTextControls.ts'
 import { useCallback, useContext, useMemo, useSyncExternalStore } from 'react'
@@ -28,6 +28,10 @@ export function useCaseInsertEditorState() {
   const document = useCallback(() => session()?.project.caseInsert ?? defaults, [session])
   const readId = () => session()?.id
   const id = useSyncExternalStore(root.subscribe, readId, readId)
+  const readMetadata = () => session()?.project.metadata
+  const readTitle = () => session()?.project.game.manualTitle
+  const caseMetadata = useSyncExternalStore(root.subscribe, readMetadata, readMetadata)
+  const caseManualTitle = useSyncExternalStore(root.subscribe, readTitle, readTitle)
   const selected = useSyncExternalStore(root.subscribe, document, document)
   const { controller: artworkDraft, draft } = useCaseArtworkDraft(root)
   const projectJewelCase = useMemo(() => {
@@ -78,6 +82,14 @@ export function useCaseInsertEditorState() {
     } } }
   }, [selected, draft])
   const readProjectJewelCase = useCallback(() => caseInsertDocumentView(document()), [document])
+
+  const editCaseMetadata = useCallback((fields: Partial<ProjectMetadata>) => {
+    if (artworkDraft.finish().status !== 'success') return
+    const current = session()
+    if (current && current.id === id) root.commitCaseMetadata({
+      sessionId: current.id, expectedRevision: current.revision, fields,
+    })
+  }, [artworkDraft, id, root, session])
 
   const editCaseMarks = useCallback((update: (state: ProjectJewelCaseState) => ProjectJewelCaseState, rating?: CaseMarkRating) => {
     if (artworkDraft.finish().status !== 'success') return false
@@ -193,5 +205,5 @@ export function useCaseInsertEditorState() {
       sessionId: id, expectedRevision: current.revision, guideIds, checked,
     })
   }
-  return { projectJewelCase, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle }
+  return { projectJewelCase, caseMetadata, caseManualTitle, editCaseMetadata, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle }
 }

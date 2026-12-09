@@ -134,8 +134,11 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     return createLegacyProjectForWorkspace({
       activeWorkspace: workspace,
       discProject: disc as CreateProjectSnapshotParams,
-      caseInsertProject: { ...caseInsert, caseInsert: session?.kind === 'caseInsert'
-        ? caseInsertDocumentView(session.project.caseInsert) : undefined },
+      caseInsertProject: { ...caseInsert, ...(session?.kind === 'caseInsert' && {
+        caseInsert: caseInsertDocumentView(session.project.caseInsert),
+        manualGameTitle: session.project.game.manualTitle,
+        projectMetadata: session.project.metadata,
+      }) },
     })
   }
   const snapshot = () => {
