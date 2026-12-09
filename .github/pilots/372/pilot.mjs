@@ -113,12 +113,12 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
   writeFileSync(screenshotPath,screenshotBytes,{flag:'wx'})
-  if(!discLockup)assert.equal(project.caseInsert.templates[artPane].artworkSlots.length,0)
+  if(isCase)assert.equal(project.caseInsert.templates[artPane].artworkSlots.length,0)
 }
 if(discLockup)Object.assign(project.steamBackupLogo,{placement:'top',lockupImageDataUrl:null,lockupImageSize:null,
   lockupImageSource:{source:'built-in',sourceLabel:'Default Steam banner lockup',sourceId:null,sourceUrl:null},
