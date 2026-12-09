@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -20,6 +20,7 @@ const blockPrefix=blockPane+'-'+titleId
 const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] input[type="checkbox"]'
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
+const gameCase=surface==='game-fields'
 const widthCase=surface.startsWith('width-')
 const labelFor = id => 'Archive label ' + id
 const textStyle=surface.startsWith('style-')
@@ -39,10 +40,10 @@ const company=surface==='cover-company'||surface==='tray-company'
 const spinePrimary=surface==='spine-primary'
 const spineArt=surface==='spine-artwork'
 const primaryArt=surface==='primary-artwork'
-const artPane=surface==='width-cover'||surface==='style-cover'||surface==='avoid-cover'||surface==='cover-artwork'||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating||primaryArt?'cover':'tray'
+const artPane=gameCase||surface==='width-cover'||surface==='style-cover'||surface==='avoid-cover'||surface==='cover-artwork'||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
-const isCase=surface==='case'||isList||isBlock||isSpine||placement||avoidance||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating
+const isCase=gameCase||surface==='case'||isList||isBlock||isSpine||placement||avoidance||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -56,6 +57,22 @@ const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
 const project=createPerformanceFixture(kind+'-small').project
+const gameFields=[
+  ['#game-title','title','Archive Original','Portable Archive'],
+  ['#game-subtitle','subtitle','Original edition','First edition'],
+  ['#game-metadata-developer','developer','Original Studio','Archive Studio'],
+]
+if(gameCase){
+  for(const [,key,original] of gameFields)project.metadata[key]=original
+  project.title=project.game.manualTitle=project.metadata.title
+  const row=project.caseInsert.templates.cover
+  row.background.enabled=false;row.titleArtwork.enabled=false
+  for(const block of row.textBlocks)block.enabled=false
+  const title=row.textBlocks.find(block=>block.id==='cover-title-text')
+  assert(title)
+  Object.assign(title,{enabled:true,source:'metadata',value:project.metadata.title,avoidVisualElements:false})
+  Object.assign(title.layout,{x:50,y:50,width:84,fontSizePt:21})
+}
 if(!isCase)project.export={guideMode:'safeZone'}
 if(surface==='badge'){
   project.discText.settings.discNumber=true
@@ -367,6 +384,7 @@ try {
         if(!await prop(await named(group),'open'))await click(await named(group+'/summary'))
         await one('[data-smoke-id="case-spine-mirror-toggle"]');return
       }
+      if(gameCase){await panel('Game');await panel('Additional metadata');return}
       if(avoidance){await panel('Export Options');return}
       if(isBlock){
         const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Title"]]]'
@@ -525,6 +543,11 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if(gameCase){
+      for(const [selector,,original,changed] of gameFields)assert.equal(await prop(await one(selector),'value'),edited?changed:original)
+      record('Case Game displayed values verified',{edited})
+      return
+    }
     if(avoidance){
       const control=await openAvoidance()
       if(widthCase)assert.equal(Number(await prop(control,'value')),edited?100:20)
@@ -639,6 +662,14 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(gameCase){
+      for(const [selector,,original,changed] of gameFields){
+        const field=await one(selector)
+        await click(field)
+        policy();await cmd('POST',element(field,'value'),{text:'\uE009a\uE000'+(edited?changed:original)})
+      }
+      await verifySetting(edited);return
+    }
     if(avoidance){
       const control=await openAvoidance()
       if(widthCase){
@@ -934,8 +965,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(placement||avoidance)await panel('Export Options')
-  if(avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(gameCase||placement||avoidance)await panel('Export Options')
+  if(gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -1083,6 +1114,12 @@ try {
     record('Portable rating metadata and selected Cover placement verified',{archive})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
+  if(gameCase){
+    const values=JSON.parse(execFileSync('python',['-c',
+      'import zipfile,json,sys; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); m=p["metadata"]; print(json.dumps([p["title"],p["game"]["manualTitle"],m["title"],m["subtitle"],m["developer"]]))',dest],{encoding:'utf8'}))
+    assert.deepEqual(values,['Portable Archive','Portable Archive','Portable Archive','First edition','Archive Studio'])
+    record('Portable Case Game fields verified',{values})
+  }
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')

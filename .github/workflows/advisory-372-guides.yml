@@ -1,4 +1,4 @@
-name: Advisory native Case document selection
+name: Advisory native Case Game metadata
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,14 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: width-cover
-            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
-          - surface: width-tray
-            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
-          - surface: width-list
-            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
-          - surface: width-spine
-            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
+          - surface: game-fields
+            source: 575efcb3ec7ae7c868c84251e597b4d823a5415f
     runs-on: windows-2022
     timeout-minutes: 42
     env:
