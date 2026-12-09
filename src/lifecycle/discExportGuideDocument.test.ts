@@ -96,3 +96,36 @@ test('sparse Disc banner palettes preserve the lockup handle and reject a stale 
   assert.equal(read().project.steamBackupLogo.placement, initial.project.steamBackupLogo.placement)
   assert.equal(ProjectArtworkReference.forProperty(read().project.steamBackupLogo, 'lockupImageDataUrl'), reference)
 })
+
+test('a primary rating transaction preserves custom pixels, the additional USK choice and pinned Save', () => {
+  const project = createBlankDiscSavedProject()
+  project.ratingBadge.customImageDataUrl = 'data:image/png;base64,AA=='
+  const root = createApplicationLifecycleCompositionRoot({
+    initialState: createLoadedProjectSession({ sessionId: 'rating', project,
+      currentPath: 'rating.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'disc')
+    return session
+  }
+  const before = read()
+  const pinned = pinDiscSaveRevision(before)
+  const badge = before.project.ratingBadge!
+  const asset = ProjectArtworkReference.forProperty(badge, 'customImageDataUrl')
+  assert.ok(asset)
+  const edit = { kind: 'primary-rating' as const, sessionId: before.id, expectedGeneration: root.getStateSnapshot().generation,
+    system: 'PEGI' as const, value: '12', layout: { ...badge.layout, enabled: true }, uskLayout: badge.uskBadge.layout, completeSlot: false }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, uskLayout: { ...edit.uskLayout, enabled: !edit.uskLayout.enabled } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, layout: { ...edit.layout, scale: 0 } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, layout: { ...edit.layout, enabled: false }, completeSlot: true }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
+  const accepted = read().project
+  assert.deepEqual([accepted.metadata?.ratingSystem, accepted.metadata?.ratingValue], ['PEGI', '12'])
+  assert.equal(ProjectArtworkReference.forProperty(accepted.ratingBadge!, 'customImageDataUrl'), asset)
+  assert.equal(accepted.ratingBadge?.uskBadge, badge.uskBadge)
+  assert.equal(accepted.discText, before.project.discText)
+  assert.equal(accepted.background, before.project.background)
+  assert.equal(projectPinnedDiscSave(pinned).ratingBadge?.layout.enabled, false)
+})

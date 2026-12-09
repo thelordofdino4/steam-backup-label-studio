@@ -501,8 +501,11 @@ test('App passes targeted fitters into every semantic owner hook', () => {
   )
   assert.match(
     ratingMetadataHandler,
-    /affectedMetadataFields\.includes\('ratingSystem'\)[\s\S]*?affectedMetadataFields\.includes\('ratingValue'\)[\s\S]*?applyActiveRatingBadgePresetPlacement\(/,
+    /affectedMetadataFields\.includes\('ratingSystem'\)[\s\S]*?affectedMetadataFields\.includes\('ratingValue'\)[\s\S]*?planRatingBadgeForMetadata\(/,
   )
+
+  assert.match(getFunctionSource(appSource, 'planRatingBadgeForMetadata'), /applyActiveRatingBadgePresetPlacement\(clamped, metadata\)/)
+  assert.match(getFunctionSource(appSource, 'handleDisplayedMetadataFieldsChange'), /commitDiscPrimaryRating\(metadata, planRatingBadgeForMetadata\(metadata\)\)/)
 
   const ratingCandidateHandler = getFunctionSource(
     appSource,

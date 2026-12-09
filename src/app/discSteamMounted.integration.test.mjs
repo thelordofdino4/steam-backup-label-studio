@@ -810,6 +810,70 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+for (const edit of ['system and value', 'scale and Reset']) test('Disc primary rating ' + edit + ' keeps prior history and output', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Rating badge')
+    await reveal(page, 'Project File')
+    const visible = page.getByLabel('Show rating badge', { exact: true })
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      const { metadata, ratingBadge } = window.readDiscHistoryProject()
+      return { past, revision, system: metadata.ratingSystem, value: metadata.ratingValue, badge: ratingBadge }
+    })
+    const history = [await state()]
+    const before = await captureProjectAndPng(page, 'before')
+    await visible.check()
+    await drain(page)
+    history.push(await state())
+    if (edit === 'system and value') {
+      await page.locator('#branding-rating-system').selectOption('PEGI')
+      await drain(page)
+      history.push(await state())
+      await page.locator('#branding-rating-value').selectOption('12')
+    } else {
+      await page.locator('#rating-badge-scale').press('End')
+      await drain(page)
+      history.push(await state())
+      await page.getByRole('button', { name: 'Reset rating badge layout', exact: true }).click()
+    }
+    await drain(page)
+    history.push(await state())
+    if (edit === 'system and value') {
+      assert.equal(history.at(-1).system, 'PEGI')
+      assert.equal(history.at(-1).value, '12')
+    } else {
+      assert.notEqual(history[2].badge.layout.scale, history[1].badge.layout.scale)
+      assert.deepEqual(history[3].badge.layout, history[1].badge.layout)
+    }
+    const changed = await captureProjectAndPng(page, 'applied')
+    assert.notEqual(changed.png.pixels, before.png.pixels)
+    assert.deepEqual(history.map(s => s.past), [1, 2, 3, 4])
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    for (const direction of ['undo', 'redo']) {
+      const states = direction === 'undo' ? history.slice(0, -1).reverse() : history.slice(1)
+      for (const expected of states) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        const current = await state()
+        assert.deepEqual([current.system, current.value, current.badge], [expected.system, expected.value, expected.badge])
+        assert.equal(await visible.isChecked(), expected.badge.layout.enabled)
+        assert.equal(await guide.isChecked(), true)
+      }
+      const output = await captureProjectAndPng(page, direction)
+      const expected = direction === 'undo' ? before : changed
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
 test('Disc Game title, subtitle and developer preserve prior edits and bound text in history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

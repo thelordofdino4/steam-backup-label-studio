@@ -35,6 +35,7 @@ type UseRatingBadgeStateOptions = {
   selectedDiscTemplate: DiscTemplate
   projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   announceStatus: (message: string) => void
+  commitManualLayout?: (badge: ProjectRatingBadge) => boolean
   applyActivePresetPlacement?: (
     ratingBadge: ProjectRatingBadge,
     metadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>,
@@ -46,6 +47,7 @@ export function useRatingBadgeState({
   selectedDiscTemplate,
   projectMetadata,
   announceStatus,
+  commitManualLayout,
   applyActivePresetPlacement = (ratingBadge) => ratingBadge,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseRatingBadgeStateOptions) {
@@ -205,6 +207,10 @@ export function useRatingBadgeState({
       selectedDiscTemplate,
       projectMetadata,
     )
+    if (commitManualLayout && field !== 'enabled') {
+      commitManualLayout(nextBadge)
+      return
+    }
     let finalBadge = nextBadge
     if (field === 'enabled' && value === true) {
       finalBadge = applySemanticRatingBadgeChange(nextBadge)
@@ -261,18 +267,13 @@ export function useRatingBadgeState({
 
   function handleResetRatingBadgeLayout() {
     asyncWork.invalidateAll()
-    setProjectRatingBadge((currentBadge) => {
-      const nextBadge = resetProjectRatingBadgeLayout(
-        currentBadge,
-        selectedDiscTemplate,
-      )
-
-      return clampProjectRatingBadgeToSafeZone(
-        nextBadge,
-        selectedDiscTemplate,
-        projectMetadata,
-      )
-    })
+    const reset = clampProjectRatingBadgeToSafeZone(
+      resetProjectRatingBadgeLayout(projectRatingBadgeRef.current, selectedDiscTemplate),
+      selectedDiscTemplate, projectMetadata,
+    )
+    if (commitManualLayout) {
+      if (!commitManualLayout(reset)) return
+    } else commitProjectRatingBadge(reset)
 
     announceStatus('Reset rating badge layout.')
   }

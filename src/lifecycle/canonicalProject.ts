@@ -3,7 +3,7 @@ import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscT
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import { DISC_GUIDED_COMPLETION_SLOT_IDS } from '../guidedPresets/discGuidedCompletion.ts'
 import { completeDiscGuidedSlot } from '../guidedPresets/discGuidedWorkflow.ts'
-import { readDiscTextLayoutPatch } from './discLayoutFootprint.ts'
+import { readDiscPointLayout, readDiscTextLayoutPatch } from './discLayoutFootprint.ts'
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
 import { DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
@@ -28,7 +28,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  ProjectMetadata,
+  ProjectMetadata, RatingBadgeLayout,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -992,10 +992,10 @@ function discBannerMatches(candidate: unknown, owned: DiscBanner) {
   return true
 }
 
-function withDiscBannerFields(banner: DiscBanner, fields: Partial<DiscBanner>) {
-  const next = {} as DiscBanner
-  for (const key of [...new Set([...Object.keys(banner), ...Object.keys(fields)])].sort()) {
-    const owner = Object.hasOwn(fields, key) ? fields : banner
+function replaceArtworkRecordFields<T extends object>(record: T, fields: Partial<T>) {
+  const next = {} as T
+  for (const key of [...new Set([...Object.keys(record), ...Object.keys(fields)])].sort()) {
+    const owner = Object.hasOwn(fields, key) ? fields : record
     const reference = ProjectArtworkReference.forProperty(owner, key)
     if (reference) ProjectArtworkReference.defineProperty(next, key, reference)
     else Object.defineProperty(next, key, { enumerable: true, value: Reflect.get(owner, key) })
@@ -1008,7 +1008,7 @@ export function flipCapturedDiscBanner(project: CommittedDiscProject, placement:
       project.steamBackupLogo.placement === 'none' || project.steamBackupLogo.placement === placement) {
     throw new TypeError('A banner flip requires two opposite visible sides.')
   }
-  const next = sortedFrozen({ ...project, steamBackupLogo: withDiscBannerFields(project.steamBackupLogo, { placement }) })
+  const next = sortedFrozen({ ...project, steamBackupLogo: replaceArtworkRecordFields(project.steamBackupLogo, { placement }) })
   discRemainders.set(next, {})
   return next
 }
@@ -1075,6 +1075,53 @@ export function captureDiscRemainderWithOwnedBackground(
   return captured
 }
 
+function completeCapturedDiscSlot(editor: CommittedDiscProject['editor'], slot: Parameters<typeof completeDiscGuidedSlot>[1]) {
+  const workflow = restoreSavedDiscGuidedWorkflow(editor)
+  const next = completeDiscGuidedSlot(workflow, slot).state
+  if (next === workflow) return editor
+  const saved = createSavedDiscGuidedLayout(next)
+  if (!saved) throw new TypeError('Invalid completed guided layout.')
+  return sortedFrozen({ ...editor, guidedLayout: sortedFrozen({ ...saved,
+    omittedSlotIds: Object.freeze(saved.omittedSlotIds), completedSlotIds: Object.freeze(saved.completedSlotIds) }) })
+}
+
+export type DiscPrimaryRatingEdit = Readonly<{
+  kind: 'primary-rating'
+  system: ProjectMetadata['ratingSystem']
+  value: string
+  layout: RatingBadgeLayout
+  uskLayout: RatingBadgeLayout
+  completeSlot: boolean
+}>
+
+function capturedRatingLayout(previous: Readonly<RatingBadgeLayout>, proposed: RatingBadgeLayout) {
+  const layout = readDiscPointLayout(proposed)
+  if (!layout || typeof layout.enabled !== 'boolean') throw new TypeError('Invalid rating placement.')
+  return normalizedProjectValueMatches(previous, layout) ? previous : sortedFrozen({ ...layout, enabled: layout.enabled })
+}
+
+export function replaceCapturedDiscPrimaryRating(project: CommittedDiscProject, edit: DiscPrimaryRatingEdit) {
+  const badge = project.ratingBadge
+  if (!isCommittedDiscProject(project) || !badge?.layout || !badge.uskBadge?.layout ||
+      !['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(edit.system) ||
+      typeof edit.value !== 'string' || typeof edit.completeSlot !== 'boolean') throw new TypeError('Invalid primary rating.')
+  const before = project.metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
+  const metadata = before.ratingSystem === edit.system && before.ratingValue === edit.value ? project.metadata :
+    sortedFrozen({ ...before, ratingSystem: edit.system, ratingValue: edit.value })
+  const layout = capturedRatingLayout(badge.layout, edit.layout)
+  const uskLayout = capturedRatingLayout(badge.uskBadge.layout, edit.uskLayout)
+  if (uskLayout.enabled !== badge.uskBadge.layout.enabled) throw new TypeError('A primary rating edit cannot toggle the additional USK badge.')
+  const uskBadge = uskLayout === badge.uskBadge.layout ? badge.uskBadge : sortedFrozen({ ...badge.uskBadge, layout: uskLayout })
+  const ratingBadge = layout === badge.layout && uskBadge === badge.uskBadge ? badge :
+    replaceArtworkRecordFields(badge, { layout, uskBadge })
+  if (edit.completeSlot && (!layout.enabled || edit.system === 'none')) throw new TypeError('A hidden rating cannot complete its guided slot.')
+  const editor = edit.completeSlot ? completeCapturedDiscSlot(project.editor, DISC_GUIDED_COMPLETION_SLOT_IDS.ratingBadge) : project.editor
+  if (metadata === project.metadata && ratingBadge === badge && editor === project.editor) return project
+  const next = sortedFrozen({ ...project, ratingBadge, ...(metadata && { metadata }), ...(editor && { editor }) })
+  discRemainders.set(next, {})
+  return next
+}
+
 export type DiscGameTextFieldEdit = Readonly<{
   kind: 'game-text-field'
   field: keyof ProjectMetadata
@@ -1109,14 +1156,7 @@ export function replaceCapturedDiscGameTextField(project: CommittedDiscProject, 
     const slot = field === 'title' ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle :
       field === 'copyrightText' ? DISC_GUIDED_COMPLETION_SLOT_IDS.legalText : null
     if (!slot) throw new TypeError('This Game field has no guided text slot.')
-    const workflow = restoreSavedDiscGuidedWorkflow(editor)
-    const next = completeDiscGuidedSlot(workflow, slot).state
-    if (next !== workflow) {
-      const saved = createSavedDiscGuidedLayout(next)
-      if (!saved) throw new TypeError('Invalid completed guided layout.')
-      editor = sortedFrozen({ ...editor, guidedLayout: sortedFrozen({ ...saved,
-        omittedSlotIds: Object.freeze(saved.omittedSlotIds), completedSlotIds: Object.freeze(saved.completedSlotIds) }) })
-    }
+    editor = completeCapturedDiscSlot(editor, slot)
   }
   if (metadata === project.metadata && title === project.title && game === project.game &&
       discText === project.discText && editor === project.editor) return project
@@ -1152,7 +1192,7 @@ export function replaceCapturedDiscSetting(project: CommittedDiscProject, edit: 
     const fields = toJsonValue(changes, 'project.steamBackupLogo', false, new WeakSet(), 0, new ProjectArtworkCapture(), banner)
     if (fields === OMIT_VALUE || !isJsonObject(fields)) throw new TypeError('Invalid Disc banner fields.')
     if (Object.keys(fields).every(key => sameJsonValue(fields[key]!, Reflect.get(banner, key) as JsonValue))) return project
-    const updated = withDiscBannerFields(banner, deepFreezeJson(fields) as Partial<DiscBanner>)
+    const updated = replaceArtworkRecordFields(banner, deepFreezeJson(fields) as Partial<DiscBanner>)
     next = sortedFrozen({ ...project, steamBackupLogo: updated })
   }
   // The remainder identity includes these settings for exact dirty comparison.

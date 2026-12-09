@@ -133,6 +133,7 @@ import {
 } from '../guidedPresets/discGuidedWorkflow'
 import {
   completeDiscGuidedRatingBadgeAction,
+  isDiscGuidedRatingBadgeOwnerSatisfied,
   completeDiscGuidedSlotsForMetadataAction,
   getSatisfiedDiscGuidedSlotIdsForMetadataAction,
 } from '../guidedPresets/discGuidedCompletion'
@@ -718,6 +719,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedDiscTemplate,
     projectMetadata,
     announceStatus,
+    commitManualLayout: activeWorkspace === 'disc'
+      ? badge => finishBackgroundDrag().status === 'success' && commitDiscPrimaryRating(projectMetadata, badge, false)
+      : undefined,
     applyActivePresetPlacement: applyActiveRatingBadgePresetPlacement,
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
@@ -1233,6 +1237,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function handleRatingBadgeEnabledChange(enabled: boolean) {
+    if (activeWorkspace === 'disc' && finishBackgroundDrag().status !== 'success') return
     const nextState = updateRatingBadgeEnabledState(
       projectMetadata,
       projectRatingBadge,
@@ -1256,10 +1261,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         }
       : nextRatingBadge
 
-    if (activeWorkspace === 'caseInsert') handleProjectMetadataFieldsChange({
-      ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue,
-    })
-    else setProjectMetadata(nextState.metadata)
+    if (activeWorkspace === 'disc') {
+      commitDiscPrimaryRating(nextState.metadata, finalRatingBadge)
+      return
+    }
+    handleProjectMetadataFieldsChange({ ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue })
     setProjectRatingBadge(finalRatingBadge)
     completeDiscGuidedRatingBadgeAction(
       completeActiveDiscGuidedSlot,
@@ -1293,6 +1299,40 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       acceptTitleArtworkPlacement(artwork)
       setDiscTextLayout(layout)
     })
+  }
+
+  function planRatingBadgeForMetadata(metadata: ProjectMetadata) {
+    const clamped = clampProjectRatingBadgeToSafeZone(projectRatingBadge, selectedDiscTemplate, metadata)
+    return applyActiveRatingBadgePresetPlacement(clamped, metadata) ?? { ...clamped, layout: projectRatingBadge.layout }
+  }
+
+  function commitDiscPrimaryRating(metadata: ProjectMetadata, badge: ProjectRatingBadge, completeSlot = isDiscGuidedRatingBadgeOwnerSatisfied(metadata, badge)) {
+    const snapshot = applicationLifecycleRoot.getStateSnapshot()
+    const session = snapshot.state.activeSession
+    if (!applicationLifecycleRoot.canCommitDiscBackground() || session?.kind !== 'disc' ||
+        session !== applicationCommandSnapshot.lifecycle.activeSession ||
+        !normalizedProjectValueMatches(session.project.metadata, projectMetadata) ||
+        !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
+    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, {
+      kind: 'primary-rating', system: metadata.ratingSystem, value: metadata.ratingValue,
+      layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
+    }, unstable_batchedUpdates, accepted => {
+      if (accepted.revision === session.revision) return
+      setProjectMetadata(metadata)
+      setProjectRatingBadge(badge)
+      if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
+    })
+  }
+
+  function handleDisplayedMetadataFieldsChange(fields: Partial<ProjectMetadata>) {
+    const keys = Object.keys(fields)
+    if (activeWorkspace === 'disc' && keys.length && keys.every(key => key === 'ratingSystem' || key === 'ratingValue')) {
+      if (finishBackgroundDrag().status !== 'success') return
+      const metadata = { ...projectMetadata, ...fields }
+      commitDiscPrimaryRating(metadata, planRatingBadgeForMetadata(metadata))
+      return
+    }
+    handleProjectMetadataFieldsChange(fields)
   }
 
   function handleProjectMetadataFieldsChange(fields: Partial<ProjectMetadata>) {
@@ -1332,26 +1372,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       affectedMetadataFields.includes('ratingSystem') ||
       affectedMetadataFields.includes('ratingValue')
     ) {
-      const clampedRatingBadge = clampProjectRatingBadgeToSafeZone(
-        projectRatingBadge,
-        selectedDiscTemplate,
-        nextProjectMetadata,
-      )
-      setProjectRatingBadge(
-        applyActiveRatingBadgePresetPlacement(
-          clampedRatingBadge,
-          nextProjectMetadata,
-        ) ?? {
-          ...clampedRatingBadge,
-          layout: projectRatingBadge.layout,
-        },
-      )
+      setProjectRatingBadge(planRatingBadgeForMetadata(nextProjectMetadata))
     }
   }
 
   function handleProjectMetadataChange(field: keyof ProjectMetadata, value: string) {
     if (activeWorkspace !== 'disc' || field === 'ratingSystem' || field === 'ratingValue') {
-      handleProjectMetadataFieldsChange({ [field]: value } as Partial<ProjectMetadata>)
+      handleDisplayedMetadataFieldsChange({ [field]: value } as Partial<ProjectMetadata>)
       return
     }
     if (finishBackgroundDrag().status !== 'success') return
@@ -2311,7 +2338,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     manualGameTitle: displayedDisc?.kind === 'disc' ? displayedDisc.project.game.manualTitle : manualGameTitle,
     projectMetadata: displayedDisc?.kind === 'disc' ? displayedDisc.project.metadata ?? projectMetadata : projectMetadata,
     handleProjectMetadataChange,
-    handleProjectMetadataFieldsChange,
+    handleProjectMetadataFieldsChange: handleDisplayedMetadataFieldsChange,
     gameSearchQuery,
     setGameSearchQuery,
     handleSteamSearch,
@@ -2421,7 +2448,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectTechnicalMarks,
     selectedDiscTemplate,
     handleProjectMetadataChange,
-    handleProjectMetadataFieldsChange,
+    handleProjectMetadataFieldsChange: handleDisplayedMetadataFieldsChange,
     handleSteamBannerLockupUpload,
     handleClearSteamBannerLockup,
     handleSteamBannerLockupLayoutChange,
