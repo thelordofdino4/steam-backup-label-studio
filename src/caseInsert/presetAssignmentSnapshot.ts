@@ -27,6 +27,7 @@ import type { DiscTextKey } from '../discText/types.ts'
 import { getCaseInsertDiscTextBlockId } from './textContent.ts'
 import {
   isCaseInsertPresetAggregateContentIdentity,
+  validateCapturedCasePresetAggregate,
   validateCaseInsertPresetAggregateContent,
   type CaseInsertPresetAggregateContentIdentity,
 } from './presetAggregateIdentity.ts'
@@ -227,9 +228,7 @@ export function createCaseInsertPresetAssignmentSnapshot(input: Readonly<{
   if (!isSupportedTemplateState(caseProject)) {
     return failure('unsupported-template')
   }
-  const aggregateContent = validateCaseInsertPresetAggregateContent(
-    caseProject.caseInsert,
-  )
+  const aggregateContent = validateCapturedCasePresetAggregate(caseProject)
   if (!aggregateContent.ok) return failure('unsupported-snapshot')
 
   const value = Object.freeze({
