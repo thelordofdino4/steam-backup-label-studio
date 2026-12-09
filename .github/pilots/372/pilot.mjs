@@ -388,7 +388,7 @@ try {
   async function spineImages(count){
     await waitFor('visible uploaded spine images '+count,async()=>{
       let seen=0
-      for(const id of await all('.case-insert-spine-overlay-artwork img')){
+      for(const id of await all(spinePrimary ? '.case-insert-spine-overlay-titleArtwork img' : '.case-insert-spine-overlay-artwork img')){
         if(await prop(id,'naturalWidth')===30 && await prop(id,'naturalHeight')===19)seen++
       }
       return seen===count
