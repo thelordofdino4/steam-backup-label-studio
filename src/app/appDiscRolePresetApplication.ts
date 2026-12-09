@@ -15,7 +15,6 @@ import type {
 import type {
   ResolvedDiscPresetDefinition,
 } from '../presets/discPresetResolution.ts'
-import type { ProjectDiscNumberArtwork } from '../project/projectTypes'
 import type { DiscTemplate } from '../types/template'
 import {
   applyRegisteredDiscPresetToState,
@@ -39,9 +38,7 @@ export type DiscRolePresetCurrentState = Omit<
 > &
   Required<
     Pick<DiscRolePresetApplicationState, PreservedDiscTextStateKey>
-  > & {
-    projectDiscNumberArtwork: ProjectDiscNumberArtwork
-  }
+  >
 
 export type DiscRolePresetBackgroundRestoreState = {
   backgroundScale: DiscRolePresetCurrentState['background']['scale']
@@ -57,7 +54,6 @@ export type DiscRolePresetBackgroundRestoreState = {
 }
 
 export type DiscRolePresetDiscTextRestoreState = {
-  projectDiscNumberArtwork: ProjectDiscNumberArtwork
   discTextSettings: DiscRolePresetCurrentState['discTextSettings']
   discTextValues: DiscRolePresetCurrentState['discTextValues']
   discTextValueSources: DiscRolePresetCurrentState['discTextValueSources']
@@ -281,7 +277,6 @@ function dispatchDiscRolePresetOwner(
       return true
     case 'discText':
       actions.restoreDiscTextState({
-        projectDiscNumberArtwork: currentState.projectDiscNumberArtwork,
         discTextSettings: nextState.discTextSettings,
         discTextValues: currentState.discTextValues,
         discTextValueSources: currentState.discTextValueSources,

@@ -19,7 +19,6 @@ type ValueSetter<Value> = (value: Value) => void
 
 type DiscTextRestoreState = Pick<
   RestoredProjectState,
-  | 'projectDiscNumberArtwork'
   | 'discTextSettings'
   | 'discTextValues'
   | 'discTextValueSources'
@@ -195,7 +194,6 @@ function applyDiscCandidate(
     restored.steamBannerFallbackText,
   )
   dependencies.discProject.restoreDiscTextState({
-    projectDiscNumberArtwork: restored.projectDiscNumberArtwork,
     discTextSettings: restored.discTextSettings,
     discTextValues: restored.discTextValues,
     discTextValueSources: restored.discTextValueSources,

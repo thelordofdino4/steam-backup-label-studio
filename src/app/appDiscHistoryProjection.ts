@@ -55,7 +55,7 @@ export function prepareDiscHistoryProjection(
   const plan: { -readonly [Key in keyof DiscHistoryProjection]: DiscHistoryProjection[Key] } = {}
   for (const key of keys) {
     // These fields are selected directly from the accepted history head.
-    if (key === 'background' || key === 'export') continue
+    if (key === 'background' || key === 'export' || key === 'discNumberArtwork') continue
     const before = Reflect.get(current.project, key)
     const after = Reflect.get(target, key)
     if (before === after || normalizedProjectValueMatches(before, after)) continue

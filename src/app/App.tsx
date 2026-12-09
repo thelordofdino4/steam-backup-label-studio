@@ -99,6 +99,7 @@ import { DiscLayoutPresetsPanel } from '../components/sidebar/DiscLayoutPresetsP
 import { TemplatePanel } from '../components/sidebar/TemplatePanel'
 import type { TextPanelProps } from '../components/sidebar/textPanelTypes'
 import { useAdditionalArtwork } from '../hooks/useAdditionalArtwork'
+import { normalizeProjectDiscNumberArtwork } from '../discText/discNumberArtwork'
 import { readDiscExportGuides } from '../export/exportGuides'
 import { useDiscExportGuides } from '../hooks/useDiscExportGuides'
 import { useDiscPreviewSize } from '../hooks/useDiscPreviewSize'
@@ -1130,7 +1131,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         imageSize: background.imageSize ?? null,
       },
       titleArtwork: projectTitleArtwork,
-      projectDiscNumberArtwork,
       discTextSettings,
       discTextValues,
       discTextValueSources,
@@ -1910,7 +1910,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         projectMetadata,
         projectLogoAssets,
         projectTitleArtwork,
-        projectDiscNumberArtwork,
         projectAdditionalArtwork,
         projectRatingBadge,
         projectMediaMark,
@@ -1949,7 +1948,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       discTextValues,
       manualGameTitle,
       projectAdditionalArtwork,
-      projectDiscNumberArtwork,
       projectJewelCase,
       projectLogoAssets,
       projectMediaMark,
@@ -2144,7 +2142,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 steamBannerColors,
                 steamBannerLockupImageSize,
                 steamBannerLockupLayout,
-                projectDiscNumberArtwork,
+                projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
                 projectAdditionalArtwork,
                 discTextValues,
                 discTextValueSources,

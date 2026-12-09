@@ -745,6 +745,19 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
   } finally { await page.close() }
 })
 
+async function captureDiscProjectAndPng(page, label) {
+  await page.evaluate(label => window.armDiscHistoryOutput(label), label)
+  await page.getByRole('button', { name: 'Save Project', exact: true }).click()
+  await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.project, label)
+  await page.getByRole('button', { name: 'Export PNG', exact: true }).click()
+  await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.png, label)
+  await drain(page)
+  return page.evaluate(label => {
+    window.finishDiscHistoryOutput(label)
+    return window.readDiscHistoryOutput(label)
+  }, label)
+}
+
 test('Disc export guide checkbox commits directly and Save and PNG follow Undo and Redo', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
@@ -755,16 +768,7 @@ test('Disc export guide checkbox commits directly and Save and PNG follow Undo a
     const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
     const capture = async (label, checked) => {
       assert.equal(await guide.isChecked(), checked)
-      await page.evaluate(label => window.armDiscHistoryOutput(label), label)
-      await page.getByRole('button', { name: 'Save Project', exact: true }).click()
-      await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.project, label)
-      await page.getByRole('button', { name: 'Export PNG', exact: true }).click()
-      await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.png, label)
-      await drain(page)
-      return page.evaluate(label => {
-        window.finishDiscHistoryOutput(label)
-        return window.readDiscHistoryOutput(label)
-      }, label)
+      return captureDiscProjectAndPng(page, label)
     }
     const before = await capture('before', false)
     const start = await page.evaluate(() => ({
@@ -787,6 +791,56 @@ test('Disc export guide checkbox commits directly and Save and PNG follow Undo a
       assert.deepEqual(observed.project, expected.project)
       assert.equal(observed.png.pixels, expected.png.pixels)
     }
+  } finally { await page.close() }
+})
+
+test('Disc number badge mode changes the document and rendered output through history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Game')
+    await reveal(page, 'Additional metadata')
+    await page.locator('#game-metadata-disc-number').fill('3')
+    await revealInspectorRole(page, 'Additional Text')
+    const enabled = page.locator('[data-smoke-id="disc-sidebar-text-discNumber"] input[type="checkbox"]').first()
+    await enabled.check()
+    await reveal(page, 'Project File')
+    const display = page.locator('#disc-number-artwork-mode')
+    const badge = page.locator('.disc-number-badge-layer')
+    assert.equal(await display.inputValue(), 'text')
+    const before = await captureDiscProjectAndPng(page, 'before')
+    const start = await page.evaluate(() => ({
+      history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount,
+    }))
+    await display.selectOption('badge')
+    await badge.waitFor({ state: 'visible' })
+    assert.match(await badge.textContent(), /3/)
+    await drain(page)
+    const changed = await page.evaluate(() => ({
+      history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount,
+    }))
+    assert.equal(changed.captures, start.captures)
+    assert.equal(changed.history.revision, start.history.revision + 1)
+    assert.equal(changed.history.past, start.history.past + 1)
+    const applied = await captureDiscProjectAndPng(page, 'applied')
+    assert.equal(applied.project.project.discNumberArtwork.mode, 'badge')
+    assert.notEqual(applied.png.pixels, before.png.pixels)
+    for (const [direction, mode, expected] of [['undo', 'text', before], ['redo', 'badge', applied]]) {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.equal(await display.inputValue(), mode)
+      const output = await captureDiscProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+    await enabled.uncheck()
+    assert.equal(await badge.count(), 0)
+    const hidden = await captureDiscProjectAndPng(page, 'hidden')
+    assert.equal(hidden.project.project.discNumberArtwork.mode, 'badge')
+    await enabled.check()
+    await badge.waitFor({ state: 'visible' })
+    assert.equal((await captureDiscProjectAndPng(page, 'shown')).png.pixels, applied.png.pixels)
   } finally { await page.close() }
 })
 

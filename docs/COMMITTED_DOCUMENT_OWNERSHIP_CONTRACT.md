@@ -264,7 +264,8 @@ own background field still depends on the old synchronization loop.
 | --- | --- |
 | Disc background | #365 moved scalar edits and asset adoption into the document. The editor selects the committed background. |
 | Disc export guides | The checkbox updates one document revision. The panel and PNG use the committed settings. Save pins the revision. An old projection may echo matching settings, and an outdated echo is rejected. Legacy `guideMode` is read until an explicit selection is saved. |
-| Disc text, metadata and layout, number artwork, branding and marks, repeatable artwork, template and workflow | Ordinary edits still use the Disc editor projection. Remove each projected field when its edit and compound-operation writers, selectors, history and persistence consume the same document revision. |
+| Disc number artwork | Display mode and badge set are document settings. The visible and exported badge use the selected Disc number text and layout. Disabling the text retains the badge mode. Open and presets preserve this field without a mirror. |
+| Disc text, metadata and layout, branding and marks, repeatable artwork, template and workflow | Ordinary edits still use the Disc editor projection. Remove each projected field when its edit and compound-operation writers, selectors, history and persistence consume the same document revision. |
 | Case cover, tray and spine text, image slots, screenshots, repeatable elements, marks, template and layout | Ordinary edits still project the Case aggregate. The existing guarded preset, Steam and history operations share a document revision but still acknowledge projected editor state. Retire the aggregate projection once its last ordinary field has migrated. |
 
 The remaining adapter is scoped to the active session. The final deletion gate is zero full-project captures for ordinary edits across both editors, with the saved-file and PNG boundaries verified separately.

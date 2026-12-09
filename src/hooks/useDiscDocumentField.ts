@@ -1,0 +1,26 @@
+import { useContext, useSyncExternalStore } from 'react'
+import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
+import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
+import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
+
+/** Subscribe only to the persisted field this control displays. An event from
+ * a replaced editor cannot commit into the new session. */
+export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork'>(key: Key) {
+  const runtime = useContext(ApplicationLifecycleRuntimeContext)
+  if (!runtime) throw new Error('ApplicationLifecycleBoundary is required.')
+  const root = runtime.root
+  const readSession = () => {
+    const session = root.getLifecycleState().activeSession
+    return session?.kind === 'disc' ? session : null
+  }
+  const readField = () => readSession()?.project[key]
+  const readId = () => readSession()?.id
+  const value = useSyncExternalStore(root.subscribe, readField, readField)
+  const sessionId = useSyncExternalStore(root.subscribe, readId, readId)
+
+  function edit(write: (root: ApplicationLifecycleCompositionRoot, session: DiscProjectSession) => void) {
+    const session = readSession()
+    if (session && session.id === sessionId) write(root, session)
+  }
+  return { value, edit }
+}
