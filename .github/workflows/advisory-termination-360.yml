@@ -1,0 +1,64 @@
+name: Advisory native Close and Quit
+on:
+  push:
+    branches: [pilot/360-windows-termination]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+
+      TESTED_COMMIT: 01eb4157df2de3e77483ad751bd576cd864947b3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/pilots/360
+          path: harness
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 01eb4157df2de3e77483ad751bd576cd864947b3
+          path: app
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build exact source as a standalone release
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash src-tauri/target/release/app.exe | Select-Object -ExpandProperty Hash
+      - name: Prepare the Windows drivers and fixture
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./harness/.github/pilots/360/prepare.ps1
+      - name: Exercise native termination on a disposable Case
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        timeout-minutes: 6
+        working-directory: app
+        run: |
+          Get-Content ../harness/.github/pilots/360/navigation-receipt.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 1
+          node ../harness/.github/pilots/360/pilot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-360-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
