@@ -10,14 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: cover-marks
-            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
           - surface: tray-marks
-            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
-          - surface: spine-marks
-            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
-          - surface: cover-rating
-            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
+            source: d3ce59936ecff5b4b38ecf022c8008666d4ded96
     runs-on: windows-2022
     timeout-minutes: 42
     env:

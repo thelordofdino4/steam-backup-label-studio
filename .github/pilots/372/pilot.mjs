@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -20,6 +20,7 @@ const blockPrefix=blockPane+'-'+titleId
 const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] input[type="checkbox"]'
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
+const placement=surface==='spine-placement'
 const isSpine=surface==='spine-content'
 const rating=surface==='cover-rating'
 const marks=surface.endsWith('-marks')
@@ -34,7 +35,7 @@ const primaryArt=surface==='primary-artwork'
 const artPane=surface==='cover-artwork'||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
-const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating
+const isCase=surface==='case'||isList||isBlock||isSpine||placement||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -83,6 +84,14 @@ if(spinePrimary){
     titleArtwork.imageSource={source:'steam-artwork',sourceId:'fixture-logo',sourceLabel:'Fixture logo',sourceUrl:null}
     titleArtwork.defaultSteamLogo={steamArtworkAssetId:'fixture-logo',sourceLabel:'Fixture logo',sourceUrl:null,
       imageDataUrl:titleArtwork.imageDataUrl,imageSize:structuredClone(titleArtwork.imageSize)}
+  }
+}
+if(placement){
+  project.caseInsert.spine.mirrored=true
+  for(const side of ['left','right']){
+    const title=project.caseInsert.spine[side].title
+    Object.assign(title,{enabled:true,value:'Portable spine title',source:'manual'})
+    title.layout.rotation=90
   }
 }
 const bytes=JSON.stringify(project), hash=sha(bytes)
@@ -305,7 +314,7 @@ try {
       const paneName=isBlock?blockPane:artPane
       if(await prop(pane,'value')!==paneName)await click(await one('[data-smoke-id="case-template-pane-select"] option[value="'+paneName+'"]'))
       await one('[data-smoke-id="case-preview-'+paneName+'"]')
-      if(isSpine){
+      if(isSpine||placement){
         await click(await named('//*[@role="tab" and normalize-space(.)="Spine"]'))
         const group='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Vertical Game Logo or Game Title"]]]'
         if(!await prop(await named(group),'open'))await click(await named(group+'/summary'))
@@ -438,7 +447,22 @@ try {
     if(!await prop(await named(side),'open'))await click(await named(side+'/summary'))
     return named(side+'//label[normalize-space(.)="Use text fallback for lockup"]/input[@type="checkbox"]')
   }
+  async function chooseOrientation(side,angle){
+    const target='//select[@id="'+side+'-spine-title-orientation"]'
+    for(let depth=0;depth<12;depth++){
+      const closed=await cmd('POST','/elements',{using:'xpath',value:'('+target+'/ancestor::details[not(@open)])[1]/summary'})
+      if(!closed.length)break
+      assert.equal(closed.length,1);await click(closed[0][elementId])
+    }
+    await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
+  }
   async function verifySetting(edited){
+    if(placement){
+      assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),edited?'false':'true')
+      assert.equal(await prop(await one('#left-spine-title-orientation'),'value'),edited?'-90':'90')
+      if(edited)assert.equal(await prop(await one('#right-spine-title-orientation'),'value'),'90')
+      await visibleSpines('Portable spine title','Portable spine title');return
+    }
     if(rating){
       assert.equal(await prop(await primaryToggle('Show rating badge'),'checked'),edited)
       if(edited)assert.equal(await prop(await one('#cover-rating-branding-rating-value'),'value'),'T')
@@ -541,6 +565,21 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(placement){
+      if(edited){
+        await chooseOrientation('left',-90)
+        leftDefaultPixels=await output('linked-reversed')
+        assert.notEqual(leftDefaultPixels,original)
+        await click(await mirror())
+        await chooseOrientation('right',90)
+        assert.notEqual(await output('independent-right'),leftDefaultPixels)
+      }else{
+        await chooseOrientation('right',-90)
+        assert.equal(await output('both-reversed-again'),leftDefaultPixels)
+        await click(await mirror());await chooseOrientation('left',90)
+      }
+      await verifySetting(edited);return
+    }
     if(rating){
       await click(await primaryToggle('Show rating badge'))
       if(edited){
@@ -803,7 +842,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(placement)await panel('Export Options')
+  if(placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -835,6 +875,13 @@ try {
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})
   else assert.deepEqual(saved.caseGuideIds,(coverArt||primaryArt||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating)?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
+  if(placement){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); s=p["caseInsert"]["spine"]; print(json.dumps([s["mirrored"], *[[s[k]["title"]["id"], s[k]["title"]["value"], s[k]["title"]["layout"]["rotation"]] for k in ["left","right"]]]))',dest],{encoding:'utf8'}))
+    assert.equal(archive[0],false);assert(archive[1][0]);assert(archive[2][0]);assert.notEqual(archive[1][0],archive[2][0])
+    assert.deepEqual(archive[1].slice(1),['Portable spine title',-90]);assert.deepEqual(archive[2].slice(1),['Portable spine title',90])
+    record('Portable independent spine title orientations verified',{archive})
+  }
   if(isScreens){
     const archive=JSON.parse(execFileSync('python',['-c',
       'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); t=p["caseInsert"]["templates"][sys.argv[3]]; s=t["artworkSlots"]; print(json.dumps(dict(group=t["additionalArtworkEnabled"], slots=[dict(id=i["id"], label=i["label"], enabled=i["enabled"], size=i["imageSize"]) for i in s], matches=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes),artPane],{encoding:'utf8'}))
