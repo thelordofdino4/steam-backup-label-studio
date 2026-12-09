@@ -1991,6 +1991,52 @@ test('mirrored and independent spine edits preserve the earlier guide and opposi
   } finally { await page.close() }
 })
 
+test('Case Game fields retain earlier guide history through title, subtitle and developer edits', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Export Options')
+    const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
+    await trim.check()
+    await reveal(page, 'Game')
+    await reveal(page, 'Additional metadata')
+    await reveal(page, 'Project File')
+    const read = () => page.evaluate(() => {
+      const { project, past, revision } = window.readCaseSteamDiagnostic()
+      return { title: project.game.manualTitle, subtitle: project.metadata.subtitle, developer: project.metadata.developer,
+        captures: window.discLegacyCaptureCount, past, revision }
+    })
+    const seed = await read()
+    assert.equal(seed.past, 1)
+    const states = [seed]
+    for (const [selector, field, value] of [
+      ['#game-title', 'title', 'Portable Archive'],
+      ['#game-subtitle', 'subtitle', 'First edition'],
+      ['#game-metadata-developer', 'developer', 'Archive Studio'],
+    ]) {
+      await page.locator(selector).fill(value)
+      await drain(page)
+      const edited = await read()
+      assert.equal(edited[field], value)
+      states.push(edited)
+    }
+    assert.deepEqual(states.map(state => state.past), [1, 2, 3, 4])
+    assert.deepEqual(states.map(state => state.captures), states.map(() => seed.captures))
+    assert.deepEqual(states.map(state => state.revision), states.map((_, index) => seed.revision + index))
+    const saved = await captureProjectAndPng(page, 'case-game-edited')
+    assert.equal(saved.project.project.metadata.developer, 'Archive Studio')
+    for (const expected of states.slice(0, -1).reverse()) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.equal(await page.locator('#game-title').inputValue(), expected.title)
+      assert.equal(await page.locator('#game-subtitle').inputValue(), expected.subtitle)
+      assert.equal(await page.locator('#game-metadata-developer').inputValue(), expected.developer)
+      assert.equal(await trim.isChecked(), true)
+    }
+  } finally { await page.close() }
+})
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
