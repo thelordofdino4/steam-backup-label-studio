@@ -51,7 +51,10 @@ jobs:
           PILOT_HOST_TYPE: ${{ runner.environment }}
         timeout-minutes: 4
         working-directory: app
-        run: node ../harness/.github/pilots/454/pilot.mjs
+        run: |
+          Get-Content ../harness/.github/pilots/454/navigation-receipt.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 1
+          node ../harness/.github/pilots/454/pilot.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
