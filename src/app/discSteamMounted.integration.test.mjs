@@ -1229,6 +1229,45 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('Case background and title visibility preserve an earlier trim guide', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    const read = () => page.evaluate(() => {
+      const { past, revision, project } = window.readCaseSteamDiagnostic()
+      const { background, titleArtwork } = project.caseInsert.templates.tray
+      return { past, revision, background: background.enabled, title: titleArtwork.enabled,
+        guides: project.caseInsert.export.guideIds, captures: window.discLegacyCaptureCount }
+    })
+    const original = await read()
+    await revealInspectorRole(page, 'Background Image')
+    await page.getByRole('checkbox', { name: 'Show background image', exact: true }).setChecked(!original.background)
+    await drain(page)
+    const background = await read()
+    await revealInspectorRole(page, 'Game Title')
+    await page.getByRole('checkbox', { name: 'Show game logo', exact: true }).setChecked(!original.title)
+    await drain(page)
+    const title = await read()
+    assert.equal(background.background, !original.background)
+    assert.equal(title.title, !original.title)
+    assert.deepEqual(title.guides, original.guides)
+    assert.deepEqual([original.past, background.past, title.past], [1, 2, 3])
+    assert.equal(title.captures, original.captures)
+    for (const expected of [background, original]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const restored = await read()
+      assert.deepEqual([restored.background, restored.title, restored.guides],
+        [expected.background, expected.title, expected.guides])
+    }
+  } finally { await page.close() }
+})
+
 test('Tray screenshot controls preserve the preceding guide edit and slot identity', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
