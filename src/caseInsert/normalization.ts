@@ -893,7 +893,7 @@ export function normalizeJewelCaseGuideIds(value: unknown): JewelCaseGuideId[] {
   return [...DEFAULT_JEWEL_CASE_EXPORT_GUIDE_IDS]
 }
 
-function normalizeJewelCaseExportSettings(
+export function normalizeJewelCaseExportSettings(
   value: unknown,
 ): ProjectJewelCaseExportSettings {
   const record = asRecord(value)

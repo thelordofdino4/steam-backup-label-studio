@@ -368,6 +368,11 @@ export function captureNormalizedProjectSnapshot(
   return captured
 }
 
+export function isCapturedCaseProject(value: unknown): value is NormalizedCaseInsertProject {
+  return typeof value === 'object' && value !== null && capturedProjectSnapshots.has(value) &&
+    getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
+}
+
 /** A guide toggle changes only the Case export selection. Trusted sibling
  * records, including the image references on all surfaces, keep their identity. */
 export function replaceCapturedCaseExportGuides(project: NormalizedCaseInsertProject, ids: readonly JewelCaseGuideId[], checked: boolean) {

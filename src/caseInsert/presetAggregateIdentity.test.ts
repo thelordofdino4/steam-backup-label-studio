@@ -12,7 +12,7 @@ import {
   createCaseInsertPresetDeterministicIdentityDigest,
   encodeCaseInsertPresetDeterministicIdentity,
 } from '../presets/caseInsertPresetReapplyIdentity.ts'
-import { captureNormalizedProjectSnapshot } from
+import { captureNormalizedProjectSnapshot, replaceCapturedCaseExportGuides } from
   '../lifecycle/canonicalProject.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createBlankJewelCaseSavedProject } from
@@ -28,6 +28,7 @@ import {
 } from './presetAssignmentSnapshot.ts'
 import {
   CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX,
+  validateCapturedCasePresetAggregate,
   validateCaseInsertPresetAggregateContent,
 } from './presetAggregateIdentity.ts'
 
@@ -298,6 +299,31 @@ test('only an owned detached validation result is reused; caller mutation is sti
   const changed = validateCaseInsertPresetAggregateContent(wrapper)
   assert.ok(changed.ok)
   assert.notEqual(changed.aggregateContentIdentity, first.aggregateContentIdentity)
+})
+
+test('a guide edit reuses certified Case sections and matches an independently validated assignment', () => {
+  const input = createBlankJewelCaseSavedProject()
+  const image = input.caseInsert.templates.cover.background
+  image.imageDataUrl = 'data:image/png;base64,' + 'A'.repeat(64 * 1024)
+  image.imageSize = { width: 128, height: 128 }
+  image.imageSource = createProjectImageAssetProvenance({ source: 'uploaded', sourceLabel: 'Test' })
+  const current = captureNormalizedProjectSnapshot(input)
+  assert.ok(current.projectType === 'caseInsert')
+  const before = validateCapturedCasePresetAggregate(current)
+  assert.ok(before.ok)
+  const successor = replaceCapturedCaseExportGuides(current, ['leftSpineBounds', 'rightSpineBounds'], true)
+  const next = validateCapturedCasePresetAggregate(successor)
+  assert.ok(next.ok)
+  assert.equal(next.aggregate.templates, before.aggregate.templates)
+  assert.equal(next.aggregate.spine, before.aggregate.spine)
+  assert.notEqual(next.aggregate.export, before.aggregate.export)
+  assert.notEqual(next.aggregateContentIdentity, before.aggregateContentIdentity)
+  const independent = validateCaseInsertPresetAggregateContent(structuredClone(successor.caseInsert))
+  assert.ok(independent.ok)
+  assert.equal(next.aggregateContentIdentity, independent.aggregateContentIdentity)
+  assert.deepEqual(next.aggregate, independent.aggregate)
+  assert.equal(validateCaseInsertPresetAggregateContent(next.aggregate), next)
+  assert.equal(validateCapturedCasePresetAggregate(Object.freeze({ ...successor })).ok, false)
 })
 
 test('a new layout identity does not stream the unchanged captured artwork again', () => {

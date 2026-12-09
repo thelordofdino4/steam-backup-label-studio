@@ -1,14 +1,23 @@
-import type { DeepReadonly } from '../lifecycle/canonicalProject.ts'
+import { isCapturedCaseProject, type NormalizedCaseInsertProject, type DeepReadonly } from '../lifecycle/canonicalProject.ts'
 import {
   createCaseInsertPresetDeterministicIdentityDigest,
 } from '../presets/caseInsertPresetDeterministicIdentity.ts'
 import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
-import { normalizeProjectJewelCaseState } from './normalization.ts'
+import { normalizeCaseInsertTemplateType, normalizeJewelCaseExportSettings, normalizeProjectJewelCaseState } from './normalization.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { isProjectArtworkSourcePath } from '../lifecycle/projectArtworkProjection.ts'
 import { createCaseInsertPresetIdentityDigest } from '../presets/caseInsertPresetIdentityDigest.ts'
 
 const validatedFrozenAggregates = new WeakMap<object, Extract<CaseInsertPresetAggregateContentValidationResult, { ok: true }>>()
+// Keys come only from lifecycle-owned, deeply frozen project snapshots which
+// have passed the complete normalized-aggregate check. A caller-frozen value
+// cannot certify its children. Weak keys do not retain removed project state.
+type Section<Key extends 'templates' | 'spine'> = {
+  normalized: DeepReadonly<ProjectJewelCaseState[Key]>
+  identityInput: unknown
+}
+const validatedTemplates = new WeakMap<object, Section<'templates'>>()
+const validatedSpines = new WeakMap<object, Section<'spine'>>()
 const sourceDigests = new WeakMap<ProjectArtworkReference, string>()
 
 export const CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX =
@@ -211,9 +220,41 @@ function projectAggregateIdentity(value: unknown, source: unknown, path: string)
   }))
 }
 
-export function validateCaseInsertPresetAggregateContent(
-  value: unknown,
-): CaseInsertPresetAggregateContentValidationResult {
+function digestAggregate(input: unknown): CaseInsertPresetAggregateContentIdentity {
+  return `${CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX}${createCaseInsertPresetDeterministicIdentityDigest(input)}`
+}
+
+/** An ordinary Case setting edit can keep both previously validated sections.
+ * Reuse their normalized values and compact digest inputs without reading the
+ * artwork or normalizing the editor surfaces a second time. */
+export function validateCapturedCasePresetAggregate(project: NormalizedCaseInsertProject): CaseInsertPresetAggregateContentValidationResult {
+  if (!isCapturedCaseProject(project)) return failure('unsupported-captured-project')
+  const value = project.caseInsert
+  const cached = validatedFrozenAggregates.get(value)
+  if (cached) return cached
+  const templates = validatedTemplates.get(value.templates)
+  const spine = validatedSpines.get(value.spine)
+  if (!templates || !spine) return validateAggregate(value, value)
+  const settings = normalizeJewelCaseExportSettings(value.export)
+  if (Object.keys(value).length !== 4 || value.templateType !== normalizeCaseInsertTemplateType(value.templateType) ||
+      !sameValue(value.export, settings)) return failure('aggregate-not-complete-normalized-case-state')
+  const aggregate = Object.freeze({
+    templateType: value.templateType, templates: templates.normalized, spine: spine.normalized, export: deepFreeze(settings),
+  })
+  const validated = Object.freeze({
+    ok: true as const, status: 'validated' as const, aggregate,
+    aggregateContentIdentity: digestAggregate({ ...aggregate, templates: templates.identityInput, spine: spine.identityInput }),
+  })
+  validatedFrozenAggregates.set(aggregate, validated)
+  validatedFrozenAggregates.set(value, validated)
+  return validated
+}
+
+export function validateCaseInsertPresetAggregateContent(value: unknown): CaseInsertPresetAggregateContentValidationResult {
+  return validateAggregate(value)
+}
+
+function validateAggregate(value: unknown, captured?: NormalizedCaseInsertProject['caseInsert']): CaseInsertPresetAggregateContentValidationResult {
   if (isRecord(value)) {
     const cached = validatedFrozenAggregates.get(value)
     if (cached) return cached
@@ -234,13 +275,10 @@ export function validateCaseInsertPresetAggregateContent(
   }
 
   let aggregateContentIdentity: CaseInsertPresetAggregateContentIdentity
+  let identityInput
   try {
-    aggregateContentIdentity =
-      `${CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX}${
-        createCaseInsertPresetDeterministicIdentityDigest(projectAggregateIdentity(
-          normalized, cloned.value, 'project.caseInsert',
-        ))
-      }`
+    identityInput = projectAggregateIdentity(normalized, cloned.value, 'project.caseInsert')
+    aggregateContentIdentity = digestAggregate(identityInput)
   } catch {
     return failure('aggregate-identity-unavailable')
   }
@@ -251,9 +289,14 @@ export function validateCaseInsertPresetAggregateContent(
     aggregate: normalized,
     aggregateContentIdentity,
   } as const)
-  // The detached result owns every child. Memoize only objects produced by
-  // this validator, never a caller-frozen wrapper around mutable input.
+  // Ordinary validation memoizes only its detached, deeply frozen result.
+  // The captured path may additionally reuse the owner's immutable source.
   validatedFrozenAggregates.set(validated.aggregate, validated)
+  if (captured && isRecord(identityInput)) {
+    validatedTemplates.set(captured.templates, { normalized: validated.aggregate.templates, identityInput: identityInput.templates })
+    validatedSpines.set(captured.spine, { normalized: validated.aggregate.spine, identityInput: identityInput.spine })
+    validatedFrozenAggregates.set(captured, validated)
+  }
   return validated
 }
 
