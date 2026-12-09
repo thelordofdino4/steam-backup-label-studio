@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 const trial = process.env.NATIVE_TRIAL || 'open'
-assert(['open','held-case','clean-home'].includes(trial))
+assert(['open','held-case','clean-home','save-case','saved-reopen'].includes(trial))
 const evidence = resolve('../evidence',trial)
 mkdirSync(evidence, { recursive: true })
 const exe = resolve('src-tauri/target/release/app.exe')
@@ -114,6 +114,15 @@ async function exerciseEdit(expected) {
   assert.deepEqual(readdirSync(folder),['case-large-legacy.json'])
   record('Edited guide survived and two further edits succeeded',{expected,fixtureUnchanged:true})
 }
+async function confirmFinalClick(id) {
+  // Actual termination can close the embedded driver before the click responds.
+  // Observe the process independently after one activation, including on error.
+  let deliveryError
+  try { await click(id) } catch (error) { deliveryError=error.message }
+  await waitForExit()
+  record('Confirmed exact application PID exited after one activation',{deliveryError:deliveryError || null})
+}
+
 async function waitForExit() {
   await waitFor('actual standalone process exit',()=>{
     try { process.kill(appPid,0); return false }
@@ -223,6 +232,44 @@ try {
     native('window-close')
     await waitForExit()
     record('Clean no-project Home exited through native Close')
+  } else if (trial === 'save-case' || trial === 'saved-reopen') {
+    const output=join(process.env.RUNNER_TEMP,'case360-disposable-save-case','case360-save.sbls')
+    await click(await one('[data-smoke-id="home-load-project"]'))
+    await dialogIs(['Open'])
+    policy()
+    if(trial === 'saved-reopen'){
+      const bytes=readFileSync(output)
+      assert.equal(bytes.readUInt32BE(),0x504b0304)
+      record('Reopening guarded Save package',{sha256:sha(bytes),bytes:bytes.length})
+      execFileSync(process.env.PICKER_HELPER,[exe,output,'open-package'],{timeout:30000})
+    } else { nativeHelper() }
+    await one('[data-smoke-id="case-preview-cover"]');await panel('Export Options')
+    if(trial === 'save-case'){
+      await guideIs(false);await click(await guide());await guideIs(true)
+      await inApp();record('Submitting deliberate native Close, then saving the edited Case to a new path')
+      native('window-close');await uniqueGuard();await click(await button('Save'))
+      await dialogIs(['Save As'])
+      policy()
+      let transportError
+      try{execFileSync(process.env.PICKER_HELPER,[exe,output,'save-package'],{timeout:30000})}catch(e){transportError=e.message}
+      await waitForExit()
+      const bytes=readFileSync(output);assert.equal(bytes.readUInt32BE(),0x504b0304)
+      assert.equal(sha(readFileSync(fixture)),hash)
+      record('Native Close/Save wrote new package and exited',{sha256:sha(bytes),bytes:bytes.length,sourceUnchanged:true,transportError:transportError||null})
+      writeFileSync(join(process.env.RUNNER_TEMP,'360-package-sha.txt'),sha(bytes),{flag:'wx'})
+    } else {
+      await guideIs(true);await shot('02-restored-saved-guide')
+      await panel('Project File');await click(await button('Main Menu'))
+      const resume=await one('#home-resume-project')
+      const message=await cmd('GET',element(resume,'text'))
+      assert(!/unsaved/i.test(message));record('Reopened saved Case is clean on Home',{message})
+      await click(resume);await one('[data-smoke-id="case-preview-cover"]');await panel('Export Options');await guideIs(true)
+      await inApp();record('Submitting deliberate native Close on the clean reopened Case')
+      native('window-close');await waitForExit()
+      const expected=readFileSync(join(process.env.RUNNER_TEMP,'360-package-sha.txt'),'utf8')
+      assert.equal(sha(readFileSync(output)),expected)
+      record('Clean reopened Case closed, restored edits and package digest verified',{sha256:expected})
+    }
   } else if (trial === 'held-case') {
     await click(await one('[data-smoke-id="home-load-project"]'))
     policy();nativeHelper()
@@ -259,8 +306,7 @@ try {
     await exerciseEdit(flag)
     await inApp();record('Submitting deliberate Close/Discard in the dirty Case editor')
     native('window-close');await uniqueGuard()
-    await click(await button('Discard Changes')).catch(e=>{if(!/no such window|disconnected|invalid session/i.test(e.message))throw e})
-    await waitForExit()
+    await confirmFinalClick(await button('Discard Changes'))
     assert.equal(sha(readFileSync(fixture)),hash)
     record('Dirty Case editor discarded and process exited',{fixtureUnchanged:true})
   } else {
@@ -287,6 +333,18 @@ try {
   await inApp()
   await exerciseEdit(edited)
   await panel('Project File')
+  await click(await button('Export PNG'))
+  const exp=await dialogIs(['Save As','Export PNG preflight'])
+  record('Export pending on dirty Case',exp)
+  const preExport=await visibleText()
+  assert(!closeFeedback.test(preExport) && !quitFeedback.test(preExport),'Prior warning obscures export command evidence')
+  await modalShortcuts(exp)
+  const atExport=await visibleText()
+  record('Visible command feedback while export dialog held',{closeWarning:closeFeedback.test(atExport),quitWarning:quitFeedback.test(atExport)})
+  native('cancel-dialog',exp.dialog)
+  await inApp()
+  await exerciseEdit(edited)
+  await panel('Project File')
   await click(await button('Load Project'))
   await dialogIs(['Open'])
   policy();nativeHelper()
@@ -307,16 +365,6 @@ try {
   await waitFor('guard dismissed',async()=>!(await all('#project-replacement-title')).length)
   await exerciseEdit(edited)
   await panel('Project File')
-  await click(await button('Export PNG'))
-  const exp=await dialogIs(['Save As','Export PNG preflight'])
-  record('Export pending on dirty Case',exp)
-  await modalShortcuts(exp)
-  const atExport=await visibleText()
-  record('Visible command feedback while export dialog held',{closeWarning:closeFeedback.test(atExport),quitWarning:quitFeedback.test(atExport)})
-  native('cancel-dialog',exp.dialog)
-  await inApp()
-  await exerciseEdit(edited)
-  await panel('Project File')
   await click(await button('Main Menu'))
   const resume=await one('#home-resume-project')
   const homeText=await visibleText()
@@ -330,12 +378,7 @@ try {
   await panel('Project File');await click(await button('Main Menu'))
   await one('#home-resume-project');await webChord('q');await uniqueGuard()
   record('Intentionally discarding only the disposable retained Case')
-  await click(await button('Discard Changes')).catch(e=>{
-    if(!/no such window|disconnected|invalid session/i.test(e.message))throw e
-  })
-  await waitFor('actual standalone process exit',()=>{
-    try{process.kill(appPid,0);return false}catch(e){if(e.code!=='ESRCH')throw e;return true}
-  })
+  await confirmFinalClick(await button('Discard Changes'))
   assert.equal(sha(readFileSync(fixture)),hash)
   assert.deepEqual(readdirSync(folder),['case-large-legacy.json'])
   record('Actual application process exit after dirty retained Case Quit/Discard',{fixtureSha256:hash,unchanged:true})

@@ -72,6 +72,23 @@ jobs:
         timeout-minutes: 4
         working-directory: app
         run: node ../harness/.github/pilots/360/pilot.mjs
+      - name: Save dirty Case through native Close
+        id: guard_save
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          NATIVE_TRIAL: save-case
+        timeout-minutes: 4
+        working-directory: app
+        run: node ../harness/.github/pilots/360/pilot.mjs
+      - name: Reopen and close the saved clean Case
+        if: ${{ !cancelled() && steps.guard_save.outcome == 'success' }}
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          NATIVE_TRIAL: saved-reopen
+        timeout-minutes: 4
+        working-directory: app
+        run: node ../harness/.github/pilots/360/pilot.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

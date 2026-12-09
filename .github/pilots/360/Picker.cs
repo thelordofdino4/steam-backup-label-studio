@@ -13,12 +13,12 @@ internal static class Picker
     static readonly TreeScope Children = TreeScope.Children;
     static readonly TreeScope Descendants = TreeScope.Descendants;
 
-    static AutomationElement FindOpenDialog(Process app)
+    static AutomationElement FindDialog(Process app, string title)
     {
         var match = new AndCondition(
             new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id),
             new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"),
-            new PropertyCondition(AutomationElement.NameProperty, "Open"));
+            new PropertyCondition(AutomationElement.NameProperty, title));
         var main = AutomationElement.FromHandle(app.MainWindowHandle);
         return main.FindFirst(Descendants, match) ??
                AutomationElement.RootElement.FindFirst(Children, match);
@@ -34,8 +34,18 @@ internal static class Picker
                 throw new InvalidOperationException("Hosted CI only.");
             string path = Path.GetFullPath(args[0]);
             string fixture = Path.GetFullPath(args[1]);
-            if (!File.Exists(fixture) || Path.GetFileName(fixture) != "case-large-legacy.json")
+            string mode = args.Length == 3 ? args[2] : "open";
+            bool saving = mode == "save-package";
+            bool package = saving || mode == "open-package";
+            if (package) {
+                string required = Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP"), "case360-disposable-save-case", "case360-save.sbls");
+                if (!string.Equals(fixture, required, StringComparison.OrdinalIgnoreCase) || File.Exists(fixture) == saving)
+                    throw new IOException("Unexpected package path or existence.");
+            } else if (!File.Exists(fixture) || Path.GetFileName(fixture) != "case-large-legacy.json") {
                 throw new IOException("Unexpected fixture.");
+            }
+            string title = saving ? "Save As" : "Open";
+            string action = saving ? "Save" : "Open";
             var app = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path))
                 .Single(p => string.Equals(p.MainModule.FileName, path, StringComparison.OrdinalIgnoreCase));
             if (app.MainWindowHandle == IntPtr.Zero) throw new InvalidOperationException("App has no native window.");
@@ -48,7 +58,7 @@ internal static class Picker
             var deadline = Stopwatch.StartNew();
             while (deadline.Elapsed < TimeSpan.FromSeconds(18) && dialog == null)
             {
-                dialog = FindOpenDialog(app);
+                dialog = FindDialog(app, title);
                 if (dialog == null) Thread.Sleep(200);
             }
             if (dialog == null) throw new InvalidOperationException("Expected Open dialog missing for the exact app.");
@@ -58,7 +68,7 @@ internal static class Picker
                 e.Current.Name.TrimEnd(':').Equals("File name", StringComparison.OrdinalIgnoreCase)).ToList();
             var open = dialog.FindFirst(Descendants, new AndCondition(
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-                new PropertyCondition(AutomationElement.NameProperty, "Open"),
+                new PropertyCondition(AutomationElement.NameProperty, action),
                 new PropertyCondition(AutomationElement.AutomationIdProperty, "1")));
             Console.WriteLine("Open dialog under PID {0}. Edit controls: {1}. Named file fields: {2}. Default Open: {3}.",
                 app.Id, string.Join(", ", edits.Select(e => e.Current.Name + "/" + e.Current.AutomationId)),
@@ -70,7 +80,7 @@ internal static class Picker
             if (field.Current.IsReadOnly) throw new InvalidOperationException("File field is read-only.");
             field.SetValue(fixture);
             if (field.Current.Value != fixture) throw new InvalidOperationException("File name readback did not match.");
-            Console.WriteLine("Verified fixture filename. Invoking the observed Open button once.");
+            Console.WriteLine("Verified disposable path. Invoking the observed dialog button once.");
             submit.Invoke();
             return 0;
         }
