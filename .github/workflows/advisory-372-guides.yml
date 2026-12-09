@@ -11,9 +11,9 @@ jobs:
       matrix:
         include:
           - surface: block-cover
-            source: 965bf8b87c88c386738f36c03ff29070a134c495
+            source: d9c33ebf4824d6771e562b863f206efab9857e7e
           - surface: block-tray
-            source: 965bf8b87c88c386738f36c03ff29070a134c495
+            source: d9c33ebf4824d6771e562b863f206efab9857e7e
     runs-on: windows-2022
     timeout-minutes: 42
     env:
