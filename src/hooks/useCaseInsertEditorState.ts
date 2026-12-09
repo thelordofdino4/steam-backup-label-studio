@@ -5,7 +5,7 @@ import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.t
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
 import { caseTextListContent, caseTextListPresentation, type CaseTextListPresentation,
   caseTextBlockContent, caseTextBlockPresentation, type CaseTextBlockPresentation,
-  spineTextRecord, type CaseTextBlockContent, type EditSpineTextContent, type EditCaseTemplateTextContent } from '../caseInsert/templateTextContent.ts'
+  spineTextRecord, spineTitlePlacement, type EditSpineTitlePlacement, type CaseTextBlockContent, type EditSpineTextContent, type EditCaseTemplateTextContent } from '../caseInsert/templateTextContent.ts'
 import type { ProjectCaseInsertSurfaceState, ProjectJewelCaseState } from '../project/projectTypes.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { normalizedProjectValueMatches, type NormalizedCaseInsertProject, type CaseMarkChanges, type CaseMarkRating } from '../lifecycle/canonicalProject.ts'
@@ -17,7 +17,7 @@ type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'markSlots' | 'steamBan
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
-type LegacySpineSide = Omit<SpineSide, 'markSlots' | 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: CaseTextBlockPresentation; textBlocks: CaseTextBlockPresentation[] }
+type LegacySpineSide = Omit<SpineSide, 'markSlots' | 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: Pick<CaseTextBlockPresentation, 'id' | 'label' | 'style' | 'avoidVisualElements'>; textBlocks: CaseTextBlockPresentation[] }
 type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates' | 'spine'> & {
   spine: Record<JewelCaseSpineSide, LegacySpineSide>
   templates: { cover: LegacySurface; tray: LegacySurface }
@@ -30,7 +30,8 @@ function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
-  return { title: caseTextBlockPresentation(side.title),
+  const { id, label, style, avoidVisualElements } = side.title
+  return { title: { id, label, style, avoidVisualElements },
     textBlocks: side.textBlocks.map(caseTextBlockPresentation) }
 }
 
@@ -42,7 +43,7 @@ function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['
 }
 
 function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']['left']): SpineSide {
-  return { ...side, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
+  return { ...side, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...spineTitlePlacement(document.title), ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
@@ -84,6 +85,14 @@ export function useCaseInsertEditorState() {
   const projectJewelCase = useMemo(() => {
     const project = withDocument(fields, selected)
     if (!draft) return project
+    if ('titlePlacements' in draft) {
+      const spine = { ...project.spine }
+      for (const side of getJewelCaseSpineEditSides(spine, draft.side)) {
+        const placement = draft.titlePlacements[side]
+        if (placement) spine[side] = { ...spine[side], title: { ...spine[side].title, ...placement } }
+      }
+      return { ...project, spine }
+    }
     if ('banner' in draft) {
       const change = caseBannerPlacement(selected, draft.banner)
       if ('pane' in change) {
@@ -217,7 +226,20 @@ export function useCaseInsertEditorState() {
     root.commitCaseSpineText({ sessionId: id, expectedRevision: current.revision, change: { kind: 'content', target, sides: content } })
   }
 
+  const editSpineTitlePlacement: EditSpineTitlePlacement = (side, update) => {
+    if (artworkDraft.finish().status !== 'success') return
+    const current = session()
+    if (!current || current.id !== id) return
+    const before = readProjectJewelCase()
+    const updated = update(before)
+    const sides = Object.fromEntries(getJewelCaseSpineEditSides(before.spine, side)
+      .map(key => [key, spineTitlePlacement(updated.spine[key].title)]))
+    root.commitCaseSpineText({ sessionId: current.id, expectedRevision: current.revision,
+      change: { kind: 'title-placement', side, sides } })
+  }
+
   function setSpineMirrored(mirrored: boolean) {
+    if (artworkDraft.finish().status !== 'success') return false
     const current = session()
     if (!current || current.id !== id) return false
     const result = root.commitCaseSpineText({ sessionId: id, expectedRevision: current.revision, change: { kind: 'mirror', mirrored } })
@@ -230,5 +252,5 @@ export function useCaseInsertEditorState() {
       sessionId: id, expectedRevision: current.revision, guideIds, checked,
     })
   }
-  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle }
+  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle }
 }

@@ -2483,3 +2483,95 @@ test('Case rating setup and a placement preset preserve the earlier guide', { ti
     }
   } finally { await page.close() }
 })
+
+test('linked and independent spine title orientations retain guide history', { timeout: 75_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+    await revealInspectorRole(page, 'Vertical Game Logo or Game Title')
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      const { left, right, mirrored } = project.caseInsert.spine
+      return { past, mirrored, rotations: [left.title.layout.rotation, right.title.layout.rotation], guides: project.caseInsert.export.guideIds }
+    })
+    const guide = await read()
+    const next = guide.rotations[0] === 90 ? -90 : 90
+    await page.locator('#left-spine-title-orientation').selectOption(String(next))
+    await drain(page)
+    const linked = await read()
+    assert.deepEqual(linked.rotations, [next, next])
+    await page.locator('[data-smoke-id="case-spine-mirror-toggle"]').click()
+    await drain(page)
+    const independent = await read()
+    await page.locator('#right-spine-title-orientation').selectOption(String(-next))
+    await drain(page)
+    const right = await read()
+    assert.equal(independent.mirrored, false)
+    assert.deepEqual(right.rotations, [next, -next])
+    assert.deepEqual(right.guides, guide.guides)
+    assert.deepEqual([guide.past, linked.past, independent.past, right.past], [1, 2, 3, 4])
+    for (const expected of [independent, linked, guide]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual(await read(), expected)
+    }
+    await reveal(page, 'Project File')
+    await page.locator('[data-smoke-id="case-sidebar-edit-spine-title-left"]').click()
+    const handle = page.locator('[data-smoke-id="inline-text-move-handle"]')
+    const position = () => page.evaluate(() => {
+      const { project, revision, past } = window.readCaseSteamDiagnostic()
+      const { left, right } = project.caseInsert.spine
+      return { revision, past, layouts: [left.title.layout, right.title.layout] }
+    })
+    const beforeDrag = await position()
+    await handle.scrollIntoViewIfNeeded()
+    const bounds = await handle.boundingBox()
+    assert.ok(bounds)
+    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 8, y + 16, { steps: 4 })
+    assert.deepEqual(await position(), beforeDrag)
+    await page.evaluate(() => window.armDiscHistoryOutput('before'))
+    await page.getByRole('button', { name: 'Save Project', exact: true }).press('Enter')
+    await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
+    await page.mouse.up()
+    await drain(page)
+    const afterDrag = await position()
+    assert.equal(afterDrag.revision, beforeDrag.revision + 1)
+    assert.equal(afterDrag.past, beforeDrag.past + 1)
+    assert.notEqual(afterDrag.layouts[0].y, beforeDrag.layouts[0].y)
+    assert.equal(afterDrag.layouts[0].y, afterDrag.layouts[1].y)
+    await page.getByRole('button', { name: 'Export PNG', exact: true }).press('Enter')
+    await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.png)
+    const saved = await page.evaluate(() => {
+      const { spine } = window.readDiscHistoryOutput('before').project.project.caseInsert
+      window.finishDiscHistoryOutput('before')
+      return [spine.left.title.layout, spine.right.title.layout]
+    })
+    assert.deepEqual(saved, afterDrag.layouts)
+    await page.locator('[data-smoke-id="case-sidebar-edit-spine-title-left"]').click()
+    await page.locator('[data-smoke-id="inline-text-tab-utilities"]').click()
+    const cross = page.locator('[data-smoke-id="inline-text-range-cross"]')
+    await cross.scrollIntoViewIfNeeded()
+    const box = await cross.boundingBox()
+    assert.ok(box)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 4 })
+    const displayed = Number(await cross.inputValue())
+    assert.notEqual(displayed, afterDrag.layouts[0].x)
+    assert.deepEqual(await position(), afterDrag)
+    await page.mouse.up()
+    await drain(page)
+    const afterRange = await position()
+    assert.equal(afterRange.revision, afterDrag.revision + 1)
+    assert.deepEqual(afterRange.layouts.map(layout => layout.x), [displayed, displayed])
+  } finally { await page.close() }
+})

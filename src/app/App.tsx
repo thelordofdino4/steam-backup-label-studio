@@ -1,3 +1,4 @@
+import { createSpineTitleRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
   applyCaseSteamDocumentImport, readCaseSteamDocumentBasis, stepProjectedCaseHistory, shouldEnableCaseHistoryRating,
 } from './appCaseSteamDocumentCommand.ts'
@@ -362,7 +363,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
+  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -379,7 +380,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const discRoleSectionItems =
     getEditorNavigationShellRoleSectionItems('disc-label')
   const jewelCaseSpineEditor = useJewelCaseSpineEditor({
-    editSpineArtwork, artworkDraft, editSpineText, setSpineMirrored, projectJewelCase,
+    editSpineArtwork, artworkDraft, editSpineText, editSpineTitlePlacement, setSpineMirrored, projectJewelCase,
     setProjectJewelCase,
     announceStatus,
   })
@@ -992,7 +993,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleCaseInsertPreviewTextUseMetadataValue,
     handleCaseInsertPreviewTextValueChange,
   } = createCaseInsertPreviewTextHandlers({
-    editSpineText, editTemplateTextContent, projectJewelCase,
+    editSpineText, editSpineTitlePlacement, editTemplateTextContent, projectJewelCase,
     projectMetadata,
     setProjectJewelCase,
     setSelectedCaseInsertTextTarget,
@@ -2664,6 +2665,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         onApplyLayoutPreset: handleCaseInsertPreviewTextApplyLayoutPreset,
         onResetStyle: handleCaseInsertPreviewTextResetStyle,
         onResetLayout: handleCaseInsertPreviewTextResetLayout,
+          spineTitleRangeGesture: (side, field) => createSpineTitleRangeGesture(artworkDraft, side, field),
           onLayoutChange: handleCaseInsertPreviewTextLayoutChange,
           onAlignChange: handleCaseInsertPreviewTextAlignChange,
           onAvoidVisualElementsChange:

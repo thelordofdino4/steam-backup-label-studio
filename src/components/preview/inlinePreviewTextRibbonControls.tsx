@@ -1,3 +1,4 @@
+import { EditorRangeSlider } from '../editor/EditorRangeField.tsx'
 import { TEXT_BORDER_THICKNESS_DISPLAY_MAX } from '../../text/textBorderThickness.ts'
 import { getRibbonRangeValueCapacityCh } from './contextualTextRibbonInnerGroups'
 import {
@@ -360,9 +361,10 @@ export function renderInlinePreviewTextRangeControl(
       <span className="contextual-text-ribbon-control-label">
         {control.label}
       </span>
-      <input
+      <EditorRangeSlider
         data-smoke-id={`inline-text-range-${getInlineTextSmokeToken(control.label)}`}
-        type="range"
+        gestureId={`inline-text-range-${getInlineTextSmokeToken(control.label)}`}
+        pointerGesture={control.pointerGesture}
         min={control.min}
         max={control.max}
         step={control.step}
@@ -371,7 +373,7 @@ export function renderInlinePreviewTextRangeControl(
         aria-label={control.label}
         aria-valuetext={presentation?.ariaValueText(control.value)}
         title={presentation?.title}
-        onChange={(event) => handleChange(event.target.value, false)}
+        onChange={value => handleChange(String(value), false)}
       />
       <input
         aria-label={`${control.label}: ${formattedValue ?? displayedInputValue}`}

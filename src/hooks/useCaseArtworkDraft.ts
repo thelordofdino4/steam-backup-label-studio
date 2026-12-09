@@ -1,3 +1,4 @@
+import { spineTitlePlacement, type SpineTitlePlacement } from '../caseInsert/templateTextContent.ts'
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ApplicationCaseInsertContinuousEditFinishResult } from '../app/applicationCaseInsertContinuousEditPort.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
@@ -29,7 +30,7 @@ export function caseBannerPlacement(state: NormalizedCaseInsertProject['caseInse
 }
 
 type Draft = { key: string; sessionId: string; revision: number } & (
-  { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slots: SpineSlots }
+  { titlePlacements: Partial<Record<JewelCaseSpineSide, SpineTitlePlacement>>; side: JewelCaseSpineSide } | { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slots: SpineSlots }
 )
 
 function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
@@ -68,7 +69,9 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     }
     const basis = { sessionId: session.id, expectedRevision: edit.revision }
     let result
-    if ('banner' in edit) {
+    if ('titlePlacements' in edit) {
+      result = root.commitCaseSpineText({ ...basis, change: { kind: 'title-placement', side: edit.side, sides: edit.titlePlacements } })
+    } else if ('banner' in edit) {
       result = root.commitCaseBanner({ ...basis, change: caseBannerPlacement(session.project.caseInsert, edit.banner) })
     } else if (edit.collection === 'markSlots') {
       const changes: CaseMarkChanges = {}
@@ -109,6 +112,27 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       feedback: { kind: 'error', message } }
   }
   return {
+    beginSpineTitle(key: string, side: JewelCaseSpineSide) {
+      const session = current()
+      if (!session || live()) return false
+      const spine = session.project.caseInsert.spine
+      if (!spine[side].title.enabled) return false
+      const titlePlacements = Object.fromEntries(getJewelCaseSpineEditSides(spine, side)
+        .map(target => [target, spineTitlePlacement(spine[target].title)]))
+      draft = { key, sessionId: session.id, revision: session.revision, side, titlePlacements }
+      return true
+    },
+    updateSpineTitleLayout(key: string, fields: Partial<Pick<SpineTitlePlacement['layout'], 'x' | 'y' | 'width'>>) {
+      const active = live()
+      if (!active || !('titlePlacements' in active) || active.key !== key) return
+      const titlePlacements = { ...active.titlePlacements }
+      for (const side of ['left', 'right'] as const) {
+        const next = titlePlacements[side]
+        if (next) titlePlacements[side] = { ...next, layout: { ...next.layout, ...fields } }
+      }
+      draft = { ...active, titlePlacements }
+      notify()
+    },
     beginBanner(key: string, target: CaseBannerLocation, field: CaseInsertSteamBannerLayoutField) {
       const session = current()
       if (!session || live()) return false
@@ -154,7 +178,7 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     },
     update(key: string, update: (slot: Slot) => Slot) {
       const active = live()
-      if (!active || 'banner' in active || active.key !== key) return
+      if (!active || 'banner' in active || 'titlePlacements' in active || active.key !== key) return
       if ('slots' in active) {
         const next = { ...active.slots }
         for (const side of ['left', 'right'] as const) {
@@ -177,6 +201,12 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
 }
 
 export type CaseArtworkDraft = ReturnType<typeof createCaseArtworkDraft>
+
+export function createSpineTitleRangeGesture(controller: CaseArtworkDraft, side: JewelCaseSpineSide, field: 'x' | 'y' | 'width') {
+  return { begin: (key: string) => controller.beginSpineTitle(key, side),
+    update: (key: string, value: number) => controller.updateSpineTitleLayout(key, { [field]: value }),
+    finish: controller.finish, cancel: controller.cancel }
+}
 
 export function createCaseBannerRangeGesture(controller: CaseArtworkDraft, target: CaseBannerLocation, field: CaseInsertSteamBannerLayoutField) {
   return { begin: (key: string) => controller.beginBanner(key, target, field), update: controller.updateBanner,
