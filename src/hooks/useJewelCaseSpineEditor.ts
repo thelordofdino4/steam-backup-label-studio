@@ -99,6 +99,7 @@ import {
 type UseJewelCaseSpineEditorOptions = {
   editSpineArtwork: import('../caseInsert/templateArtworkGroup.ts').EditCaseSpineArtwork
   artworkDraft: import('./useCaseArtworkDraft.ts').CaseArtworkDraft
+  editSpineTitlePlacement: import('../caseInsert/templateTextContent.ts').EditSpineTitlePlacement
   editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
   setSpineMirrored: (mirrored: boolean) => boolean
   projectJewelCase: ProjectJewelCaseState
@@ -107,7 +108,7 @@ type UseJewelCaseSpineEditorOptions = {
 }
 
 export function useJewelCaseSpineEditor({
-  editSpineArtwork, artworkDraft, editSpineText, setSpineMirrored, projectJewelCase,
+  editSpineArtwork, artworkDraft, editSpineText, editSpineTitlePlacement, setSpineMirrored, projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineEditorOptions) {
@@ -279,7 +280,7 @@ export function useJewelCaseSpineEditor({
     side: JewelCaseSpineSide,
     align: ProjectCaseInsertTextAlign,
   ) {
-    applySpineTextAction(setJewelCaseSpineTitleAlign, side, align)
+    editSpineTitlePlacement(side, state => setJewelCaseSpineTitleAlign(state, side, align))
   }
 
   function handleSpineTitleAvoidVisualElementsChange(
@@ -294,14 +295,14 @@ export function useJewelCaseSpineEditor({
     field: keyof ProjectCaseInsertLayout,
     value: number,
   ) {
-    applySpineTextAction(updateJewelCaseSpineTitleLayoutValue, side, field, value)
+    editSpineTitlePlacement(side, state => updateJewelCaseSpineTitleLayoutValue(state, side, field, value))
   }
 
   function handleApplySpineTitleLayoutPreset(
     side: JewelCaseSpineSide,
     presetId: string,
   ) {
-    applySpineTextAction(applyJewelCaseSpineTitleLayoutPreset, side, presetId)
+    editSpineTitlePlacement(side, state => applyJewelCaseSpineTitleLayoutPreset(state, side, presetId))
   }
 
   function handleSpineTitleOrientationChange(
@@ -313,7 +314,7 @@ export function useJewelCaseSpineEditor({
 
   function handleResetSpineTitleLayout(side: JewelCaseSpineSide) {
     asyncWork.invalidateAll()
-    applySpineTextAction(resetJewelCaseSpineTitleDefaultLayout, side)
+    editSpineTitlePlacement(side, state => resetJewelCaseSpineTitleDefaultLayout(state, side))
   }
 
   function handleSpineTextBlockEnabledChange(

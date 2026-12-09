@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { caseTextBlockContent, caseTextListContent } from '../caseInsert/templateTextContent.ts'
+import { caseTextBlockContent, caseTextListContent, spineTitlePlacement } from '../caseInsert/templateTextContent.ts'
 import { createBlankJewelCaseSavedProject } from '../project/caseInsertProjectAdapters.ts'
 import { createApplicationLifecycleCompositionRoot } from './applicationLifecycleCompositionRoot.ts'
 import { createLoadedProjectSession, synchronizeActiveProjectContent } from './projectSession.ts'
@@ -118,4 +118,37 @@ test('Case list edits isolate their content, reject stale echoes and preserve cu
   assert.equal(root.commitCaseTextListContent({ ...edit, expectedRevision: after.revision }), 'committed')
   assert.deepEqual(read().project.caseInsert.templates.tray.textLists.find(entry => entry.id === id), list)
   assert.equal(root.getStateSnapshot().caseHistory?.past.length, 2)
+})
+
+test('spine placement validates both linked layouts before publishing and rejects stale whole-project writes', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-placement', currentPath: 'placement.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }) })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read()
+  const spine = before.project.caseInsert.spine
+  const sides = { left: spineTitlePlacement(spine.left.title), right: spineTitlePlacement(spine.right.title) }
+  const edit = { sessionId: before.id, expectedRevision: before.revision,
+    change: { kind: 'title-placement' as const, side: 'left' as const, sides } }
+  assert.equal(root.commitCaseSpineText(edit), 'no-op')
+  const left = { ...sides.left, layout: { ...sides.left.layout, rotation: 16.5 } }
+  assert.equal(root.commitCaseSpineText({ ...edit, change: { ...edit.change, sides: { left } } }), 'invalid')
+  assert.equal(root.commitCaseSpineText({ ...edit, change: { ...edit.change, sides: { left,
+    right: { ...sides.right, layout: { ...sides.right.layout, y: NaN } } } } }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitCaseSpineText({ ...edit, change: { ...edit.change, sides: { ...sides, left } } }), 'committed')
+  const after = read()
+  left.layout.rotation = 15
+  assert.equal(after.project.caseInsert.spine.left.title.layout.rotation, 16.5)
+  assert.equal(after.project.caseInsert.spine.right, spine.right)
+  assert.equal(after.project.caseInsert.spine.left.textBlocks, spine.left.textBlocks)
+  assert.equal(after.project.caseInsert.templates, before.project.caseInsert.templates)
+  assert.equal(root.commitCaseSpineText(edit), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project }), 'invalid')
+  assert.equal(read(), after)
 })

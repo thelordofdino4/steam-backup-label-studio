@@ -46,6 +46,7 @@ type SpineTitleTarget = Extract<
 type SetProjectJewelCase = Dispatch<SetStateAction<ProjectJewelCaseState>>
 
 export type CreateCaseInsertPreviewTextHandlersParams = {
+  editSpineTitlePlacement: import('../caseInsert/templateTextContent.ts').EditSpineTitlePlacement
   editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
   editTemplateTextContent: import('../caseInsert/templateTextContent.ts').EditCaseTemplateTextContent
   projectJewelCase: ProjectJewelCaseState
@@ -62,13 +63,18 @@ export type CreateCaseInsertPreviewTextHandlersParams = {
 }
 
 export function createCaseInsertPreviewTextHandlers({
-  editSpineText, editTemplateTextContent, projectJewelCase,
+  editSpineText, editSpineTitlePlacement, editTemplateTextContent, projectJewelCase,
   projectMetadata,
   setProjectJewelCase,
   setSelectedCaseInsertTextTarget,
   resetSpineTitleLayout,
   resetTemplateTextBlockLayout,
 }: CreateCaseInsertPreviewTextHandlersParams) {
+  function updatePlacement(target: CaseInsertPreviewTextTarget, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) {
+    if (target.scope === 'spineTitle') editSpineTitlePlacement(target.side, update)
+    else setProjectJewelCase(update)
+  }
+
   function updateContent(target: CaseInsertPreviewTextTarget, update: SetStateAction<ProjectJewelCaseState>) {
     if (target.scope === 'templateTextList') editTemplateTextContent(target.paneId, 'textLists', target.textListId, update)
     else if (target.scope === 'templateTextBlock') editTemplateTextContent(target.paneId, 'textBlocks', target.textBlockId, update)
@@ -198,7 +204,7 @@ export function createCaseInsertPreviewTextHandlers({
     target: CaseInsertPreviewTextTarget,
     presetId: string,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updatePlacement(target, (currentCaseInsert) =>
       applyCaseInsertPreviewTextTargetLayoutPreset(
         currentCaseInsert,
         target,
@@ -218,7 +224,7 @@ export function createCaseInsertPreviewTextHandlers({
     field: keyof ProjectCaseInsertLayout,
     value: number,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updatePlacement(target, (currentCaseInsert) =>
       updateCaseInsertPreviewTextTargetLayoutField(
         currentCaseInsert,
         target,
@@ -246,7 +252,7 @@ export function createCaseInsertPreviewTextHandlers({
     target: CaseInsertPreviewTextTarget,
     align: ProjectCaseInsertTextAlign,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updatePlacement(target, (currentCaseInsert) =>
       updateCaseInsertPreviewTextTargetAlign(currentCaseInsert, target, align))
   }
 
