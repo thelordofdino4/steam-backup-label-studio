@@ -46,6 +46,7 @@ type SpineTitleTarget = Extract<
 type SetProjectJewelCase = Dispatch<SetStateAction<ProjectJewelCaseState>>
 
 export type CreateCaseInsertPreviewTextHandlersParams = {
+  editTextListContent: import('../caseInsert/textListContent.ts').EditCaseTextListContent
   projectJewelCase: ProjectJewelCaseState
   projectMetadata: ProjectMetadata
   setProjectJewelCase: SetProjectJewelCase
@@ -60,19 +61,24 @@ export type CreateCaseInsertPreviewTextHandlersParams = {
 }
 
 export function createCaseInsertPreviewTextHandlers({
-  projectJewelCase,
+  editTextListContent, projectJewelCase,
   projectMetadata,
   setProjectJewelCase,
   setSelectedCaseInsertTextTarget,
   resetSpineTitleLayout,
   resetTemplateTextBlockLayout,
 }: CreateCaseInsertPreviewTextHandlersParams) {
+  function updateContent(target: CaseInsertPreviewTextTarget, update: SetStateAction<ProjectJewelCaseState>) {
+    if (target.scope === 'templateTextList') editTextListContent(target.paneId, target.textListId, update)
+    else setProjectJewelCase(update)
+  }
+
   function handleCaseInsertPreviewTextValueChange(
     target: CaseInsertPreviewTextTarget,
     value: string,
     options?: { sourceMode?: boolean },
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       updateCaseInsertPreviewTextDraftValue(
         currentCaseInsert,
         target,
@@ -84,7 +90,7 @@ export function createCaseInsertPreviewTextHandlers({
   function handleCaseInsertPreviewTextEditComplete(
     target: CaseInsertPreviewTextTarget,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       finalizeCaseInsertPreviewTextDraft(
         currentCaseInsert,
         target,
@@ -97,7 +103,7 @@ export function createCaseInsertPreviewTextHandlers({
     target: CaseInsertPreviewTextTarget,
     enabled: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       setCaseInsertPreviewTextTargetEnabled(
         currentCaseInsert,
         target,
@@ -138,7 +144,7 @@ export function createCaseInsertPreviewTextHandlers({
         projectMetadata,
       )
 
-    setProjectJewelCase(result.caseInsert)
+    updateContent(target, result.caseInsert)
     return result.selection
   }
 
@@ -156,7 +162,7 @@ export function createCaseInsertPreviewTextHandlers({
         projectMetadata,
       )
 
-    setProjectJewelCase(result.caseInsert)
+    updateContent(target, result.caseInsert)
     return result.selection ?? null
   }
 
@@ -258,7 +264,7 @@ export function createCaseInsertPreviewTextHandlers({
     target: CaseInsertPreviewTextTarget,
     contentMode: TextContentMode,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       updateCaseInsertPreviewTextTargetContentMode(
         currentCaseInsert,
         target,

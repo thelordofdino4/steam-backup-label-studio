@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, caseTextListOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -241,6 +241,11 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId
     expectedGeneration: number
     direction: 'undo' | 'redo'
+  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseTextListContent(edit: Readonly<{
+    sessionId: ProjectSessionId; expectedRevision: number
+    pane: Parameters<typeof replaceCapturedCaseTextListContent>[1]; id: string
+    content: Parameters<typeof replaceCapturedCaseTextListContent>[3]
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseExportGuides(edit: Readonly<{
     sessionId: ProjectSessionId
@@ -544,6 +549,21 @@ export function createApplicationLifecycleCompositionRoot(
     }
   }
 
+  function commitCaseEdit(edit: { sessionId: ProjectSessionId; expectedRevision: number },
+    update: (project: NormalizedCaseInsertProject) => NormalizedCaseInsertProject) {
+    const snapshot = stateStore.getSnapshot()
+    const session = snapshot.state.activeSession
+    if (disposed || options.canAcceptCommands?.() === false || snapshot.caseSteamProjectionPending ||
+        snapshot.state.visibleWorkspace !== 'caseInsert' || session?.kind !== 'caseInsert' ||
+        busyCoordinator.getState().occupiedScopes.includes('project.mutation')) return 'unavailable'
+    if (edit.sessionId !== session.id || edit.expectedRevision !== session.revision) return 'stale'
+    try {
+      const project = update(session.project)
+      return stateStore.commitTransition(snapshot.generation,
+        state => replaceActiveCaseDocumentHead(state, session, project), 'case-transaction').status
+    } catch { return 'invalid' }
+  }
+
   function synchronizeCurrentProject(input: Readonly<{
     sessionId: ProjectSessionId
     kind: EditorProjectType
@@ -568,7 +588,8 @@ export function createApplicationLifecycleCompositionRoot(
         !savedDiscBackgroundMatches(project.background, session.project.background) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
-        !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export))) return 'invalid'
+        !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export) ||
+        !caseTextListOwnersMatch(project.caseInsert, session.project.caseInsert))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
@@ -777,17 +798,10 @@ export function createApplicationLifecycleCompositionRoot(
       }
     },
     commitCaseExportGuides(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseExportGuides']>[0]) {
-      const snapshot = stateStore.getSnapshot()
-      const session = snapshot.state.activeSession
-      if (disposed || options.canAcceptCommands?.() === false || snapshot.caseSteamProjectionPending ||
-          snapshot.state.visibleWorkspace !== 'caseInsert' || session?.kind !== 'caseInsert' ||
-          busyCoordinator.getState().occupiedScopes.includes('project.mutation')) return 'unavailable'
-      if (edit.sessionId !== session.id || edit.expectedRevision !== session.revision) return 'stale'
-      try {
-        const project = replaceCapturedCaseExportGuides(session.project, edit.guideIds, edit.checked)
-        return stateStore.commitTransition(snapshot.generation,
-          state => replaceActiveCaseDocumentHead(state, session, project), 'case-transaction').status
-      } catch { return 'invalid' }
+      return commitCaseEdit(edit, project => replaceCapturedCaseExportGuides(project, edit.guideIds, edit.checked))
+    },
+    commitCaseTextListContent(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseTextListContent']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseTextListContent(project, edit.pane, edit.id, edit.content))
     },
     commitDiscSetting(edit: Parameters<ApplicationLifecycleCompositionRoot['commitDiscSetting']>[0]) {
       if (!canCommitDiscBackground()) return 'unavailable'

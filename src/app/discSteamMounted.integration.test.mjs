@@ -1258,7 +1258,19 @@ test('Tray feature bullets preserve the preceding guide edit and remain undoable
     assert.deepEqual([checked.revision, added.revision], [seed.revision + 1, seed.revision + 2])
     assert.deepEqual([checked.past, added.past], [2, 3])
     assert.deepEqual([checked.captures, added.captures], [seed.captures, seed.captures])
-    for (const expected of [checked, seed]) {
+    await list.getByRole('button', { name: 'Edit in preview' }).click()
+    const input = page.locator('[data-smoke-id="inline-text-input"]')
+    await input.fill('Portable feature', { timeout: 5_000 })
+    await page.locator('[data-smoke-id="inline-text-done"]').click({ timeout: 5_000 })
+    const typed = await read()
+    assert.deepEqual(typed.items, ['Portable feature'])
+    assert.equal(typed.past, added.past + 1)
+    assert.equal(typed.captures, seed.captures)
+    await reveal(page, 'Project File')
+    const saved = await captureProjectAndPng(page, 'applied')
+    const savedList = saved.project.project.caseInsert.templates.tray.textLists.find(entry => entry.id === 'tray-feature-bullets')
+    assert.deepEqual(savedList.items, typed.items)
+    for (const expected of [added, checked, seed]) {
       assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
       await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
       const restored = await read()
@@ -1266,6 +1278,15 @@ test('Tray feature bullets preserve the preceding guide edit and remain undoable
       assert.equal(restored.enabled, expected.enabled)
       assert.equal(await trim.isChecked(), true)
     }
+    const undone = await captureProjectAndPng(page, 'undo')
+    assert.notEqual(undone.png.pixels, saved.png.pixels)
+    for (const expected of [checked, added, typed]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual((await read()).items, expected.items)
+    }
+    const redone = await captureProjectAndPng(page, 'redo')
+    assert.deepEqual(redone.png, saved.png)
   } finally { await page.close() }
 })
 
