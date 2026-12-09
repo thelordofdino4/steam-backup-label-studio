@@ -127,7 +127,7 @@ export function createCaseInsertPreviewTextHandlers({
     field: CaseInsertTextStyleField,
     value: CaseInsertTextStyleValue,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       updateCaseInsertPreviewTextTargetStyleField(
         currentCaseInsert,
         target,
@@ -192,7 +192,7 @@ export function createCaseInsertPreviewTextHandlers({
     target: CaseInsertPreviewTextTarget,
     presetId: string,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       applyCaseInsertPreviewTextTargetStylePreset(
         currentCaseInsert,
         target,
@@ -215,7 +215,7 @@ export function createCaseInsertPreviewTextHandlers({
   function handleCaseInsertPreviewTextResetStyle(
     target: CaseInsertPreviewTextTarget,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       resetCaseInsertPreviewTextTargetStyle(currentCaseInsert, target))
   }
 

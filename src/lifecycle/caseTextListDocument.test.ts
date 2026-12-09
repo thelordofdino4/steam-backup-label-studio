@@ -174,3 +174,33 @@ test('older content writers keep the current avoidance flag and malformed values
     content: { ...oldList, avoidVisualElements: null as never } }), 'invalid')
   assert.equal(root.getLifecycleState().activeSession, session)
 })
+
+test('Case text styles are immutable, reject malformed writes and survive older content-only edits', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const cover = project.caseInsert.templates.cover.textBlocks[0]
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-style', currentPath: 'style.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }) })
+  const read = () => {
+    const current = root.getLifecycleState().activeSession
+    assert.ok(current?.kind === 'caseInsert')
+    return current
+  }
+  const original = read()
+  const edit = { sessionId: original.id, expectedRevision: original.revision, pane: 'cover' as const, id: cover.id }
+  const content = { enabled: cover.enabled, source: cover.source, value: cover.value }
+  const style = { ...cover.style, backgroundEnabled: !cover.style.backgroundEnabled, backgroundColor: '#123456' }
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, content: { ...content, style: { ...style, backgroundOpacity: 9 } } }), 'invalid')
+  assert.equal(read(), original)
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, content: { ...content, style } }), 'committed')
+  const edited = read()
+  const savedStyle = edited.project.caseInsert.templates.cover.textBlocks[0].style
+  style.backgroundColor = '#654321'
+  assert.equal(savedStyle.backgroundColor, '#123456')
+  assert.equal(Object.isFrozen(savedStyle), true)
+  assert.equal(edited.project.caseInsert.templates.tray, original.project.caseInsert.templates.tray)
+  assert.equal(root.synchronizeCurrentProject({ sessionId: original.id, kind: 'caseInsert', project }), 'invalid')
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, expectedRevision: edited.revision,
+    content: { ...content, value: 'New text' } }), 'committed')
+  assert.equal(read().project.caseInsert.templates.cover.textBlocks[0].style, savedStyle)
+})
