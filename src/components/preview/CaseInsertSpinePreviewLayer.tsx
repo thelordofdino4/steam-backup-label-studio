@@ -386,6 +386,7 @@ function CaseInsertSpineTextBlock({
     side,
     layoutTextBlock,
     layout,
+    avoidanceRegions,
   )
   const baseFontWeight = getCaseInsertTextEffectiveFontWeight(
     dragKind.kind === 'title' ? 800 : 600,
@@ -549,11 +550,12 @@ function CaseInsertSpineTextBlock({
             onTextTargetValueChange(textTarget, value, options)}
           onMoveHandlePointerDown={(event) =>
             dragKind.kind === 'title'
-              ? pointerHandlers.handleSpineTitlePointerDown(event, side)
+              ? pointerHandlers.handleSpineTitlePointerDown(event, side, layoutRanges)
               : pointerHandlers.handleSpineTextBlockPointerDown(
                   event,
                   side,
                   dragKind.textBlockId,
+                  layoutRanges,
                 )}
           onMoveHandlePointerMove={pointerHandlers.handleSpinePointerMove}
           onMoveHandlePointerUp={pointerHandlers.handleSpinePointerUp}

@@ -1,3 +1,4 @@
+import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
 import {
   getEnabledCaseInsertMarkSlotForKind,
 } from '../../caseInsert/brandingMarkPlacement'
@@ -21,16 +22,18 @@ import type {
 
 function SpineMediaMarkPlacementControls({
   side,
+  layout,
   slot,
   actions,
 }: {
   side: JewelCaseSpineSide
+  layout: CaseInsertPreviewLayout
   slot: ProjectCaseInsertImageSlot | null
   actions: JewelCaseSpineEditorActions
 }) {
   return (
     <CaseInsertMarkPlacementControls
-      fields={slot ? getCaseInsertSpineMarkPlacementFields(side, slot) : []}
+      fields={slot ? getCaseInsertSpineMarkPlacementFields(side, slot, layout) : []}
       idPrefix={`${side}-spine-media-mark`}
       slot={slot}
       resetLabel="Reset media mark layout"
@@ -64,7 +67,7 @@ export function CaseInsertSpineOptionalMediaFormatTypeControls({
   return (
     <CaseInsertSpineControlSections
       spine={spine}
-      renderControls={({ side }) => {
+      renderControls={({ side, layout }) => {
         const state = spine[side]
         const brandingControls = getBrandingControls(
           { type: 'spine', side },
@@ -78,6 +81,7 @@ export function CaseInsertSpineOptionalMediaFormatTypeControls({
               idPrefix={`${side}-spine-media`}
             >
               <SpineMediaMarkPlacementControls
+                layout={layout}
                 side={side}
                 slot={getEnabledCaseInsertMarkSlotForKind(
                   state.markSlots,

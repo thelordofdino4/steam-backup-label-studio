@@ -1,4 +1,6 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
+import { createJewelCasePreviewLayout, type CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
+import { createCaseInsertSpineGuideLayout } from '../../layout/caseInsertGuideLayout'
 import type { JewelCaseSpineSide } from '../../caseInsert/types'
 import type {
   ProjectJewelCaseSpineState,
@@ -41,12 +43,15 @@ export function CaseInsertSpineControlSections({
   renderControls,
 }: {
   spine: ProjectJewelCaseSpineState
-  renderControls: (section: CaseInsertSpineControlSection) => ReactNode
+  renderControls: (section: CaseInsertSpineControlSection & { layout: CaseInsertPreviewLayout }) => ReactNode
 }) {
+  const layout = useMemo(() => createCaseInsertSpineGuideLayout(
+    createJewelCasePreviewLayout('jewelCase', 'back'), spine,
+  ), [spine])
   return (
     <>
       {getSpineControlSections(spine).map((section) => {
-        const controls = renderControls(section)
+        const controls = renderControls({ ...section, layout })
 
         return spine.mirrored ? (
           <Fragment key={section.side}>{controls}</Fragment>

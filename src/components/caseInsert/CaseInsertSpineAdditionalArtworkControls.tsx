@@ -16,11 +16,12 @@ export function CaseInsertSpineAdditionalArtworkControls({
   return (
     <CaseInsertSpineControlSections
       spine={spine}
-      renderControls={({ side }) => {
+      renderControls={({ side, layout }) => {
         const state = spine[side]
 
         return (
           <SpineGroupedImageSlotSection
+            layout={layout}
             side={side}
             featureEnabled={state.additionalArtworkEnabled}
             slots={state.artworkSlots}

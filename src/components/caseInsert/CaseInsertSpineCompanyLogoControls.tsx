@@ -30,7 +30,7 @@ export function CaseInsertSpineCompanyLogoControls({
   return (
     <CaseInsertSpineControlSections
       spine={spine}
-      renderControls={({ side }) => {
+      renderControls={({ side, layout }) => {
         const state = spine[side]
         const developerLogoSlot = getCaseInsertPrimaryLogoSlot(
           state,
@@ -59,6 +59,7 @@ export function CaseInsertSpineCompanyLogoControls({
                     side,
                     developerLogoSlot,
                     'logo',
+                    layout,
                   )
                 : SPINE_OVERLAY_PLACEMENT_FIELDS}
               logoCandidateDiscovery={logoCandidateDiscovery}
@@ -103,6 +104,7 @@ export function CaseInsertSpineCompanyLogoControls({
                 {additionalDeveloperLogoSlots.map((slot, index) => (
                   <SpineGroupedImageSlotControls
                     key={slot.id}
+                    layout={layout}
                     side={side}
                     slotKey="logoSlots"
                     slot={slot}
@@ -136,6 +138,7 @@ export function CaseInsertSpineCompanyLogoControls({
                     side,
                     publisherLogoSlot,
                     'logo',
+                    layout,
                   )
                 : SPINE_OVERLAY_PLACEMENT_FIELDS}
               logoCandidateDiscovery={logoCandidateDiscovery}
@@ -180,6 +183,7 @@ export function CaseInsertSpineCompanyLogoControls({
                 {additionalPublisherLogoSlots.map((slot, index) => (
                   <SpineGroupedImageSlotControls
                     key={slot.id}
+                    layout={layout}
                     side={side}
                     slotKey="logoSlots"
                     slot={slot}
@@ -208,6 +212,7 @@ export function CaseInsertSpineCompanyLogoControls({
                 {unassignedAdditionalLogoSlots.map((slot, index) => (
                   <SpineGroupedImageSlotControls
                     key={slot.id}
+                    layout={layout}
                     side={side}
                     slotKey="logoSlots"
                     slot={slot}

@@ -3,18 +3,13 @@ import type {
 } from '../../caseInsert/jewelCaseTransitions'
 import type { JewelCaseSpineSide } from '../../caseInsert/types'
 import {
-  createCaseInsertSpineGuideLayout,
-} from '../../layout/caseInsertGuideLayout'
-import {
   CASE_INSERT_PERCENT_LAYOUT_RANGES,
   type CaseInsertLayoutSliderRanges,
 } from '../../layout/caseInsertElementSafeZone'
 import {
   getCaseInsertArtworkViewportLayoutSliderRanges,
 } from '../../caseInsert/artworkViewportPlacement'
-import {
-  createJewelCasePreviewLayout,
-} from '../../layout/caseInsertPreviewLayout'
+import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
 import {
   getJewelCaseSpineBackgroundLayoutSliderRanges,
   getJewelCaseSpineImageSlotLayoutSliderRanges,
@@ -23,7 +18,6 @@ import {
 import type {
   ProjectCaseInsertImageSlot,
   ProjectCaseInsertLayout,
-  ProjectJewelCaseSpineState,
 } from '../../project/projectTypes'
 import type {
   CaseInsertImageSlotPlacementField,
@@ -73,18 +67,12 @@ function applyLayoutSliderRanges<
   })
 }
 
-function getSpinePreviewLayout(spine?: ProjectJewelCaseSpineState) {
-  const layout = createJewelCasePreviewLayout('jewelCase', 'back')
-
-  return spine ? createCaseInsertSpineGuideLayout(layout, spine) : layout
-}
-
 export function getSpineImageSlotPlacementFields(
   side: JewelCaseSpineSide,
   slot: ProjectCaseInsertImageSlot,
   role: JewelCaseSpineOverlayRole | 'background',
+  layout: CaseInsertPreviewLayout,
 ) {
-  const layout = getSpinePreviewLayout()
   const fields = role === 'titleArtwork'
     ? SPINE_TITLE_ARTWORK_PLACEMENT_FIELDS
     : role === 'background'

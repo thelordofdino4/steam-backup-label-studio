@@ -16,11 +16,12 @@ export function CaseInsertSpineBackgroundArtworkControls({
   return (
     <CaseInsertSpineControlSections
       spine={spine}
-      renderControls={({ side, label }) => {
+      renderControls={({ side, label, layout }) => {
         const state = spine[side]
 
         return (
           <SpineImageSlotControls
+            layout={layout}
             side={side}
             slotKey="background"
             slot={state.background}

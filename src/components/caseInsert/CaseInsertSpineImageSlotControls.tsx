@@ -1,3 +1,4 @@
+import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
 import type {
   JewelCaseSpineImageSlotGroupKey,
   JewelCaseSpineImageSlotKey,
@@ -52,6 +53,7 @@ function getImageStatus(slot: ProjectCaseInsertImageSlot) {
 
 export function SpineImageSlotControls({
   side,
+  layout,
   slotKey,
   slot,
   title,
@@ -62,6 +64,7 @@ export function SpineImageSlotControls({
   actions,
 }: {
   side: JewelCaseSpineSide
+  layout: CaseInsertPreviewLayout
   slotKey: JewelCaseSpineImageSlotKey
   slot: ProjectCaseInsertImageSlot
   title: string
@@ -85,6 +88,7 @@ export function SpineImageSlotControls({
         side,
         slot,
         getSpinePrimaryImageSlotRole(slotKey),
+        layout,
       )}
       onFitToRegion={() =>
         actions.handleFitSpineImageSlotToRegion(side, slotKey, slot.label)}
@@ -177,6 +181,7 @@ export function SpineImageSlotControls({
 
 export function SpineGroupedImageSlotControls({
   side,
+  layout,
   slotKey,
   slot,
   uploadId,
@@ -184,6 +189,7 @@ export function SpineGroupedImageSlotControls({
   actions,
 }: {
   side: JewelCaseSpineSide
+  layout: CaseInsertPreviewLayout
   slotKey: JewelCaseSpineImageSlotGroupKey
   slot: ProjectCaseInsertImageSlot
   uploadId: string
@@ -209,7 +215,7 @@ export function SpineGroupedImageSlotControls({
   ) => (
     <CaseInsertImageSlotPlacementControls
       featureEnabled={slot.enabled}
-      fields={getSpineImageSlotPlacementFields(side, slot, role)}
+      fields={getSpineImageSlotPlacementFields(side, slot, role, layout)}
       onLayoutChange={onLayoutChange}
       onResetLayout={() =>
         actions.handleResetSpineGroupedImageSlotLayout(
@@ -345,12 +351,14 @@ export function SpineGroupedImageSlotControls({
 
 export function SpineGroupedImageSlotSection({
   side,
+  layout,
   featureEnabled,
   slots,
   imageSources,
   actions,
 }: {
   side: JewelCaseSpineSide
+  layout: CaseInsertPreviewLayout
   featureEnabled: boolean
   slots: ProjectCaseInsertImageSlot[]
   imageSources: CaseInsertImageSourceCatalog
@@ -371,6 +379,7 @@ export function SpineGroupedImageSlotSection({
         {slots.map((slot, index) => (
           <SpineGroupedImageSlotControls
             key={slot.id}
+            layout={layout}
             side={side}
             slotKey="artworkSlots"
             slot={slot}

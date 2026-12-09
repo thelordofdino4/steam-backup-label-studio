@@ -110,3 +110,5 @@ across preview zoom, along with the owner's offline placement/crop check.
 Its mid-drag cancellation evidence comes from the Windows browser lane.
 Track native editor and export observations for other representative elements
 on [issue #371](https://github.com/thelordofdino4/steam-backup-label-studio/issues/371).
+
+Case spine artwork drag starts at the resolved visible center. Legacy active artwork and adopted viewports use the plotted rectangle and the banner-adjusted guide for its pointer delta and travel limits. Spine inspector placement uses that guide too. Rotated text move handles receive the ranges for the same avoidance regions used to lay out the visible lines.

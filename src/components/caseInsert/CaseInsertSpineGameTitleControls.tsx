@@ -24,7 +24,7 @@ export function CaseInsertSpineGameTitleControls({
   return (
     <CaseInsertSpineControlSections
       spine={spine}
-      renderControls={({ side }) => {
+      renderControls={({ side, layout }) => {
         const state = spine[side]
 
         return (
@@ -37,6 +37,7 @@ export function CaseInsertSpineGameTitleControls({
                   side,
                   state.titleArtwork,
                   'titleArtwork',
+                  layout,
                 )}
                 helpText="This is the game title/logo artwork on the spine. Steam import can seed the best available Steam title/logo artwork; game title text fallback stays independently editable in this role panel."
                 onEnabledChange={(enabled) =>
