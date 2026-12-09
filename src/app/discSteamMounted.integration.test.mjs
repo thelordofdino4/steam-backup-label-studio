@@ -810,6 +810,59 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+test('Disc Game title, subtitle and developer preserve prior edits and bound text in history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await reveal(page, 'Game')
+    await reveal(page, 'Additional metadata')
+    await reveal(page, 'Project File')
+    const controls = [
+      ['title', '#game-title', 'Archive title'],
+      ['subtitle', '#game-subtitle', 'Winter edition'],
+      ['developer', '#game-metadata-developer', 'Archive developer'],
+    ]
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      const { metadata, game, title, discText } = window.readDiscHistoryProject()
+      return { past, revision, metadata, title, manualTitle: game.manualTitle, discText }
+    })
+    const history = [await state()]
+    const before = await captureProjectAndPng(page, 'before')
+    for (const [key, selector, value] of controls) {
+      await page.locator(selector).fill(value)
+      await drain(page)
+      const next = await state()
+      assert.equal(next.metadata[key], value)
+      assert.equal(next.manualTitle, next.title)
+      history.push(next)
+    }
+    const after = await captureProjectAndPng(page, 'applied')
+    assert.deepEqual(history.map(s => s.past), [1, 2, 3, 4])
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    for (const direction of ['undo', 'redo']) {
+      const expectedStates = direction === 'undo' ? history.slice(0, -1).reverse() : history.slice(1)
+      for (const expected of expectedStates) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        const restored = await state()
+        assert.deepEqual(restored.metadata, expected.metadata)
+        assert.deepEqual(restored.discText, expected.discText)
+        for (const [key, selector] of controls) assert.equal(await page.locator(selector).inputValue(), expected.metadata[key])
+        assert.equal(await guide.isChecked(), true)
+      }
+      const result = await captureProjectAndPng(page, direction)
+      const expected = direction === 'undo' ? before : after
+      assert.deepEqual(result.project, expected.project)
+      assert.equal(result.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
 test('Disc banner side and visibility preserve guide history and compound geometry', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
