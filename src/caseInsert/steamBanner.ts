@@ -176,6 +176,15 @@ export function normalizeCaseInsertSteamBanner(
             )
       )
     : null
+  const lockupImageSource = normalizeProjectImageAssetProvenance(
+    asRecord(record.lockupImageSource) as Partial<ProjectImageAssetProvenance> | null,
+    fallbackImageSource,
+  )
+  // A registered built-in may carry a development URL or an older build hash.
+  // Embedded bytes remain authoritative even with legacy built-in provenance.
+  const useCurrentLockup = lockupImageSource?.source === 'built-in' &&
+    lockupImageSource.sourceId === defaults.lockupImageSource?.sourceId &&
+    lockupImageDataUrl?.slice(0, 5).toLowerCase() !== 'data:'
 
   return {
     enabled: normalizeBoolean(record.enabled, defaults.enabled),
@@ -190,13 +199,8 @@ export function normalizeCaseInsertSteamBanner(
       ),
       accent: normalizeColor(colorsRecord?.accent, defaults.colors.accent),
     },
-    lockupImageDataUrl,
-    lockupImageSource: normalizeProjectImageAssetProvenance(
-      asRecord(record.lockupImageSource) as
-        | Partial<ProjectImageAssetProvenance>
-        | null,
-      fallbackImageSource,
-    ),
+    lockupImageDataUrl: useCurrentLockup ? defaults.lockupImageDataUrl : lockupImageDataUrl,
+    lockupImageSource,
     lockupImageSize:
       normalizeImageSize(record.lockupImageSize) ?? defaults.lockupImageSize,
     lockupLayout: {

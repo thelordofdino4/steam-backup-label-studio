@@ -24,6 +24,36 @@ const TEST_LOCKUP_IMAGE = {
   },
 }
 
+test('legacy Case banners resolve registered built-ins against the current surface', () => {
+  for (const kind of ['cover', 'spine'] as const) {
+    const current = createDefaultCaseInsertSteamBanner(kind)
+    const saved = {
+      ...current,
+      enabled: false,
+      lockupLayout: { ...current.lockupLayout, scale: 1.5 },
+      lockupImageDataUrl: '/assets/previous-build.png',
+    }
+    assert.deepEqual(normalizeCaseInsertSteamBanner(saved, kind), {
+      ...saved, lockupImageDataUrl: current.lockupImageDataUrl,
+    })
+
+    for (const source of [
+      { ...current.lockupImageSource, source: 'uploaded' },
+      { ...current.lockupImageSource, sourceId: null },
+      createDefaultCaseInsertSteamBanner(kind === 'cover' ? 'spine' : 'cover').lockupImageSource,
+    ]) {
+      assert.equal(normalizeCaseInsertSteamBanner({
+        ...saved, lockupImageSource: source,
+      }, kind).lockupImageDataUrl, saved.lockupImageDataUrl)
+    }
+    for (const url of [TEST_LOCKUP_IMAGE.imageDataUrl, 'DATA:image/png;base64,custom']) {
+      assert.equal(normalizeCaseInsertSteamBanner({
+        ...saved, lockupImageDataUrl: url,
+      }, kind).lockupImageDataUrl, url)
+    }
+  }
+})
+
 test('case insert Steam banner resets colors without changing template defaults', () => {
   const banner = createDefaultCaseInsertSteamBanner('cover')
   const updated = updateCaseInsertSteamBannerColor(
