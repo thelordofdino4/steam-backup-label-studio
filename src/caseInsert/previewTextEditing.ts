@@ -23,6 +23,7 @@ import {
   updateProjectJewelCaseSpineSides,
 } from './jewelCaseTransitions.ts'
 import type { CaseInsertPreviewTextTarget } from './previewTextSelection.ts'
+import { normalizeTextListItems } from './normalization.ts'
 import type { DiscTextKey } from '../discText/types.ts'
 import {
   getRenderablePlainText,
@@ -46,6 +47,13 @@ function getPreviewTextListItems(value: string) {
     .replace(/\r\n/g, '\n')
     .split('\n')
     .map((item) => item.replace(/^\s*(?:[-*]|\u2022)\s+/, ''))
+}
+
+/** A pending separator belongs to the active textarea until the next word or list item. */
+export function getCaseTextListWhitespaceDraft(value: string) {
+  if (!/\s$/.test(value)) return null
+  const items = normalizeTextListItems(getPreviewTextListItems(value), [])
+  return { value, committed: getCaseInsertPreviewTextListEditValue({ items }) }
 }
 
 function getPreviewTextBlockDraftValue(

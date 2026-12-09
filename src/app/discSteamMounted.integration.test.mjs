@@ -1290,6 +1290,36 @@ test('Tray feature bullets preserve the preceding guide edit and remain undoable
   } finally { await page.close() }
 })
 
+test('typing in an empty Tray list preserves spaces and starts a second item', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await revealInspectorRole(page, 'Feature Bullets / Callouts')
+    const list = page.locator('[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]')
+    await list.getByRole('checkbox', { name: 'Feature bullets', exact: true }).check()
+    await list.getByRole('button', { name: 'Add item' }).click()
+    await list.getByRole('button', { name: 'Edit in preview' }).click()
+    const input = page.locator('[data-smoke-id="inline-text-input"]')
+    await input.fill('')
+    await input.pressSequentially('Portable feature', { timeout: 5_000 })
+    assert.match(await input.inputValue(), /Portable feature$/)
+    const plainItems = await page.evaluate(() => window.readCaseSteamDiagnostic().project.caseInsert.templates.tray.textLists
+      .find(entry => entry.id === 'tray-feature-bullets').items)
+    assert.deepEqual(plainItems, ['Portable feature'])
+    await input.press('Enter')
+    await input.pressSequentially('Second item')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    await reveal(page, 'Project File')
+    const saved = await captureProjectAndPng(page, 'applied')
+    const savedList = saved.project.project.caseInsert.templates.tray.textLists.find(entry => entry.id === 'tray-feature-bullets')
+    assert.equal(savedList.contentMode, 'html')
+    assert.deepEqual(savedList.items, ['\u2022 Portable feature', '\u2022 Second item'])
+  } finally { await page.close() }
+})
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
