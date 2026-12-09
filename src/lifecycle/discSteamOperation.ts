@@ -1,3 +1,4 @@
+import { readDiscTextLayoutPatch, validDiscLayoutFields } from './discLayoutFootprint.ts'
 import type { DiscTextLayout } from '../discText/types.ts'
 import { DISC_GUIDED_COMPLETION_SLOT_IDS } from '../guidedPresets/discGuidedCompletion.ts'
 import { completeDiscGuidedSlot } from '../guidedPresets/discGuidedWorkflow.ts'
@@ -59,8 +60,6 @@ const platformInferenceKeys = keys('source', 'status', 'steamAppId', 'values', '
 const platformKeys = keys('values', 'assets', 'inference')
 const platformAssetKeys = keys('pc', 'windows', 'linux', 'steamDeck', 'macos')
 const platformAssetFields = keys('source', 'theme', 'customImageDataUrl', 'customImageSize', 'layout')
-const discLayoutFields = keys('x', 'y', 'width', 'scale', 'fontSizePt', 'align', 'mode',
-  'arcDegrees', 'arcSide', 'avoidVisualElements')
 const textKeys = keys('appId', 'copyright', 'copyrightSource', 'copyrightEnabled', 'layout')
 const textLayoutKeys = keys(...steamTextLayoutKeys)
 const guidedSlotKeys = keys(...steamGuidedSlots)
@@ -79,18 +78,6 @@ function knownStringArray(value: unknown, allowed: ReadonlySet<string>): string[
     result.push(item.value)
   }
   return result
-}
-
-function validLayout(record: Record<string, unknown>, kind: 'text' | 'badge'): boolean {
-  return Object.entries(record).every(([key, value]) => {
-    if (key === 'enabled' || key === 'avoidVisualElements') return typeof value === 'boolean'
-    if (key === 'mode') return value === 'straight' || value === 'curved'
-    if (key === 'align') return value === 'left' || value === 'center' || value === 'right'
-    if (key === 'arcSide') return value === 'top' || value === 'bottom'
-    return typeof value === 'number' && Number.isFinite(value) &&
-      (kind === 'badge' ? key !== 'scale' || value > 0 :
-        !['scale', 'width', 'fontSizePt'].includes(key) || value > 0)
-  })
 }
 
 /** Prepare against the exact state read by the lifecycle CAS. No UI effects,
@@ -132,7 +119,7 @@ export function prepareDiscSteamImport(
       return { status: 'invalid' }
     if (value.layout !== undefined) {
       const layout = readClosedDataFootprint(value.layout, badgeLayoutKeys)
-      if (!layout || !validLayout(layout, 'badge')) return { status: 'invalid' }
+      if (!layout || !validDiscLayoutFields(layout, 'badge')) return { status: 'invalid' }
       value.layout = { ...session.project.titleArtwork?.layout, ...layout }
     }
     if (value.defaultSteamLogo !== undefined && value.defaultSteamLogo !== null) {
@@ -164,7 +151,7 @@ export function prepareDiscSteamImport(
       for (const [platform, candidate] of Object.entries(assets)) {
         const asset = readClosedDataFootprint(candidate, platformAssetFields)
         const layout = readClosedDataFootprint(asset?.layout, badgeLayoutKeys)
-        if (!asset || !layout || !validLayout(layout, 'badge')) return { status: 'invalid' }
+        if (!asset || !layout || !validDiscLayoutFields(layout, 'badge')) return { status: 'invalid' }
         const original = previous?.[platform as keyof NonNullable<typeof previous>]
         const content = Object.fromEntries(Object.entries(asset).filter(([key]) => key !== 'layout'))
         if (original) {
@@ -186,7 +173,7 @@ export function prepareDiscSteamImport(
     if (!rating) return { status: 'invalid' } // hydrated runtime owner required
     const primary = after.ratingLayout === undefined ? {} : readClosedDataFootprint(after.ratingLayout, badgeLayoutKeys)
     const usk = after.uskRatingLayout === undefined ? {} : readClosedDataFootprint(after.uskRatingLayout, badgeLayoutKeys)
-    if (!primary || !usk || !validLayout(primary, 'badge') || !validLayout(usk, 'badge')) return { status: 'invalid' }
+    if (!primary || !usk || !validDiscLayoutFields(primary, 'badge') || !validDiscLayoutFields(usk, 'badge')) return { status: 'invalid' }
     updated.ratingBadge = {
       ...rating, layout: { ...rating.layout, ...primary },
       uskBadge: { ...rating.uskBadge, layout: { ...rating.uskBadge.layout, ...usk } },
@@ -218,8 +205,8 @@ export function prepareDiscSteamImport(
       if (!layout) return { status: 'invalid' }
       const merged: Record<string, unknown> = { ...previous?.layout }
       for (const [key, candidate] of Object.entries(layout)) {
-        const fields = readClosedDataFootprint(candidate, discLayoutFields)
-        if (!fields || !validLayout(fields, 'text')) return { status: 'invalid' }
+        const fields = readDiscTextLayoutPatch(candidate)
+        if (!fields) return { status: 'invalid' }
         merged[key] = { ...previous?.layout?.[key as TextLayoutKey], ...fields }
       }
       updated.discText = { ...text, layout: merged }

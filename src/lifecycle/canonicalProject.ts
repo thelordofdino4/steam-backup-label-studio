@@ -1,3 +1,9 @@
+import type { DiscTextLayout } from '../discText/types.ts'
+import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
+import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
+import { DISC_GUIDED_COMPLETION_SLOT_IDS } from '../guidedPresets/discGuidedCompletion.ts'
+import { completeDiscGuidedSlot } from '../guidedPresets/discGuidedWorkflow.ts'
+import { readDiscTextLayoutPatch } from './discLayoutFootprint.ts'
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
 import { DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
@@ -509,10 +515,10 @@ function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonl
 type CaseMarkSurface = CaseInsertTemplatePaneId | JewelCaseSpineSide
 export type CaseMarkChanges = Partial<Record<CaseMarkSurface, readonly CapturedCaseSlot[]>>
 
-const caseMetadataKeys = new Set(Object.keys(createDefaultProjectMetadata()))
+const metadataKeys = new Set(Object.keys(createDefaultProjectMetadata()))
 
 export function replaceCapturedCaseMetadata(project: NormalizedCaseInsertProject, input: Partial<ProjectMetadata>) {
-  const fields = readClosedDataFootprint(input, caseMetadataKeys)
+  const fields = readClosedDataFootprint(input, metadataKeys)
   if (!isCapturedCaseProject(project) || !fields || Object.values(fields).some(value => typeof value !== 'string') ||
       ('ratingSystem' in fields && !['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(String(fields.ratingSystem)))) {
     throw new TypeError('Invalid Case metadata edit.')
@@ -1067,6 +1073,56 @@ export function captureDiscRemainderWithOwnedBackground(
   }) as CommittedDiscProject
   discRemainders.set(captured, {})
   return captured
+}
+
+export type DiscGameTextFieldEdit = Readonly<{
+  kind: 'game-text-field'
+  field: keyof ProjectMetadata
+  value: string
+  textLayout?: DiscTextLayout
+  completeSlot: boolean
+}>
+
+/** A Game text edit touches its field, its bound layout and the guided text slot. */
+export function replaceCapturedDiscGameTextField(project: CommittedDiscProject, edit: DiscGameTextFieldEdit) {
+  const { field, value, completeSlot } = edit
+  if (!isCommittedDiscProject(project) || !metadataKeys.has(field) || field === 'ratingValue' || field === 'ratingSystem' ||
+      typeof value !== 'string' || typeof completeSlot !== 'boolean') throw new TypeError('Invalid Disc Game text field.')
+  const before = project.metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
+  const metadata = before[field] === value ? project.metadata : sortedFrozen({ ...before, [field]: value })
+  const title = field === 'title' ? value : project.title
+  const game = field === 'title' && project.game.manualTitle !== value
+    ? sortedFrozen({ ...project.game, manualTitle: value }) : project.game
+  let discText = project.discText
+  if (edit.textLayout !== undefined) {
+    const [key] = getDiscTextKeysForProjectMetadataField(field)
+    const current = key && discText?.layout?.[key]
+    const patch = readDiscTextLayoutPatch(edit.textLayout)
+    if (!key || !current || discText?.valueSources?.[key] === 'manual' || !patch) throw new TypeError('Invalid bound text layout.')
+    const layout = sortedFrozen({ ...current, ...patch })
+    if (!normalizedProjectValueMatches(current, layout)) {
+      discText = sortedFrozen({ ...discText, layout: sortedFrozen({ ...discText?.layout, [key]: layout }) })
+    }
+  }
+  let editor = project.editor
+  if (completeSlot) {
+    const slot = field === 'title' ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle :
+      field === 'copyrightText' ? DISC_GUIDED_COMPLETION_SLOT_IDS.legalText : null
+    if (!slot) throw new TypeError('This Game field has no guided text slot.')
+    const workflow = restoreSavedDiscGuidedWorkflow(editor)
+    const next = completeDiscGuidedSlot(workflow, slot).state
+    if (next !== workflow) {
+      const saved = createSavedDiscGuidedLayout(next)
+      if (!saved) throw new TypeError('Invalid completed guided layout.')
+      editor = sortedFrozen({ ...editor, guidedLayout: sortedFrozen({ ...saved,
+        omittedSlotIds: Object.freeze(saved.omittedSlotIds), completedSlotIds: Object.freeze(saved.completedSlotIds) }) })
+    }
+  }
+  if (metadata === project.metadata && title === project.title && game === project.game &&
+      discText === project.discText && editor === project.editor) return project
+  const next = sortedFrozen({ ...project, title, game, ...(metadata && { metadata }), ...(discText && { discText }), ...(editor && { editor }) })
+  discRemainders.set(next, {})
+  return next
 }
 
 export type DiscSettingEdit =

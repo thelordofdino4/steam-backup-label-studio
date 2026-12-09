@@ -189,3 +189,20 @@ test('game logo layout reset retains artwork and earlier history, and refuses a 
   assert.equal(root.stepDiscDocumentHistory({ ...fresh(), direction: 'redo' }), 'committed')
   assert.equal(read().project, ready.project)
 })
+
+test('Game text edits reject cross-field layout and guided writes and stale work atomically', () => {
+  const { root, read, preset: before, basis, acknowledge } = setup()
+  const source = basis()
+  const edit = { ...source, kind: 'game-text-field' as const, field: 'developer' as const, value: 'Archive', completeSlot: false }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, completeSlot: true }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, field: 'ratingValue' }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, field: 'releaseDate', textLayout: before.project.discText!.layout!.title as DiscTextLayoutSettings['title'] }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
+  assert.equal(acknowledge(), 'committed')
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
+  assert.equal(read().project.metadata?.developer, 'Archive')
+  assert.equal(read().project.discText, before.project.discText)
+  assert.equal(read().project.game, before.project.game)
+})
