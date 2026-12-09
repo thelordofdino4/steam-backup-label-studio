@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -99,6 +99,7 @@ async function panel(name) {
 async function guide() {
   return named('//label[span[normalize-space(.)="Show trim bounds"]]/input[@type="checkbox"]')
 }
+const namedSafeGuide=()=>named('//label[span[normalize-space(.)="Show safe zone"]]/input[@type="checkbox"]')
 async function guideIs(expected) {
   const id = await guide()
   assert.equal(await prop(id,'checked'),expected)
@@ -221,7 +222,7 @@ try {
   const identity=native('identify'); mainHwnd=identity.main; appPid=identity.pid
   record('Exact standalone at Home',identity)
   await shot('01-home')
-  if (trial === 'open') await prepareWindowsKeys()
+  if (trial === 'open' || trial === 'save-case') await prepareWindowsKeys()
   if (trial === 'clean-home') {
     await click(await one('[data-smoke-id="home-load-project"]'))
     await dialogIs(['Open'])
@@ -246,19 +247,47 @@ try {
     await one('[data-smoke-id="case-preview-cover"]');await panel('Export Options')
     if(trial === 'save-case'){
       await guideIs(false);await click(await guide());await guideIs(true)
-      await inApp();record('Submitting deliberate native Close, then saving the edited Case to a new path')
-      native('window-close');await uniqueGuard();await click(await button('Save'))
-      await dialogIs(['Save As'])
+      await panel('Project File');await click(await button('Save Project'))
+      const dlg=await dialogIs(['Save As'])
+      assert(winSession && dlg.ownerIsMain && !dlg.mainEnabled && dlg.focusWithinDialog)
+      assert.equal(dlg.focusName.replace(/:$/,''),'File name')
+      assert.equal(existsSync(output),false)
+      const active=await win('POST','/session/'+winSession+'/element/active',{})
+      const target=active.value.ELEMENT
+      assert(target)
+      const endpoint='/session/'+winSession+'/element/'+target
+      assert.equal(Number((await win('GET',endpoint+'/attribute/ProcessId')).value),appPid)
       policy()
-      let transportError
-      try{execFileSync(process.env.PICKER_HELPER,[exe,output,'save-package'],{timeout:30000})}catch(e){transportError=e.message}
-      await waitForExit()
+      await win('POST',endpoint+'/value',{value:['\uE009','a','\uE000',...output]})
+      const named=await dialogIs(['Save As'])
+      record('Observed Save As filename from native UI Automation',{fileName:named.fileName,initial:dlg.fileName})
+      assert.equal(named.dialogHex,dlg.dialogHex);assert.equal(named.fileName,output)
+      assert(named.focusWithinDialog && named.focusName===dlg.focusName)
+      policy()
+      await win('POST',endpoint+'/value',{value:['\uE007']})
+      await inApp()
+      const beforeWrite=await waitFor('normal Save package at the witnessed destination',()=>existsSync(output)&&readFileSync(output),10000)
+      assert.equal(beforeWrite.readUInt32BE(),0x504b0304)
+      record('Normal Save adopted the witnessed package path',{bytes:beforeWrite.length,sha256:sha(beforeWrite),files:readdirSync(folder)})
+      const safe=await namedSafeGuide()
+      const safeInitial=await prop(safe,'checked')
+      await click(safe)
+      assert.equal(await prop(await namedSafeGuide(),'checked'),!safeInitial)
+      record('Changed another saved guide before guarded Close',{safeInitial,safeExpected:!safeInitial})
+      await inApp();record('Submitting deliberate native Close and Save to the verified current path')
+      native('window-close');await uniqueGuard()
+      await confirmFinalClick(await button('Save'))
       const bytes=readFileSync(output);assert.equal(bytes.readUInt32BE(),0x504b0304)
-      assert.equal(sha(readFileSync(fixture)),hash)
-      record('Native Close/Save wrote new package and exited',{sha256:sha(bytes),bytes:bytes.length,sourceUnchanged:true,transportError:transportError||null})
+      assert.notEqual(sha(bytes),sha(beforeWrite));assert.equal(sha(readFileSync(fixture)),hash)
+      record('Native Close/Save wrote changed package and exited',{sha256:sha(bytes),bytes:bytes.length,sourceUnchanged:true})
       writeFileSync(join(process.env.RUNNER_TEMP,'360-package-sha.txt'),sha(bytes),{flag:'wx'})
+      writeFileSync(join(process.env.RUNNER_TEMP,'360-case-safe.txt'),String(!safeInitial),{flag:'wx'})
     } else {
-      await guideIs(true);await shot('02-restored-saved-guide')
+      await guideIs(true)
+      const safeExpected=readFileSync(join(process.env.RUNNER_TEMP,'360-case-safe.txt'),'utf8')==='true'
+      assert.equal(await prop(await namedSafeGuide(),'checked'),safeExpected)
+      record('Both saved guides restored',{trim:true,safe:safeExpected})
+      await shot('02-restored-saved-guide')
       await panel('Project File');await click(await button('Main Menu'))
       const resume=await one('#home-resume-project')
       const message=await cmd('GET',element(resume,'text'))
@@ -385,7 +414,7 @@ try {
 
   }
 } catch(error) {
-  record('Stopped',{message:String(error.message).slice(0,1400)})
+  record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})
   if(session){try{await shot('stopped');record('Observed WebView text',{text:(await visibleText()).slice(0,4800)})}catch{}}
   throw error
 } finally {

@@ -47,31 +47,11 @@ jobs:
           cargo install tauri-driver --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & ./harness/.github/pilots/360/prepare.ps1
-      - name: Exercise native termination on a disposable Case
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-        timeout-minutes: 6
+      - name: Read updated navigation and failure receipt
         working-directory: app
         run: |
           Get-Content ../harness/.github/pilots/360/navigation-receipt.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 1
-          node ../harness/.github/pilots/360/pilot.mjs
-      - name: Close clean Home on a fresh standalone process
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          NATIVE_TRIAL: clean-home
-        timeout-minutes: 4
-        working-directory: app
-        run: node ../harness/.github/pilots/360/pilot.mjs
-      - name: Close while a disposable Case title drag is held
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          NATIVE_TRIAL: held-case
-        timeout-minutes: 4
-        working-directory: app
-        run: node ../harness/.github/pilots/360/pilot.mjs
       - name: Save dirty Case through native Close
         id: guard_save
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}

@@ -46,6 +46,13 @@ internal static class WindowProbe
             var modal = foreground != hwnd && pid == app.Id && focused.Current.ClassName == "#32770";
             var state = ((WindowPattern)main.GetCurrentPattern(WindowPattern.Pattern)).Current.WindowInteractionState;
             var title = modal ? focused.Current.Name : null;
+            string fileName = null;
+            if (modal && title == "Save As") {
+                var fields = focused.FindAll(TreeScope.Descendants, new PropertyCondition(
+                    AutomationElement.ControlTypeProperty, ControlType.Edit)).Cast<AutomationElement>()
+                    .Where(e => e.Current.IsEnabled && !e.Current.IsOffscreen && e.Current.Name.TrimEnd(':') == "File name").ToArray();
+                if (fields.Length == 1) fileName = ((ValuePattern)fields[0].GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+            }
             var focus = AutomationElement.FocusedElement;
             bool focusWithinDialog = false;
             if (modal && focus != null && focus.Current.ProcessId == app.Id) {
@@ -78,7 +85,7 @@ internal static class WindowProbe
             Console.WriteLine(new JavaScriptSerializer().Serialize(new {
                 pid = app.Id, main = hwnd.ToInt64().ToString(), mainEnabled = mainEnabled,
                 windowState = state.ToString(), foregroundIsMain = foreground == hwnd, modal,
-                dialog = title, dialogHex = modal ? foreground.ToInt64().ToString("x") : null,
+                dialog = title, fileName = fileName, dialogHex = modal ? foreground.ToInt64().ToString("x") : null,
                 ownerIsMain = owner == hwnd, focusWithinDialog = focusWithinDialog, focusName = focusName, visibleDialogCount = count, operation = mode
             }));
             return 0;
