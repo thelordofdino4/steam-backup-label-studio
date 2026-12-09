@@ -1,4 +1,4 @@
-name: Advisory native Case Game metadata
+name: Advisory native Case Steam selection
 on:
   push:
     branches: [pilot/372-document-native]
@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: game-fields
-            source: 575efcb3ec7ae7c868c84251e597b4d823a5415f
+            source: ba57d5f0a637acb105510d504dea919d00f7819d
     runs-on: windows-2022
     timeout-minutes: 42
     env:

@@ -62,7 +62,11 @@ const gameFields=[
   ['#game-subtitle','subtitle','Original edition','First edition'],
   ['#game-metadata-developer','developer','Original Studio','Archive Studio'],
 ]
+const selectedGame={appId:920010027,title:'Archive Fixture Selection',developer:['Fixture Developer'],
+  publisher:['Fixture Publisher'],genres:[],categories:[],storeUrl:'https://example.invalid/fixture',artwork:[]}
 if(gameCase){
+  project.game.selectedSteamGame=selectedGame
+  project.metadata.steamAppId=String(selectedGame.appId)
   for(const [,key,original] of gameFields)project.metadata[key]=original
   project.title=project.game.manualTitle=project.metadata.title
   const row=project.caseInsert.templates.cover
@@ -545,7 +549,9 @@ try {
   async function verifySetting(edited){
     if(gameCase){
       for(const [selector,,original,changed] of gameFields)assert.equal(await prop(await one(selector),'value'),edited?changed:original)
-      record('Case Game displayed values verified',{edited})
+      assert.equal(await txt(await one('.selected-game-card h3')),selectedGame.title)
+      assert.equal(await txt(await named('//div[contains(@class,"selected-game-card")]//dt[normalize-space(.)="App ID"]/following-sibling::dd[1]')),String(selectedGame.appId))
+      record('Case Game displayed values and imported card verified',{edited,appId:selectedGame.appId})
       return
     }
     if(avoidance){
@@ -1116,8 +1122,8 @@ try {
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   if(gameCase){
     const values=JSON.parse(execFileSync('python',['-c',
-      'import zipfile,json,sys; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); m=p["metadata"]; print(json.dumps([p["title"],p["game"]["manualTitle"],m["title"],m["subtitle"],m["developer"]]))',dest],{encoding:'utf8'}))
-    assert.deepEqual(values,['Portable Archive','Portable Archive','Portable Archive','First edition','Archive Studio'])
+      'import zipfile,json,sys; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); m=p["metadata"]; print(json.dumps([p["title"],p["game"]["manualTitle"],m["title"],m["subtitle"],m["developer"],p["game"]["selectedSteamGame"]]))',dest],{encoding:'utf8'}))
+    assert.deepEqual(values,['Portable Archive','Portable Archive','Portable Archive','First edition','Archive Studio',selectedGame])
     record('Portable Case Game fields verified',{values})
   }
   const packageHash=sha(readFileSync(dest))
