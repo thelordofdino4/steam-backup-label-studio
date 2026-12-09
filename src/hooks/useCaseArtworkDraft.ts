@@ -4,11 +4,29 @@ import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import type { ProjectCaseInsertImageSlot } from '../project/projectTypes.ts'
 
+import { getJewelCaseSpineEditSides, getJewelCaseSpineSideScopedId } from '../caseInsert/jewelCaseTransitions.ts'
+import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
+import type { NormalizedCaseInsertProject } from '../lifecycle/canonicalProject.ts'
+import type { CaseTemplateArtwork } from '../caseInsert/templateArtworkGroup.ts'
+
 type Slot = ProjectCaseInsertImageSlot
 type Pane = CaseInsertTemplatePaneId
 type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey
 export type CaseArtworkTarget = { primary: Primary } | { slotId: string }
-type Draft = { key: string; sessionId: string; revision: number; pane: Pane; primary?: Primary; slot: Slot }
+type SpineSlots = Partial<Record<JewelCaseSpineSide, Slot>>
+type Draft = { key: string; sessionId: string; revision: number } & (
+  { pane: Pane; primary?: Primary; slot: Slot } | { side: JewelCaseSpineSide; slots: SpineSlots }
+)
+
+function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
+  const groups: Partial<Record<JewelCaseSpineSide, CaseTemplateArtwork>> = {}
+  for (const target of getJewelCaseSpineEditSides(spine, side)) {
+    const state = spine[target], next = slots[target]
+    groups[target] = { additionalArtworkEnabled: state.additionalArtworkEnabled,
+      artworkSlots: state.artworkSlots.map(slot => slot.id === next?.id ? next : slot) }
+  }
+  return groups
+}
 
 function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
   let draft: Draft | null = null
@@ -34,12 +52,17 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       cancel()
       return { status: 'success', value: undefined }
     }
-    const surface = session.project.caseInsert.templates[edit.pane]
-    const basis = { sessionId: session.id, expectedRevision: edit.revision, pane: edit.pane }
-    const result = edit.primary
-      ? root.commitCasePrimaryArtwork({ ...basis, key: edit.primary, slot: edit.slot })
-      : root.commitCaseArtworkGroup({ ...basis, group: { additionalArtworkEnabled: surface.additionalArtworkEnabled,
-        artworkSlots: surface.artworkSlots.map(slot => slot.id === edit.slot.id ? edit.slot : slot) } })
+    const basis = { sessionId: session.id, expectedRevision: edit.revision }
+    let result
+    if ('side' in edit) {
+      result = root.commitCaseSpineArtwork({ ...basis, side: edit.side, groups: spineDraftGroups(session.project.caseInsert.spine, edit.side, edit.slots) })
+    } else {
+      const surface = session.project.caseInsert.templates[edit.pane]
+      result = edit.primary
+        ? root.commitCasePrimaryArtwork({ ...basis, pane: edit.pane, key: edit.primary, slot: edit.slot })
+        : root.commitCaseArtworkGroup({ ...basis, pane: edit.pane, group: { additionalArtworkEnabled: surface.additionalArtworkEnabled,
+          artworkSlots: surface.artworkSlots.map(slot => slot.id === edit.slot.id ? edit.slot : slot) } })
+    }
     if (result === 'committed' || result === 'no-op') {
       cancel()
       return { status: 'success', value: undefined }
@@ -59,12 +82,36 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       draft = { key, sessionId: session.id, revision: session.revision, pane, primary, slot }
       return true
     },
+    beginSpine(key: string, side: JewelCaseSpineSide, slotId: string) {
+      if (live()) return false
+      const session = current()
+      if (!session) return false
+      const spine = session.project.caseInsert.spine, slots: SpineSlots = {}
+      for (const target of getJewelCaseSpineEditSides(spine, side)) {
+        const id = getJewelCaseSpineSideScopedId(target, slotId)
+        const slot = spine[target].artworkSlots.find(item => item.id === id)
+        if (slot) slots[target] = slot
+      }
+      if (!spine[side].additionalArtworkEnabled || !slots[side]?.enabled) return false
+      draft = { key, sessionId: session.id, revision: session.revision, side, slots }
+      return true
+    },
     update(key: string, update: (slot: Slot) => Slot) {
       const active = live()
       if (!active || active.key !== key) return
-      const slot = update(active.slot)
-      if (slot === active.slot) return
-      draft = { ...active, slot }
+      if ('slots' in active) {
+        const next = { ...active.slots }
+        for (const side of ['left', 'right'] as const) {
+          const slot = next[side]
+          if (slot) next[side] = update(slot)
+        }
+        if (next.left === active.slots.left && next.right === active.slots.right) return
+        draft = { ...active, slots: next }
+      } else {
+        const slot = update(active.slot)
+        if (slot === active.slot) return
+        draft = { ...active, slot }
+      }
       notify()
     },
     finish, cancel, read: live,

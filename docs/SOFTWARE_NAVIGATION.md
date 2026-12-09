@@ -474,3 +474,19 @@ Both corrected non-UI boundaries passed. The actual mounted Tray game-logo uploa
 The full mounted suite reached the Cover Steam logo and captured its pointer, then the previous release-point test timed out waiting for a committed layout change while the pointer was still held. The new owner previews that move in the element and commits on release. For the same 12/6 then 24/12 pointer coordinates, observe the actual preview bounds before release, require the document to stay put, and compare the released preview delta with twice the first delta. Preserve the later detachment, hidden-state, and second-drag assertions.
 
 The release-point test passed with the visible first displacement, the uncommitted document during the hold, the doubled released displacement, preserved hidden geometry, and a subsequent drag after showing the logo again.
+
+### Mirrored spine artwork history
+
+After the Cover and Tray primary-artwork correction, open New Case and select Tray. Enable Show trim bounds, select the Spine tab, expand Additional Artwork, check Show additional artwork and click Add artwork element. The two sides both became enabled and gained distinct side-scoped IDs. The trim guides survived, but the Undo counts were 1, 0, 0, expected 1, 2, 3. The spine editor still uses the legacy Case setter for these mirrored changes. Preserve one simultaneous transaction for both sides and independent stable IDs, then repeat this sequence and verify undoing and redoing the addition. Unlinked editing, image sources and placement need separate verification.
+
+The mirrored toggle and addition now produced three history entries, and Undo/Redo restored both side-specific IDs. Extend the same route through the left slot's local-file input, Save during a held scale edit, then unlink the spines and hide only the right group. Compare the retained image and pixels after Undo.
+
+The mirrored run reached Save and produced the project. The diagnostic output fixture requires both a real project and PNG before finishDiscHistoryOutput can retire the armed sink. Export after the held Save and await its PNG before closing that sink. The native file workflow has independent dialogs.
+
+The completed mounted check saved the current scale for both linked slots in one revision. Unlinking and hiding only the right group changed the PNG while retaining its source, and Undo reproduced the original paired pixels. Both slot IDs and image bounds survived.
+
+One local full Node case failed while navigating to its Vite fixture in beforeEach. Chromium reported ERR_NO_BUFFER_SPACE at the loopback URL before any app input or upload assertion. The two local browser-heavy lanes had overlapped. The evidence identifies the transport error, but does not establish its underlying OS cause. The separate 170-case browser lane has now exited successfully. Run the Node lane alone, retaining the original assertion and production source, and record its result. The serialized full Node run completed with exit code 0.
+
+On the initial spine candidate, the left Reset layout button retained scale 1.72 after unlinking, where the side's default is 1. The actual local-file placement fieldset and button were exercised. This action alone still used updateSpineSides with the legacy setter and its change was dropped by the new projection. Route the existing side-specific default-layout calculation through the checked grouped-slot operation. Repeat the same control and require no change on the right, exactly one Undo step and recovery of the previous left artwork.
+
+The corrected mounted Reset restored the original left scale and left the right record byte-for-byte unchanged. It added one history entry and Undo restored the prior left record.
