@@ -21,6 +21,7 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const widthCase=surface.startsWith('width-')
+const labelFor = id => 'Archive label ' + id
 const textStyle=surface.startsWith('style-')
 const avoidance=surface.startsWith('avoid-')||textStyle||widthCase,avoidSpine=surface==='avoid-spine'||surface==='style-spine'||surface==='width-spine',avoidList=surface==='avoid-list'||surface==='style-list'||surface==='width-list'
 function prepareStyle(record){
@@ -111,6 +112,7 @@ if(avoidance&&!avoidSpine){
   template.titleArtwork.enabled=false
   template.background.enabled=false
   Object.assign(target,{enabled:true,source:'manual',avoidVisualElements:false})
+  if(widthCase)target.label=labelFor(target.id)
   prepareStyle(target)
   if(avoidList)target.items=['Portable printed archives','Searchable reference collection','Retained originals']
   else Object.assign(target,{value:'Portable text for the archive and printed collection',align:'left'})
@@ -126,6 +128,7 @@ if(avoidSpine){
       row.title.enabled=false;row.titleArtwork.enabled=false;row.background.enabled=false
       const block=row.textBlocks.find(block=>block.id===side+'-spine-subtitle-text')
       assert(block)
+      block.label=labelFor(block.id)
       Object.assign(block,{enabled:true,source:'manual',value:'Portable reference collection and printed archive',avoidVisualElements:false})
       Object.assign(block.layout,{x:50,y:50,width:20,fontSizePt:10})
       Object.assign(block.style,{color:'#191919',backgroundEnabled:false,contrast:'none'})
@@ -500,6 +503,12 @@ try {
       const closed=await cmd('POST','/elements',{using:'xpath',value:'('+target+'/ancestor::details[not(@open)])[1]/summary'})
       if(!closed.length)break
       assert.equal(closed.length,1);await click(closed[0][elementId])
+    }
+    if(widthCase){
+      const id=avoidSpine?'left-spine-subtitle-text':avoidList?'tray-feature-bullets':avoidanceBlock
+      const group=await named(target+'/parent::*')
+      assert.equal(await cmd('GET',element(group,'attribute/aria-label')),labelFor(id)+' text controls')
+      record('Selected authored control label',{id,label:labelFor(id)})
     }
     await click(await named(target))
     await click(await one(textStyle?'[data-smoke-id="inline-text-tab-art"]':'[data-smoke-id="inline-text-tab-utilities"]'))
@@ -960,10 +969,11 @@ try {
   else assert.deepEqual(saved.caseGuideIds,artPane==='cover'?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
   if(avoidance){
     const records=JSON.parse(execFileSync('python',['-c',
-      'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); c=p["caseInsert"]; t=c["templates"][sys.argv[3]]; v=[next(x for x in c["spine"][s]["textBlocks"] if x["id"]==s+"-spine-subtitle-text") for s in ["left","right"]] if sys.argv[2]=="width-spine" else [c["spine"][s]["title"] for s in ["left","right"]] if sys.argv[2] in ("avoid-spine","style-spine") else [next(x for x in (t["textLists"] if sys.argv[2] in ("avoid-list","style-list","width-list") else t["textBlocks"]) if x["id"]==sys.argv[4])]; print(json.dumps([[x["id"],x["enabled"],(x["layout"]["width"] if sys.argv[2].startswith("width-") else x["style"]["backgroundEnabled"] if sys.argv[2].startswith("style-") else x["avoidVisualElements"]),x["style"]["backgroundColor"]] for x in v]))',dest,surface,artPane,avoidList?'tray-feature-bullets':avoidanceBlock],{encoding:'utf8'}))
+      'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); c=p["caseInsert"]; t=c["templates"][sys.argv[3]]; v=[next(x for x in c["spine"][s]["textBlocks"] if x["id"]==s+"-spine-subtitle-text") for s in ["left","right"]] if sys.argv[2]=="width-spine" else [c["spine"][s]["title"] for s in ["left","right"]] if sys.argv[2] in ("avoid-spine","style-spine") else [next(x for x in (t["textLists"] if sys.argv[2] in ("avoid-list","style-list","width-list") else t["textBlocks"]) if x["id"]==sys.argv[4])]; print(json.dumps([[x["id"],x["enabled"],(x["layout"]["width"] if sys.argv[2].startswith("width-") else x["style"]["backgroundEnabled"] if sys.argv[2].startswith("style-") else x["avoidVisualElements"]),x["style"]["backgroundColor"],x["label"]] for x in v]))',dest,surface,artPane,avoidList?'tray-feature-bullets':avoidanceBlock],{encoding:'utf8'}))
     assert.equal(records.length,avoidSpine?2:1)
     for(const item of records){assert(item[0]);assert.equal(item[1],true);assert.equal(item[2],widthCase?100:true);if(textStyle)assert.equal(item[3],'#d90076')}
-    record(widthCase?'Portable Case text widths verified':textStyle?'Portable text background styles verified':'Portable text avoidance flags verified',{records})
+    if(widthCase)for(const item of records)assert.equal(item[4],labelFor(item[0]))
+    record(widthCase?'Portable authored labels and widths verified':textStyle?'Portable text background styles verified':'Portable text avoidance flags verified',{records})
   }
   if(placement){
     const archive=JSON.parse(execFileSync('python',['-c',

@@ -1,4 +1,4 @@
-name: Advisory native Case text layout
+name: Advisory native Case document selection
 on:
   push:
     branches: [pilot/372-document-native]
@@ -11,13 +11,13 @@ jobs:
       matrix:
         include:
           - surface: width-cover
-            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
+            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
           - surface: width-tray
-            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
+            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
           - surface: width-list
-            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
+            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
           - surface: width-spine
-            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
+            source: 091fe99dc850c4471fb6df030e07ed582bdfe630
     runs-on: windows-2022
     timeout-minutes: 42
     env:
