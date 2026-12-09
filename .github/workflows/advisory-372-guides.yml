@@ -1,4 +1,4 @@
-name: Advisory native Disc export guides
+name: Advisory native Case text list
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,10 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: template-baseline
-            source: 8c131816294774bf968a5438dad105789bb65ada
-          - surface: template-candidate
-            source: d7a1b658ad0f7ba956aac6042a998a9eeac5185e
+          - surface: list-baseline
+            source: 28851177412d28d1f57229355d25d21fbee8f8d4
+          - surface: list-candidate
+            source: 12284d06b83da1b3ce14c9d475b2f603fc94244c
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -69,7 +69,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify legacy guide, Save, reopen and exported pixels
+      - name: Verify Tray feature editing, Save, reopen and exported pixels
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}

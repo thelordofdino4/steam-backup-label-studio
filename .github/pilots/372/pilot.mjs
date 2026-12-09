@@ -10,19 +10,23 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate'].includes(surface))
 const isTemplate=surface.startsWith('template-')
+const isList=surface.startsWith('list-')
+const isCase=surface==='case'||isList
+const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
+const listMarker='Portable feature'
 const evidence = resolve('../evidence',surface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
 const folder = join(process.env.RUNNER_TEMP, 'guides372-'+surface)
 mkdirSync(folder)
-const kind=surface==='case'?'case':'disc'
+const kind=isCase?'case':'disc'
 const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
 const project=createPerformanceFixture(kind+'-small').project
-if(surface!=='case')project.export={guideMode:'safeZone'}
+if(!isCase)project.export={guideMode:'safeZone'}
 if(surface==='badge'){
   project.discText.settings.discNumber=true
   project.metadata.discNumber='3'
@@ -226,8 +230,8 @@ try {
   await prepareWindowsKeys();assert(winSession)
   await click(await one('[data-smoke-id="home-load-project"]'))
   await dialogIs(['Open']);policy();nativeHelper()
-  await one(surface==='case'?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]')
-  const checkbox=()=>named('//label[normalize-space(.)="'+(surface==='case'?'Show trim bounds':'Safe zone guide')+'"]/input[@type="checkbox"]')
+  await one(isCase?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]')
+  const checkbox=()=>named('//label[normalize-space(.)="'+(isCase?'Show trim bounds':'Safe zone guide')+'"]/input[@type="checkbox"]')
   const readGuide=async()=>prop(await checkbox(),'checked')
   const output=async(name)=>{
     await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
@@ -244,11 +248,18 @@ try {
   async function openControl(){
     if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
-    if(surface==='case'){
+    if(isCase){
       await panel('Template')
       const pane=await one('[data-smoke-id="case-template-pane-select"]')
       if(await prop(pane,'value')!=='tray')await click(await one('[data-smoke-id="case-template-pane-select"] option[value="tray"]'))
-      await one('[data-smoke-id="case-preview-tray"]');await panel('Export Options');return
+      await one('[data-smoke-id="case-preview-tray"]');await panel('Export Options')
+      if(isList){
+        const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Feature Bullets / Callouts"]]]'
+        const section=await named(role)
+        if(!await prop(section,'open'))await click(await named(role+'/summary'))
+        await one(listSelector)
+      }
+      return
     }
     const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Additional Text"]]]'
     const section=await named(role)
@@ -256,6 +267,10 @@ try {
     await one('#disc-number-artwork-mode')
   }
   async function verifySetting(edited){
+    if(isList){
+      assert.equal(await prop(await one(listSelector+' input[type="checkbox"]'),'checked'),edited)
+      return
+    }
     if(isTemplate){
       assert.equal(await prop(await one('#disc-template'),'value'),edited?'custom':'standardPrintableDisc')
       if(edited)assert.equal(await prop(await one('#disc-custom-outerDiameterMm'),'value'),'125.5')
@@ -269,6 +284,21 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(isList){
+      await click(await one(listSelector+' input[type="checkbox"]'))
+      await verifySetting(edited)
+      if(edited){
+        await click(await named('//*[@data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]//button[normalize-space(.)="Add item"]'))
+        await click(await one('[data-smoke-id="case-sidebar-edit-text-list-tray-tray-feature-bullets"]'))
+        const field=await one('[data-smoke-id="inline-text-input"]')
+        assert.match(await prop(field,'value'),/New item/)
+        policy(); await cmd('POST',element(field,'value'),{text:'\uE009a\uE000'+listMarker})
+        assert.match(await prop(field,'value'),/Portable feature/)
+        await click(await one('[data-smoke-id="inline-text-done"]'))
+        await shot('typed-feature-list')
+      }
+      return
+    }
     if(isTemplate){
       await click(await one('#disc-template option[value="'+(edited?'custom':'standardPrintableDisc')+'"]'))
       if(edited){
@@ -284,6 +314,7 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
+  if(isList){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -297,11 +328,12 @@ try {
   await win('POST',target+'/value',{value:['\uE007']});await inApp()
   await waitFor('portable package',()=>existsSync(dest)&&readFileSync(dest).length>0)
   const saved=JSON.parse(execFileSync('python',['-c',
-    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds")}))',dest],{encoding:'utf8'}))
+    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest],{encoding:'utf8'}))
   if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
   else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else assert.deepEqual(saved.caseGuideIds,['backTrimBounds','backPanelBounds'])
+  if(isList)assert.deepEqual(saved.list,{enabled:true,items:[listMarker]})
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
@@ -314,7 +346,14 @@ try {
   const entered=await dialogIs(['Open'])
   assert.equal(entered.dialogHex,openDialog.dialogHex);assert.equal(entered.fileName,dest)
   policy();await win('POST',fileName+'/value',{value:['\uE007']});await inApp()
-  await one(surface==='case'?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]');await openControl();await verifySetting(true)
+  await one(isCase?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]');await openControl();await verifySetting(true)
+  if(isList){
+    assert.equal(await readGuide(),true)
+    await click(await one('[data-smoke-id="case-sidebar-edit-text-list-tray-tray-feature-bullets"]'))
+    assert.match(await prop(await one('[data-smoke-id="inline-text-input"]'),'value'),/Portable feature/)
+    await click(await one('[data-smoke-id="inline-text-done"]'))
+    record('Reopened preview input retained the authored marker and unrelated trim guides')
+  }
   assert.equal(await output('reopened'),edited)
   await changeSetting(false)
   assert.equal(await output('restored'),original)
