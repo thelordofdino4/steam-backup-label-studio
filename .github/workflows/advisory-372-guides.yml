@@ -1,4 +1,4 @@
-name: Advisory native Case text list
+name: Advisory native Case text blocks
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,10 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: list-baseline
-            source: 28851177412d28d1f57229355d25d21fbee8f8d4
-          - surface: list-candidate
-            source: 3387bec426f0397f5b0f8da5cac6d1684c5c2549
+          - surface: block-cover
+            source: 965bf8b87c88c386738f36c03ff29070a134c495
+          - surface: block-tray
+            source: 965bf8b87c88c386738f36c03ff29070a134c495
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -69,7 +69,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify Tray feature editing, Save, reopen and exported pixels
+      - name: Verify Case title editing, Save, reopen and exported pixels
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
