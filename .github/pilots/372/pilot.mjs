@@ -85,7 +85,7 @@ const paletteFields=[
 ]
 if(discPalette){
   project.steamBackupLogo.placement='top'
-  project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,original])=>[field,original]))
+  project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,,authored])=>[field,authored]))
 }
 if(!isCase)project.export={guideMode:'safeZone'}
 if(surface==='badge'){
@@ -559,8 +559,14 @@ try {
   }
   async function verifySetting(edited){
     if(discPalette){
-      for(const [,id,original,changed] of paletteFields)assert.equal(await prop(await one('#steam-banner-'+id),'value'),edited?changed:original)
-      record('Visible Disc banner palette verified',{edited});return
+      const banner=await one('.steam-brand-banner')
+      for(const [,id,original,authored] of paletteFields){
+        const expected=edited?original:authored
+        assert.equal(await prop(await one('#steam-banner-'+id),'value'),expected)
+        const preview=await cmd('POST','/execute/sync',{script:'return getComputedStyle(arguments[0]).getPropertyValue(arguments[1]).trim()',args:[{[elementId]:banner},'--steam-banner-'+id]})
+        assert.equal(preview,expected)
+      }
+      record('Visible Disc banner controls and preview colors verified',{edited});return
     }
     if(gameCase){
       for(const [selector,,original,changed] of gameFields)assert.equal(await prop(await one(selector),'value'),edited?changed:original)
@@ -684,14 +690,13 @@ try {
   }
   async function changeSetting(edited){
     if(discPalette){
-      if(edited){
-        for(const [,id,,value] of paletteFields){
-          const input=await one('#steam-banner-'+id)
-          assert.equal(await prop(input,'type'),'color')
-          policy();await cmd('POST',element(input,'value'),{text:value,value:[...value]})
-          assert.equal(await prop(input,'value'),value)
-        }
-      }else await click(await button('Reset banner colors'))
+      if(edited)await click(await button('Reset banner colors'))
+      else{
+        await click(await button('Main Menu'));await one('#home-title')
+        await click(await one('[data-smoke-id="home-load-project"]'))
+        await dialogIs(['Open']);policy();nativeHelper()
+        await one('[data-smoke-id="disc-preview"]');await openControl()
+      }
       await verifySetting(edited);return
     }
     if(gameCase){
@@ -1028,7 +1033,7 @@ try {
   else if(discPalette){
     const banner=JSON.parse(execFileSync('python',['-c',
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
-    assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,,value])=>[key,value]))])
+    assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
   }else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
