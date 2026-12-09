@@ -99,6 +99,7 @@ import { DiscLayoutPresetsPanel } from '../components/sidebar/DiscLayoutPresetsP
 import { TemplatePanel } from '../components/sidebar/TemplatePanel'
 import type { TextPanelProps } from '../components/sidebar/textPanelTypes'
 import { useAdditionalArtwork } from '../hooks/useAdditionalArtwork'
+import { readDiscExportGuides } from '../export/exportGuides'
 import { useDiscExportGuides } from '../hooks/useDiscExportGuides'
 import { useDiscPreviewSize } from '../hooks/useDiscPreviewSize'
 import { useDiscTemplate } from '../hooks/useDiscTemplate'
@@ -357,8 +358,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     useState<SteamLogoPlacement>('top')
   const {
     exportGuides,
-    resetExportGuides,
-    restoreExportGuides,
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
@@ -1599,7 +1598,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     setDiscGuidedWorkflow(INITIAL_DISC_GUIDED_WORKFLOW_STATE)
     setSteamLogoPlacement('top')
     resetSteamBannerState()
-    resetExportGuides()
     clearSelectedArtwork()
     setManualGameTitle(blank?.game.manualTitle ?? 'Untitled Steam Backup Label')
     setProjectMetadata(blank?.metadata ?? createDefaultProjectMetadata())
@@ -1928,7 +1926,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         steamBannerLockupLayout,
         steamBannerUseTextFallback,
         steamBannerFallbackText,
-        exportGuides,
         discTextSettings,
         discTextValues,
         discTextValueSources,
@@ -1950,7 +1947,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       discTextTitleValue,
       discTextValueSources,
       discTextValues,
-      exportGuides,
       manualGameTitle,
       projectAdditionalArtwork,
       projectDiscNumberArtwork,
@@ -2032,7 +2028,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setSteamBannerLockupLayout,
           setSteamBannerUseTextFallback,
           setSteamBannerFallbackText,
-          restoreExportGuides,
           restoreDiscTextState,
         },
         caseInsertProject: {
@@ -2144,7 +2139,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectMediaMark,
                 projectPlatformMarks,
                 projectTechnicalMarks,
-                exportGuides,
+                exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle,
                 steamBannerColors,
                 steamBannerLockupImageSize,

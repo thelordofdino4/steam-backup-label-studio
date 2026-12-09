@@ -3,6 +3,7 @@ import {
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
 } from '../image/discBackgroundAsset.ts'
 import type { EditorProjectType } from '../editor/editorTypes.ts'
+import { DEFAULT_EXPORT_GUIDES, readDiscExportGuides, setExportGuideSelection, type ExportGuideKey } from '../export/exportGuides.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtworkProjection.ts'
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
@@ -518,18 +519,22 @@ export function savedDiscBackgroundMatches(
   return committedDiscBackgroundsAreExactlyEqual({ ...rest, asset: legacyDiscBackgroundAsset(imageDataUrl) }, committed)
 }
 
-/** The full compatibility input can carry the same background, not replace it. */
-export function preserveCapturedDiscBackground(
+/** Full compatibility input must agree with the document-owned Disc fields. */
+export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
   current: CommittedDiscProject,
 ): CommittedDiscProject {
-  if (project.background === current.background) return project
+  if (!normalizedProjectValueMatches(project.export, current.export)) {
+    throw new TypeError('A legacy projection cannot change Disc export guides.')
+  }
+  if (project.background === current.background && project.export === current.export) return project
   const remainder = discRemainders.get(project)
   if (!remainder || !discRemainders.has(current)) throw new TypeError('Committed Disc snapshots are required.')
   if (!committedDiscBackgroundsAreExactlyEqual(project.background, current.background)) {
     throw new TypeError('A legacy projection cannot change Disc background.')
   }
-  const next = Object.freeze({ ...project, background: current.background })
+  const next = Object.freeze({ ...project, background: current.background,
+    ...(current.export === undefined ? {} : { export: current.export }) })
   discRemainders.set(next, remainder)
   return next
 }
@@ -552,15 +557,31 @@ export function captureDiscRemainderWithOwnedBackground(
   if (normalized === OMIT_VALUE || !isJsonObject(normalized)) {
     throw new TypeError('A Disc remainder must be a JSON object.')
   }
+  if (Object.hasOwn(normalized, 'export') && !normalizedProjectValueMatches(normalized.export, owned.export)) {
+    throw new TypeError('A legacy remainder cannot change Disc export guides.')
+  }
   validateNormalizedDiscProjectRemainder(normalized)
   deepFreezeJson(normalized)
-  const ordered = Object.fromEntries(
-    Object.entries({ ...normalized, background: owned.background })
-      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-  )
-  const captured = Object.freeze({ ...ordered, ...normalized, background: owned.background })
+  const captured = sortedFrozen({
+    ...normalized,
+    ...(owned.export === undefined ? {} : { export: owned.export }),
+    background: owned.background,
+  }) as CommittedDiscProject
   discRemainders.set(captured, {})
   return captured
+}
+
+export function replaceCapturedDiscExportGuide(project: CommittedDiscProject, guide: ExportGuideKey, checked: boolean) {
+  if (!isCommittedDiscProject(project) || !Object.hasOwn(DEFAULT_EXPORT_GUIDES, guide) || typeof checked !== 'boolean') {
+    throw new TypeError('Invalid Disc export guide edit.')
+  }
+  const current = readDiscExportGuides(project.export)
+  if (current[guide] === checked) return project
+  const guides = sortedFrozen(setExportGuideSelection(current, guide, checked))
+  const next = sortedFrozen({ ...project, export: sortedFrozen({ ...project.export, guides }) })
+  // The remainder identity includes export settings for exact dirty comparison.
+  discRemainders.set(next, {})
+  return next
 }
 
 /** Scoped fast path: geometry changes reuse the existing owned asset handle. */

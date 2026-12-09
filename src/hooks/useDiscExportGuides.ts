@@ -1,34 +1,26 @@
-import { useState } from 'react'
-import {
-  DEFAULT_EXPORT_GUIDES,
-  setExportGuideSelection,
-  type ExportGuideKey,
-  type ExportGuideSelection,
-} from '../export/exportGuides'
+import { useContext, useMemo, useSyncExternalStore } from 'react'
+import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
+import { readDiscExportGuides, type ExportGuideKey } from '../export/exportGuides.ts'
 
 export function useDiscExportGuides() {
-  const [exportGuides, setExportGuides] = useState<ExportGuideSelection>(
-    DEFAULT_EXPORT_GUIDES,
-  )
-
-  function resetExportGuides() {
-    setExportGuides(DEFAULT_EXPORT_GUIDES)
+  const runtime = useContext(ApplicationLifecycleRuntimeContext)
+  if (!runtime) throw new Error('ApplicationLifecycleBoundary is required.')
+  const root = runtime.root
+  const readSession = () => {
+    const session = root.getLifecycleState().activeSession
+    return session?.kind === 'disc' ? session : null
   }
-
-  function restoreExportGuides(restoredExportGuides: ExportGuideSelection) {
-    setExportGuides(restoredExportGuides)
-  }
+  const readSettings = () => readSession()?.project.export
+  const settings = useSyncExternalStore(root.subscribe, readSettings, readSettings)
+  const exportGuides = useMemo(() => readDiscExportGuides(settings), [settings])
+  const sessionId = readSession()?.id
 
   function handleExportGuideToggle(guide: ExportGuideKey, checked: boolean) {
-    setExportGuides((currentGuides) =>
-      setExportGuideSelection(currentGuides, guide, checked),
-    )
+    const session = readSession()
+    if (session && session.id === sessionId) {
+      root.commitDiscExportGuide({ sessionId, expectedRevision: session.revision, guide, checked })
+    }
   }
 
-  return {
-    exportGuides,
-    resetExportGuides,
-    restoreExportGuides,
-    handleExportGuideToggle,
-  }
+  return { exportGuides, handleExportGuideToggle }
 }

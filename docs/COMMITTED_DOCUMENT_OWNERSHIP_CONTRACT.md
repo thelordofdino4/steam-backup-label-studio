@@ -258,6 +258,17 @@ remainder with disjoint fields. That temporary adapter is owned by #372 and must
 not evolve into another permanent aggregate store. #365 is not complete if its
 own background field still depends on the old synchronization loop.
 
+## Implementation ledger for #372
+
+| Persisted domain | Ordinary edit owner and compatibility boundary |
+| --- | --- |
+| Disc background | #365 moved scalar edits and asset adoption into the document. The editor selects the committed background. |
+| Disc export guides | The checkbox updates one document revision. The panel and PNG use the committed settings. Save pins the revision. An old projection may echo matching settings, and an outdated echo is rejected. Legacy `guideMode` is read until an explicit selection is saved. |
+| Disc text, metadata and layout, number artwork, branding and marks, repeatable artwork, template and workflow | Ordinary edits still use the Disc editor projection. Remove each projected field when its edit and compound-operation writers, selectors, history and persistence consume the same document revision. |
+| Case cover, tray and spine text, image slots, screenshots, repeatable elements, marks, template and layout | Ordinary edits still project the Case aggregate. The existing guarded preset, Steam and history operations share a document revision but still acknowledge projected editor state. Retire the aggregate projection once its last ordinary field has migrated. |
+
+The remaining adapter is scoped to the active session. The final deletion gate is zero full-project captures for ordinary edits across both editors, with the saved-file and PNG boundaries verified separately.
+
 ## 7. Behavioral oracles and acceptance gates
 
 Reuse existing behavior, not source-file shape, as the oracle:

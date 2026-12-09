@@ -1,6 +1,6 @@
 import {
   applicationLifecycleStatesAreSemanticallyEqual, captureApplicationLifecycleState,
-  createEmptyApplicationLifecycleState, restoreHistoryCaseProject, restoreHistoryDiscProject, type ApplicationLifecycleState,
+  createEmptyApplicationLifecycleState, restoreHistoryCaseProject, replaceActiveDiscDocumentHead, type ApplicationLifecycleState,
 } from './projectSession.ts'
 import {
   createDocumentHistory, recordDocumentTransition, stepDocumentHistory, type CasePresetHistoryEdge, type DocumentHistory,
@@ -109,7 +109,7 @@ export function createApplicationLifecycleStateStore(
     const edge = direction === 'undo' ? priorHistory.pastCaseEdges.at(-1) : priorHistory.futureCaseEdges[0]
     const attachment = direction === 'undo' ? edge?.before : edge?.after
     const restored = current.kind === 'disc'
-      ? restoreHistoryDiscProject(state, current, history.current as CommittedDiscProject)
+      ? replaceActiveDiscDocumentHead(state, current, history.current as CommittedDiscProject)
       : restoreHistoryCaseProject(state, current, history.current, attachment)
     if (restored === state) return result('no-op')
     return publish(basis, captureApplicationLifecycleState(restored), history, kind)

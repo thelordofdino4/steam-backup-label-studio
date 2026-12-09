@@ -17,6 +17,15 @@ const entryModule = '\0sbls-366-mounted-entry'
 const steamModule = '\0sbls-366-steam-transport'
 const pngProbeModule = '\0sbls-366-observe-png'
 const saveProbeModule = '\0sbls-366-observe-save'
+const legacyCaptureModule = '\0sbls-372-observe-legacy-capture'
+const legacyCaptureProbe = `
+export * from '/src/app/appProjectSave.ts'
+import { createLegacyProjectForWorkspace as capture } from '/src/app/appProjectSave.ts'
+window.discLegacyCaptureCount = 0
+export function createLegacyProjectForWorkspace(input) {
+  window.discLegacyCaptureCount++
+  return capture(input)
+}`
 const pngProbe = `
 export * from '/src/app/appPngExportInputs.ts'
 import { createDiscPngExportInput as real } from '/src/app/appPngExportInputs.ts'
@@ -193,6 +202,7 @@ test.before(async () => {
         if (id === '@tauri-apps/api/core' && caller?.endsWith('/src/steam/steamApi.ts')) return steamModule
         if (id === '@tauri-apps/api/core' && caller?.endsWith('/src/tauri/importedImageValidation.ts')) return imageValidationModule
         if (id === '../steam/steamTitleArtworkImport' && caller?.endsWith('/src/hooks/useTitleArtwork.ts')) return titleArtworkProbeModule
+        if (id === './appProjectSave' && caller?.endsWith('/src/app/App.tsx')) return legacyCaptureModule
         if (id === './appPngExportInputs' && caller?.endsWith('/src/app/App.tsx')) return pngProbeModule
         if (id === '../lifecycle/projectSession.ts' && caller?.endsWith('/src/app/appProjectSaveCommand.ts')) return saveProbeModule
       },
@@ -203,6 +213,7 @@ test.before(async () => {
         if (id === steamModule) return syntheticTransport
         if (id === imageValidationModule) return imageValidationProbe
         if (id === titleArtworkProbeModule) return titleArtworkProbe
+        if (id === legacyCaptureModule) return legacyCaptureProbe
         if (id === pngProbeModule) return pngProbe
         if (id === saveProbeModule) return saveProbe
       },
@@ -731,6 +742,51 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
     assert.deepEqual(redone.ratingLayout, applied.ratingLayout)
     assert.deepEqual(await geometry(), appliedGeometry)
     assert.equal(await preset.inputValue(), 'centered-logo-archive')
+  } finally { await page.close() }
+})
+
+test('Disc export guide checkbox commits directly and Save and PNG follow Undo and Redo', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    await reveal(page, 'Project File')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    const capture = async (label, checked) => {
+      assert.equal(await guide.isChecked(), checked)
+      await page.evaluate(label => window.armDiscHistoryOutput(label), label)
+      await page.getByRole('button', { name: 'Save Project', exact: true }).click()
+      await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.project, label)
+      await page.getByRole('button', { name: 'Export PNG', exact: true }).click()
+      await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.png, label)
+      await drain(page)
+      return page.evaluate(label => {
+        window.finishDiscHistoryOutput(label)
+        return window.readDiscHistoryOutput(label)
+      }, label)
+    }
+    const before = await capture('before', false)
+    const start = await page.evaluate(() => ({
+      history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount,
+    }))
+    assert.ok(Number.isInteger(start.captures) && start.captures > 0)
+    await guide.check()
+    await drain(page)
+    const appliedHistory = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    assert.equal(appliedHistory.revision, start.history.revision + 1)
+    assert.equal(appliedHistory.past, start.history.past + 1)
+    assert.equal(await page.evaluate(() => window.discLegacyCaptureCount), start.captures)
+    const applied = await capture('applied', true)
+    assert.equal(applied.project.project.export.guides.safeZone, true)
+    assert.notEqual(applied.png.pixels, before.png.pixels)
+    for (const [direction, wanted, expected] of [['undo', false, before], ['redo', true, applied]]) {
+      assert.equal(await page.evaluate(direction => window.stepDiscHistoryDiagnostic(direction), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      const observed = await capture(direction, wanted)
+      assert.deepEqual(observed.project, expected.project)
+      assert.equal(observed.png.pixels, expected.png.pixels)
+    }
   } finally { await page.close() }
 })
 

@@ -26,6 +26,10 @@ export function exportGuideModeToSelection(mode: ExportGuideMode = 'none'): Expo
   }
 }
 
+export function readDiscExportGuides(settings?: { guideMode?: ExportGuideMode; guides?: ExportGuideSelection }) {
+  return settings?.guides ?? exportGuideModeToSelection(settings?.guideMode)
+}
+
 export function setExportGuideSelection(
   currentGuides: ExportGuideSelection,
   guide: ExportGuideKey,

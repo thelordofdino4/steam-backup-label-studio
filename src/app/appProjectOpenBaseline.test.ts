@@ -83,7 +83,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
       setSteamBannerLockupLayout: set('steamBannerLockupLayout'),
       setSteamBannerUseTextFallback: set('steamBannerUseTextFallback'),
       setSteamBannerFallbackText: set('steamBannerFallbackText'),
-      restoreExportGuides: set('exportGuides'),
       restoreDiscTextState: (value) => { Object.assign(disc, value) },
     },
     caseInsertProject: { setProjectJewelCase: (value) => { caseInsert.caseInsert = value } },
@@ -141,7 +140,8 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     assert.equal(session?.kind, 'disc')
     if (session?.kind !== 'disc') throw new Error('Missing Disc session')
-    return { ...projection.project, background: materializeDiscProject(session.project).background }
+    const { background, export: output } = materializeDiscProject(session.project)
+    return { ...projection.project, background, export: output }
   }
   return {
     root, options, disc, writes, snapshot,

@@ -1,3 +1,4 @@
+import type { ExportGuideKey } from '../export/exportGuides.ts'
 import { prepareCaseSteamImport, type CaseSteamImport } from './caseSteamOperation.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
 import { prepareDiscSteamImport, type DiscSteamImportAfterState } from './discSteamOperation.ts'
@@ -53,6 +54,7 @@ import { normalizeUskRatingValue } from '../project/projectMetadata.ts'
 import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.ts'
 import type { RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, SavedCaseInsertProject, TitleArtworkLayout } from '../project/projectTypes.ts'
 import {
+  replaceActiveDiscDocumentHead,
   synchronizeActiveProjectContent,
   editDiscBackground,
   replaceActiveDiscRemainder,
@@ -71,6 +73,7 @@ import {
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
+  replaceCapturedDiscExportGuide,
   projectContentsAreSemanticallyEqual,
 } from './canonicalProject.ts'
 
@@ -236,6 +239,12 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId
     expectedGeneration: number
     direction: 'undo' | 'redo'
+  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitDiscExportGuide(edit: Readonly<{
+    sessionId: ProjectSessionId
+    expectedRevision: number
+    guide: ExportGuideKey
+    checked: boolean
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   canCommitDiscBackground(): boolean
   commitDiscBackground(edit: DiscBackgroundEdit): 'committed' | 'no-op' | 'stale' | 'unavailable' | 'invalid'
@@ -464,8 +473,20 @@ export function createApplicationLifecycleCompositionRoot(
     'schemaVersion', 'projectType', 'editor', 'title', 'savedAt', 'game',
     'metadata', 'logoAssets', 'titleArtwork', 'discNumberArtwork',
     'additionalArtwork', 'ratingBadge', 'mediaMark', 'platformMarks',
-    'technicalMarks', 'template', 'steamBackupLogo', 'export', 'discText',
+    'technicalMarks', 'template', 'steamBackupLogo', 'discText',
   ])
+
+  // Older callers may echo the already committed export settings. Verify and
+  // discard the echo before accepting any legacy fields.
+  const discLegacyReadKeys = new Set([...discLegacyKeys, 'export'])
+  function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
+    const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
+    if (fields && Object.hasOwn(fields, 'export')) {
+      if (!normalizedProjectValueMatches(fields.export, session.project.export)) return null
+      delete fields.export
+    }
+    return fields
+  }
 
   function prepareDiscLegacyRemainder(session: DiscProjectSession, legacy: Record<string, unknown>) {
     const remainder = discRemainderOf(session.project)
@@ -483,7 +504,7 @@ export function createApplicationLifecycleCompositionRoot(
         input.sessionId !== current.id || input.expectedGeneration !== snapshot.generation) return 'stale'
     if (!snapshot.discHistoryProjectionPending) return 'no-op'
     try {
-      const legacy = readClosedDataFootprint(input.projection, discLegacyKeys, discLegacyKeys)
+      const legacy = readDiscLegacyFields(input.projection, current)
       if (!legacy || replaceActiveDiscRemainder(snapshot.state, current,
         prepareDiscLegacyRemainder(current, legacy)) !== snapshot.state) return 'invalid'
       return stateStore.acknowledgeDocumentProjection(snapshot.generation, 'disc').status
@@ -500,10 +521,10 @@ export function createApplicationLifecycleCompositionRoot(
     if (session.kind !== 'disc') return 'wrong-kind'
     if (snapshot.discHistoryProjectionPending) return 'stale-session'
     try {
-      const legacy = readClosedDataFootprint(input.legacy, discLegacyKeys, discLegacyKeys)
+      const legacy = readDiscLegacyFields(input.legacy, session)
       if (!legacy) return 'invalid'
       // The editor controls the presence of its known optional fields, but
-      // neither Background nor unknown retained fields belong to this writer.
+      // the document-owned fields and unknown retained fields are preserved.
       const remainder = prepareDiscLegacyRemainder(session, legacy)
       // Reflection/validation may run nested proxy traps. Prepare before the
       // generation check so a reentrant acceptance cannot be overwritten.
@@ -536,10 +557,10 @@ export function createApplicationLifecycleCompositionRoot(
     try {
       const project = captureNormalizedProjectSnapshot(input.project)
       if (getNormalizedProjectKind(project) !== input.kind) return 'wrong-kind'
-      // Compatibility callers may read/pass a full Disc projection, but do
-      // not gain a second background writer through the old ingress.
+      // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
-        !savedDiscBackgroundMatches(project.background, session.project.background))) return 'invalid'
+        !savedDiscBackgroundMatches(project.background, session.project.background) ||
+        !normalizedProjectValueMatches(project.export, session.project.export))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
@@ -743,6 +764,20 @@ export function createApplicationLifecycleCompositionRoot(
         } })
         const prepared = replaceActiveDiscRemainder(snapshot.state, session, remainder)
         return stateStore.commitTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
+      } catch {
+        return 'invalid'
+      }
+    },
+    commitDiscExportGuide(edit: Parameters<ApplicationLifecycleCompositionRoot['commitDiscExportGuide']>[0]) {
+      if (!canCommitDiscBackground()) return 'unavailable'
+      const snapshot = stateStore.getSnapshot()
+      const session = snapshot.state.activeSession
+      if (session?.kind !== 'disc') return 'unavailable'
+      if (session.id !== edit.sessionId || session.revision !== edit.expectedRevision) return 'stale'
+      try {
+        const project = replaceCapturedDiscExportGuide(session.project, edit.guide, edit.checked)
+        return stateStore.commitTransition(snapshot.generation,
+          state => replaceActiveDiscDocumentHead(state, session, project), 'record-disc-transaction').status
       } catch {
         return 'invalid'
       }

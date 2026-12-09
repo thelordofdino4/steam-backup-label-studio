@@ -14,7 +14,7 @@ import {
   type DiscTextStyleSettings,
 } from '../discText/styles.ts'
 import { normalizeProjectDiscNumberArtwork } from '../discText/discNumberArtwork.ts'
-import { exportGuideModeToSelection, type ExportGuideSelection } from '../export/exportGuides.ts'
+import { readDiscExportGuides, type ExportGuideSelection } from '../export/exportGuides.ts'
 import {
   clampDiscTextLayoutToSafeZone,
   clampMediaMarkLayoutToSafeZone,
@@ -439,7 +439,7 @@ export async function restoreSavedProjectState(
     steamBannerFallbackText: normalizeSteamBannerFallbackText(
       project.steamBackupLogo.fallbackText ?? DEFAULT_STEAM_BANNER_FALLBACK_TEXT,
     ),
-    exportGuides: project.export?.guides ?? exportGuideModeToSelection(project.export?.guideMode),
+    exportGuides: readDiscExportGuides(project.export),
     discTextSettings: normalizeDiscTextSettings(project.discText?.settings),
     discTextValues,
     discTextValueSources: normalizeDiscTextValueSources(
