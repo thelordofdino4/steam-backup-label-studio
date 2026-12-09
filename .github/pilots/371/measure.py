@@ -3,10 +3,10 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 root = Path("../evidence/case")
-def measured(path, color, side):
+def measured(path, color, side, tolerance):
     im = Image.open(root / path).convert("RGB")
     # Accept the solid marker and its nearest resampling colors on the physical spine.
-    masks = [band.point(lambda v, target=t: 255 if abs(v-target)<16 else 0)
+    masks = [band.point(lambda v, target=t: 255 if abs(v-target)<=tolerance else 0)
              for band,t in zip(im.split(), color)]
     mask = ImageChops.multiply(ImageChops.multiply(masks[0], masks[1]), masks[2])
     x0 = 0 if side == "left" else int(im.width*.85)
@@ -21,8 +21,9 @@ def measured(path, color, side):
 result = {}
 for label,side,color in [("left-text","left",(239,8,175)),("right-text","right",(9,239,113)),
                          ("left-art","left",(248,160,13)),("right-art","right",(4,192,243))]:
-    preview=measured("tray-preview.png",color,side)
-    output=measured("export.png",color,side)
+    tolerance = 3 if label.endswith("-art") else 15
+    preview=measured("tray-preview.png",color,side,tolerance)
+    output=measured("export.png",color,side,tolerance)
     delta=[abs(a-b) for a,b in zip(preview["bounds"],output["bounds"])]
     result[label]={"preview":preview,"export":output,"delta":delta}
     print(label,result[label],flush=True)

@@ -9,7 +9,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 42
     env:
-      TESTED_COMMIT: 6247262c1751f92074f15921609fc84ed1487e8d
+      TESTED_COMMIT: 0b6cada85103aaedb1fcab6cd6ee4facb8d796a0
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: 6247262c1751f92074f15921609fc84ed1487e8d
+          ref: 0b6cada85103aaedb1fcab6cd6ee4facb8d796a0
           path: app
       - uses: actions/setup-node@v6
         with:

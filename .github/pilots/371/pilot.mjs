@@ -172,7 +172,26 @@ async function prepareWindowsKeys() {
   record('Native keyboard session attached to original main HWND before any picker')
 }
 
-const rect=id=>cmd('GET',element(id,'rect'))
+const rect=id=>cmd('POST','/execute/sync',{script:
+  'const {x,y,width,height}=arguments[0].getBoundingClientRect();return {x,y,width,height}',args:[{[elementId]:id}]})
+async function movePointer(id, actions) {
+  policy()
+  await cmd('POST','/actions',{actions:[{type:'pointer',id,parameters:{pointerType:'mouse'},actions}]})
+}
+async function dragSpine(side) {
+  const id=await one('[data-preview-editable-label="Rotated marker '+side+'"]')
+  const before=await rect(id)
+  const x=Math.round(before.x+before.width/2),y=Math.round(before.y+before.height/2)
+  const hit=await cmd('POST','/execute/sync',{script:
+    "return document.elementFromPoint(arguments[1],arguments[2])?.closest('[data-preview-editable-id]')===arguments[0]",
+    args:[{[elementId]:id},x,y]})
+  assert(hit,'The visible marker center must receive this pointer')
+  await movePointer('spine-pointer',[{type:'pointerMove',origin:'viewport',x,y},{type:'pointerDown',button:0},
+    {type:'pointerMove',origin:'viewport',x:x-3,y:y+14,duration:210},{type:'pointerUp',button:0}])
+  const after=await rect(id)
+  record('Spine movement from a saved out-of-bounds origin',{side,before,after,requested:{x:-3,y:14}})
+  assert(Math.abs(after.x-before.x+3)<1.25 && Math.abs(after.y-before.y-14)<1.25)
+}
 const txt=id=>cmd('GET',element(id,'text'))
 const visibleText=async()=>txt(await one('body'))
 async function keys(values){
@@ -229,11 +248,13 @@ async function checkBackground() {
   policy()
   await cmd('POST','/actions',{actions:[{type:'pointer',id:'physical-pointer',parameters:{pointerType:'mouse'},actions:[
     {type:'pointerMove',origin:'viewport',x:hit.x,y:hit.y},{type:'pointerDown',button:0},
-    {type:'pointerMove',origin:'viewport',x:hit.x+17,y:hit.y+11,duration:200},{type:'pointerUp',button:0}]}]})
+    {type:'pointerMove',origin:'viewport',x:hit.x+17,y:hit.y+11,duration:200}]}]})
   const moved=await readImage()
   assert(Math.abs(moved.x-before.x-17)<1.6 && Math.abs(moved.y-before.y-11)<1.6)
   const outline=await rect(await one('.preview-element-outline--selected[data-preview-element-outline-id="disc:background"]'))
   assert(Math.abs(outline.width-bounds.width)<3 && Math.abs(outline.height-bounds.height)<3)
+  await movePointer('physical-pointer',[{type:'pointerUp',button:0}])
+  await waitFor('pointer release clears Disc selection',async()=>!(await all('.preview-element-outline--selected')).length)
   record('Disc drag and full-surface selection',{bounds,outline,before,moved})
   await panel('Project File');await click(await button('Export PNG'));const original=await acceptExport('disc-original')
   await click(await one('button[aria-label^="Zoom out "]'))
@@ -318,6 +339,7 @@ try {
     // Capture the export independently before exercising the selection adapters.
     await panel('Project File');await click(await button('Export PNG'));await acceptExport()
     for(const side of ['left','right'])await checkSpine(side)
+    for(const side of ['left','right'])await dragSpine(side)
   }else if(surface==='background'){
     await one('[data-smoke-id="disc-preview"]')
     await checkBackground()
