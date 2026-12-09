@@ -810,7 +810,7 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
-test('Disc primary rating visibility, system and value keep prior history and output', { timeout: 120_000 }, async () => {
+for (const edit of ['system and value', 'scale and Reset']) test('Disc primary rating ' + edit + ' keeps prior history and output', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
     await page.goto(origin + route)
@@ -832,15 +832,27 @@ test('Disc primary rating visibility, system and value keep prior history and ou
     await visible.check()
     await drain(page)
     history.push(await state())
-    await page.locator('#branding-rating-system').selectOption('PEGI')
+    if (edit === 'system and value') {
+      await page.locator('#branding-rating-system').selectOption('PEGI')
+      await drain(page)
+      history.push(await state())
+      await page.locator('#branding-rating-value').selectOption('12')
+    } else {
+      await page.locator('#rating-badge-scale').press('End')
+      await drain(page)
+      history.push(await state())
+      await page.getByRole('button', { name: 'Reset rating badge layout', exact: true }).click()
+    }
     await drain(page)
     history.push(await state())
-    await page.locator('#branding-rating-value').selectOption('12')
-    await drain(page)
-    history.push(await state())
+    if (edit === 'system and value') {
+      assert.equal(history.at(-1).system, 'PEGI')
+      assert.equal(history.at(-1).value, '12')
+    } else {
+      assert.notEqual(history[2].badge.layout.scale, history[1].badge.layout.scale)
+      assert.deepEqual(history[3].badge.layout, history[1].badge.layout)
+    }
     const changed = await captureProjectAndPng(page, 'applied')
-    assert.equal(history.at(-1).system, 'PEGI')
-    assert.equal(history.at(-1).value, '12')
     assert.notEqual(changed.png.pixels, before.png.pixels)
     assert.deepEqual(history.map(s => s.past), [1, 2, 3, 4])
     assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))

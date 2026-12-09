@@ -1,3 +1,4 @@
+import { readDiscPointLayout, type DiscPresetRatingLayoutPatch } from './discLayoutFootprint.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { prepareCaseLegalSuggestion, prepareCaseSteamImport, type CaseSteamImport } from './caseSteamOperation.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
@@ -75,7 +76,7 @@ import {
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
-  replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit,
+  replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscPrimaryRating, type DiscPrimaryRatingEdit,
   discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
 
@@ -127,26 +128,11 @@ const optionalGuidedKey = new Set(['guidedLayout'])
 const presetSiblingFootprint = new Set<string>(discPresetSiblingKeys)
 const presetTextFootprint = new Set(['layout', 'settings'])
 const presetRatingFootprint = new Set(['layout', 'uskLayout'])
-const discPointLayoutFootprint = new Set(['enabled', 'scale', 'x', 'y'])
-
-function readDiscPointLayout(input: unknown): DiscPresetRatingLayoutPatch | null {
-  const layout = readClosedDataFootprint(input, discPointLayoutFootprint)
-  if (!layout || (Object.hasOwn(layout, 'enabled') && typeof layout.enabled !== 'boolean') ||
-      typeof layout.scale !== 'number' || !Number.isFinite(layout.scale) || layout.scale <= 0 ||
-      typeof layout.x !== 'number' || !Number.isFinite(layout.x) ||
-      typeof layout.y !== 'number' || !Number.isFinite(layout.y)) return null
-  return {
-    scale: layout.scale, x: layout.x, y: layout.y,
-    ...(typeof layout.enabled === 'boolean' ? { enabled: layout.enabled } : {}),
-  }
-}
-
 function discRemainderOf(project: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(project).filter(([key]) => key !== 'background'))
 }
 
 type DiscPresetTextFields = Pick<NonNullable<SavedDiscProject['discText']>, 'layout' | 'settings'>
-type DiscPresetRatingLayoutPatch = Omit<RatingBadgeLayout, 'enabled'> & Partial<Pick<RatingBadgeLayout, 'enabled'>>
 type DiscPresetRatingFields = Readonly<{ layout: DiscPresetRatingLayoutPatch; uskLayout: DiscPresetRatingLayoutPatch }>
 type DiscSupplementalUskEdit = Readonly<{
   sessionId: ProjectSessionId
@@ -201,7 +187,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
-   DiscGameTextFieldEdit |
+   DiscGameTextFieldEdit | DiscPrimaryRatingEdit |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -759,8 +745,9 @@ export function createApplicationLifecycleCompositionRoot(
           return stateStore.commitTransition(snapshot.generation, () => prepared.state,
             'record-disc-transaction-with-projection').status
         }
-        if (edit.kind === 'game-text-field') {
-          const project = replaceCapturedDiscGameTextField(session.project, edit)
+        if (edit.kind === 'game-text-field' || edit.kind === 'primary-rating') {
+          const project = edit.kind === 'primary-rating' ? replaceCapturedDiscPrimaryRating(session.project, edit) :
+            replaceCapturedDiscGameTextField(session.project, edit)
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction-with-projection').status
         }
