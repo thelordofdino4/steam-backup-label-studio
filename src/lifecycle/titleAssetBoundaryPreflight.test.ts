@@ -8,6 +8,7 @@ import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave 
 import { createProjectPackageCapturePlan, locateProjectPackageCaptures } from '../package/projectPackageCapturePlan.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { createBlankJewelCaseSavedProject } from '../project/caseInsertProjectAdapters.ts'
+import { createEmbeddedProjectImageAssetProvenance } from '../project/projectAssetStatus.ts'
 import { createDefaultCaseInsertImageSlot } from '../caseInsert/defaults.ts'
 import { createProjectPackageWriteProjection } from '../package/projectPackageWriteProjection.ts'
 import { loadImage } from '../export/canvasImage.ts'
@@ -103,6 +104,46 @@ test('Case artwork roles deduplicate by exact source, retain prior references, a
   const transport = createProjectPackageWriteProjection(materialized, createProjectPackageCapturePlan(materialized))
   assert.deepEqual(transport.dataUrls, [png.dataUrl])
   assert.ok(!transport.projectJson.includes(png.dataUrl))
+})
+
+test('Case screenshot edits preserve slot identity, reject stale writes and share repeated image bytes', () => {
+  const parsed = createBlankJewelCaseSavedProject('Portable slots')
+  const { older, newer } = makeDiscSteamPngFixtures(8, 9)
+  const makeSlot = (id: string, png: typeof newer) => ({
+    ...createDefaultCaseInsertImageSlot(id, 'Still', { enabled: true }), imageDataUrl: png.dataUrl,
+    imageSource: createEmbeddedProjectImageAssetProvenance('Still'),
+    imageSize: { width: png.width, height: png.height, contentBounds: png.bounds },
+  })
+  parsed.caseInsert.templates.tray.artworkSlots = [makeSlot('tray-artwork-1', older), makeSlot('tray-artwork-2', newer)]
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'screenshots', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: parsed,
+  }), caseHistoryLimit: 4 })
+  const head = () => {
+    const current = root.getLifecycleState().activeSession
+    assert.ok(current?.kind === 'caseInsert')
+    return current
+  }
+  const original = head(), originalTray = original.project.caseInsert.templates.tray
+  const basis = { sessionId: original.id, expectedRevision: original.revision, pane: 'tray' as const }
+  assert.equal(root.commitCaseArtworkGroup({ ...basis, group: originalTray }), 'no-op')
+  assert.equal(root.commitCaseArtworkGroup({ ...basis, group: { ...originalTray, artworkSlots: [null as never] } }), 'invalid')
+  assert.equal(head(), original)
+  assert.equal(root.commitCaseArtworkGroup({ ...basis, group: { ...originalTray, additionalArtworkEnabled: !originalTray.additionalArtworkEnabled } }), 'committed')
+  const toggled = head(), tray = toggled.project.caseInsert.templates.tray
+  assert.equal(tray.artworkSlots, originalTray.artworkSlots)
+  assert.equal(toggled.project.caseInsert.templates.cover, original.project.caseInsert.templates.cover)
+  assert.equal(root.commitCaseArtworkGroup({ ...basis, group: originalTray }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: original.id, kind: 'caseInsert', project: parsed }), 'invalid')
+
+  const upload = makeSlot('tray-artwork-3', newer)
+  assert.equal(root.commitCaseArtworkGroup({ ...basis, expectedRevision: toggled.revision,
+    group: { ...tray, artworkSlots: [...tray.artworkSlots, upload] } }), 'committed')
+  const after = head().project.caseInsert.templates.tray.artworkSlots
+  assert.equal(after[0], originalTray.artworkSlots[0])
+  assert.equal(after[1], originalTray.artworkSlots[1])
+  assert.equal(ProjectArtworkReference.forProperty(after[2]!, 'imageDataUrl'), ProjectArtworkReference.forProperty(after[1]!, 'imageDataUrl'))
+  upload.label = 'Mutated after commit'
+  assert.equal(after[2]!.label, 'Still')
 })
 
 test('matching encoded lengths never make different Case artwork clean', () => {

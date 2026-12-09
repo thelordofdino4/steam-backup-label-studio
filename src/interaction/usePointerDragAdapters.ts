@@ -13,6 +13,7 @@ type PercentPointerDragOptions<TDragState extends PercentDragState> = {
   applyReleasePoint?: boolean
   getBounds: (dragState: TDragState) => DragBounds | null | undefined
   onDraggedPoint: (dragState: TDragState, draggedPoint: DragPoint) => void
+  onDragEnd?: (dragState: TDragState, commit: boolean) => void
   stopPropagation?: boolean
 }
 
@@ -28,11 +29,13 @@ export function usePercentPointerDrag<
 >({
   applyReleasePoint,
   getBounds,
+  onDragEnd,
   onDraggedPoint,
   stopPropagation = true,
 }: PercentPointerDragOptions<TDragState>) {
   return usePointerDrag<TDragState, TElement>({
     applyReleasePoint,
+    onDragEnd,
     stopPropagation,
     onDragMove: (dragState, event: PointerEvent<TElement>) => {
       const bounds = getBounds(dragState)

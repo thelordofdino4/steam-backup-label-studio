@@ -116,11 +116,11 @@ export function createApplicationLifecycleRuntime(
   const workspaceNavigationOwners =
     createApplicationWorkspaceNavigationCommandOwners(
       () => workspaceNavigationDependencies,
-      getDiscBackgroundEdit,
+      getCurrentEditorEdit,
     )
   const pngExportOwner = createApplicationPngExportCommandOwner(
     () => pngExportDependencies,
-    getDiscBackgroundEdit,
+    getCurrentEditorEdit,
   )
   const terminationRuntime = createApplicationTerminationRuntime(
     () => root, options.nativeTermination, () => projectAsyncWork.invalidateAll(),

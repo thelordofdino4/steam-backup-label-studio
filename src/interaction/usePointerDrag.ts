@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import type { PointerDragStart } from './dragGeometry'
 
 export type PointerDragActivationOptions = {
@@ -8,12 +8,14 @@ export type PointerDragActivationOptions = {
 
 type PointerDragOptions<TDragState extends PointerDragStart, TElement extends Element> = {
   applyReleasePoint?: boolean
+  onDragEnd?: (dragState: TDragState, commit: boolean) => void
   onDragMove: (dragState: TDragState, event: PointerEvent<TElement>) => void
   stopPropagation?: boolean
 }
 
 type ActivePointerDrag<TDragState extends PointerDragStart, TElement extends Element> = {
   activationTimeoutId: number | null
+  removeCancelListeners?: () => void
   activated: boolean
   currentTarget: TElement
   dragState: TDragState
@@ -41,13 +43,17 @@ export function usePointerDrag<
   TElement extends Element = Element,
 >({
   applyReleasePoint = false,
+  onDragEnd,
   onDragMove,
   stopPropagation = false,
 }: PointerDragOptions<TDragState, TElement>) {
   const activeDragRef =
     useRef<ActivePointerDrag<TDragState, TElement> | null>(null)
 
-  const clearActiveDrag = useCallback(() => {
+  const finishRef = useRef(onDragEnd)
+  useLayoutEffect(() => { finishRef.current = onDragEnd }, [onDragEnd])
+
+  const clearActiveDrag = useCallback((ending = false) => {
     const activeDrag = activeDragRef.current
 
     if (!activeDrag) {
@@ -56,6 +62,8 @@ export function usePointerDrag<
 
     // Retire before releasing capture so a follow-up event cannot reuse this gesture.
     activeDragRef.current = null
+    activeDrag.removeCancelListeners?.()
+    if (!ending) finishRef.current?.(activeDrag.dragState, false)
     if (activeDrag.activationTimeoutId !== null) {
       window.clearTimeout(activeDrag.activationTimeoutId)
     }
@@ -101,6 +109,18 @@ export function usePointerDrag<
         }, activationDelayMs)
       }
 
+      if (finishRef.current) {
+        const target = event.currentTarget
+        const cancel = (lost: Event) => {
+          if ((lost as globalThis.PointerEvent).pointerId === activeDrag.pointerId && activeDragRef.current === activeDrag) clearActiveDrag()
+        }
+        target.addEventListener('lostpointercapture', cancel)
+        target.addEventListener('pointercancel', cancel)
+        activeDrag.removeCancelListeners = () => {
+          target.removeEventListener('lostpointercapture', cancel)
+          target.removeEventListener('pointercancel', cancel)
+        }
+      }
       activeDragRef.current = activeDrag
     },
     [clearActiveDrag, stopPropagation],
@@ -158,10 +178,11 @@ export function usePointerDrag<
         activeDrag.currentTarget.isConnected &&
         (event.clientX !== activeDrag.lastClientX || event.clientY !== activeDrag.lastClientY)
 
-      clearActiveDrag()
+      clearActiveDrag(true)
       if (shouldApplyRelease) {
         onDragMove(activeDrag.dragState, event)
       }
+      finishRef.current?.(activeDrag.dragState, event.type === 'pointerup' && activeDrag.activated)
     },
     [applyReleasePoint, clearActiveDrag, onDragMove, stopPropagation],
   )

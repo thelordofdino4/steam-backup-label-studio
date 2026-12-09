@@ -47,7 +47,7 @@ function failure(
 
 export function createApplicationWorkspaceNavigationCommandOwners(
   getRuntimeDependencies: GetRuntimeDependencies,
-  getDiscBackgroundEdit: GetApplicationCaseInsertContinuousEditPort = () => null,
+  getEditorEdit: GetApplicationCaseInsertContinuousEditPort = () => null,
 ): Readonly<{
   returnHome: ReturnHomeCommandOwner
   resumeProject: ResumeProjectCommandOwner
@@ -79,7 +79,7 @@ export function createApplicationWorkspaceNavigationCommandOwners(
   const returnHome: ReturnHomeCommandOwner = Object.freeze({
     availability: 'implemented',
     executeReturnHome(context) {
-      const finished = finishApplicationCaseInsertContinuousEdit(getDiscBackgroundEdit())
+      const finished = finishApplicationCaseInsertContinuousEdit(getEditorEdit())
       if (finished.status !== 'success') return finished
       const latest = context.getCurrentStateSnapshot()
       const session = latest.state.activeSession

@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, caseTextOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -241,6 +241,11 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId
     expectedGeneration: number
     direction: 'undo' | 'redo'
+  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseArtworkGroup(edit: Readonly<{
+    sessionId: ProjectSessionId; expectedRevision: number
+    pane: Parameters<typeof replaceCapturedCaseArtworkGroup>[1]
+    group: Parameters<typeof replaceCapturedCaseArtworkGroup>[2]
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseSpineText(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; change: CaseSpineTextEdit }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseLegalSuggestion(edit: Readonly<{
@@ -598,7 +603,7 @@ export function createApplicationLifecycleCompositionRoot(
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
         !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export) ||
-        !caseTextOwnersMatch(session.project, project))) return 'invalid'
+        !caseDocumentOwnersMatch(session.project, project))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
@@ -808,6 +813,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseExportGuides(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseExportGuides']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseExportGuides(project, edit.guideIds, edit.checked))
+    },
+    commitCaseArtworkGroup(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseArtworkGroup']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseArtworkGroup(project, edit.pane, edit.group))
     },
     commitCaseSpineText(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineText']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseSpineText(project, edit.change))

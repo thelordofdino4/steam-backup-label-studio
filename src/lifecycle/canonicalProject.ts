@@ -377,7 +377,7 @@ export function isCapturedCaseProject(value: unknown): value is NormalizedCaseIn
     getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
 }
 
-export function caseTextOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
+export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
   // Older complete projections materialize the metadata-backed Cover title on rename.
   // Accept only the derived value. An authored override still owns its text.
   const renaming = previous.title !== next.title && next.title === next.game.manualTitle && next.title === next.metadata?.title
@@ -392,6 +392,8 @@ export function caseTextOwnersMatch(previous: NormalizedCaseInsertProject, next:
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    if (before.additionalArtworkEnabled !== after.additionalArtworkEnabled ||
+        !sameJsonValue(before.artworkSlots as unknown as JsonValue, after.artworkSlots as unknown as JsonValue)) return false
     if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
     const left = before.textBlocks, right = after.textBlocks
     return left === right || (left.length === right.length && left.every((block, index) => {
@@ -424,13 +426,48 @@ function withoutRichSource<T extends { contentMode?: string; htmlSource?: string
   return record
 }
 
-function replaceCapturedCaseTextSurface(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
+function replaceCapturedCaseTemplateSurface(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
   surface: NormalizedCaseInsertProject['caseInsert']['templates']['tray']) {
   const { caseInsert } = project
   const templates = sortedFrozen({ ...caseInsert.templates, [pane]: sortedFrozen(surface) })
   const captured = sortedFrozen({ ...project, caseInsert: sortedFrozen({ ...caseInsert, templates }) })
   capturedProjectSnapshots.add(captured)
   return captured
+}
+
+/** Capture changed artwork records at their registered package paths. Unchanged slots,
+ * including their image handles, remain shared by the current and preceding revisions. */
+export function replaceCapturedCaseArtworkGroup(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
+  group: DeepReadonly<import('../caseInsert/templateArtworkGroup.ts').CaseTemplateArtwork>) {
+  if (!isCapturedCaseProject(project) || (pane !== 'tray' && pane !== 'cover') ||
+      typeof group.additionalArtworkEnabled !== 'boolean' || !Array.isArray(group.artworkSlots)) {
+    throw new TypeError('Invalid Case artwork group.')
+  }
+  const before = project.caseInsert.templates[pane]
+  const previous = new Map(before.artworkSlots.map(slot => [slot.id, slot]))
+  const capture = new ProjectArtworkCapture()
+  for (const slot of before.artworkSlots) {
+    const reference = ProjectArtworkReference.forProperty(slot, 'imageDataUrl')
+    if (reference) capture.retain(reference)
+  }
+  const seen = new Set<string>()
+  const slots = group.artworkSlots.map((slot, index) => {
+    if (!slot || typeof slot.id !== 'string' || !slot.id || seen.has(slot.id)) throw new TypeError('Invalid Case artwork slot ID.')
+    seen.add(slot.id)
+    const existing = previous.get(slot.id)
+    if (existing === slot) return existing
+    const value = toJsonValue(slot, `project.caseInsert.templates.${pane}.artworkSlots[${index}]`, false, new WeakSet(), 0, capture, existing)
+    if (value === OMIT_VALUE || !isJsonObject(value) || typeof value.label !== 'string' || typeof value.enabled !== 'boolean' ||
+        !(value.imageDataUrl === null || typeof value.imageDataUrl === 'string') || !isJsonObject(value.layout) || !isJsonObject(value.frame)) {
+      throw new TypeError('Invalid Case artwork slot.')
+    }
+    if (existing && sameJsonValue(value, existing as unknown as JsonValue)) return existing
+    return deepFreezeJson(value) as unknown as typeof slot
+  })
+  const sameSlots = slots.length === before.artworkSlots.length && slots.every((slot, i) => slot === before.artworkSlots[i])
+  if (sameSlots && group.additionalArtworkEnabled === before.additionalArtworkEnabled) return project
+  return replaceCapturedCaseTemplateSurface(project, pane, { ...before, additionalArtworkEnabled: group.additionalArtworkEnabled,
+    artworkSlots: sameSlots ? before.artworkSlots : Object.freeze(slots) })
 }
 
 type SpineDocument = NormalizedCaseInsertProject['caseInsert']['spine']
@@ -485,7 +522,7 @@ export function replaceCapturedCaseTextBlockContent(project: NormalizedCaseInser
   if (next === previous) return project
   const blocks = [...surface.textBlocks]
   blocks[index] = next
-  return replaceCapturedCaseTextSurface(project, pane, { ...surface, textBlocks: Object.freeze(blocks) })
+  return replaceCapturedCaseTemplateSurface(project, pane, { ...surface, textBlocks: Object.freeze(blocks) })
 }
 
 export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
@@ -504,7 +541,7 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   if (normalizedProjectValueMatches(caseTextListContent(previous), next)) return project
   const lists = [...surface.textLists]
   lists[index] = sortedFrozen({ ...withoutRichSource(previous), ...next, items: Object.freeze([...next.items]) })
-  return replaceCapturedCaseTextSurface(project, pane, { ...surface, textLists: Object.freeze(lists) })
+  return replaceCapturedCaseTemplateSurface(project, pane, { ...surface, textLists: Object.freeze(lists) })
 }
 
 /** A guide toggle changes only the Case export selection. Trusted sibling

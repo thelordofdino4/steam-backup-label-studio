@@ -171,6 +171,8 @@ window.stepCaseHistoryDiagnostic = direction => {
   if (direction !== 'undo' && direction !== 'redo') throw Error('Expected Undo or Redo')
   return stepCaseHistory?.(direction)
 }
+window.readCaseArtworkImport = () => lifecycleRuntime.diagnostics.snapshot().records
+  .filter(record => record.workflowId === 'image.case-artwork-import').at(-1)
 window.readCaseSteamDiagnostic = () => {
   const { state, caseSteamProjectionPending, caseHistory } = lifecycleRuntime.root.getStateSnapshot()
   const session = state.activeSession

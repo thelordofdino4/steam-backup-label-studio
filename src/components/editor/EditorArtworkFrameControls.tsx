@@ -10,12 +10,13 @@ import {
   type AdditionalArtworkFrameField,
 } from '../../project/additionalArtworkFrame.ts'
 import type { AdditionalArtworkFrame } from '../../project/projectTypes'
-import { EditorRangeField } from './EditorRangeField'
+import { EditorRangeField, type EditorRangePointerGesture } from './EditorRangeField'
 import { OptionalFeatureSection } from './OptionalFeatureSection'
 
 export type EditorArtworkFrameControlsProps = {
   frame: AdditionalArtworkFrame
   idPrefix: string
+  rangeGesture?: (field: AdditionalArtworkFrameField) => EditorRangePointerGesture
   onFrameChange: (
     field: AdditionalArtworkFrameField,
     value: boolean | number | string,
@@ -26,6 +27,7 @@ export type EditorArtworkFrameControlsProps = {
 export function EditorArtworkFrameControls({
   frame,
   idPrefix,
+  rangeGesture,
   onFrameChange,
   onResetFrame,
 }: EditorArtworkFrameControlsProps) {
@@ -85,6 +87,7 @@ export function EditorArtworkFrameControls({
         min={ADDITIONAL_ARTWORK_FRAME_WIDTH_MIN}
         max={ADDITIONAL_ARTWORK_FRAME_WIDTH_MAX}
         step={0.25}
+        pointerGesture={rangeGesture?.('width')}
         value={frame.width}
         onInput={(value) => onFrameChange('width', value)}
         onChange={(value) => onFrameChange('width', value)}
@@ -98,6 +101,7 @@ export function EditorArtworkFrameControls({
             min={ADDITIONAL_ARTWORK_FRAME_LUMPINESS_MIN}
             max={ADDITIONAL_ARTWORK_FRAME_LUMPINESS_MAX}
             step={1}
+            pointerGesture={rangeGesture?.('lumpiness')}
             value={frame.lumpiness}
             onInput={(value) => onFrameChange('lumpiness', value)}
             onChange={(value) => onFrameChange('lumpiness', value)}
@@ -109,6 +113,7 @@ export function EditorArtworkFrameControls({
             min={ADDITIONAL_ARTWORK_FRAME_JAGGEDNESS_MIN}
             max={ADDITIONAL_ARTWORK_FRAME_JAGGEDNESS_MAX}
             step={1}
+            pointerGesture={rangeGesture?.('jaggedness')}
             value={frame.jaggedness}
             onInput={(value) => onFrameChange('jaggedness', value)}
             onChange={(value) => onFrameChange('jaggedness', value)}
@@ -120,6 +125,7 @@ export function EditorArtworkFrameControls({
             min={ADDITIONAL_ARTWORK_FRAME_ROUGHNESS_OFFSET_MIN}
             max={ADDITIONAL_ARTWORK_FRAME_ROUGHNESS_OFFSET_MAX}
             step={1}
+            pointerGesture={rangeGesture?.('roughnessOffset')}
             value={frame.roughnessOffset}
             onInput={(value) => onFrameChange('roughnessOffset', value)}
             onChange={(value) => onFrameChange('roughnessOffset', value)}
