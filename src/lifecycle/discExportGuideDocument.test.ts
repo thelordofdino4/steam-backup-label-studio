@@ -149,6 +149,7 @@ test('Disc rating source and supplemental edits retain the original artwork hand
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: source, uskLayout: { ...edit.uskLayout, enabled: true } }), 'invalid')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'usk-layout' }, layout: { ...edit.layout, enabled: true } }), 'invalid')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'upload', url: 'invalid', size: {width: 2, height: 1} } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, expectedGeneration: edit.expectedGeneration - 1, change: { kind: 'clear' } }), 'stale')
   assert.equal(root.getLifecycleState().activeSession, before)
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: source }), 'committed')
   const after = root.getLifecycleState().activeSession
@@ -158,6 +159,6 @@ test('Disc rating source and supplemental edits retain the original artwork hand
   assert.equal(after.project.ratingBadge?.uskBadge, badge.uskBadge)
   assert.equal(after.project.metadata, before.project.metadata)
   assert.equal(after.project.background, before.project.background)
-  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'clear' } }), 'stale')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'clear' } }), 'unavailable')
   assert.equal(root.getLifecycleState().activeSession, after)
 })
