@@ -422,6 +422,11 @@ try {
       return seen===count
     })
   }
+  async function rightBannerFallback(){
+    const side='//details[summary/span[normalize-space(.)="Steam Branding"]]//details[summary/span[normalize-space(.)="Right Spine"]]'
+    if(!await prop(await named(side),'open'))await click(await named(side+'/summary'))
+    return named(side+'//label[normalize-space(.)="Use text fallback for lockup"]/input[@type="checkbox"]')
+  }
   async function verifySetting(edited){
     if(banner){
       assert.equal(await prop(await sideToggle('Show Steam banner',1),'checked'),true)
@@ -523,14 +528,14 @@ try {
         assert.notEqual(leftDefaultPixels,original)
         if(spineBanner){
           await click(await mirror())
-          await click(await sideToggle('Use text fallback for lockup',2))
+          await click(await rightBannerFallback())
           await visibleCompanyLogo(1)
           assert.notEqual(await output('right-fallback'),leftDefaultPixels)
         }
         await shot('visible-custom-banner')
       }else{
         if(spineBanner){
-          await click(await sideToggle('Use text fallback for lockup',2))
+          await click(await rightBannerFallback())
           await visibleCompanyLogo(2)
           assert.equal(await output('paired-custom-again'),leftDefaultPixels)
           await click(await mirror())

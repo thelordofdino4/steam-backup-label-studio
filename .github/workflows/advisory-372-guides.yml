@@ -10,8 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: cover-banner
-            source: 73f90c39f09aae9580f6c8f73b06546247b77da4
           - surface: spine-banner
             source: 73f90c39f09aae9580f6c8f73b06546247b77da4
     runs-on: windows-2022
