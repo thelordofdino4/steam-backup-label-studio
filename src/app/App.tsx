@@ -178,11 +178,7 @@ import { createDefaultProjectMetadata } from '../project/projectMetadata'
 import {
   DEFAULT_CASE_INSERT_PROJECT_TITLE,
   createBlankJewelCaseSavedProject,
-  createDefaultProjectJewelCaseState,
 } from '../project/projectCaseInsert'
-import {
-  applyCaseInsertBackCoverLegalText,
-} from '../caseInsert/steamBackCoverImport'
 import type {
   CaseInsertPreviewTextTarget,
 } from '../caseInsert/previewTextSelection'
@@ -363,7 +359,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
+  const { projectJewelCase, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -1538,13 +1534,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   function handleApplyCaseInsertLegalCandidate(candidate: LegalTextCandidate) {
     const session = applicationLifecycleRoot.getLifecycleState().activeSession
     if (session?.kind !== 'caseInsert') return
-    const nextCase = applyCaseInsertBackCoverLegalText(readProjectJewelCase(), candidate.text)
     const result = applicationLifecycleRoot.commitCaseLegalSuggestion({
       sessionId: session.id, expectedRevision: session.revision, text: candidate.text,
     })
     if (result !== 'committed' && result !== 'no-op') return
     handleProjectMetadataFieldsChange({ copyrightText: candidate.text })
-    setProjectJewelCase(nextCase)
     announceStatus('Applied suggested legal text to metadata and tray card.')
   }
 
@@ -1603,9 +1597,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       title: blankTitle,
     })
     setSelectedSteamGame(null)
-    setProjectJewelCase(
-      blank?.caseInsert ?? createDefaultProjectJewelCaseState(blankTitle),
-    )
     resetProjectLogoAssets(defaultDiscTemplate)
     resetProjectRatingBadge(defaultDiscTemplate)
     resetProjectMediaMark(defaultDiscTemplate)
@@ -1800,7 +1791,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               setManualGameTitle(importedState.manualGameTitle)
               setProjectMetadata(nextProjectMetadata)
               setProjectRatingBadge(plan.ratingBadge)
-              setProjectJewelCase(plan.project.caseInsert)
             }
             loadImportedSteamMetadataCandidates(importedState.importedGame)
             clearSteamSearchResults()
@@ -2001,9 +1991,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setSteamBannerFallbackText,
           restoreDiscTextState,
         },
-        caseInsertProject: {
-          setProjectJewelCase,
-        },
         transientEditor: {
           clearPreviewSelections: () => {
             setSelectedCaseInsertTextTarget(null)
@@ -2152,22 +2139,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     createCaseInsertPresetPresentationController({
       workflow: caseInsertPresetWorkflowOwner,
       catalog: CASE_INSERT_PRESET_CATALOG,
-      publishDispatchFeedback: (dispatch) => {
-        if (dispatch.disposition === 'executed' && dispatch.result.status === 'success') {
-          const accepted = applicationLifecycleRoot.getStateSnapshot()
-          const session = accepted.state.activeSession
-          const receipt = dispatch.result.value as { sessionId?: string; projectRevision?: number; applicationRevision?: number } | undefined
-          if (accepted.casePresetProjectionPending && session?.kind === 'caseInsert' &&
-              receipt?.sessionId === session.id && receipt.projectRevision === session.revision &&
-              receipt.applicationRevision === session.caseInsertPresetApplication.applicationRevision) {
-            setProjectJewelCase(structuredClone(session.project.caseInsert) as typeof projectJewelCase)
-          }
-        }
-        publishApplicationCommandFeedback(dispatch, {
-          announceStatus,
-          setHomeStatusMessage,
-        })
-      },
+      publishDispatchFeedback: dispatch => publishApplicationCommandFeedback(dispatch, {
+        announceStatus,
+        setHomeStatusMessage,
+      }),
     }))
   const exportPngDisabled =
     !applicationCommandSnapshot.capabilities['export.png'].canExecute
@@ -2336,7 +2311,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         setManualGameTitle(target.game.manualTitle)
         setSelectedSteamGame(target.game.selectedSteamGame)
         setProjectMetadata(target.metadata)
-        setProjectJewelCase(target.caseInsert)
         const metadata = target.metadata
         const enabled = shouldEnableCaseHistoryRating(target)
         setProjectRatingBadge(current => updateRatingBadgeEnabledState(metadata, current, enabled).ratingBadge)

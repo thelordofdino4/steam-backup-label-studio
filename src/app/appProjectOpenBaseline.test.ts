@@ -1,14 +1,15 @@
-import { materializeDiscProject } from '../lifecycle/canonicalProject.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL } from '../assets/assetManifest.ts'
 import { createBrandingSources } from '../caseInsert/brandingMarkTargetSourcesFixtures.ts'
+import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import type { CreateCaseInsertProjectSnapshotParams } from '../caseInsert/types.ts'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import {
   captureNormalizedProjectSnapshot,
   createCanonicalProjectComparisonValue,
+  materializeDiscProject,
 } from '../lifecycle/canonicalProject.ts'
 import { selectIsActiveProjectDirty } from '../lifecycle/projectSession.ts'
 import { createBlankJewelCaseSavedProject } from '../project/caseInsertProjectAdapters.ts'
@@ -85,7 +86,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
       setSteamBannerFallbackText: set('steamBannerFallbackText'),
       restoreDiscTextState: (value) => { Object.assign(disc, value) },
     },
-    caseInsertProject: { setProjectJewelCase: (value) => { caseInsert.caseInsert = value } },
     transientEditor: {
       clearPreviewSelections: () => {},
       clearDiscArtworkSelection: () => {},
@@ -129,11 +129,15 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
       },
     },
   })
-  const projectProjection = () => createLegacyProjectForWorkspace({
-    activeWorkspace: workspace,
-    discProject: disc as CreateProjectSnapshotParams,
-    caseInsertProject: caseInsert,
-  })
+  const projectProjection = () => {
+    const session = root.getLifecycleState().activeSession
+    return createLegacyProjectForWorkspace({
+      activeWorkspace: workspace,
+      discProject: disc as CreateProjectSnapshotParams,
+      caseInsertProject: { ...caseInsert, caseInsert: session?.kind === 'caseInsert'
+        ? caseInsertDocumentView(session.project.caseInsert) : undefined },
+    })
+  }
   const snapshot = () => {
     const projection = projectProjection()
     if (projection.kind === 'caseInsert') return projection.project
@@ -267,6 +271,36 @@ test('Case Open aggregate application and normal capture remain clean', async ()
   assertCleanSync(app)
   assert.deepEqual(app.root.getLifecycleState().activeSession?.lastEditorRoute, { workspace: 'caseInsert', surface: 'back' })
 })
+
+test('replacing a clean Case selects current labels and list items for reused element IDs', async () => {
+  const project = createBlankJewelCaseSavedProject('First Case')
+  const { cover, tray } = project.caseInsert.templates
+  const { left } = project.caseInsert.spine
+  const app = harness('')
+  for (const label of ['First', 'Second']) {
+    cover.textBlocks[0].label = `${label} cover`
+    tray.textLists[0].label = `${label} list`
+    tray.textLists[0].items = [`${label} item`]
+    left.title.label = `${label} spine`
+    app.options.contents = JSON.stringify(project)
+    await app.open()
+    assertCleanSync(app)
+    const session = app.root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    const document = session.project.caseInsert
+    const view = caseInsertDocumentView(document)
+    assert.equal(view.templates.cover.textBlocks[0].id, cover.textBlocks[0].id)
+    assert.equal(view.templates.cover.textBlocks[0].label, cover.textBlocks[0].label)
+    assert.equal(view.spine.left.title.label, left.title.label)
+    assert.equal(view.templates.tray.textLists[0].label, tray.textLists[0].label)
+    assert.deepEqual(view.templates.tray.textLists[0].items, tray.textLists[0].items)
+    view.templates.tray.textLists[0].items.pop()
+    view.templates.cover.textBlocks.pop()
+    assert.deepEqual(document.templates.tray.textLists[0].items, tray.textLists[0].items)
+    assert.equal(document.templates.cover.textBlocks.length, cover.textBlocks.length)
+  }
+})
+
 
 test('a real edit after legacy Open becomes dirty once without changing the baseline', async () => {
   const app = harness(await fixture('full-branding'))

@@ -130,9 +130,6 @@ function createRecordingDependencies() {
       setSteamBannerFallbackText: record('setSteamBannerFallbackText'),
       restoreDiscTextState: record('restoreDiscTextState'),
     },
-    caseInsertProject: {
-      setProjectJewelCase: record('setProjectJewelCase'),
-    },
     transientEditor: {
       clearPreviewSelections: recordVoid('clearPreviewSelections'),
       clearDiscArtworkSelection: recordVoid('clearDiscArtworkSelection'),
@@ -202,7 +199,7 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
   assert.equal(recording.calls.at(-1)?.value, null)
 })
 
-test('Case candidate applies route, branding-complete state, and transient resets atomically', async () => {
+test('Case candidate applies the route and transient resets in the lifecycle commit batch', async () => {
   const project = createBlankJewelCaseSavedProject('Atomic Case')
   project.editor = { activeCaseInsertTemplatePane: 'tray' }
   const candidate = await stageCandidate(JSON.stringify(project))
@@ -221,15 +218,14 @@ test('Case candidate applies route, branding-complete state, and transient reset
     'setManualGameTitle',
     'setProjectMetadata',
     'setSelectedSteamGame',
-    'setProjectJewelCase',
     'restoreCaseInsertRoute',
     'restoreActiveDiscPresetState',
     'setActiveWorkspace',
     'setHomeStatusMessage',
   ])
-  assert.deepEqual(recording.calls[5].value, { pane: 'tray', surface: 'back' })
-  assert.equal(recording.calls[6].value, null)
-  assert.equal(recording.calls[7].value, 'caseInsert')
+  assert.deepEqual(recording.calls.find(call => call.name === 'restoreCaseInsertRoute')?.value, { pane: 'tray', surface: 'back' })
+  assert.equal(recording.calls.find(call => call.name === 'restoreActiveDiscPresetState')?.value, null)
+  assert.equal(recording.calls.find(call => call.name === 'setActiveWorkspace')?.value, 'caseInsert')
 })
 
 test('stale lifecycle CAS applies no editor state', async () => {
