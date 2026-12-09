@@ -11,13 +11,13 @@ jobs:
       matrix:
         include:
           - surface: width-cover
-            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
           - surface: width-tray
-            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
           - surface: width-list
-            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
           - surface: width-spine
-            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+            source: 7ac8c6094fd6c6576f984f43857c55f4fb838c4e
     runs-on: windows-2022
     timeout-minutes: 42
     env:
