@@ -10,29 +10,48 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['case','disc'].includes(surface))
+assert(['case','disc','background'].includes(surface))
 const evidence = resolve('../evidence',surface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
 const folder = join(process.env.RUNNER_TEMP, 'layout371-'+surface)
 mkdirSync(folder)
-const fixture = join(folder, surface+'-large-legacy.json')
+const kind=surface==='case'?'case':'disc'
+const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
-const project=createPerformanceFixture(surface+'-small').project
+const project=createPerformanceFixture(kind+'-small').project
 if(surface==='case') {
+  const {createDefaultCaseInsertImageSlot}=await import(pathToFileURL(resolve('src/caseInsert/defaults.ts')))
+  project.caseInsert.spine.mirrored=false
   for(const [side,color] of [['left','#ef08af'],['right','#09ef71']]){
     const title=project.caseInsert.spine[side].title
     Object.assign(title,{enabled:true,source:'manual',value:'WIDE TYPE',contentMode:'html',align:side,
       htmlSource:'<span style="background-color:'+color+'">WIDE</span><b> TYPE</b>'})
     title.style.contrast='none'
     title.layout.fontSizePt=11
+    const marker=join(folder,side+'.png')
+    const rgb=side==='left'?'#f8a00d':'#04c0f3'
+    execFileSync('python',['-c','import sys; from PIL import Image; im=Image.new("RGBA",(160,160)); im.paste(sys.argv[2],(12,9,108,41)); im.save(sys.argv[1])',marker,rgb])
+    const slot=createDefaultCaseInsertImageSlot(side+'-probe','Rotated marker '+side,{
+      enabled:true,fit:'contain',layout:{x:100,y:0,scale:.85,rotation:side==='left'?30:-135}})
+    slot.imageDataUrl='data:image/png;base64,'+readFileSync(marker).toString('base64')
+    slot.imageSize={width:160,height:160,contentBounds:{x:12,y:9,width:96,height:32}}
+    project.caseInsert.spine[side].additionalArtworkEnabled=true
+    project.caseInsert.spine[side].artworkSlots=[slot]
   }
-} else {
+} else if (surface==='disc') {
   project.discText.settings.copyright=true
   project.discText.values.copyright='ARCHIVE TEXT'
   project.discText.valueSources.copyright='manual'
   project.discText.layout.copyright.mode='curved'
+} else {
+  project.titleArtwork.enabled=false
+  project.background.scale=.8
+  const marker=join(folder,'padded-background.png')
+  execFileSync('python',['-c','import sys; from PIL import Image; im=Image.new("RGBA",(128,128)); im.paste("#1c5880",(8,4,110,92)); im.paste("#fed019",(8,4,33,58)); im.save(sys.argv[1])',marker])
+  project.background.imageDataUrl='data:image/png;base64,'+readFileSync(marker).toString('base64')
+  project.background.imageSize.contentBounds={x:8,y:4,width:102,height:88}
 }
 const bytes=JSON.stringify(project), hash=sha(bytes)
 writeFileSync(fixture,bytes,{flag:'wx'})
@@ -173,7 +192,7 @@ async function nativeFocused(dlg){
   assert.equal(String((await win('GET',endpoint+'/attribute/HasKeyboardFocus')).value).toLowerCase(),'true')
   return endpoint
 }
-async function acceptExport(){
+async function acceptExport(name='export'){
   let dlg=await dialogIs(['Export PNG preflight','Save As'])
   if(dlg.dialog==='Export PNG preflight'){
     assert.equal(dlg.focusName,'Export PNG')
@@ -182,7 +201,7 @@ async function acceptExport(){
     dlg=await dialogIs(['Save As'])
   }
   assert.equal(dlg.focusName.replace(/:$/,''),'File name')
-  const output=join(folder,'layout.png'),target=await nativeFocused(dlg)
+  const output=join(folder,name+'.png'),target=await nativeFocused(dlg)
   assert(!existsSync(output))
   policy();await win('POST',target+'/value',{value:['\uE009','a','\uE000',...output]})
   const after=await dialogIs(['Save As'])
@@ -191,8 +210,48 @@ async function acceptExport(){
   await inApp()
   const data=await waitFor('exported PNG',()=>existsSync(output)&&readFileSync(output))
   assert.equal(data.readUInt32BE(),0x89504e47)
-  writeFileSync(join(evidence,'export.png'),data)
+  writeFileSync(join(evidence,name+'.png'),data)
   record('Verified on-disk PNG',{sha256:sha(data),width:data.readUInt32BE(16),height:data.readUInt32BE(20)})
+  return sha(data)
+}
+async function checkBackground() {
+  const id=await one('[data-preview-editable-id="disc:background"]')
+  const bounds=await rect(id)
+  const hit=await cmd('POST','/execute/sync',{script:`
+    const el=arguments[0],r=el.getBoundingClientRect();
+    for(const [fx,fy] of [[.27,.34],[.7,.32],[.3,.67],[.66,.65]]){
+      const x=Math.round(r.left+r.width*fx),y=Math.round(r.top+r.height*fy);
+      if(document.elementFromPoint(x,y)?.closest('[data-preview-editable-id]')===el)return {x,y};
+    }return null;`,args:[{[elementId]:id}]})
+  assert(hit,'Expected an exposed point on the registered background')
+  const readImage=async()=>rect(await one('[data-preview-editable-id="disc:background"] img'))
+  const before=await readImage()
+  policy()
+  await cmd('POST','/actions',{actions:[{type:'pointer',id:'physical-pointer',parameters:{pointerType:'mouse'},actions:[
+    {type:'pointerMove',origin:'viewport',x:hit.x,y:hit.y},{type:'pointerDown',button:0},
+    {type:'pointerMove',origin:'viewport',x:hit.x+17,y:hit.y+11,duration:200},{type:'pointerUp',button:0}]}]})
+  const moved=await readImage()
+  assert(Math.abs(moved.x-before.x-17)<1.6 && Math.abs(moved.y-before.y-11)<1.6)
+  const outline=await rect(await one('.preview-element-outline--selected[data-preview-element-outline-id="disc:background"]'))
+  assert(Math.abs(outline.width-bounds.width)<3 && Math.abs(outline.height-bounds.height)<3)
+  record('Disc drag and full-surface selection',{bounds,outline,before,moved})
+  await panel('Project File');await click(await button('Export PNG'));const original=await acceptExport('disc-original')
+  await click(await one('button[aria-label^="Zoom out "]'))
+  await click(await one('button[aria-label^="Pan "][title="Pan up"]'))
+  const transformed=await rect(id)
+  assert(Math.abs(transformed.width-bounds.width)>2)
+  await click(await button('Export PNG'));const zoomed=await acceptExport('disc-zoomed')
+  assert.equal(original,zoomed)
+  record('Disc PNG invariant after zoom and pan',{sha256:zoomed,bounds,transformed})
+  const xpath='//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]'
+  const toggle=await named(xpath)
+  const chain=await cmd('POST','/elements',{using:'xpath',value:xpath+'/ancestor::details[not(@open)]/summary'})
+  for(const entry of chain)await click(entry[elementId])
+  assert.equal(await prop(toggle,'checked'),true)
+  await click(toggle);assert.equal((await all('[data-preview-editable-id="disc:background"]')).length,0)
+  await click(toggle);await one('[data-preview-editable-id="disc:background"]')
+  await panel('Project File');await click(await button('Export PNG'));const restored=await acceptExport('disc-restored')
+  assert.equal(restored,original);record('Hidden background restored with identical exported content',{sha256:restored})
 }
 async function checkSpine(side){
   const selector='[data-smoke-id="case-spine-title-'+side+'"]'
@@ -244,20 +303,51 @@ try {
     const tray=await one('[data-smoke-id="case-preview-tray"]')
     await one('[data-smoke-id="case-spine-title-left"]')
     await shot('tray-preview',tray)
+    for(const side of ['left','right']){
+      const id=await one('[data-preview-editable-label="Rotated marker '+side+'"]')
+      const box=await rect(id),area=await rect(tray)
+      const {createCaseInsertPngExportLayout}=await import(pathToFileURL(resolve('src/caseInsert/exportLayout.ts')))
+      const {getJewelCaseSpineSafeBounds}=await import(pathToFileURL(resolve('src/layout/jewelCaseSpineLayout.ts')))
+      const physical=createCaseInsertPngExportLayout(project.caseInsert,'tray')
+      const safe=getJewelCaseSpineSafeBounds(side,physical)
+      const right=(box.x+box.width-area.x)/area.width,top=(box.y-area.y)/area.height
+      assert(Math.abs(right-(safe.x+safe.width)/physical.width)<.004)
+      assert(Math.abs(top-safe.y/physical.height)<.004)
+      record('Active-content hit rectangle touched safe right and top edges',{side,box,area,safe,physicalWidth:physical.width,physicalHeight:physical.height})
+    }
     // Capture the export independently before exercising the selection adapters.
     await panel('Project File');await click(await button('Export PNG'));await acceptExport()
     for(const side of ['left','right'])await checkSpine(side)
+  }else if(surface==='background'){
+    await one('[data-smoke-id="disc-preview"]')
+    await checkBackground()
   }else{
     await one('[data-smoke-id="disc-preview"]')
-    const cp='[data-smoke-id="disc-text-layer-hit-target"] text[data-disc-text-key="copyright"]'
+    const cp='[data-smoke-id="disc-text-layer-hit-target"] text.disc-text-render-text[data-disc-text-key="copyright"]:not(.disc-text-curved-shadow)'
     const glyphs=await one(cp+' textPath')
     assert((await prop(glyphs,'textContent')).includes('ARCHIVE TEXT'))
     const targets=await all('[data-smoke-id*="copyright"]')
     record('Curved Disc visible with text path',{targets:targets.length})
     await shot('disc-curved')
-    await click(glyphs)
+    const painted=await one(cp)
+    const point=await cmd('POST','/execute/sync',{script:`
+      const text=arguments[0],ctm=text.getScreenCTM();
+      for(let i=0;i<text.getNumberOfChars();i++){
+        const b=text.getExtentOfChar(i);
+        if(!b.width||!b.height)continue;
+        const p=new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(ctm);
+        const x=Math.round(p.x),y=Math.round(p.y);
+        const hit=document.elementFromPoint(x,y);
+        if(hit?.closest('text')===text)return {x,y,index:i};
+      }return null;`,args:[{[elementId]:painted}]})
+    assert(point,'Expected a physical hit on the observed foreground SVG text')
+    record('Native hit-tested foreground glyph',point)
+    policy();await cmd('POST','/actions',{actions:[{type:'pointer',id:'curved-mouse',parameters:{pointerType:'mouse'},actions:[
+      {type:'pointerMove',origin:'viewport',x:point.x,y:point.y},{type:'pointerDown',button:0},{type:'pointerUp',button:0}]}]})
+    await one('[data-smoke-id="disc-inline-text-copyright"]')
     const active=(await cmd('GET','/element/active'))[elementId]
     record('Curved focus',{tag:await cmd('GET',element(active,'name')),aria:await cmd('GET',element(active,'attribute/aria-label'))})
+    assert.equal(await cmd('GET',element(active,'name')),'textarea')
     await selectWord()
     const selection=await one('[data-smoke-id="inline-text-selection-path"] path')
     assert((await cmd('GET',element(selection,'attribute/d'))).length>8)

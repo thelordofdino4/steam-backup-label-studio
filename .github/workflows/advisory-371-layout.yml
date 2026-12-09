@@ -9,7 +9,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 42
     env:
-      TESTED_COMMIT: 8fe135ba64a9bbf62793202616ad51e74a75bcb6
+      TESTED_COMMIT: 6247262c1751f92074f15921609fc84ed1487e8d
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: 8fe135ba64a9bbf62793202616ad51e74a75bcb6
+          ref: 6247262c1751f92074f15921609fc84ed1487e8d
           path: app
       - uses: actions/setup-node@v6
         with:
@@ -70,6 +70,15 @@ jobs:
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           MATRIX_SURFACE: disc
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        working-directory: app
+        run: |
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 3
+          node ../harness/.github/pilots/371/pilot.mjs
+      - name: Verify Disc background drag, zoom, and restoration
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          MATRIX_SURFACE: background
           PILOT_HOST_TYPE: ${{ runner.environment }}
         working-directory: app
         run: |
