@@ -19,7 +19,7 @@ import {
   EditorImageAssetStatusCard,
 } from './EditorImageAssetStatusCard'
 import { EditorLogoCandidateControls } from './EditorLogoCandidateControls'
-import { EditorStackedRangeField } from './EditorRangeField'
+import { EditorStackedRangeField, type EditorRangePointerGesture } from './EditorRangeField'
 
 export type EditorLogoLayoutField = {
   id: string
@@ -28,6 +28,7 @@ export type EditorLogoLayoutField = {
   max: number
   min: number
   onChange: (value: number) => void
+  pointerGesture?: EditorRangePointerGesture
   step: number
   value: number
 }
@@ -173,6 +174,7 @@ export function EditorLogoAssetControls({
           max={field.max}
           step={field.step}
           value={field.value}
+          pointerGesture={field.pointerGesture}
           onChange={field.onChange}
         />
       ))}

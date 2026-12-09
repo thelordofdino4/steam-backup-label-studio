@@ -37,6 +37,8 @@ import {
   createAppCaseInsertPresetWorkflowOwner,
 } from '../app/appCaseInsertPresetWorkflow.ts'
 import { stageProjectOpenContents } from '../app/appProjectLoad.ts'
+import { createProjectPackageCapturePlan } from '../package/projectPackageCapturePlan.ts'
+import { setCaseInsertPrimaryLogoSlotEnabled, addCaseInsertAdditionalLogoSlot, projectCaseLogoSlotForSave } from '../caseInsert/brandingLogoSlots.ts'
 import { createBlankJewelCaseSavedProject } from './caseInsertProjectAdapters.ts'
 import {
   createCaseInsertProjectSaveSnapshot,
@@ -152,6 +154,38 @@ async function productionAttachedSession(
   assert.equal(session.caseInsertPresetApplication.attachment.status, 'attached')
   return session
 }
+
+test('Save qualifies legacy empty company logos across all four Case surfaces and keeps missing custom images fail-closed', () => {
+  const project = createBlankJewelCaseSavedProject('Portable company logos')
+  const { templates, spine } = project.caseInsert
+  for (const [target, surface] of [['cover', templates.cover], ['tray', templates.tray], ['left', spine.left], ['right', spine.right]] as const) {
+    const pane = target === 'cover' || target === 'tray' ? target : 'spine'
+    const enabled = setCaseInsertPrimaryLogoSlotEnabled(surface, pane, 'developer', true, target + '-logo')
+    const added = addCaseInsertAdditionalLogoSlot(enabled, pane, 'publisher', target + '-logo')
+    surface.logoSlots = added.logoSlots.map((slot, index) => index === 1 ? { ...slot, enabled: false, label: 'Renamed publisher' } : slot)
+  }
+  const session = createLoadedProjectSession({ sessionId: 'portable-company', currentPath: 'legacy.json',
+    persistenceFormat: 'legacy-json', project }).activeSession
+  assert.ok(session?.kind === 'caseInsert')
+  const saved = createCaseInsertProjectSaveSnapshot(session.project, session.caseInsertPresetApplication)
+  const captures = createProjectPackageCapturePlan(saved).captures
+  for (const name of ['cover', 'tray', 'spine-left', 'spine-right']) {
+    const decisions = captures.filter(c => c.ownerId.startsWith('case.' + name + '.logo.')).map(c => c.decision)
+    assert.deepEqual(decisions, [
+      { kind: 'qualified-built-in', compatibilityId: 'logo:developer' },
+      { kind: 'qualified-built-in', compatibilityId: 'logo:publisher' },
+    ])
+  }
+  assert.equal(saved.caseInsert.templates.cover.logoSlots[1].label, 'Renamed publisher')
+  assert.equal(saved.caseInsert.templates.cover.logoSlots[1].enabled, false)
+  assert.equal(session.project.caseInsert.templates.cover.logoSlots[1].imageSource?.source, 'embedded')
+  const lost = { ...saved.caseInsert.templates.cover.logoSlots[1], imageSize: { width: 5, height: 7 },
+    imageSource: { source: 'embedded' as const, sourceId: 'case-logo:publisher:additional:extra', sourceLabel: 'User artwork' } }
+  assert.equal(projectCaseLogoSlotForSave(lost), lost)
+  saved.caseInsert.templates.cover.logoSlots = [lost]
+  assert.deepEqual(createProjectPackageCapturePlan(saved).captures.find(c => c.ownerId === 'case.cover.logo.0')?.decision,
+    { kind: 'unsupported-nonportable-asset' })
+})
 
 test('attached configuration, identity, owner values, and revision round-trip explicitly', async () => {
   const { fixture, session } = attachedSession()

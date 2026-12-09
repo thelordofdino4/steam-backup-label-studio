@@ -264,7 +264,8 @@ function GroupedImageSlotControls({
         />
       }
       featureEnabled={slot.enabled}
-      rangeGesture={slotKey === 'artworkSlots' ? field => actions.getArtworkLayoutGesture(paneId, slot.id, field) : undefined}
+      rangeGesture={slotKey === 'logoSlots' ? field => actions.getLogoLayoutGesture(paneId, slot.id, field)
+        : slotKey === 'artworkSlots' ? field => actions.getArtworkLayoutGesture(paneId, slot.id, field) : undefined}
       fields={getTemplateGroupedImagePlacementFields(
         paneId,
         slotKey,

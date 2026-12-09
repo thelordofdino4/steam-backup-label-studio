@@ -14,5 +14,5 @@ export type CaseTemplateArtwork = Pick<ProjectCaseInsertSurfaceState, 'additiona
 export type EditCaseTemplateArtwork = (
   pane: CaseInsertTemplatePaneId,
   update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
-  primary?: CaseInsertPrimaryImageSlotKey,
+  target?: CaseInsertPrimaryImageSlotKey | 'logoSlots',
 ) => boolean

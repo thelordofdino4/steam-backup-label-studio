@@ -263,6 +263,39 @@ test('spine primary logo replacement validates the pair and retains one portable
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
 })
 
+test('Case template logos reject stale or duplicate slots and share the exact uploaded image', () => {
+  const saved = createBlankJewelCaseSavedProject('Company logos')
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'company-logos', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const head = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = head(), { tray } = before.project.caseInsert.templates
+  const { newer: image } = makeDiscSteamPngFixtures(1, 2)
+  const slot = (id: string, label: string) => ({ ...createDefaultCaseInsertImageSlot(id, label, { enabled: true }),
+    imageDataUrl: image.dataUrl, imageSource: createEmbeddedProjectImageAssetProvenance(label),
+    imageSize: { width: image.width, height: image.height, contentBounds: { ...image.bounds } } })
+  const basis = { sessionId: before.id, expectedRevision: before.revision, pane: 'tray' as const }
+  const developer = slot('developer', 'Developer logo'), publisher = slot('publisher', 'Publisher logo')
+  assert.equal(root.commitCaseTemplateLogos({ ...basis, slots: [developer, developer] }), 'invalid')
+  assert.equal(head(), before)
+  assert.equal(root.commitCaseTemplateLogos({ ...basis, slots: [developer, publisher] }), 'committed')
+  const next = head().project.caseInsert.templates
+  assert.equal(next.cover, before.project.caseInsert.templates.cover)
+  assert.equal(next.tray.markSlots, tray.markSlots)
+  const [one, two] = next.tray.logoSlots
+  const uploaded = ProjectArtworkReference.forProperty(one!, 'imageDataUrl')
+  assert.ok(uploaded)
+  assert.equal(ProjectArtworkReference.forProperty(two!, 'imageDataUrl'), uploaded)
+  developer.imageSize.contentBounds.x++
+  assert.deepEqual(one!.imageSize?.contentBounds, image.bounds)
+  assert.equal(root.commitCaseTemplateLogos({ ...basis, slots: [] }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)

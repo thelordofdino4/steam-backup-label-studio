@@ -2,8 +2,6 @@ import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type {
   ChangeEvent,
-  Dispatch,
-  SetStateAction,
 } from 'react'
 import {
   getCaseInsertPrimaryLogoLabel,
@@ -40,14 +38,14 @@ import type {
 type UseCaseInsertTemplateLogoEditorOptions = {
   uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
   applyCaseArtworkSource: ReturnType<typeof useCaseArtworkUpload>['applySource']
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
+  editLogos: (pane: CaseInsertTemplatePaneId, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => boolean
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateLogoEditor({
   uploadCaseArtwork,
   applyCaseArtworkSource,
-  setProjectJewelCase,
+  editLogos,
   announceStatus,
 }: UseCaseInsertTemplateLogoEditorOptions) {
   const asyncWork = useProjectAsyncWork()
@@ -56,7 +54,7 @@ export function useCaseInsertTemplateLogoEditor({
     logoKey: LogoAssetKey,
     enabled: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(paneId, (currentCaseInsert) =>
       setCaseInsertTemplatePrimaryLogoSlotEnabled(
         currentCaseInsert,
         paneId,
@@ -76,7 +74,7 @@ export function useCaseInsertTemplateLogoEditor({
       getCaseInsertPrimaryLogoLabel(logoKey),
       event,
       state => getCaseInsertPrimaryLogoSlot(state.templates[paneId], logoKey),
-      image => setProjectJewelCase(state => setCaseInsertTemplatePrimaryLogoSlotImage(state, paneId, logoKey, image)),
+      image => editLogos(paneId, state => setCaseInsertTemplatePrimaryLogoSlotImage(state, paneId, logoKey, image)),
       { workflowId: 'image.case-logo-import' },
     )
   }
@@ -87,7 +85,7 @@ export function useCaseInsertTemplateLogoEditor({
     field: keyof ProjectCaseInsertLayout,
     value: number,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(paneId, (currentCaseInsert) =>
       updateCaseInsertTemplatePrimaryLogoSlotLayoutValue(
         currentCaseInsert,
         paneId,
@@ -103,7 +101,7 @@ export function useCaseInsertTemplateLogoEditor({
     logoKey: LogoAssetKey,
   ) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(paneId, (currentCaseInsert) =>
       resetCaseInsertTemplatePrimaryLogoSlotDefaultLayout(
         currentCaseInsert,
         paneId,
@@ -118,7 +116,7 @@ export function useCaseInsertTemplateLogoEditor({
     logoKey: LogoAssetKey,
   ) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(paneId, (currentCaseInsert) =>
       clearCaseInsertTemplatePrimaryLogoSlotImage(
         currentCaseInsert,
         paneId,
@@ -132,7 +130,7 @@ export function useCaseInsertTemplateLogoEditor({
     paneId: CaseInsertTemplatePaneId,
     logoKey: LogoAssetKey,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(paneId, (currentCaseInsert) =>
       addCaseInsertTemplateAdditionalLogoSlot(currentCaseInsert, paneId, logoKey),
     )
     announceStatus(`Added additional ${logoKey} logo.`)
@@ -155,7 +153,7 @@ export function useCaseInsertTemplateLogoEditor({
         }
       },
       state => getCaseInsertPrimaryLogoSlot(state.templates[paneId], logoKey),
-      image => setProjectJewelCase(state => setCaseInsertTemplatePrimaryLogoSlotImage(state, paneId, logoKey, image)),
+      image => editLogos(paneId, state => setCaseInsertTemplatePrimaryLogoSlotImage(state, paneId, logoKey, image)),
       'image.case-logo-candidate-import',
     )
   }
