@@ -39,7 +39,8 @@ jobs:
           npm run tauri -- build --no-bundle -- --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash src-tauri/target/release/app.exe | Select-Object -ExpandProperty Hash
-      - name: Prepare the Windows drivers and fixture
+      - id: prepare
+        name: Prepare the Windows drivers and fixture
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
         run: |
@@ -56,6 +57,7 @@ jobs:
           Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 1
           node ../harness/.github/pilots/360/pilot.mjs
       - name: Close clean Home on a fresh standalone process
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           NATIVE_TRIAL: clean-home
@@ -63,6 +65,7 @@ jobs:
         working-directory: app
         run: node ../harness/.github/pilots/360/pilot.mjs
       - name: Close while a disposable Case title drag is held
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           NATIVE_TRIAL: held-case

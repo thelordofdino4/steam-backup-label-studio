@@ -121,7 +121,7 @@ async function waitForExit() {
   })
 }
 
-let mainHwnd, appPid, winDriver, keysAvailable = false
+let mainHwnd, appPid, winDriver, winSession
 const native = (operation, ...args) => {
   policy()
   return JSON.parse(execFileSync(process.env.WINDOW_PROBE,[exe,operation,...(mainHwnd?[mainHwnd]:[]),...args],
@@ -158,18 +158,29 @@ async function prepareWindowsKeys() {
     await sleep(250)
   }
   if(!ready){noteLimitation('Windows Application Driver did not provide its status on the dedicated loopback port. Exit '+winDriver.exitCode+'.');return}
-  keysAvailable=true
+  const top=Number(mainHwnd).toString(16)
+  const s=await win('POST','/session',{desiredCapabilities:{platformName:'Windows',deviceName:'WindowsPC',appTopLevelWindow:top}})
+  winSession=s.sessionId
+  assert(winSession)
+  record('Native keyboard session attached to original main HWND before any picker')
 }
 async function modalShortcuts(before) {
-  if(!keysAvailable) return
-  const holder=await win('POST','/session',{desiredCapabilities:{platformName:'Windows',deviceName:'WindowsPC',appTopLevelWindow:before.dialogHex}})
-  const id=holder.sessionId
-  assert(id,'Windows driver returned no session')
+  assert(winSession,'Hosted transport is required for the focused keyboard trial')
+  const id=winSession
   for(const key of ['q','w']) {
     const pre=await dialogIs([before.dialog])
     assert.equal(pre.dialogHex,before.dialogHex)
+    assert(pre.ownerIsMain && !pre.mainEnabled && pre.focusWithinDialog,'Expected keyboard focus belongs to the modal')
+    const active=await win('POST','/session/'+id+'/element/active',{})
+    const activeId=active.value?.ELEMENT
+    assert(activeId,'Native session did not return a focused element')
+    const getAttr=async attr=>(await win('GET','/session/'+id+'/element/'+activeId+'/attribute/'+attr)).value
+    assert.equal(Number(await getAttr('ProcessId')),appPid)
+    assert.equal(String(await getAttr('HasKeyboardFocus')).toLowerCase(),'true')
+    const now=observe()
+    assert(now.dialogHex===pre.dialogHex && now.focusWithinDialog && now.focusName===pre.focusName)
     policy()
-    await win('POST','/session/'+id+'/keys',{value:['\uE009',key,'\uE000']})
+    await win('POST','/session/'+id+'/element/'+activeId+'/value',{value:['\uE009',key,'\uE000']})
     await sleep(300)
     const after=observe()
     record('Native foreground shortcut',{key:'Ctrl+'+key.toUpperCase(),before:pre,after})

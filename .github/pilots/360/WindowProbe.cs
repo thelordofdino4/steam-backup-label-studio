@@ -46,6 +46,16 @@ internal static class WindowProbe
             var modal = foreground != hwnd && pid == app.Id && focused.Current.ClassName == "#32770";
             var state = ((WindowPattern)main.GetCurrentPattern(WindowPattern.Pattern)).Current.WindowInteractionState;
             var title = modal ? focused.Current.Name : null;
+            var focus = AutomationElement.FocusedElement;
+            bool focusWithinDialog = false;
+            if (modal && focus != null && focus.Current.ProcessId == app.Id) {
+                var node = focus;
+                for (var level = 0; level < 35 && node != null; level++) {
+                    if (node.Current.NativeWindowHandle == foreground.ToInt32()) { focusWithinDialog = true; break; }
+                    node = TreeWalker.RawViewWalker.GetParent(node);
+                }
+            }
+            var focusName = focusWithinDialog ? focus.Current.Name : null;
             bool mainEnabled = IsWindowEnabled(hwnd);
             if (mode == "window-close")
             {
@@ -69,7 +79,7 @@ internal static class WindowProbe
                 pid = app.Id, main = hwnd.ToInt64().ToString(), mainEnabled = mainEnabled,
                 windowState = state.ToString(), foregroundIsMain = foreground == hwnd, modal,
                 dialog = title, dialogHex = modal ? foreground.ToInt64().ToString("x") : null,
-                ownerIsMain = owner == hwnd, visibleDialogCount = count, operation = mode
+                ownerIsMain = owner == hwnd, focusWithinDialog = focusWithinDialog, focusName = focusName, visibleDialogCount = count, operation = mode
             }));
             return 0;
         }
