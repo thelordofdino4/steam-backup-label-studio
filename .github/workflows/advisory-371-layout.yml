@@ -1,0 +1,84 @@
+name: Advisory native physical layout
+on:
+  push:
+    branches: [pilot/371-layout-native]
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: windows-2022
+    timeout-minutes: 42
+    env:
+      TESTED_COMMIT: 8fe135ba64a9bbf62793202616ad51e74a75bcb6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/pilots/371
+          path: harness
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          path: prior
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 8fe135ba64a9bbf62793202616ad51e74a75bcb6
+          path: app
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build standalone from tested pull request source
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - id: prepare
+        name: Prepare hosted Windows drivers
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./prior/.github/pilots/360/prepare.ps1
+      - name: Read navigation record and test Case
+        working-directory: app
+        env:
+          MATRIX_SURFACE: case
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          Get-Content ../harness/.github/pilots/371/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 3
+          node ../harness/.github/pilots/371/pilot.mjs
+      - name: Compare actual rotated spine preview and export pixels
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        working-directory: app
+        run: python ../harness/.github/pilots/371/measure.py
+      - name: Check curved Disc selection
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          MATRIX_SURFACE: disc
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        working-directory: app
+        run: |
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 3
+          node ../harness/.github/pilots/371/pilot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-371-layout
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
