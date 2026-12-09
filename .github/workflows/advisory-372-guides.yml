@@ -1,4 +1,4 @@
-name: Advisory native Cover and Tray company logos
+name: Advisory native spine company logos
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,10 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: cover-company
-            source: 7ceeff2c9c2f5a41ea91521274360a9bb3c8bd6e
-          - surface: tray-company
-            source: 7ceeff2c9c2f5a41ea91521274360a9bb3c8bd6e
+          - surface: spine-company
+            source: 7275803dd0c01b62042c01305db1928d835f9699
     runs-on: windows-2022
     timeout-minutes: 42
     env:
