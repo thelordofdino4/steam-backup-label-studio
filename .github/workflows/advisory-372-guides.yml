@@ -1,0 +1,70 @@
+name: Advisory native Disc export guides
+on:
+  push:
+    branches: [pilot/372-document-native]
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: windows-2022
+    timeout-minutes: 42
+    env:
+      TESTED_COMMIT: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/pilots/372
+          path: harness
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          path: prior
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
+          path: app
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build standalone from tested pull request source
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - id: prepare
+        name: Prepare hosted Windows drivers
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./prior/.github/pilots/360/prepare.ps1
+      - name: Verify legacy guide, Save, reopen and exported pixels
+        working-directory: app
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          Get-Content ../harness/.github/pilots/372/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+          node ../harness/.github/pilots/372/pilot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-372-export-guides
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
