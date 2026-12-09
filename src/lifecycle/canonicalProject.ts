@@ -426,7 +426,7 @@ function textOwnersMatch<T extends { readonly id: string }>(left: readonly T[], 
 }
 
 function validTextSource(next: DeepReadonly<CaseTextListContent | CaseTextBlockContent>) {
-  return typeof next.enabled === 'boolean' && ['manual', 'metadata', 'steam'].includes(next.source) &&
+  return typeof next.enabled === 'boolean' && typeof next.avoidVisualElements === 'boolean' && ['manual', 'metadata', 'steam'].includes(next.source) &&
     (next.contentMode === undefined || ['plain', 'html', 'markdown'].includes(next.contentMode)) &&
     (next.htmlSource === undefined || typeof next.htmlSource === 'string') &&
     (next.markdownSource === undefined || typeof next.markdownSource === 'string')
@@ -662,7 +662,9 @@ export type CaseSpineTextEdit = { kind: 'mirror'; mirrored: boolean } |
   { kind: 'content'; target: SpineTextTarget; sides: Partial<Record<JewelCaseSpineSide, CaseTextBlockContent>> }
 
 function replaceBlockContent(previous: BlockRecord, content: CaseTextBlockContent) {
-  const next = caseTextBlockContent(content)
+  const next = caseTextBlockContent({ ...content,
+    avoidVisualElements: content.avoidVisualElements === undefined ? previous.avoidVisualElements : content.avoidVisualElements,
+  })
   if (typeof next.value !== 'string' || !validTextSource(next)) throw new TypeError('Invalid Case text content.')
   return normalizedProjectValueMatches(caseTextBlockContent(previous), next) ? previous : sortedFrozen({ ...withoutRichSource(previous), ...next })
 }
@@ -741,7 +743,9 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   const index = surface.textLists.findIndex(list => list.id === id)
   if (index < 0) throw new TypeError('Unknown Case text list.')
   const previous = surface.textLists[index]
-  const next = caseTextListContent(content)
+  const next = caseTextListContent({ ...content,
+    avoidVisualElements: content.avoidVisualElements === undefined ? previous.avoidVisualElements : content.avoidVisualElements,
+  })
   if (!Array.isArray(next.items) || !next.items.every(item => typeof item === 'string') ||
       !validTextSource(next)) {
     throw new TypeError('Invalid Case list content.')

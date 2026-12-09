@@ -260,7 +260,7 @@ export function createCaseInsertPreviewTextHandlers({
     target: CaseInsertPreviewTextTarget,
     avoidVisualElements: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    updateContent(target, (currentCaseInsert) =>
       updateCaseInsertPreviewTextTargetAvoidVisualElements(
         currentCaseInsert,
         target,

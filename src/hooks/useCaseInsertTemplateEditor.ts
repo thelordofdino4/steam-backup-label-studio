@@ -707,14 +707,9 @@ export function useCaseInsertTemplateEditor({
     textBlockId: string,
     avoidVisualElements: boolean,
   ) {
-    updateTextBlock(
-      paneId,
-      textBlockId,
-      (textBlock) => setCaseInsertTextBlockAvoidVisualElements(
-        textBlock,
-        avoidVisualElements,
-      ),
-    )
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, state => updateCaseInsertTemplateTextBlock(
+      state, paneId, textBlockId, block => setCaseInsertTextBlockAvoidVisualElements(block, avoidVisualElements),
+    ))
   }
 
   function handleTextBlockLayoutChange(
@@ -828,12 +823,8 @@ export function useCaseInsertTemplateEditor({
     textListId: string,
     avoidVisualElements: boolean,
   ) {
-    applyTemplateTextListAction(
-      setCaseInsertTemplateTextListAvoidVisualElements,
-      paneId,
-      textListId,
-      avoidVisualElements,
-    )
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
+      setCaseInsertTemplateTextListAvoidVisualElements(state, paneId, textListId, avoidVisualElements))
   }
 
   function handleRemoveTextListItem(

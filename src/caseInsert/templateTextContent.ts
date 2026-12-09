@@ -21,7 +21,7 @@ export function spineTextRecord<T extends { readonly id: string }>(spine: { titl
   return target.scope === 'spineTitle' ? spine.title : spine.textBlocks.find(block => block.id === getJewelCaseSpineSideScopedId(side, target.textBlockId))
 }
 
-type TextSource = Pick<ProjectCaseInsertTextBlock, 'enabled' | 'source' | 'contentMode' | 'htmlSource' | 'markdownSource'>
+type TextSource = Pick<ProjectCaseInsertTextBlock, 'enabled' | 'source' | 'contentMode' | 'htmlSource' | 'markdownSource'> & { avoidVisualElements?: boolean }
 export type CaseTextListContent = TextSource & Pick<ProjectCaseInsertTextList, 'items'>
 export type CaseTextBlockContent = TextSource & Pick<ProjectCaseInsertTextBlock, 'value'>
 export type CaseTextListPresentation = Omit<ProjectCaseInsertTextList, keyof CaseTextListContent>
@@ -31,8 +31,8 @@ export type EditCaseTemplateTextContent = (
   update: SetStateAction<ProjectJewelCaseState>,
 ) => void
 
-function textSource({ enabled, source, contentMode, htmlSource, markdownSource }: TextSource) {
-  return { enabled, source, ...(contentMode !== undefined && { contentMode }),
+function textSource({ enabled, source, avoidVisualElements = false, contentMode, htmlSource, markdownSource }: TextSource) {
+  return { enabled, source, avoidVisualElements, ...(contentMode !== undefined && { contentMode }),
     ...(htmlSource !== undefined && { htmlSource }), ...(markdownSource !== undefined && { markdownSource }) }
 }
 
@@ -44,8 +44,8 @@ export function caseTextBlockContent(block: CaseTextBlockContent) {
   return { ...textSource(block), value: block.value }
 }
 
-export function caseTextListPresentation({ id, label, layout, style, avoidVisualElements }: CaseTextListPresentation): CaseTextListPresentation {
-  return { id, label, layout, style, avoidVisualElements }
+export function caseTextListPresentation({ id, label, layout, style }: CaseTextListPresentation): CaseTextListPresentation {
+  return { id, label, layout, style }
 }
 
 export function caseTextBlockPresentation(block: ProjectCaseInsertTextBlock): CaseTextBlockPresentation {

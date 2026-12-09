@@ -17,7 +17,7 @@ type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'markSlots' | 'steamBan
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
-type LegacySpineSide = Omit<SpineSide, 'markSlots' | 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: Pick<CaseTextBlockPresentation, 'id' | 'label' | 'style' | 'avoidVisualElements'>; textBlocks: CaseTextBlockPresentation[] }
+type LegacySpineSide = Omit<SpineSide, 'markSlots' | 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: Pick<CaseTextBlockPresentation, 'id' | 'label' | 'style'>; textBlocks: CaseTextBlockPresentation[] }
 type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates' | 'spine'> & {
   spine: Record<JewelCaseSpineSide, LegacySpineSide>
   templates: { cover: LegacySurface; tray: LegacySurface }
@@ -30,15 +30,15 @@ function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
-  const { id, label, style, avoidVisualElements } = side.title
-  return { title: { id, label, style, avoidVisualElements },
+  const { id, label, style } = side.title
+  return { title: { id, label, style },
     textBlocks: side.textBlocks.map(caseTextBlockPresentation) }
 }
 
 function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['spine']['left']['textBlocks']): SpineSide['textBlocks'] {
   return layouts.map(layout => {
     const block = blocks.find(item => item.id === layout.id)
-    return block ? { ...layout, ...caseTextBlockContent(block) } : { ...layout, enabled: false, value: '', source: 'manual' }
+    return block ? { ...layout, ...caseTextBlockContent(block) } : { ...layout, enabled: false, avoidVisualElements: false, value: '', source: 'manual' }
   })
 }
 
@@ -52,7 +52,7 @@ function withTextContent(surface: LegacySurface, document: CaseDocument['templat
     textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
     const list = document.textLists.find(item => item.id === layout.id)
     return list ? { ...layout, ...caseTextListContent(list), items: [...list.items] }
-      : { ...layout, enabled: false, items: [], source: 'manual' }
+      : { ...layout, enabled: false, avoidVisualElements: false, items: [], source: 'manual' }
   }) }
 }
 
