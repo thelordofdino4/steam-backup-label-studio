@@ -939,7 +939,7 @@ try {
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})
-  else assert.deepEqual(saved.caseGuideIds,(surface==='avoid-cover'||coverArt||primaryArt||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating)?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
+  else assert.deepEqual(saved.caseGuideIds,artPane==='cover'?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
   if(avoidance){
     const records=JSON.parse(execFileSync('python',['-c',
       'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); c=p["caseInsert"]; t=c["templates"][sys.argv[3]]; v=[c["spine"][s]["title"] for s in ["left","right"]] if sys.argv[2] in ("avoid-spine","style-spine") else [next(x for x in (t["textLists"] if sys.argv[2] in ("avoid-list","style-list") else t["textBlocks"]) if x["id"]==sys.argv[4])]; print(json.dumps([[x["id"],x["enabled"],(x["style"]["backgroundEnabled"] if sys.argv[2].startswith("style-") else x["avoidVisualElements"]),x["style"]["backgroundColor"]] for x in v]))',dest,surface,artPane,avoidList?'tray-feature-bullets':avoidanceBlock],{encoding:'utf8'}))

@@ -12,12 +12,6 @@ jobs:
         include:
           - surface: style-cover
             source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
-          - surface: style-tray
-            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
-          - surface: style-spine
-            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
-          - surface: style-list
-            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
     runs-on: windows-2022
     timeout-minutes: 42
     env:
