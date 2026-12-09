@@ -11,13 +11,13 @@ jobs:
       matrix:
         include:
           - surface: cover-marks
-            source: 1c15cc28ed9faf3041992ab4d9fa2d16aea575b2
+            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
           - surface: tray-marks
-            source: 1c15cc28ed9faf3041992ab4d9fa2d16aea575b2
+            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
           - surface: spine-marks
-            source: 1c15cc28ed9faf3041992ab4d9fa2d16aea575b2
+            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
           - surface: cover-rating
-            source: 1c15cc28ed9faf3041992ab4d9fa2d16aea575b2
+            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
     runs-on: windows-2022
     timeout-minutes: 42
     env:
