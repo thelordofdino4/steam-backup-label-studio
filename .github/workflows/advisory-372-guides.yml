@@ -10,8 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: case
-            source: 29e13c84395ca8c66c54a8e73ca840352d9f5956
+          - surface: template-baseline
+            source: 8c131816294774bf968a5438dad105789bb65ada
+          - surface: template-candidate
+            source: d7a1b658ad0f7ba956aac6042a998a9eeac5185e
     runs-on: windows-2022
     timeout-minutes: 42
     env:

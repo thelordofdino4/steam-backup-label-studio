@@ -10,7 +10,8 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate'].includes(surface))
+const isTemplate=surface.startsWith('template-')
 const evidence = resolve('../evidence',surface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
@@ -233,10 +234,15 @@ try {
     const measured=JSON.parse(execFileSync('python',['-c',
       'from PIL import Image; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps([im.width,im.height,hashlib.sha256(im.tobytes()).hexdigest()]))',
       join(folder,name+'.png')],{encoding:'utf8'}))
+    if(isTemplate){
+      const expected=['edited','reopened'].includes(name)?1488:1423
+      assert.deepEqual(measured.slice(0,2),[expected,expected])
+    }
     record('Decoded exported RGBA',{name,width:measured[0],height:measured[1],digest:measured[2]})
     return measured[2]
   }
   async function openControl(){
+    if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
     if(surface==='case'){
       await panel('Template')
@@ -250,6 +256,11 @@ try {
     await one('#disc-number-artwork-mode')
   }
   async function verifySetting(edited){
+    if(isTemplate){
+      assert.equal(await prop(await one('#disc-template'),'value'),edited?'custom':'standardPrintableDisc')
+      if(edited)assert.equal(await prop(await one('#disc-custom-outerDiameterMm'),'value'),'125.5')
+      return
+    }
     if(surface!=='badge'){assert.equal(await readGuide(),surface==='case'?edited:!edited);return}
     assert.equal(await prop(await one('#disc-number-artwork-mode'),'value'),edited?'badge':'text')
     if(edited){
@@ -258,6 +269,16 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(isTemplate){
+      await click(await one('#disc-template option[value="'+(edited?'custom':'standardPrintableDisc')+'"]'))
+      if(edited){
+        const field=await one('#disc-custom-outerDiameterMm')
+        policy();await cmd('POST',element(field,'clear'),{})
+        assert.equal(await prop(field,'value'),'')
+        policy();await cmd('POST',element(field,'value'),{text:'125.5'})
+      }
+      await verifySetting(edited);return
+    }
     if(surface!=='badge')await click(await checkbox())
     else await click(await one('#disc-number-artwork-mode option[value="'+(edited?'badge':'text')+'"]'))
     await verifySetting(edited)
@@ -276,8 +297,9 @@ try {
   await win('POST',target+'/value',{value:['\uE007']});await inApp()
   await waitFor('portable package',()=>existsSync(dest)&&readFileSync(dest).length>0)
   const saved=JSON.parse(execFileSync('python',['-c',
-    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds")}))',dest],{encoding:'utf8'}))
-  if(surface==='guides')assert.equal(saved.guides.safeZone,false)
+    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds")}))',dest],{encoding:'utf8'}))
+  if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
+  else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else assert.deepEqual(saved.caseGuideIds,['backTrimBounds','backPanelBounds'])
   const packageHash=sha(readFileSync(dest))
