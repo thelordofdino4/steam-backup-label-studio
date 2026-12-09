@@ -1320,6 +1320,57 @@ test('typing in an empty Tray list preserves spaces and starts a second item', {
   } finally { await page.close() }
 })
 
+for (const pane of ['cover', 'tray']) {
+  test('Case ' + pane + ' game-title edits preserve the prior guide and metadata source', { timeout: 90_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+      await reveal(page, 'Template')
+      const selector = page.locator('[data-smoke-id="case-template-pane-select"]')
+      await selector.selectOption('tray')
+      await reveal(page, 'Export Options')
+      await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+      await selector.selectOption(pane)
+      await revealInspectorRole(page, 'Game Title')
+      const card = page.locator('[data-smoke-id="case-sidebar-text-block-' + pane + '-' + pane + '-title-text"]')
+      const enabled = card.getByRole('checkbox', { name: 'Game title', exact: true })
+      const read = () => page.evaluate(p => {
+        const state = window.readCaseSteamDiagnostic()
+        const block = state.project.caseInsert.templates[p].textBlocks.find(b => b.id === p + '-title-text')
+        return { text: block.value, source: block.source, enabled: block.enabled, past: state.past, captures: window.discLegacyCaptureCount }
+      }, pane)
+      const seed = await read()
+      assert.equal(seed.past, 1)
+      await enabled.check()
+      await drain(page)
+      const shown = await read()
+      await card.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-input"]').fill('Authored ' + pane)
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+      await drain(page)
+      const typed = await read()
+      assert.deepEqual([typed.text, typed.source], ['Authored ' + pane, 'manual'])
+      assert.deepEqual([shown.past, typed.past], [2, 3])
+      assert.deepEqual([shown.captures, typed.captures], [seed.captures, seed.captures])
+      await reveal(page, 'Project File')
+      const saved = await captureProjectAndPng(page, 'applied')
+      for (const expected of [shown, seed]) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+        const actual = await read()
+        assert.deepEqual([actual.enabled, actual.source, actual.text], [expected.enabled, expected.source, expected.text])
+      }
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      }
+      const restored = await captureProjectAndPng(page, 'redo')
+      assert.deepEqual(restored.png, saved.png)
+    } finally { await page.close() }
+  })
+}
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
