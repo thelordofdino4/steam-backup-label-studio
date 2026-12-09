@@ -392,6 +392,9 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    for (const key of ['background', 'titleArtwork'] as const) {
+      if (!sameJsonValue(before[key] as unknown as JsonValue, after[key] as unknown as JsonValue)) return false
+    }
     if (before.additionalArtworkEnabled !== after.additionalArtworkEnabled ||
         !sameJsonValue(before.artworkSlots as unknown as JsonValue, after.artworkSlots as unknown as JsonValue)) return false
     if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
@@ -435,6 +438,36 @@ function replaceCapturedCaseTemplateSurface(project: NormalizedCaseInsertProject
   return captured
 }
 
+type CapturedCaseSlot = NormalizedCaseInsertProject['caseInsert']['templates']['tray']['background']
+
+function captureCaseSlot(slot: CapturedCaseSlot, path: string, capture: ProjectArtworkCapture, existing?: CapturedCaseSlot) {
+  if (existing === slot) return existing
+  const value = toJsonValue(slot, path, false, new WeakSet(), 0, capture, existing)
+  if (value === OMIT_VALUE || !isJsonObject(value) || typeof value.label !== 'string' || typeof value.enabled !== 'boolean' ||
+      !(value.imageDataUrl === null || typeof value.imageDataUrl === 'string') || !isJsonObject(value.layout) || !isJsonObject(value.frame)) {
+    throw new TypeError('Invalid Case artwork slot.')
+  }
+  if (existing && sameJsonValue(value, existing as unknown as JsonValue)) return existing
+  return deepFreezeJson(value) as unknown as CapturedCaseSlot
+}
+
+export function replaceCapturedCasePrimaryArtwork(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
+  key: import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey, slot: CapturedCaseSlot) {
+  if (!isCapturedCaseProject(project) || (pane !== 'cover' && pane !== 'tray') || (key !== 'background' && key !== 'titleArtwork')) {
+    throw new TypeError('Invalid Case primary artwork target.')
+  }
+  const surface = project.caseInsert.templates[pane]
+  const previous = surface[key]
+  if (!slot || slot.id !== previous.id) throw new TypeError('Invalid Case primary artwork slot.')
+  const capture = new ProjectArtworkCapture()
+  for (const owner of [previous, previous.defaultSteamLogo]) {
+    const ref = owner && ProjectArtworkReference.forProperty(owner, 'imageDataUrl')
+    if (ref) capture.retain(ref)
+  }
+  const next = captureCaseSlot(slot, `project.caseInsert.templates.${pane}.${key}`, capture, previous)
+  return next === previous ? project : replaceCapturedCaseTemplateSurface(project, pane, { ...surface, [key]: next })
+}
+
 /** Capture changed artwork records at their registered package paths. Unchanged slots,
  * including their image handles, remain shared by the current and preceding revisions. */
 export function replaceCapturedCaseArtworkGroup(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
@@ -455,14 +488,7 @@ export function replaceCapturedCaseArtworkGroup(project: NormalizedCaseInsertPro
     if (!slot || typeof slot.id !== 'string' || !slot.id || seen.has(slot.id)) throw new TypeError('Invalid Case artwork slot ID.')
     seen.add(slot.id)
     const existing = previous.get(slot.id)
-    if (existing === slot) return existing
-    const value = toJsonValue(slot, `project.caseInsert.templates.${pane}.artworkSlots[${index}]`, false, new WeakSet(), 0, capture, existing)
-    if (value === OMIT_VALUE || !isJsonObject(value) || typeof value.label !== 'string' || typeof value.enabled !== 'boolean' ||
-        !(value.imageDataUrl === null || typeof value.imageDataUrl === 'string') || !isJsonObject(value.layout) || !isJsonObject(value.frame)) {
-      throw new TypeError('Invalid Case artwork slot.')
-    }
-    if (existing && sameJsonValue(value, existing as unknown as JsonValue)) return existing
-    return deepFreezeJson(value) as unknown as typeof slot
+    return captureCaseSlot(slot, `project.caseInsert.templates.${pane}.artworkSlots[${index}]`, capture, existing)
   })
   const sameSlots = slots.length === before.artworkSlots.length && slots.every((slot, i) => slot === before.artworkSlots[i])
   if (sameSlots && group.additionalArtworkEnabled === before.additionalArtworkEnabled) return project

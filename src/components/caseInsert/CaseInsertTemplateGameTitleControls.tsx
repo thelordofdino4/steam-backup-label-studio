@@ -24,6 +24,7 @@ export function CaseInsertTemplateGameTitleControls({
       <EditorFeaturePanel title={CASE_INSERT_ARTWORK_SECTION_LABELS.gameLogo}>
         <CaseInsertTitleArtworkControls
           slot={templateState.titleArtwork}
+          rangeGesture={field => actions.getPrimaryArtworkLayoutGesture(paneId, 'titleArtwork', field)}
           uploadId={`${paneId}-title-artwork-upload`}
           fields={getTemplatePrimaryImagePlacementFields(
             paneId,

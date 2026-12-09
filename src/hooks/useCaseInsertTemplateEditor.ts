@@ -128,15 +128,8 @@ export function useCaseInsertTemplateEditor({
     slotKey: CaseInsertPrimaryImageSlotKey,
     updater: Parameters<typeof updateCaseInsertTemplateImageSlot>[3],
   ) => {
-    setProjectJewelCase((currentCaseInsert) =>
-      updateCaseInsertTemplateImageSlot(
-        currentCaseInsert,
-        paneId,
-        slotKey,
-        updater,
-      ),
-    )
-  }, [setProjectJewelCase])
+    return editTemplateArtwork(paneId, current => updateCaseInsertTemplateImageSlot(current, paneId, slotKey, updater), slotKey)
+  }, [editTemplateArtwork])
 
   const editGroupedSlots = useCallback((
     pane: CaseInsertTemplatePaneId, key: CaseInsertImageSlotGroupKey,
@@ -207,14 +200,9 @@ export function useCaseInsertTemplateEditor({
   }, [setProjectJewelCase])
 
   const applyPrimaryImageSlotAction = useCallback(<TArgs extends unknown[]>(
-    action: (
-      state: ProjectJewelCaseState,
-      ...args: TArgs
-    ) => ProjectJewelCaseState,
-    ...args: TArgs
-  ) => {
-    setProjectJewelCase((state) => action(state, ...args))
-  }, [setProjectJewelCase])
+    action: (state: ProjectJewelCaseState, pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, ...args: TArgs) => ProjectJewelCaseState,
+    pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, ...args: TArgs
+  ) => editTemplateArtwork(pane, state => action(state, pane, key, ...args), key), [editTemplateArtwork])
 
   const {
     handleSteamBannerEnabledChange,
@@ -402,10 +390,7 @@ export function useCaseInsertTemplateEditor({
   }
 
   function handleRestoreTitleArtworkDefault(paneId: CaseInsertTemplatePaneId) {
-    applyPrimaryImageSlotAction(
-      restoreCaseInsertTemplateTitleArtworkDefault,
-      paneId,
-    )
+    editTemplateArtwork(paneId, state => restoreCaseInsertTemplateTitleArtworkDefault(state, paneId), 'titleArtwork')
     announceStatus('Restored game logo to the Steam default logo.')
   }
 
@@ -597,10 +582,10 @@ export function useCaseInsertTemplateEditor({
     )
   }
 
-  function artworkRangeGesture(pane: CaseInsertTemplatePaneId, id: string,
+  function artworkRangeGesture(pane: CaseInsertTemplatePaneId, target: import('./useCaseArtworkDraft.ts').CaseArtworkTarget,
     change: (slot: ProjectCaseInsertImageSlot, value: number) => ProjectCaseInsertImageSlot) {
     return {
-      begin: (key: string) => artworkDraft.begin(key, pane, id),
+      begin: (key: string) => artworkDraft.begin(key, pane, target),
       update: (key: string, value: number) => artworkDraft.update(key, slot => change(slot, value)),
       finish: artworkDraft.finish,
       cancel: artworkDraft.cancel,
@@ -980,10 +965,14 @@ export function useCaseInsertTemplateEditor({
     handleGroupedImageSlotFitChange,
     handleGroupedImageSlotLayoutChange,
     handleGroupedImageSlotPositionChange,
+    getPrimaryArtworkLayoutGesture: (pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, field: keyof ProjectCaseInsertLayout) =>
+      artworkRangeGesture(pane, { primary: key }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    handlePrimaryImageSlotPositionChange: (pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, point: { x: number; y: number }) =>
+      updatePrimaryImageSlot(pane, key, slot => updateCaseInsertImageSlotLayoutPosition(slot, point)),
     getArtworkLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
-      artworkRangeGesture(pane, id, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+      artworkRangeGesture(pane, { slotId: id }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     getArtworkFrameGesture: (pane: CaseInsertTemplatePaneId, id: string, field: AdditionalArtworkFrameField) =>
-      artworkRangeGesture(pane, id, (slot, value) => updateCaseInsertImageSlotFrameField(slot, field, value)),
+      artworkRangeGesture(pane, { slotId: id }, (slot, value) => updateCaseInsertImageSlotFrameField(slot, field, value)),
     handleGroupedImageSlotFrameChange,
     handleResetGroupedImageSlotLayout,
     handleResetGroupedImageSlotFrame,

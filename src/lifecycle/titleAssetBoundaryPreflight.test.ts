@@ -146,6 +146,44 @@ test('Case screenshot edits preserve slot identity, reject stale writes and shar
   assert.equal(after[2]!.label, 'Still')
 })
 
+test('Case primary artwork retains both Steam references through edits and rejects stale projections', () => {
+  const saved = createBlankJewelCaseSavedProject('Primary artwork')
+  const { older, newer } = makeDiscSteamPngFixtures(1, 2)
+  const title = saved.caseInsert.templates.cover.titleArtwork
+  title.imageDataUrl = older.dataUrl
+  title.imageSource = createEmbeddedProjectImageAssetProvenance('Fixture')
+  title.imageSize = { width: older.width, height: older.height, contentBounds: older.bounds }
+  title.defaultSteamLogo = { steamArtworkAssetId: 'fixture-logo', sourceLabel: 'Fixture', sourceUrl: null,
+    imageDataUrl: older.dataUrl, imageSize: structuredClone(title.imageSize) }
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'primary-artwork', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const head = () => {
+    const current = root.getLifecycleState().activeSession
+    assert.ok(current?.kind === 'caseInsert')
+    return current
+  }
+  const before = head(), cover = before.project.caseInsert.templates.cover
+  const basis = { sessionId: before.id, expectedRevision: before.revision, pane: 'cover' as const, key: 'titleArtwork' as const }
+  const ref = ProjectArtworkReference.forProperty(cover.titleArtwork, 'imageDataUrl')
+  assert.ok(ref)
+  assert.equal(root.commitCasePrimaryArtwork({ ...basis, slot: cover.titleArtwork }), 'no-op')
+  assert.equal(root.commitCasePrimaryArtwork({ ...basis, slot: { ...cover.titleArtwork, id: 'wrong' } }), 'invalid')
+  assert.equal(head(), before)
+  const replacement = { ...title, imageDataUrl: newer.dataUrl, imageSize: { width: newer.width, height: newer.height, contentBounds: { ...newer.bounds } } }
+  assert.equal(root.commitCasePrimaryArtwork({ ...basis, slot: replacement }), 'committed')
+  const next = head().project.caseInsert.templates.cover
+  assert.notEqual(ProjectArtworkReference.forProperty(next.titleArtwork, 'imageDataUrl'), ref)
+  assert.equal(ProjectArtworkReference.forProperty(next.titleArtwork.defaultSteamLogo!, 'imageDataUrl'), ref)
+  assert.equal(next.background, cover.background)
+  assert.equal(next.artworkSlots, cover.artworkSlots)
+  replacement.imageSize.contentBounds.x++
+  assert.deepEqual(next.titleArtwork.imageSize?.contentBounds, newer.bounds)
+  assert.equal(cover.titleArtwork.imageDataUrl, older.dataUrl)
+  assert.equal(root.commitCasePrimaryArtwork({ ...basis, slot: cover.titleArtwork }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)

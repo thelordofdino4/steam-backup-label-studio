@@ -1229,6 +1229,45 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('Case background and title visibility preserve an earlier trim guide', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    const read = () => page.evaluate(() => {
+      const { past, revision, project } = window.readCaseSteamDiagnostic()
+      const { background, titleArtwork } = project.caseInsert.templates.tray
+      return { past, revision, background: background.enabled, title: titleArtwork.enabled,
+        guides: project.caseInsert.export.guideIds, captures: window.discLegacyCaptureCount }
+    })
+    const original = await read()
+    await revealInspectorRole(page, 'Background Image')
+    await page.getByRole('checkbox', { name: 'Show background image', exact: true }).setChecked(!original.background)
+    await drain(page)
+    const background = await read()
+    await revealInspectorRole(page, 'Game Title')
+    await page.getByRole('checkbox', { name: 'Show game logo', exact: true }).setChecked(!original.title)
+    await drain(page)
+    const title = await read()
+    assert.equal(background.background, !original.background)
+    assert.equal(title.title, !original.title)
+    assert.deepEqual(title.guides, original.guides)
+    assert.deepEqual([original.past, background.past, title.past], [1, 2, 3])
+    assert.equal(title.captures, original.captures)
+    for (const expected of [background, original]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const restored = await read()
+      assert.deepEqual([restored.background, restored.title, restored.guides],
+        [expected.background, expected.title, expected.guides])
+    }
+  } finally { await page.close() }
+})
+
 test('Tray screenshot controls preserve the preceding guide edit and slot identity', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
@@ -1323,26 +1362,37 @@ test('Tray screenshot controls preserve the preceding guide edit and slot identi
   } finally { await page.close() }
 })
 
-test('Save and export finish a held screenshot slider once and cancellation discards the next draft', { timeout: 120_000 }, async () => {
+for (const target of ['screenshot', 'game logo']) {
+test(`Save and export finish a held ${target} slider once and cancellation discards the next draft`, { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
     await reveal(page, 'Template')
     await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
-    await revealInspectorRole(page, 'Screenshots')
-    await page.getByRole('checkbox', { name: 'Show screenshots' }).check()
-    await page.getByRole('button', { name: 'Add screenshot/supporting art' }).click()
-    const card = page.getByRole('heading', { name: 'Screenshots', level: 2 }).locator('xpath=ancestor::details[1]')
-      .locator('details.repeated-visual-card')
+    const screenshot = target === 'screenshot'
+    const role = screenshot ? 'Screenshots' : 'Game Title'
+    await revealInspectorRole(page, role)
+    await page.getByRole('checkbox', { name: screenshot ? 'Show screenshots' : 'Show game logo', exact: true }).check()
+    const section = page.getByRole('heading', { name: role, level: 2 }).locator('xpath=ancestor::details[1]')
+    if (screenshot) await section.getByRole('button', { name: 'Add screenshot/supporting art' }).click()
+    const card = section.locator(screenshot ? 'details.repeated-visual-card' : '.case-insert-title-artwork-control')
     await card.locator('input[type="file"]').setInputFiles({ name: 'held.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
-    const slider = card.locator('input[type="range"][id$="-local-file-x"]')
-    await page.waitForFunction(() => !!window.readCaseSteamDiagnostic().project.caseInsert.templates.tray.artworkSlots[0].imageDataUrl)
+    const slider = card.locator(screenshot ? 'input[type="range"][id$="-local-file-x"]' : 'input[type="range"][id$="-x"]')
+    await page.waitForFunction(grouped => {
+      const tray = window.readCaseSteamDiagnostic().project.caseInsert.templates.tray
+      return !!(grouped ? tray.artworkSlots[0] : tray.titleArtwork).imageDataUrl
+    }, screenshot)
     await reveal(page, 'Project File')
-    const read = () => page.evaluate(() => {
+    const read = () => page.evaluate(grouped => {
       const { project, revision } = window.readCaseSteamDiagnostic()
-      return { x: project.caseInsert.templates.tray.artworkSlots[0].layout.x, revision }
-    })
+      const tray = project.caseInsert.templates.tray
+      return { x: (grouped ? tray.artworkSlots[0] : tray.titleArtwork).layout.x, revision }
+    }, screenshot)
+    const savedSlot = output => {
+      const tray = output.project.project.caseInsert.templates.tray
+      return screenshot ? tray.artworkSlots[0] : tray.titleArtwork
+    }
     async function hold(fraction) {
       await slider.scrollIntoViewIfNeeded()
       const box = await slider.boundingBox()
@@ -1365,7 +1415,7 @@ test('Save and export finish a held screenshot slider once and cancellation disc
     await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
     await page.mouse.up()
     const exported = await page.evaluate(() => { window.finishDiscHistoryOutput('before'); return window.readDiscHistoryOutput('before') })
-    assert.equal(exported.project.project.caseInsert.templates.tray.artworkSlots[0].layout.x, live)
+    assert.equal(savedSlot(exported).layout.x, live)
     assert.deepEqual((await captureProjectAndPng(page, 'shown')).png, exported.png)
     const prior = await read()
     const next = await hold(0.25)
@@ -1378,7 +1428,7 @@ test('Save and export finish a held screenshot slider once and cancellation disc
     await page.waitForFunction(() => !!window.readDiscHistoryOutput('applied')?.png)
     await page.mouse.up()
     const saved = await page.evaluate(() => { window.finishDiscHistoryOutput('applied'); return window.readDiscHistoryOutput('applied') })
-    assert.equal(saved.project.project.caseInsert.templates.tray.artworkSlots[0].layout.x, next)
+    assert.equal(savedSlot(saved).layout.x, next)
     assert.notEqual(saved.png.pixels, exported.png.pixels)
     const committed = await read()
     await slider.evaluate(node => node.addEventListener('pointerdown', event => { node.dataset.activePointer = String(event.pointerId) }, { once: true }))
@@ -1396,6 +1446,7 @@ test('Save and export finish a held screenshot slider once and cancellation disc
     await page.mouse.up()
   } finally { await page.close() }
 })
+}
 
 test('removed or replaced screenshot slots reject an older decoded upload', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
@@ -1844,20 +1895,23 @@ test('Case cover artwork settles at the release point without replaying it', { t
     const pointerId = Number(await artwork.getAttribute('data-release-probe-pointer'))
     assert.ok(pointerId > 0)
     await page.mouse.move(x + 12, y + 6)
-    await page.waitForFunction(initial => {
-      const actual = window.readCaseSteamDiagnostic().project.caseInsert.templates.cover.titleArtwork.layout
-      return actual.x !== initial.x && actual.y !== initial.y
-    }, initial, { timeout: 4_000 })
-    const moved = layout(await read())
-    assert.ok(moved.x > initial.x && moved.y > initial.y)
+    await page.waitForFunction(({ oldX, oldY }) => {
+      const box = document.querySelector('.case-insert-template-titleArtwork').getBoundingClientRect()
+      return box.x > oldX + 1 && box.y > oldY + 1
+    }, { oldX: bounds.x, oldY: bounds.y }, { timeout: 4_000 })
+    const moved = await artwork.boundingBox()
+    assert.ok(moved)
+    assert.deepEqual(layout(await read()), initial, 'pointer movement previews without committing')
     await artwork.dispatchEvent('pointerup', { pointerId, clientX: x + 24, clientY: y + 12,
       pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0 })
     await drain(page)
     const final = await read()
-    assert.ok(Math.abs(layout(final).x - (initial.x + 2 * (moved.x - initial.x))) < 0.001,
-      'release must use its own X coordinate, not the last pointermove')
-    assert.ok(Math.abs(layout(final).y - (initial.y + 2 * (moved.y - initial.y))) < 0.001,
-      'release must use its own Y coordinate, not the last pointermove')
+    const released = await artwork.boundingBox()
+    assert.ok(released && layout(final).x > initial.x && layout(final).y > initial.y)
+    assert.ok(Math.abs(released.x - bounds.x - 2 * (moved.x - bounds.x)) < 1,
+      'the release X coordinate advances the preview twice as far as the first move')
+    assert.ok(Math.abs(released.y - bounds.y - 2 * (moved.y - bounds.y)) < 1,
+      'the release Y coordinate advances the preview twice as far as the first move')
     await page.mouse.up()
     await drain(page)
     assert.deepEqual(await read(), final, 'release and lost capture must not publish again')
