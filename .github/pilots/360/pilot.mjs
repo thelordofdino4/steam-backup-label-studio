@@ -226,7 +226,7 @@ try {
   const identity=native('identify'); mainHwnd=identity.main; appPid=identity.pid
   record('Exact standalone at Home',identity)
   await shot('01-home')
-  if (trial === 'open' || trial === 'save-case' || entrance==='alt-f4') await prepareWindowsKeys()
+  if (trial === 'open' || trial === 'save-case' || trial==='clean-entrance') await prepareWindowsKeys()
   if(trial==='clean-entrance'){
     await click(await one('[data-smoke-id="home-load-project"]'))
     await dialogIs(['Open'])
@@ -245,8 +245,28 @@ try {
       policy()
       try{await win('POST','/session/'+winSession+'/keys',{value:['\uE00A','\uE034','\uE000']})}catch(e){transportError=e.message}
     }else{
-      native('file-menu')
-      try{native(entrance)}catch(e){transportError=e.message}
+      assert(winSession)
+      const base='/session/'+winSession
+      const item=async(using,value)=>{
+        const found=(await win('POST',base+'/elements',{using,value})).value
+        assert.equal(found.length,1,'Expected one native menu item '+value)
+        const id=found[0].ELEMENT, p=base+'/element/'+id
+        assert.equal(Number((await win('GET',p+'/attribute/ProcessId')).value),appPid)
+        assert.equal(String((await win('GET',p+'/enabled')).value).toLowerCase(),'true')
+        assert.equal(String((await win('GET',p+'/displayed')).value).toLowerCase(),'true')
+        return {p,name:(await win('GET',p+'/attribute/Name')).value}
+      }
+      const file=await item('name','File')
+      assert.equal(file.name,'File')
+      record('Native File menu identified',{name:file.name})
+      policy();await win('POST',file.p+'/click',{})
+      const label=entrance==='file-close'?'Close Window':'Quit Steam Backup Label Studio'
+      const target=await item('xpath','//MenuItem[starts-with(@Name,"'+label+'")]')
+      assert.equal(target.name.replaceAll('&','').split('\t')[0].trim(),label)
+      record('Observed enabled native File command',{name:target.name})
+      policy()
+      try{await win('POST',target.p+'/click',{})}catch(e){transportError=e.message}
+      record('Submitted one native menu click',{label,transportError:transportError||null})
     }
     await waitForExit()
     assert.equal(sha(readFileSync(fixture)),hash)
@@ -317,6 +337,28 @@ try {
         await click(safe)
         assert.equal(await prop(await namedSafeGuide(),'checked'),!safeInitial)
         record('Changed another saved guide before guarded Close',{safeInitial,safeExpected:!safeInitial})
+        if(process.env.LOCK_SAVE==='1'){
+          const lock=spawn(process.env.PICKER_HELPER,[exe,output,'hold-package'],{stdio:['pipe','pipe','inherit'],windowsHide:true})
+          let started=''
+          lock.stdout.on('data',chunk=>{started+=chunk.toString()})
+          try{
+            await waitFor('exclusive replacement denied by fixture lock',()=>started.trim()==='READY')
+            await inApp();record('Deliberate guarded Save while disposable destination denies replacement')
+            native('window-close');await uniqueGuard();await click(await button('Save'))
+            const failure=await waitFor('atomic replacement failure feedback',async()=>{
+              const m=(await visibleText()).match(/The existing project file could not be replaced safely\./)
+              return m && m[0]
+            },15000)
+            await inApp();assert.equal((await all('#project-replacement-title')).length,0)
+            assert.equal(sha(readFileSync(output)),sha(beforeWrite))
+            await guideIs(true);assert.equal(await prop(await namedSafeGuide(),'checked'),!safeInitial)
+            await shot('03-protected-after-save-failure')
+            record('Write failure kept edited Case running and previous package intact',{failure,sha256:sha(beforeWrite)})
+          }finally{lock.stdin.end('\n')}
+          await waitFor('disposable package lock released',()=>lock.exitCode===0)
+          appendFileSync('docs/SOFTWARE_NAVIGATION.md','\n#360 intentional file failure: the disposable resident reader denied delete sharing during guarded Save. The app reported atomic replace failure, retained both visible edits and preserved the original hash. The helper has closed its handle. Reread before one fresh Close/Save to the same destination.\n')
+          policy()
+        }
         await inApp();record('Submitting deliberate native Close and Save to the verified current path')
         native('window-close');await uniqueGuard()
         await confirmFinalClick(await button('Save'))

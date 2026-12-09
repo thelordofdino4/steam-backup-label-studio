@@ -36,13 +36,19 @@ internal static class Picker
             string fixture = Path.GetFullPath(args[1]);
             string mode = args.Length == 3 ? args[2] : "open";
             bool saving = mode == "save-package";
-            bool package = saving || mode == "open-package";
+            bool package = saving || mode == "open-package" || mode == "hold-package";
             if (package) {
                 string required = Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP"), "case360-disposable-save-case", "case360-save.sbls");
                 if (!string.Equals(fixture, required, StringComparison.OrdinalIgnoreCase) || File.Exists(fixture) == saving)
                     throw new IOException("Unexpected package path or existence.");
             } else if (!File.Exists(fixture) || (Path.GetFileName(fixture) != "case-large-legacy.json" && Path.GetFileName(fixture) != "disc-large-legacy.json")) {
                 throw new IOException("Unexpected fixture.");
+            }
+            if(mode == "hold-package") {
+                using(var hold = new FileStream(fixture, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                    Console.WriteLine("READY"); Console.Out.Flush(); Console.ReadLine();
+                }
+                return 0;
             }
             string title = saving ? "Save As" : "Open";
             string action = saving ? "Save" : "Open";

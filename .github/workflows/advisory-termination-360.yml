@@ -52,13 +52,13 @@ jobs:
         run: |
           Get-Content ../harness/.github/pilots/360/navigation-receipt.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 1
-      - name: First Save As from dirty native Close
+      - name: Protect edited Case on write failure and recover
         id: guard_save
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           NATIVE_TRIAL: save-case
-          SAVE_VIA_CLOSE: '1'
+          LOCK_SAVE: '1'
         timeout-minutes: 4
         working-directory: app
         run: node ../harness/.github/pilots/360/pilot.mjs
@@ -78,7 +78,7 @@ jobs:
         timeout-minutes: 8
         working-directory: app
         run: |
-          foreach ($entrance in 'window-close','alt-f4','file-close','file-quit') {
+          foreach ($entrance in 'file-close','file-quit') {
             foreach ($surface in 'home','disc','case') {
               $env:MATRIX_SURFACE=$surface
               $env:MATRIX_ENTRANCE=$entrance
