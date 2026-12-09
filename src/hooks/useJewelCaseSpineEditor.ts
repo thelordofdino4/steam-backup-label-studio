@@ -4,8 +4,6 @@ import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
   useCallback,
   type ChangeEvent,
-  type Dispatch,
-  type SetStateAction,
 } from 'react'
 import {
   getJewelCaseSpineSideScopedId,
@@ -103,13 +101,11 @@ type UseJewelCaseSpineEditorOptions = {
   editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
   setSpineMirrored: (mirrored: boolean) => boolean
   projectJewelCase: ProjectJewelCaseState
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineEditor({
   editSpineArtwork, artworkDraft, editSpineText, editSpineTitlePlacement, setSpineMirrored, projectJewelCase,
-  setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineEditorOptions) {
   const asyncWork = useProjectAsyncWork()
@@ -161,16 +157,6 @@ export function useJewelCaseSpineEditor({
     })
     return result === undefined ? undefined : result && !missing
   }, [editGroupedSlots])
-
-  const applySpineTextAction = useCallback(<TArgs extends unknown[]>(
-    action: (
-      state: ProjectJewelCaseState,
-      ...args: TArgs
-    ) => ProjectJewelCaseState,
-    ...args: TArgs
-  ) => {
-    setProjectJewelCase((state) => action(state, ...args))
-  }, [setProjectJewelCase])
 
   const applySpineImageSlotAction = useCallback(<TArgs extends unknown[]>(
     action: (state: ProjectJewelCaseState, side: JewelCaseSpineSide, slotKey: JewelCaseSpineImageSlotKey, ...args: TArgs) => ProjectJewelCaseState,
@@ -339,7 +325,8 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
     align: ProjectCaseInsertTextAlign,
   ) {
-    applySpineTextAction(setJewelCaseSpineTextBlockAlignValue, side, textBlockId, align)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      setJewelCaseSpineTextBlockAlignValue(state, side, textBlockId, align))
   }
 
   function handleSpineTextBlockAvoidVisualElementsChange(
@@ -356,7 +343,8 @@ export function useJewelCaseSpineEditor({
     field: keyof ProjectCaseInsertLayout,
     value: number,
   ) {
-    applySpineTextAction(updateJewelCaseSpineTextBlockLayoutValue, side, textBlockId, field, value)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      updateJewelCaseSpineTextBlockLayoutValue(state, side, textBlockId, field, value))
   }
 
   function handleApplySpineTextBlockLayoutPreset(
@@ -364,7 +352,8 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
     presetId: string,
   ) {
-    applySpineTextAction(applyJewelCaseSpineTextBlockLayoutPreset, side, textBlockId, presetId)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      applyJewelCaseSpineTextBlockLayoutPreset(state, side, textBlockId, presetId))
   }
 
   function handleSpineTextBlockOrientationChange(
@@ -380,7 +369,8 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
   ) {
     asyncWork.invalidateAll()
-    applySpineTextAction(resetJewelCaseSpineTextBlockDefaultLayout, side, textBlockId)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      resetJewelCaseSpineTextBlockDefaultLayout(state, side, textBlockId))
   }
 
   function handleSpineTitleStyleChange(

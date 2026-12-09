@@ -1,4 +1,5 @@
-import { spineTitlePlacement, type SpineTitlePlacement } from '../caseInsert/templateTextContent.ts'
+import type { CaseInsertPreviewTextTarget } from '../caseInsert/previewTextSelection.ts'
+import { caseTextBlockContent, caseTextListContent, spineTextRecord, spineTitlePlacement, type CaseTextBlockContent, type SpineTitlePlacement } from '../caseInsert/templateTextContent.ts'
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ApplicationCaseInsertContinuousEditFinishResult } from '../app/applicationCaseInsertContinuousEditPort.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
@@ -18,6 +19,37 @@ type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertP
 export type CaseArtworkTarget = { primary: Primary } | { slotId: string; collection?: 'artworkSlots' | 'logoSlots' | 'markSlots' }
 type SpineSlots = Partial<Record<JewelCaseSpineSide, Slot>>
 export type CaseBannerLocation = { pane: Pane } | { side: JewelCaseSpineSide }
+type PositionedText = Exclude<CaseInsertPreviewTextTarget, { scope: 'spineTitle' }>
+type TextOffsets = Partial<Pick<SpineTitlePlacement['layout'], 'x' | 'y' | 'width'>>
+type TextDraft = { target: PositionedText; offsets: TextOffsets }
+
+function textRecord(state: NormalizedCaseInsertProject['caseInsert'], target: PositionedText) {
+  if (target.scope === 'spineTextBlock') return spineTextRecord(state.spine[target.side], target.side, target)
+  const surface = state.templates[target.paneId]
+  return target.scope === 'templateTextList' ? surface.textLists.find(list => list.id === target.textListId)
+    : surface.textBlocks.find(block => block.id === target.textBlockId)
+}
+
+function commitTextOffsets(root: ApplicationLifecycleCompositionRoot, sessionId: string, expectedRevision: number,
+  state: NormalizedCaseInsertProject['caseInsert'], { target, offsets }: TextDraft) {
+  const basis = { sessionId, expectedRevision }
+  if (target.scope === 'spineTextBlock') {
+    const sides: Partial<Record<JewelCaseSpineSide, CaseTextBlockContent>> = {}
+    for (const side of getJewelCaseSpineEditSides(state.spine, target.side)) {
+      const block = spineTextRecord(state.spine[side], side, target)
+      if (block) sides[side] = caseTextBlockContent({ ...block, layout: { ...block.layout, ...offsets } })
+    }
+    return root.commitCaseSpineText({ ...basis, change: { kind: 'content', target, sides } })
+  }
+  const record = textRecord(state, target)
+  if (!record) return 'invalid'
+  const layout = { ...record.layout, ...offsets }
+  const edit = { ...basis, pane: target.paneId, id: record.id }
+  return 'items' in record
+    ? root.commitCaseTextListContent({ ...edit, content: caseTextListContent({ ...record, layout }) })
+    : root.commitCaseTextBlockContent({ ...edit, content: caseTextBlockContent({ ...record, layout }) })
+}
+
 type BannerDraft = { target: CaseBannerLocation; field: CaseInsertSteamBannerLayoutField; value: number }
 
 export function caseBannerPlacement(state: NormalizedCaseInsertProject['caseInsert'], { target, field, value }: BannerDraft): CaseBannerEdit {
@@ -30,7 +62,7 @@ export function caseBannerPlacement(state: NormalizedCaseInsertProject['caseInse
 }
 
 type Draft = { key: string; sessionId: string; revision: number } & (
-  { titlePlacements: Partial<Record<JewelCaseSpineSide, SpineTitlePlacement>>; side: JewelCaseSpineSide } | { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slots: SpineSlots }
+  { text: TextDraft } | { titlePlacements: Partial<Record<JewelCaseSpineSide, SpineTitlePlacement>>; side: JewelCaseSpineSide } | { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slots: SpineSlots }
 )
 
 function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
@@ -69,7 +101,9 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     }
     const basis = { sessionId: session.id, expectedRevision: edit.revision }
     let result
-    if ('titlePlacements' in edit) {
+    if ('text' in edit) {
+      result = commitTextOffsets(root, session.id, edit.revision, session.project.caseInsert, edit.text)
+    } else if ('titlePlacements' in edit) {
       result = root.commitCaseSpineText({ ...basis, change: { kind: 'title-placement', side: edit.side, sides: edit.titlePlacements } })
     } else if ('banner' in edit) {
       result = root.commitCaseBanner({ ...basis, change: caseBannerPlacement(session.project.caseInsert, edit.banner) })
@@ -112,6 +146,18 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       feedback: { kind: 'error', message } }
   }
   return {
+    beginText(key: string, target: PositionedText) {
+      const session = current()
+      if (!session || live() || !textRecord(session.project.caseInsert, target)?.enabled) return false
+      draft = { key, sessionId: session.id, revision: session.revision, text: { target, offsets: {} } }
+      return true
+    },
+    updateText(key: string, offsets: TextOffsets) {
+      const active = live()
+      if (!active || active.key !== key || !('text' in active)) return
+      draft = { ...active, text: { ...active.text, offsets: { ...active.text.offsets, ...offsets } } }
+      notify()
+    },
     beginSpineTitle(key: string, side: JewelCaseSpineSide) {
       const session = current()
       if (!session || live()) return false
@@ -178,7 +224,7 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     },
     update(key: string, update: (slot: Slot) => Slot) {
       const active = live()
-      if (!active || 'banner' in active || 'titlePlacements' in active || active.key !== key) return
+      if (!active || 'text' in active || 'banner' in active || 'titlePlacements' in active || active.key !== key) return
       if ('slots' in active) {
         const next = { ...active.slots }
         for (const side of ['left', 'right'] as const) {
@@ -202,9 +248,12 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
 
 export type CaseArtworkDraft = ReturnType<typeof createCaseArtworkDraft>
 
-export function createSpineTitleRangeGesture(controller: CaseArtworkDraft, side: JewelCaseSpineSide, field: 'x' | 'y' | 'width') {
-  return { begin: (key: string) => controller.beginSpineTitle(key, side),
-    update: (key: string, value: number) => controller.updateSpineTitleLayout(key, { [field]: value }),
+export function createCaseTextRangeGesture(controller: CaseArtworkDraft, target: CaseInsertPreviewTextTarget, field: 'x' | 'y' | 'width') {
+  return {
+    begin: (key: string) => target.scope === 'spineTitle'
+      ? controller.beginSpineTitle(key, target.side) : controller.beginText(key, target),
+    update: (key: string, value: number) => target.scope === 'spineTitle'
+      ? controller.updateSpineTitleLayout(key, { [field]: value }) : controller.updateText(key, { [field]: value }),
     finish: controller.finish, cancel: controller.cancel }
 }
 

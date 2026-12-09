@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react'
+import type { SetStateAction } from 'react'
 import {
   finalizeCaseInsertPreviewTextDraft,
   updateCaseInsertPreviewTextDraftValue,
@@ -43,15 +43,12 @@ type SpineTitleTarget = Extract<
   { scope: 'spineTitle' }
 >
 
-type SetProjectJewelCase = Dispatch<SetStateAction<ProjectJewelCaseState>>
-
 export type CreateCaseInsertPreviewTextHandlersParams = {
   editSpineTitlePlacement: import('../caseInsert/templateTextContent.ts').EditSpineTitlePlacement
   editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
   editTemplateTextContent: import('../caseInsert/templateTextContent.ts').EditCaseTemplateTextContent
   projectJewelCase: ProjectJewelCaseState
   projectMetadata: ProjectMetadata
-  setProjectJewelCase: SetProjectJewelCase
   setSelectedCaseInsertTextTarget: (
     target: CaseInsertPreviewTextTarget | null,
   ) => void
@@ -65,14 +62,13 @@ export type CreateCaseInsertPreviewTextHandlersParams = {
 export function createCaseInsertPreviewTextHandlers({
   editSpineText, editSpineTitlePlacement, editTemplateTextContent, projectJewelCase,
   projectMetadata,
-  setProjectJewelCase,
   setSelectedCaseInsertTextTarget,
   resetSpineTitleLayout,
   resetTemplateTextBlockLayout,
 }: CreateCaseInsertPreviewTextHandlersParams) {
   function updatePlacement(target: CaseInsertPreviewTextTarget, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) {
     if (target.scope === 'spineTitle') editSpineTitlePlacement(target.side, update)
-    else setProjectJewelCase(update)
+    else updateContent(target, update)
   }
 
   function updateContent(target: CaseInsertPreviewTextTarget, update: SetStateAction<ProjectJewelCaseState>) {

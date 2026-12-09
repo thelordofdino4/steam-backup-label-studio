@@ -21,9 +21,9 @@ export function spineTextRecord<T extends { readonly id: string }>(spine: { titl
   return target.scope === 'spineTitle' ? spine.title : spine.textBlocks.find(block => block.id === getJewelCaseSpineSideScopedId(side, target.textBlockId))
 }
 
-type TextSource = Pick<ProjectCaseInsertTextBlock, 'enabled' | 'source' | 'contentMode' | 'htmlSource' | 'markdownSource'> & { avoidVisualElements?: boolean; style?: ProjectCaseInsertTextBlock['style'] }
+type TextSource = Pick<ProjectCaseInsertTextBlock, 'enabled' | 'source' | 'contentMode' | 'htmlSource' | 'markdownSource'> & { avoidVisualElements?: boolean; style?: ProjectCaseInsertTextBlock['style']; layout?: ProjectCaseInsertTextBlock['layout'] }
 export type CaseTextListContent = TextSource & Pick<ProjectCaseInsertTextList, 'items'>
-export type CaseTextBlockContent = TextSource & Pick<ProjectCaseInsertTextBlock, 'value'>
+export type CaseTextBlockContent = TextSource & Pick<ProjectCaseInsertTextBlock, 'value'> & Partial<Pick<ProjectCaseInsertTextBlock, 'align'>>
 export type CaseTextListPresentation = Omit<ProjectCaseInsertTextList, keyof CaseTextListContent>
 export type CaseTextBlockPresentation = Omit<ProjectCaseInsertTextBlock, keyof CaseTextBlockContent>
 export type EditCaseTemplateTextContent = (
@@ -31,8 +31,8 @@ export type EditCaseTemplateTextContent = (
   update: SetStateAction<ProjectJewelCaseState>,
 ) => void
 
-function textSource({ enabled, source, style, avoidVisualElements = false, contentMode, htmlSource, markdownSource }: TextSource) {
-  return { enabled, source, avoidVisualElements, ...(style !== undefined && { style }), ...(contentMode !== undefined && { contentMode }),
+function textSource({ enabled, source, style, layout, avoidVisualElements = false, contentMode, htmlSource, markdownSource }: TextSource) {
+  return { enabled, source, avoidVisualElements, ...(style !== undefined && { style }), ...(layout !== undefined && { layout }), ...(contentMode !== undefined && { contentMode }),
     ...(htmlSource !== undefined && { htmlSource }), ...(markdownSource !== undefined && { markdownSource }) }
 }
 
@@ -41,13 +41,13 @@ export function caseTextListContent(list: TextSource & { items: readonly string[
 }
 
 export function caseTextBlockContent(block: CaseTextBlockContent) {
-  return { ...textSource(block), value: block.value }
+  return { ...textSource(block), value: block.value, ...(block.align !== undefined && { align: block.align }) }
 }
 
-export function caseTextListPresentation({ id, label, layout }: CaseTextListPresentation): CaseTextListPresentation {
-  return { id, label, layout }
+export function caseTextListPresentation({ id, label }: CaseTextListPresentation): CaseTextListPresentation {
+  return { id, label }
 }
 
 export function caseTextBlockPresentation(block: ProjectCaseInsertTextBlock): CaseTextBlockPresentation {
-  return { ...caseTextListPresentation(block), align: block.align }
+  return caseTextListPresentation(block)
 }

@@ -34,9 +34,6 @@ test('case insert preview text handlers preserve draft update routing', () => {
     editTemplateTextContent: (_pane, _collection, _id, update) => { caseInsert = applyProjectUpdate(caseInsert, update) },
     projectJewelCase: caseInsert,
     projectMetadata: createDefaultProjectMetadata(),
-    setProjectJewelCase: (update) => {
-      caseInsert = applyProjectUpdate(caseInsert, update)
-    },
     setSelectedCaseInsertTextTarget: (nextTarget) => {
       selectedTarget = nextTarget
     },
@@ -71,7 +68,6 @@ test('case insert preview text reset layout routes to target-specific editors', 
     editSpineTitlePlacement: () => {},
     editSpineText: () => {},
     editTemplateTextContent: () => {},
-    setProjectJewelCase: () => {},
     setSelectedCaseInsertTextTarget: () => {},
     resetSpineTitleLayout: (side) => {
       calls.push(`spine:${side}`)
