@@ -810,6 +810,36 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+test('Disc custom rating upload started before Save As is adopted by the same content revision', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Rating badge')
+    await page.getByLabel('Show rating badge', { exact: true }).check()
+    await page.locator('#rating-badge-source').selectOption('custom')
+    await reveal(page, 'Project File')
+    const before = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    await page.evaluate(() => { window.screenshotValidationGate = new Promise(resolve => { window.releaseScreenshotValidation = resolve }) })
+    await page.locator('#rating-badge-upload').setInputFiles({ name: 'rating-fixture.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+    await page.waitForFunction(() => window.readDiscSteamImageValidation().length === 1)
+    await page.evaluate(() => window.armDiscHistoryOutput('before'))
+    await page.getByRole('button', { name: 'Save Project', exact: true }).click()
+    await page.waitForFunction(() => Boolean(window.readDiscHistoryDiagnostic().path) && !window.readDiscHistoryDiagnostic().dirty)
+    const saved = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    assert.equal(saved.revision, before.revision)
+    await page.evaluate(() => window.releaseScreenshotValidation())
+    await page.waitForFunction(url => window.readDiscHistoryProject().ratingBadge.customImageDataUrl === url, newer.dataUrl, { timeout: 6000 })
+    const result = await page.evaluate(() => ({ state: window.readDiscHistoryDiagnostic(), badge: window.readDiscHistoryProject().ratingBadge }))
+    assert.equal(result.badge.customImageDataUrl, newer.dataUrl)
+    assert.deepEqual(result.badge.customImageSize.contentBounds, newer.bounds)
+    assert.equal(result.state.revision, saved.revision + 1)
+    assert.equal(result.state.path, saved.path)
+    assert.equal(result.state.dirty, true)
+  } finally { await page.close() }
+})
+
 test('Disc rating artwork and supplemental USK controls keep distinct revisions and active pixels', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

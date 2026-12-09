@@ -1322,8 +1322,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     edit: Extract<DiscEditorDocumentOperation, { kind: 'primary-rating' | 'rating-appearance' }>) {
     const snapshot = applicationLifecycleRoot.getStateSnapshot()
     const session = snapshot.state.activeSession
+    const rendered = applicationCommandSnapshot.lifecycle.activeSession
     if (!applicationLifecycleRoot.canCommitDiscBackground() || session?.kind !== 'disc' ||
-        session !== applicationCommandSnapshot.lifecycle.activeSession ||
+        session.id !== rendered?.id || session.revision !== rendered.revision ||
         !normalizedProjectValueMatches(session.project.metadata, projectMetadata) ||
         !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, edit, unstable_batchedUpdates, accepted => {
