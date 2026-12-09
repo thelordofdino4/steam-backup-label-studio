@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,6 +21,7 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const gameCase=surface==='game-fields'
+const discGame=surface==='disc-game'
 const discPalette=surface==='disc-palette'
 const discLockup=surface==='disc-lockup'
 const discPlacement=surface==='disc-placement'
@@ -67,11 +68,13 @@ const gameFields=[
 ]
 const selectedGame={appId:920010027,title:'Archive Fixture Selection',developer:['Fixture Developer'],
   publisher:['Fixture Publisher'],genres:[],categories:[],storeUrl:'https://example.invalid/fixture',artwork:[]}
-if(gameCase){
+if(gameCase||discGame){
   project.game.selectedSteamGame=selectedGame
   project.metadata.steamAppId=String(selectedGame.appId)
   for(const [,key,original] of gameFields)project.metadata[key]=original
   project.title=project.game.manualTitle=project.metadata.title
+}
+if(gameCase){
   const row=project.caseInsert.templates.cover
   row.background.enabled=false;row.titleArtwork.enabled=false
   for(const block of row.textBlocks)block.enabled=false
@@ -90,6 +93,14 @@ if(discPalette){
   project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,,authored])=>[field,authored]))
 }
 if(!isCase)project.export={guideMode:'safeZone'}
+if(discGame){
+  project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+  project.titleArtwork.layout.enabled=false
+  for(const [,key] of gameFields){
+    project.discText.settings[key]=true
+    project.discText.valueSources[key]='metadata'
+  }
+}
 if(surface==='badge'){
   project.discText.settings.discNumber=true
   project.metadata.discNumber='3'
@@ -389,6 +400,7 @@ try {
     return measured[2]
   }
   async function openControl(){
+    if(discGame){await panel('Game');await panel('Additional metadata');return}
     if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
     if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
@@ -588,11 +600,11 @@ try {
       }
       record('Visible Disc banner controls and preview colors verified',{edited});return
     }
-    if(gameCase){
+    if(gameCase||discGame){
       for(const [selector,,original,changed] of gameFields)assert.equal(await prop(await one(selector),'value'),edited?changed:original)
       assert.equal(await txt(await one('.selected-game-card h3')),selectedGame.title)
       assert.equal(await txt(await named('//div[contains(@class,"selected-game-card")]//dt[normalize-space(.)="App ID"]/following-sibling::dd[1]')),String(selectedGame.appId))
-      record('Case Game displayed values and imported card verified',{edited,appId:selectedGame.appId})
+      record('Game displayed values and imported card verified',{edited,kind,appId:selectedGame.appId})
       return
     }
     if(avoidance){
@@ -761,7 +773,7 @@ try {
       }
       await verifySetting(edited);return
     }
-    if(gameCase){
+    if(gameCase||discGame){
       for(const [selector,,original,changed] of gameFields){
         const field=await one(selector)
         await click(field)
@@ -1064,8 +1076,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(gameCase||placement||avoidance)await panel('Export Options')
-  if(gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -1114,6 +1126,11 @@ try {
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
+  }else if(discGame){
+    assert.equal(saved.guides.safeZone,true)
+    const binding=JSON.parse(execFileSync('python',['-c','import zipfile,sys,json; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["discText"]; print(json.dumps([[p["settings"][k],p["valueSources"][k]] for k in ("title","subtitle","developer")]))',dest],{encoding:'utf8'}))
+    assert.deepEqual(binding,[[true,'metadata'],[true,'metadata'],[true,'metadata']])
+    record('Portable enabled Disc text bindings and preceding guide verified')
   }else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
@@ -1235,11 +1252,11 @@ try {
     record('Portable rating metadata and selected Cover placement verified',{archive})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
-  if(gameCase){
+  if(gameCase||discGame){
     const values=JSON.parse(execFileSync('python',['-c',
       'import zipfile,json,sys; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); m=p["metadata"]; print(json.dumps([p["title"],p["game"]["manualTitle"],m["title"],m["subtitle"],m["developer"],p["game"]["selectedSteamGame"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(values,['Portable Archive','Portable Archive','Portable Archive','First edition','Archive Studio',selectedGame])
-    record('Portable Case Game fields verified',{values})
+    record('Portable Game fields verified',{kind,values})
   }
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
