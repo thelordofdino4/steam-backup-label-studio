@@ -1,5 +1,13 @@
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:PILOT_HOST_TYPE -ne 'github-hosted') { throw 'Hosted CI only' }
+foreach ($root in @('HKLM:', 'HKCU:')) {
+  foreach ($subkey in @('SOFTWARE\Policies\Microsoft\Edge','SOFTWARE\Policies\Microsoft\Edge\WebView2')) {
+    $policy = Get-ItemProperty -LiteralPath (Join-Path $root $subkey) -ErrorAction SilentlyContinue
+    if ($null -ne $policy -and ($policy.RemoteDebuggingAllowed -eq 0 -or $policy.DeveloperToolsAvailability -eq 2)) {
+      throw 'Managed browser policy prohibits this WebDriver session.'
+    }
+  }
+}
 $installation = Join-Path ${env:ProgramFiles(x86)} 'Microsoft/EdgeWebView/Application'
 $runtime = Get-ChildItem $installation -Filter msedgewebview2.exe -Recurse | Sort-Object { [version]$_.VersionInfo.ProductVersion } -Descending | Select-Object -First 1
 if (-not $runtime) { throw 'Installed WebView2 not found' }

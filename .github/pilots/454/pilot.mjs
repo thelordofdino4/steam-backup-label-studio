@@ -3,8 +3,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { pathToFileURL, fileURLToPath } from 'node:url'
-import { createServer, createConnection } from 'node:net'
+import { pathToFileURL } from 'node:url'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
@@ -41,7 +40,6 @@ function nativeHelper(...args) {
 }
 const driver = spawn('tauri-driver.exe', ['--native-driver', process.env.EDGE_DRIVER], { stdio: 'inherit', windowsHide: true })
 let session
-let nativeApp
 async function request(method, path, payload) {
   const response = await fetch('http://127.0.0.1:4444' + path, {
     method, ...(payload === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),
@@ -114,35 +112,8 @@ try {
   await waitFor('driver ready',async () => {
     try { return (await request('GET','/status'))?.ready } catch { return false }
   })
-  const port = await new Promise((resolvePort,reject) => {
-    const socket = createServer()
-    socket.once('error',reject)
-    socket.listen(0,'127.0.0.1',() => {
-      const portNumber = socket.address().port
-      socket.close(()=>resolvePort(portNumber))
-    })
-  })
-  const profile = join(process.env.RUNNER_TEMP, 'case454-isolated-WebView2')
-  nativeApp = spawn(exe, [], {stdio:'inherit', env:{...process.env,
-    WEBVIEW2_USER_DATA_FOLDER:profile,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-address=127.0.0.1 --remote-debugging-port='+port,
-  }})
-  record('Launched standalone process',{pid:nativeApp.pid})
-  await waitFor('app-owned WebView2 listener', async () => {
-    if (nativeApp.exitCode !== null) throw new Error('Standalone app exited: '+nativeApp.exitCode)
-    return await new Promise(resolveReady => {
-      const socket = createConnection({host:'127.0.0.1',port})
-      socket.once('connect',()=>{socket.destroy(); resolveReady(true)})
-      socket.once('error',()=>resolveReady(false))
-    })
-  }, 45000)
-  nativeHelper('identify')
-  const ownership = execFileSync('pwsh',['-NoProfile','-File',fileURLToPath(new URL('endpoint.ps1',import.meta.url)),String(nativeApp.pid),String(port)],{encoding:'utf8',timeout:30000})
-  record('Verified WebView2 listener',{result:ownership.trim()})
-  const result = await request('POST','/session',{capabilities:{alwaysMatch:{
-    browserName:'webview2',
-    'ms:edgeOptions':{debuggerAddress:'127.0.0.1:'+port},
-  }}})
+  record('Tauri driver ready')
+  const result = await request('POST','/session',{capabilities:{alwaysMatch:{'tauri:options':{application:exe}}}})
   session = result.sessionId
   assert(session)
   record('Driver session', {browser:result.capabilities.browserName,version:result.capabilities.browserVersion})
@@ -185,5 +156,4 @@ try {
     try { await cmd('DELETE','') } catch(error) { console.warn('Session cleanup:',error.message) }
   }
   driver.kill()
-  if (nativeApp && nativeApp.exitCode === null) nativeApp.kill()
 }
