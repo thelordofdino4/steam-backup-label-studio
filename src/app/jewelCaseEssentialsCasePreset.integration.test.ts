@@ -462,12 +462,11 @@ test('missing optional screenshots skip without creation and stale Apply cannot 
         : null),
     ['tray-artwork-1', 'tray-artwork-3', 'tray-artwork-2'],
   )
-  const edited = structuredClone(requireCaseSession(
-    root.getLifecycleState(),
-  ).project)
+  const current = requireCaseSession(root.getLifecycleState())
+  const edited = structuredClone(current.project)
   edited.title = 'Edited after review'
   assert.equal(root.synchronizeCurrentProject({
-    sessionId: source.id,
+    sessionId: current.id, expectedRevision: current.revision,
     kind: 'caseInsert',
     project: edited,
   }), 'synchronized')

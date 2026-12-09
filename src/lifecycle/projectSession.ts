@@ -142,6 +142,7 @@ export type AdoptSavedBaselineInput = Readonly<{
 }>
 
 export type SynchronizeProjectContentInput = Readonly<{
+  expectedRevision?: number
   sessionId: ProjectSessionId
   kind: EditorProjectType
   project: SavedProject
@@ -923,6 +924,7 @@ export function synchronizeActiveProjectContent(
       input,
       'synchronizeProjectContentInput',
       ['sessionId', 'kind', 'project'],
+      ['expectedRevision'],
     )
   } catch {
     return state
@@ -941,7 +943,8 @@ export function synchronizeActiveProjectContent(
   }
   if (getNormalizedProjectKind(project) !== captured.kind) return state
   if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
-      !caseDocumentOwnersMatch(session.project, project))) return state
+      (captured.expectedRevision !== undefined && captured.expectedRevision !== session.revision) ||
+      !caseDocumentOwnersMatch(session.project, project, captured.expectedRevision === session.revision))) return state
   if (session.kind === 'disc') {
     try {
       project = preserveCapturedDiscOwners(project as NormalizedDiscProject, session.project)

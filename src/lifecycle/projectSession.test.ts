@@ -357,7 +357,7 @@ test('complete Disc and Case synchronization preserves identity and rejects stal
     project: caseProject,
   })
   const changedCase = synchronizeActiveProjectContent(loadedCase, {
-    sessionId: 'sync-case',
+    sessionId: 'sync-case', expectedRevision: loadedCase.activeSession!.revision,
     kind: 'caseInsert',
     project: createCaseInsertProjectSnapshot({
       manualGameTitle: 'Edited Case',

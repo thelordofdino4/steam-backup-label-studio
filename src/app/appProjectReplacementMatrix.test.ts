@@ -321,7 +321,7 @@ for (const sourceKind of kinds) {
       h.options.onPrompt = () => {
         if (++promptCount !== 1) return
         assert.equal(h.root.synchronizeCurrentProject({
-          sessionId: 'source', kind: sourceKind, project: project(sourceKind, 'Newer edit'),
+          sessionId: 'source', expectedRevision: h.root.getLifecycleState().activeSession!.revision, kind: sourceKind, project: project(sourceKind, 'Newer edit'),
         }), 'synchronized')
       }
       const baseline = h.root.getLifecycleState().activeSession!.cleanBaseline
@@ -343,7 +343,7 @@ for (const sourceKind of kinds) {
       h.decisions.push('save', 'cancel')
       h.options.onWrite = () => {
         assert.equal(h.root.synchronizeCurrentProject({
-          sessionId: 'source', kind: sourceKind, project: project(sourceKind, 'Newer edit during write'),
+          sessionId: 'source', expectedRevision: h.root.getLifecycleState().activeSession!.revision, kind: sourceKind, project: project(sourceKind, 'Newer edit during write'),
         }), 'synchronized')
       }
       const result = await h.root.dispatch(command)

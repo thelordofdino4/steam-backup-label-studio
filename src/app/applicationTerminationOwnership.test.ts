@@ -216,7 +216,7 @@ function advanceCase(runtime: ReturnType<typeof createApplicationLifecycleRuntim
   const project = structuredClone(session.project)
   project.title = 'Finished continuous edit'
   if (project.game) project.game.manualTitle = 'Finished continuous edit'
-  runtime.root.synchronizeCurrentProject({ sessionId: session.id, kind: session.kind, project })
+  runtime.root.synchronizeCurrentProject({ sessionId: session.id, expectedRevision: session.revision, kind: session.kind, project })
 }
 
 for (const command of ['application.close-window', 'application.quit'] as const) {

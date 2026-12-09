@@ -152,7 +152,7 @@ test('root Case synchronization advances the application revision only for appli
   titleOnly.title = 'Top-level title only'
   titleOnly.game.manualTitle = 'Top-level title only'
   assert.equal(root.synchronizeCurrentProject({
-    sessionId: 'case-content-root',
+    sessionId: 'case-content-root', expectedRevision: initialSession.revision,
     kind: 'caseInsert',
     project: titleOnly,
   }), 'synchronized')

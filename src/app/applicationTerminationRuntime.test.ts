@@ -69,7 +69,7 @@ function edit(runtime: ReturnType<typeof createApplicationLifecycleRuntime>) {
   const project = structuredClone(session.kind === 'disc' ? materializeDiscProject(session.project) : session.project)
   project.title = 'Newer revision'
   if (project.game) project.game.manualTitle = 'Newer revision'
-  runtime.root.synchronizeCurrentProject({ sessionId: session.id, kind: session.kind, project })
+  runtime.root.synchronizeCurrentProject({ sessionId: session.id, expectedRevision: session.revision, kind: session.kind, project })
 }
 
 for (const kind of ['disc', 'caseInsert'] as const) {
