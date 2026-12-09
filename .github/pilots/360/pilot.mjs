@@ -8,10 +8,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
-const evidence = resolve('../evidence')
+const trial = process.env.NATIVE_TRIAL || 'open'
+assert(['open','held-case','clean-home'].includes(trial))
+const evidence = resolve('../evidence',trial)
 mkdirSync(evidence, { recursive: true })
 const exe = resolve('src-tauri/target/release/app.exe')
-const folder = join(process.env.RUNNER_TEMP, 'case360-disposable')
+const folder = join(process.env.RUNNER_TEMP, 'case360-disposable-'+trial)
 mkdirSync(folder)
 const fixture = join(folder, 'case-large-legacy.json')
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -112,6 +114,13 @@ async function exerciseEdit(expected) {
   assert.deepEqual(readdirSync(folder),['case-large-legacy.json'])
   record('Edited guide survived and two further edits succeeded',{expected,fixtureUnchanged:true})
 }
+async function waitForExit() {
+  await waitFor('actual standalone process exit',()=>{
+    try { process.kill(appPid,0); return false }
+    catch(e) { if(e.code !== 'ESRCH') throw e; return true }
+  })
+}
+
 let mainHwnd, appPid, winDriver, keysAvailable = false
 const native = (operation, ...args) => {
   policy()
@@ -142,7 +151,7 @@ function noteLimitation(message) {
 }
 async function prepareWindowsKeys() {
   if(!process.env.NATIVE_KEYS_DRIVER){noteLimitation('The preinstalled Windows Application Driver executable is unavailable.');return}
-  winDriver=spawn(process.env.NATIVE_KEYS_DRIVER,['127.0.0.1','4727'],{stdio:'inherit',windowsHide:true})
+  winDriver=spawn(process.env.NATIVE_KEYS_DRIVER,['127.0.0.1','4727'],{stdio:['pipe','inherit','inherit'],windowsHide:true})
   let ready=false
   for(let i=0;i<24 && winDriver.exitCode===null;i++){
     try {await win('GET','/status');ready=true;break}catch{}
@@ -179,7 +188,7 @@ async function uniqueGuard() {
   assert.equal((await all('[aria-modal="true"]')).length,1)
 }
 const visibleText=async()=>cmd('GET',element(await one('body'),'text'))
-let completed=false
+
 try {
   policy()
   await waitFor('driver ready',async()=>{try{return (await request('GET','/status'))?.ready}catch{return false}})
@@ -192,7 +201,58 @@ try {
   const identity=native('identify'); mainHwnd=identity.main; appPid=identity.pid
   record('Exact standalone at Home',identity)
   await shot('01-home')
-  await prepareWindowsKeys()
+  if (trial === 'open') await prepareWindowsKeys()
+  if (trial === 'clean-home') {
+    await click(await one('[data-smoke-id="home-load-project"]'))
+    await dialogIs(['Open'])
+    native('cancel-dialog','Open')
+    await inApp()
+    assert.equal((await all('#home-resume-project')).length,0)
+    record('Submitting deliberate native Close on no-project Home')
+    native('window-close')
+    await waitForExit()
+    record('Clean no-project Home exited through native Close')
+  } else if (trial === 'held-case') {
+    await click(await one('[data-smoke-id="home-load-project"]'))
+    policy();nativeHelper()
+    await one('[data-smoke-id="case-preview-cover"]')
+    const titleSelector='[data-preview-editable-id="case:cover:titleArtwork"]'
+    const title=await one(titleSelector)
+    await shot('02-before-drag',title)
+    const before=await cmd('GET',element(title,'rect'))
+    assert(before.width>35 && before.height>35)
+    const dx=18,dy=12
+    policy()
+    await cmd('POST','/actions',{actions:[{type:'pointer',id:'held-mouse',parameters:{pointerType:'mouse'},actions:[
+      {type:'pointerMove',duration:0,origin:{[elementId]:title},x:0,y:0},{type:'pointerDown',button:0},
+      {type:'pointerMove',duration:280,origin:'pointer',x:dx,y:dy}
+    ]}]})
+    const moved=await waitFor('painted Case title position while pointer remains down',async()=>{
+      const p=await cmd('GET',element(await one(titleSelector),'rect'))
+      return Math.hypot(p.x-before.x,p.y-before.y)>5 && p
+    },3500)
+    record('Held Case title drag painted before termination',{before,moved})
+    await inApp();record('Submitting deliberate native Close before pointer release')
+    native('window-close')
+    await uniqueGuard()
+    await shot('03-close-during-held-drag')
+    policy()
+    await cmd('POST','/actions',{actions:[{type:'pointer',id:'held-mouse',parameters:{pointerType:'mouse'},actions:[{type:'pointerUp',button:0}]}]})
+    await click(await button('Cancel'))
+    await waitFor('guard dismissed',async()=>!(await all('#project-replacement-title')).length)
+    const kept=await cmd('GET',element(await one(titleSelector),'rect'))
+    assert(Math.abs(moved.x-kept.x)<1 && Math.abs(moved.y-kept.y)<1,'Cancelled Close lost the painted edit')
+    record('Case title position survived release and Cancel',{moved,kept})
+    await panel('Export Options')
+    const flag=await prop(await guide(),'checked')
+    await exerciseEdit(flag)
+    await inApp();record('Submitting deliberate Close/Discard in the dirty Case editor')
+    native('window-close');await uniqueGuard()
+    await click(await button('Discard Changes')).catch(e=>{if(!/no such window|disconnected|invalid session/i.test(e.message))throw e})
+    await waitForExit()
+    assert.equal(sha(readFileSync(fixture)),hash)
+    record('Dirty Case editor discarded and process exited',{fixtureUnchanged:true})
+  } else {
   await click(await one('[data-smoke-id="home-load-project"]'))
   policy(); nativeHelper()
   await one('[data-smoke-id="case-preview-cover"]')
@@ -240,6 +300,8 @@ try {
   const exp=await dialogIs(['Save As','Export PNG preflight'])
   record('Export pending on dirty Case',exp)
   await modalShortcuts(exp)
+  const atExport=await visibleText()
+  record('Visible command feedback while export dialog held',{closeWarning:closeFeedback.test(atExport),quitWarning:quitFeedback.test(atExport)})
   native('cancel-dialog',exp.dialog)
   await inApp()
   await exerciseEdit(edited)
@@ -266,7 +328,8 @@ try {
   assert.equal(sha(readFileSync(fixture)),hash)
   assert.deepEqual(readdirSync(folder),['case-large-legacy.json'])
   record('Actual application process exit after dirty retained Case Quit/Discard',{fixtureSha256:hash,unchanged:true})
-  completed=true
+
+  }
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400)})
   if(session){try{await shot('stopped');record('Observed WebView text',{text:(await visibleText()).slice(0,4800)})}catch{}}
