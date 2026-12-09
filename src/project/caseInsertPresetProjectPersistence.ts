@@ -1,3 +1,4 @@
+import { projectCaseLogoSlotForSave } from '../caseInsert/brandingLogoSlots.ts'
 import {
   createCaseInsertPresetAssignmentSnapshot,
   type CaseInsertPresetAssignmentSnapshotIdentity,
@@ -207,11 +208,16 @@ export function createCaseInsertProjectSaveSnapshot(
       'Case project and preset application must be one coherent snapshot.',
     )
   }
-  return structuredClone({
+  const saved = structuredClone({
     ...project,
     caseInsertLayoutPreset:
       projectCaseInsertLayoutPresetProjectState(application),
   }) as SavedCaseInsertProject
+  const { templates, spine } = saved.caseInsert
+  for (const surface of [templates.cover, templates.tray, spine.left, spine.right]) {
+    surface.logoSlots = surface.logoSlots.map(projectCaseLogoSlotForSave)
+  }
+  return saved
 }
 
 function parsePersistedState(
