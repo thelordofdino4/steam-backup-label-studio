@@ -23,6 +23,7 @@ export function CaseInsertTemplateSteamBrandingControls({
         actions.handleSteamBannerLockupUpload(paneId, event)}
       onClearLockup={() =>
         actions.handleClearSteamBannerLockup(paneId)}
+      rangeGesture={field => actions.bannerRangeGesture(paneId, field)}
       onLayoutChange={(field, value) =>
         actions.handleSteamBannerLockupLayoutChange(
           paneId,

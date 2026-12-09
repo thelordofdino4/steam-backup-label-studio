@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedTemplateLogoSlots, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedTemplateLogoSlots, replaceCapturedCaseBanner, type CaseBannerEdit, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -246,6 +246,7 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId; expectedRevision: number
     side: Parameters<typeof replaceCapturedSpineArtwork>[1]
   } & Parameters<typeof replaceCapturedSpineArtwork>[2]>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseBanner(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; change: CaseBannerEdit }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseTemplateLogos(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number
     pane: Parameters<typeof replaceCapturedTemplateLogoSlots>[1]
@@ -831,6 +832,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseSpineArtwork(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineArtwork']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedSpineArtwork(project, edit.side, edit))
+    },
+    commitCaseBanner(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseBanner']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseBanner(project, edit.change))
     },
     commitCaseTemplateLogos(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseTemplateLogos']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedTemplateLogoSlots(project, edit.pane, edit.slots))

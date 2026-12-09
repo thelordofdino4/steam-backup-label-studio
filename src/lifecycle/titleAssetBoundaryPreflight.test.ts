@@ -326,6 +326,36 @@ test('linked spine logo arrays validate together before publishing either side',
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
 })
 
+test('Steam banner changes validate complete linked sides, share the upload and reject stale projections', () => {
+  const saved = createBlankJewelCaseSavedProject('Steam banner')
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'paired-banner', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read(), basis = { sessionId: before.id, expectedRevision: before.revision }
+  const { newer: png } = makeDiscSteamPngFixtures(1, 2)
+  const upload = (side: 'left' | 'right') => ({ ...before.project.caseInsert.spine[side].steamBanner,
+    lockupImageDataUrl: png.dataUrl, lockupImageSize: { width: png.width, height: png.height, contentBounds: { ...png.bounds } },
+    lockupImageSource: createEmbeddedProjectImageAssetProvenance('Custom Steam icon') })
+  const left = upload('left'), right = upload('right')
+  assert.equal(root.commitCaseBanner({ ...basis, change: { side: 'left', banners: { left } } }), 'invalid')
+  assert.equal(root.commitCaseBanner({ ...basis, change: { side: 'left', banners: { left,
+    right: { ...right, lockupLayout: { ...right.lockupLayout, scale: Number.NaN } } } } }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitCaseBanner({ ...basis, change: { side: 'left', banners: { left, right } } }), 'committed')
+  const state = read().project.caseInsert
+  const ref = ProjectArtworkReference.forProperty(state.spine.left.steamBanner, 'lockupImageDataUrl')
+  assert.ok(ref)
+  assert.equal(ProjectArtworkReference.forProperty(state.spine.right.steamBanner, 'lockupImageDataUrl'), ref)
+  assert.equal(state.templates, before.project.caseInsert.templates)
+  assert.equal(root.commitCaseBanner({ ...basis, change: { side: 'right', banners: { left, right } } }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)

@@ -1,3 +1,4 @@
+import { createCaseBannerRangeGesture } from './useCaseArtworkDraft.ts'
 import { useCaseArtworkUpload, type LoadCaseArtworkSource } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
@@ -189,7 +190,7 @@ export function useJewelCaseSpineEditor({
     handleResetSpineSteamBannerColors,
   } = useJewelCaseSpineSteamBannerEditor({
     uploadCaseArtwork,
-    setProjectJewelCase,
+    editBanner: (side, update) => editSpineArtwork(side, update, 'steamBanner'),
     announceStatus,
   })
 
@@ -890,6 +891,8 @@ export function useJewelCaseSpineEditor({
     handleSpineSteamBannerEnabledChange,
     handleSpineSteamBannerLockupUpload,
     handleClearSpineSteamBannerLockup,
+    bannerRangeGesture: (side: JewelCaseSpineSide, field: import('../caseInsert/steamBanner.ts').CaseInsertSteamBannerLayoutField) =>
+      createCaseBannerRangeGesture(artworkDraft, { side }, field),
     handleSpineSteamBannerLockupLayoutChange,
     handleResetSpineSteamBannerLockupLayout,
     handleSpineSteamBannerUseTextFallbackChange,

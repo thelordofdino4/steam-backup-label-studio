@@ -2,8 +2,6 @@ import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import type {
   ChangeEvent,
-  Dispatch,
-  SetStateAction,
 } from 'react'
 import {
   resetJewelCaseSpineSteamBannerColors,
@@ -27,13 +25,13 @@ import type {
 
 type UseJewelCaseSpineSteamBannerEditorOptions = {
   uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
+  editBanner: (target: JewelCaseSpineSide, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => boolean
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineSteamBannerEditor({
   uploadCaseArtwork,
-  setProjectJewelCase,
+  editBanner,
   announceStatus,
 }: UseJewelCaseSpineSteamBannerEditorOptions) {
   const asyncWork = useProjectAsyncWork()
@@ -41,7 +39,7 @@ export function useJewelCaseSpineSteamBannerEditor({
     side: JewelCaseSpineSide,
     enabled: boolean,
   ) {
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       setJewelCaseSpineSteamBannerEnabled(state, side, enabled),
     )
   }
@@ -55,14 +53,14 @@ export function useJewelCaseSpineSteamBannerEditor({
       'Steam spine banner icon',
       event,
       state => ({ imageSize: state.spine[side].steamBanner.lockupImageSize }),
-      image => setProjectJewelCase(state => setCustomJewelCaseSpineSteamBannerLockupImage(state, side, image)),
+      image => editBanner(side, state => setCustomJewelCaseSpineSteamBannerLockupImage(state, side, image)),
       { workflowId: 'image.case-banner-import', successMessage: () => `Applied the ${side} spine Steam banner icon.` },
     )
   }
 
   function handleClearSpineSteamBannerLockup(side: JewelCaseSpineSide) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       resetJewelCaseSpineSteamBannerLockupImage(state, side),
     )
     announceStatus(`Reset ${side} spine Steam banner icon to the default asset.`)
@@ -73,7 +71,7 @@ export function useJewelCaseSpineSteamBannerEditor({
     field: CaseInsertSteamBannerLayoutField,
     value: number,
   ) {
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       updateJewelCaseSpineSteamBannerLockupLayoutValue(
         state,
         side,
@@ -85,7 +83,7 @@ export function useJewelCaseSpineSteamBannerEditor({
 
   function handleResetSpineSteamBannerLockupLayout(side: JewelCaseSpineSide) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       resetJewelCaseSpineSteamBannerLockupDefaultLayout(state, side),
     )
     announceStatus(`Reset ${side} spine Steam banner icon layout.`)
@@ -95,7 +93,7 @@ export function useJewelCaseSpineSteamBannerEditor({
     side: JewelCaseSpineSide,
     useTextFallback: boolean,
   ) {
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       setJewelCaseSpineSteamBannerUseTextFallback(
         state,
         side,
@@ -113,7 +111,7 @@ export function useJewelCaseSpineSteamBannerEditor({
     side: JewelCaseSpineSide,
     fallbackText: string,
   ) {
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       updateJewelCaseSpineSteamBannerFallbackText(state, side, fallbackText),
     )
   }
@@ -123,14 +121,14 @@ export function useJewelCaseSpineSteamBannerEditor({
     field: CaseInsertSteamBannerColorField,
     value: string,
   ) {
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       updateJewelCaseSpineSteamBannerColor(state, side, field, value),
     )
   }
 
   function handleResetSpineSteamBannerColors(side: JewelCaseSpineSide) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((state) =>
+    editBanner(side, (state) =>
       resetJewelCaseSpineSteamBannerColors(state, side),
     )
     announceStatus(`Reset ${side} spine Steam banner colors.`)

@@ -11,7 +11,7 @@ import type {
   ProjectImageAssetProvenance,
   SteamBannerColors,
 } from '../../project/projectTypes'
-import { EditorStackedRangeField } from './EditorRangeField'
+import { EditorStackedRangeField, type EditorRangePointerGesture } from './EditorRangeField'
 import { OptionalFeatureSection } from './OptionalFeatureSection'
 
 export type EditorSteamBannerLayoutControl = {
@@ -20,6 +20,7 @@ export type EditorSteamBannerLayoutControl = {
   max: number | string
   min: number | string
   onChange: (value: number) => void
+  pointerGesture?: EditorRangePointerGesture
   onInput?: (value: number) => void
   step: number | string
   value: number
@@ -212,6 +213,7 @@ export function EditorSteamBannerControls({
             max={control.max}
             step={control.step}
             value={control.value}
+            pointerGesture={control.pointerGesture}
             onInput={control.onInput}
             onChange={control.onChange}
           />
