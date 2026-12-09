@@ -810,6 +810,63 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+test('Disc rating artwork and supplemental USK controls keep distinct revisions and active pixels', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Rating badge')
+    await page.getByLabel('Show rating badge', { exact: true }).check()
+    await page.locator('#branding-rating-system').selectOption('PEGI')
+    await reveal(page, 'Project File')
+    const source = page.locator('#rating-badge-source')
+    const usk = page.getByLabel('Show additional USK badge', { exact: true })
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      return { past, revision, badge: window.readDiscHistoryProject().ratingBadge }
+    })
+    const history = [await state()]
+    const step = async action => {
+      await action()
+      await drain(page)
+      history.push(await state())
+    }
+    await step(() => source.selectOption('custom'))
+    await step(async () => {
+      await page.locator('#rating-badge-upload').setInputFiles({ name: 'rating-fixture.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+      await page.waitForFunction(url => window.readDiscHistoryProject().ratingBadge.customImageDataUrl === url, newer.dataUrl)
+    })
+    assert.deepEqual(history.at(-1).badge.customImageSize.contentBounds, newer.bounds)
+    await step(() => source.selectOption('placeholder'))
+    assert.equal(history.at(-1).badge.customImageDataUrl, newer.dataUrl)
+    await step(() => source.selectOption('custom'))
+    await step(() => usk.check())
+    await step(() => page.getByLabel('USK rating value', { exact: true }).selectOption('16'))
+    await step(() => page.locator('#usk-rating-badge-scale').press('End'))
+    const edited = await captureProjectAndPng(page, 'applied')
+    await step(() => page.getByRole('button', { name: 'Reset USK badge layout', exact: true }).click())
+    await step(() => usk.uncheck())
+    await step(() => page.getByRole('button', { name: 'Clear custom badge', exact: true }).click())
+    assert.equal(history.at(-1).badge.customImageDataUrl, null)
+    assert.equal(history.at(-1).badge.uskBadge.ratingValue, '16')
+    assert.deepEqual(history.map(s => s.past), history.map((_, i) => Math.min(history[0].past + i, 4)))
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    for (const expected of history.slice(-4, -1).reverse()) {
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.deepEqual((await state()).badge, expected.badge)
+      assert.equal(await guide.isChecked(), true)
+    }
+    const restored = await captureProjectAndPng(page, 'undo')
+    assert.deepEqual(restored.project, edited.project)
+    assert.equal(restored.png.pixels, edited.png.pixels)
+  } finally { await page.close() }
+})
+
 for (const edit of ['system and value', 'scale and Reset']) test('Disc primary rating ' + edit + ' keeps prior history and output', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
