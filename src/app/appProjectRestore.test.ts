@@ -120,7 +120,6 @@ function createRecordingDependencies() {
       setProjectPlatformMarks: record('setProjectPlatformMarks'),
       setProjectTechnicalMarks: record('setProjectTechnicalMarks'),
       restoreDiscTemplateState: record('restoreDiscTemplateState'),
-      setSteamLogoPlacement: record('setSteamLogoPlacement'),
       restoreDiscTextState: record('restoreDiscTextState'),
     },
     transientEditor: {
@@ -175,7 +174,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'clearDiscArtworkSelection',
     'clearDiscLocalScreenshotResults',
     'restoreDiscTemplateState',
-    'setSteamLogoPlacement',
     'restoreDiscTextState',
     'restoreActiveDiscPresetState',
     'setActiveWorkspace',

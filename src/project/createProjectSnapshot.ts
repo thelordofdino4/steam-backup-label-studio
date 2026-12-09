@@ -89,10 +89,9 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
 
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
   'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
-  & (DiscBannerInput | { steamBackupLogo: SavedDiscProject['steamBackupLogo'] })
-export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'discNumberArtwork' | 'template'>
+export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'discNumberArtwork' | 'template' | 'steamBackupLogo'>
 
-type DocumentProjectionFields = Pick<CreateProjectSnapshotParams, 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
+type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
 
 function saveDiscBanner({
   steamLogoPlacement,
@@ -123,7 +122,7 @@ function saveDiscBanner({
 
 function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams): DiscLegacyProjectProjection
 function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned: DocumentProjectionFields): Omit<SavedDiscProject, 'background'>
-function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned?: DocumentProjectionFields): DiscLegacyProjectProjection & Partial<Pick<SavedDiscProject, 'template' | 'export' | 'discNumberArtwork'>> {
+function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned?: DocumentProjectionFields): DiscLegacyProjectProjection & Partial<Pick<SavedDiscProject, 'template' | 'export' | 'discNumberArtwork' | 'steamBackupLogo'>> {
   const {
     discGuidedWorkflow,
     manualGameTitle,
@@ -169,7 +168,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
       variant: owned.selectedDiscTemplateId,
       customDimensions: owned.selectedDiscTemplateId === 'custom' ? owned.customDiscTemplate : null,
     } }),
-    steamBackupLogo: 'steamBackupLogo' in params ? params.steamBackupLogo : saveDiscBanner(params),
+    ...(owned && { steamBackupLogo: saveDiscBanner(owned) }),
     ...(owned && { export: { guides: owned.exportGuides } }),
     discText: {
       settings: discTextSettings,
@@ -191,11 +190,10 @@ export function createDiscLegacyProjectProjection(input: DiscLegacyProjectProjec
 export function createProjectSnapshot(params: CreateProjectSnapshotParams): SavedDiscProject {
   const {
     backgroundScale, backgroundOffset, backgroundImageUrl, backgroundImageSource,
-    backgroundImageSize, isBackgroundArtworkEnabled, projectDiscNumberArtwork, exportGuides, ...legacy
+    backgroundImageSize, isBackgroundArtworkEnabled, ...legacy
   } = params
   return {
-    ...projectDiscEditorFields(legacy, { projectDiscNumberArtwork, exportGuides,
-      selectedDiscTemplateId: params.selectedDiscTemplateId, customDiscTemplate: params.customDiscTemplate }),
+    ...projectDiscEditorFields(legacy, params),
     background: {
       enabled: isBackgroundArtworkEnabled,
       scale: backgroundScale,

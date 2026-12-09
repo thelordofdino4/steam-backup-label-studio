@@ -95,18 +95,16 @@ export function useTitleArtwork({
     )
   }
 
-  function resetTitleArtworkLayoutForPlacement(placement: SteamLogoPlacement) {
-    asyncWork.invalidateAll()
-    setProjectTitleArtwork((currentTitleArtwork) =>
-      clampProjectTitleArtworkToSafeZone(
-        resetProjectTitleArtworkLayout(
-          currentTitleArtwork,
-          selectedDiscTemplate,
-          placement,
-        ),
-        selectedDiscTemplate,
-      ),
+  function planTitleArtworkLayoutForPlacement(placement: SteamLogoPlacement) {
+    return clampProjectTitleArtworkToSafeZone(
+      resetProjectTitleArtworkLayout(projectTitleArtworkRef.current, selectedDiscTemplate, placement),
+      selectedDiscTemplate,
     )
+  }
+
+  function acceptTitleArtworkPlacement(artwork: ProjectTitleArtwork) {
+    asyncWork.invalidateAll()
+    commitProjectTitleArtwork(artwork)
   }
 
   function handleTitleArtworkLayoutChange(
@@ -151,15 +149,12 @@ export function useTitleArtwork({
   }
 
   function handleResetTitleArtworkLayout() {
+    const reset = planTitleArtworkLayoutForPlacement(steamLogoPlacement)
     if (commitLayoutReset) {
-      const reset = clampProjectTitleArtworkToSafeZone(
-        resetProjectTitleArtworkLayout(projectTitleArtworkRef.current, selectedDiscTemplate, steamLogoPlacement),
-        selectedDiscTemplate,
-      )
       if (!commitLayoutReset(reset.layout)) return
       asyncWork.invalidateAll()
     } else {
-      resetTitleArtworkLayoutForPlacement(steamLogoPlacement)
+      acceptTitleArtworkPlacement(reset)
     }
     announceStatus('Reset title artwork layout.')
   }
@@ -244,7 +239,8 @@ export function useTitleArtwork({
     setProjectTitleArtwork,
     clampProjectTitleArtworkToTemplate,
     resetProjectTitleArtwork,
-    resetTitleArtworkLayoutForPlacement,
+    planTitleArtworkLayoutForPlacement,
+    acceptTitleArtworkPlacement,
     handleTitleArtworkLayoutChange,
     handleResetTitleArtworkLayout,
     handleRestoreTitleArtworkDefault,

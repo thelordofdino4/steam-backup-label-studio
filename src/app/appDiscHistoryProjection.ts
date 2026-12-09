@@ -55,14 +55,10 @@ export function prepareDiscHistoryProjection(
   const plan: { -readonly [Key in keyof DiscHistoryProjection]: DiscHistoryProjection[Key] } = {}
   for (const key of keys) {
     // These fields are selected directly from the accepted history head.
-    if (key === 'background' || key === 'export' || key === 'discNumberArtwork') continue
+    if (key === 'background' || key === 'export' || key === 'discNumberArtwork' || key === 'steamBackupLogo') continue
     const before = Reflect.get(current.project, key)
     const after = Reflect.get(target, key)
     if (before === after) continue
-    if (key === 'steamBackupLogo') {
-      if (current.project.steamBackupLogo.placement !== target.steamBackupLogo.placement) return null
-      continue
-    }
     if (normalizedProjectValueMatches(before, after)) continue
     switch (key) {
       case 'title':

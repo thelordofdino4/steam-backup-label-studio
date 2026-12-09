@@ -375,20 +375,11 @@ export function useDiscTextState({
     setDiscTextLayout(currentLayout => planDiscTextLayoutClamp(currentLayout, template))
   }
 
-  function repositionDiscTextForSteamLogoPlacement(
-    placement: SteamLogoPlacement,
-    template: DiscTemplate = selectedDiscTemplate,
-  ) {
-    setDiscTextLayout((currentLayout) => {
-      return clampDiscTextLayoutSettingsForCurrentContent(
-        updateDiscTextLayoutForSteamLogoPlacement(
-          currentLayout,
-          placement,
-          template,
-        ),
-        template,
-      )
-    })
+  function planDiscTextForSteamLogoPlacement(placement: SteamLogoPlacement) {
+    return clampDiscTextLayoutSettingsForCurrentContent(
+      updateDiscTextLayoutForSteamLogoPlacement(discTextLayout, placement, selectedDiscTemplate),
+      selectedDiscTemplate,
+    )
   }
 
   function handleDiscTextToggle(
@@ -1334,7 +1325,7 @@ export function useDiscTextState({
     clampDiscTextLayoutToTemplate,
     planDiscTextLayoutClamp,
     setDiscTextSettings,
-    repositionDiscTextForSteamLogoPlacement,
+    planDiscTextForSteamLogoPlacement,
     clampDiscTextLayoutForContent,
     clampMetadataBoundDiscTextLayoutsForContent,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,

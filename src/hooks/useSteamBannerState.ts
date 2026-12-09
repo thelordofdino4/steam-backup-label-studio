@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ChangeEvent } from 'react'
+import { useMemo, type ChangeEvent } from 'react'
 import { DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL, type SteamBannerColorField, type SteamBannerLockupLayoutField } from '../branding/steamBanner'
 import { readDiscBannerImage, readDiscBannerSettings } from '../branding/discBannerAppearance.ts'
 import type { DiscBannerEdit } from '../branding/discBannerEdit.ts'
@@ -10,14 +10,10 @@ import { useDiscImageImport } from './useDiscImageImport.ts'
 
 export function useSteamBannerState({ announceStatus }: { announceStatus: (message: string) => void }) {
   const work = useProjectAsyncWork()
-  const { value: banner, readField, edit } = useDiscDocumentField('steamBackupLogo')
+  const { value: banner, edit } = useDiscDocumentField('steamBackupLogo')
   const { lockupImageDataUrl, lockupImageSource, lockupImageSize } = banner ?? {}
   const image = useMemo(() => readDiscBannerImage({ lockupImageDataUrl, lockupImageSource, lockupImageSize },
     DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL), [lockupImageDataUrl, lockupImageSource, lockupImageSize])
-  const readSavedBanner = useCallback((placement: SteamLogoPlacement) => {
-    const saved = readField()
-    return saved?.placement === placement ? saved : { ...saved, placement }
-  }, [readField])
 
   function commit(operation: DiscBannerEdit) {
     return edit((root, session) => root.commitDiscSetting({
@@ -64,7 +60,10 @@ export function useSteamBannerState({ announceStatus }: { announceStatus: (messa
     if (outcome === 'committed' || outcome === 'no-op') announceStatus('Reset Steam banner colors to the default palette.')
   }
   return {
-    ...image, ...readDiscBannerSettings(banner ?? { placement: 'top' }), readSavedBanner, invalidateSteamBannerImport: work.invalidateAll,
+    ...image, ...readDiscBannerSettings(banner ?? { placement: 'top' }),
+    steamLogoPlacement: banner?.placement ?? 'top',
+    changeBannerVisibility: (placement: SteamLogoPlacement) => commit({ kind: 'banner-visibility', placement }),
+    invalidateSteamBannerImport: work.invalidateAll,
     handleSteamBannerLockupUpload, handleClearSteamBannerLockup, handleSteamBannerUseTextFallbackChange,
     handleResetSteamBannerLockupLayout, handleResetSteamBannerColors,
     handleSteamBannerFallbackTextChange: (value: string) => { commit({ kind: 'banner-text', value }) },

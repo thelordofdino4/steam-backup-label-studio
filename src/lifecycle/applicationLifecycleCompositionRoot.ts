@@ -75,7 +75,7 @@ import {
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
-  discSettingKeys, discSettingsMatch, replaceCapturedDiscSetting, type DiscSettingEdit,
+  discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
 
 const UNIMPLEMENTED_TERMINATION = Object.freeze({
@@ -200,6 +200,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
+   Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
    Readonly<{ kind: 'reset-guided-progress' }> |
@@ -515,7 +516,7 @@ export function createApplicationLifecycleCompositionRoot(
     'schemaVersion', 'projectType', 'editor', 'title', 'savedAt', 'game',
     'metadata', 'logoAssets', 'titleArtwork',
     'additionalArtwork', 'ratingBadge', 'mediaMark', 'platformMarks',
-    'technicalMarks', 'steamBackupLogo', 'discText',
+    'technicalMarks', 'discText',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
@@ -757,6 +758,18 @@ export function createApplicationLifecycleCompositionRoot(
             'record-disc-transaction-with-projection').status
         }
         const remainder = discRemainderOf(session.project)
+        if (edit.kind === 'flip-banner') {
+          const { titleArtwork, discText } = session.project
+          const layout = readDiscPointLayout(edit.artworkLayout)
+          if (!titleArtwork?.layout || !discText || !layout || typeof layout.enabled !== 'boolean' ||
+              layout.enabled !== titleArtwork.layout.enabled) return 'invalid'
+          Object.assign(remainder, { titleArtwork: { ...titleArtwork, layout }, discText: { ...discText, layout: edit.discTextLayout } })
+          const prepared = replaceActiveDiscRemainder(snapshot.state, session, remainder).activeSession
+          if (prepared?.kind !== 'disc') return 'invalid'
+          const project = flipCapturedDiscBanner(prepared.project, edit.placement)
+          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
+            'record-disc-transaction-with-projection').status
+        }
         if (edit.kind === 'template') {
           const fields = readClosedDataFootprint(edit.fields, discTemplateDocumentKeys)
           if (!fields || Object.keys(fields).length !== discTemplateDocumentKeys.size || !session.project.discText) return 'invalid'
