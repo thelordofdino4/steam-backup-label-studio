@@ -138,6 +138,7 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
         caseInsert: caseInsertDocumentView(session.project.caseInsert),
         manualGameTitle: session.project.game.manualTitle,
         projectMetadata: session.project.metadata,
+        selectedSteamGame: session.project.game.selectedSteamGame,
       }) },
     })
   }

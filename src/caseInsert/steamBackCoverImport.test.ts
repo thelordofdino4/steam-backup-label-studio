@@ -670,9 +670,9 @@ test('Case Steam document plan keeps authored owners and matches the current def
   assert.deepEqual(prepareCaseSteamImport(prepared.state, { ...input, expectedRevision: next.revision }), { status: 'no-op' })
 
   const root = createApplicationLifecycleCompositionRoot({ initialState: state, caseHistoryLimit: 2 })
-  const basis = readCaseSteamDocumentBasis(root, current)
+  const basis = readCaseSteamDocumentBasis(root, session.project)
   assert.ok(basis)
-  assert.equal(readCaseSteamDocumentBasis(root, result.project), null)
+  assert.equal(readCaseSteamDocumentBasis(root, next.project), null)
   const observed: unknown[] = []
   const stop = root.subscribe(({ lifecycle, capabilities }) => {
     if (!root.getStateSnapshot().caseSteamProjectionPending) return
@@ -682,7 +682,7 @@ test('Case Steam document plan keeps authored owners and matches the current def
       capabilities['export.png'].reasonCode, capabilities['case.layoutPreset.apply'].reasonCode,
       root.synchronizeCurrentProject({ sessionId: session.id, kind: 'caseInsert', project: current }))
     observed.push(root.acknowledgeCaseSteamProjection({
-      sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation, projection: current,
+      sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation, document: basis.current.project,
     }))
   })
   assert.equal(applyCaseSteamDocumentImport(root, { ...input, expectedGeneration: basis.expectedGeneration },
@@ -690,21 +690,21 @@ test('Case Steam document plan keeps authored owners and matches the current def
   stop()
   assert.deepEqual(observed, [next.revision, 620, 'export.case-steam-projection-pending',
     'case.layoutPreset.projection-pending', 'stale-session', 'invalid', 'mirrored'])
-  assert.equal(root.acknowledgeCaseSteamProjection({
-    sessionId: next.id, expectedGeneration: root.getStateSnapshot().generation, projection: result.project,
-  }), 'committed')
-  assert.equal(root.getStateSnapshot().caseSteamProjectionPending, undefined)
-  assert.ok(readCaseSteamDocumentBasis(root, result.project))
   const committedSession = root.getLifecycleState().activeSession
   assert.equal(committedSession?.kind, 'caseInsert')
+  assert.equal(root.acknowledgeCaseSteamProjection({
+    sessionId: next.id, expectedGeneration: root.getStateSnapshot().generation, document: committedSession.project,
+  }), 'committed')
+  assert.equal(root.getStateSnapshot().caseSteamProjectionPending, undefined)
+  assert.ok(readCaseSteamDocumentBasis(root, committedSession.project))
   assert.deepEqual(root.getStateSnapshot().caseHistory?.past, [session.project])
-  const step = (direction: 'undo' | 'redo', projection: typeof current) => {
+  const step = (direction: 'undo' | 'redo', document: typeof session.project) => {
     assert.equal(root.stepCaseDocumentHistory({
       sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation, direction,
     }), 'committed')
     assert.equal(root.getStateSnapshot().caseSteamProjectionPending, true)
     assert.equal(root.acknowledgeCaseSteamProjection({
-      sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation, projection,
+      sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation, document,
     }), 'committed')
     const accepted = root.getLifecycleState().activeSession
     assert.equal(accepted?.kind, 'caseInsert')
@@ -714,13 +714,13 @@ test('Case Steam document plan keeps authored owners and matches the current def
     assert.equal(accepted.caseInsertPresetApplication.attachment.status, 'unattached')
     return accepted
   }
-  const undone = step('undo', current)
+  const undone = step('undo', session.project)
   assert.equal(undone.project, session.project)
   assert.equal(undone.revision, committedSession.revision + 1)
   assert.equal(undone.caseInsertPresetApplication.applicationRevision,
     committedSession.caseInsertPresetApplication.applicationRevision + 1)
   assert.equal(selectIsActiveProjectDirty(root.getLifecycleState()), false)
-  const redone = step('redo', result.project)
+  const redone = step('redo', committedSession.project)
   assert.equal(redone.project, committedSession.project)
   assert.equal(redone.revision, undone.revision + 1)
   assert.equal(redone.caseInsertPresetApplication.applicationRevision,

@@ -20,13 +20,13 @@ export type { SteamArtworkAsset } from './steamArtworkAssets.ts'
 export type SteamImportedGame = {
   appId: number
   title: string
-  developer: string[]
-  publisher: string[]
+  developer: readonly string[]
+  publisher: readonly string[]
   releaseDate?: string
   shortDescription?: string
   detailedDescription?: string
-  genres: string[]
-  categories: string[]
+  genres: readonly string[]
+  categories: readonly string[]
   minimumRequirements?: string
   recommendedRequirements?: string
   legalNotice?: string
@@ -34,7 +34,7 @@ export type SteamImportedGame = {
   platforms?: SteamPlatformSupport
   website?: string
   storeUrl: string
-  artwork: SteamArtworkAsset[]
+  artwork: readonly SteamArtworkAsset[]
 }
 
 export type SteamPlatformSupport = {

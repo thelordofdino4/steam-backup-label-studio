@@ -22,7 +22,7 @@ function isCaseInsertMarkSlotOfKind(
 }
 
 export function getEnabledCaseInsertMarkSlotForKind(
-  slots: ProjectCaseInsertImageSlot[],
+  slots: readonly ProjectCaseInsertImageSlot[],
   kind: CaseInsertMarkLayerKind,
 ) {
   return slots.find((slot) =>

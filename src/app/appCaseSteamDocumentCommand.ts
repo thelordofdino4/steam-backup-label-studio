@@ -1,22 +1,19 @@
 import { getEnabledCaseInsertMarkSlotForKind } from '../caseInsert/brandingMarkPlacement.ts'
 import type { ApplicationLifecycleCompositionRoot as Root } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { captureNormalizedProjectSnapshot, projectContentsAreSemanticallyEqual } from '../lifecycle/canonicalProject.ts'
+import { projectContentsAreSemanticallyEqual, type NormalizedCaseInsertProject } from '../lifecycle/canonicalProject.ts'
 import type { CaseSteamImport } from '../lifecycle/caseSteamOperation.ts'
-import type { SavedCaseInsertProject } from '../project/projectTypes.ts'
 
-export function readCaseSteamDocumentBasis(root: Root, rendered: SavedCaseInsertProject) {
+export function readCaseSteamDocumentBasis(root: Root, rendered: NormalizedCaseInsertProject | null) {
   const snapshot = root.getStateSnapshot()
   const current = snapshot.state.activeSession
   if (snapshot.state.visibleWorkspace !== 'caseInsert' || current?.kind !== 'caseInsert' ||
       snapshot.caseSteamProjectionPending) return null
-  const project = captureNormalizedProjectSnapshot(rendered)
-  return project.projectType === 'caseInsert' && projectContentsAreSemanticallyEqual(project, current.project)
+  return rendered === current.project
     ? { current, expectedGeneration: snapshot.generation }
     : null
 }
 
-/** The prepared snapshot is not installed in the React owners until the
- * authoritative Case compare-and-swap accepts it. */
+/** Publish presentation changes only after the document accepts the import. */
 export function applyCaseSteamDocumentImport(
   root: Root,
   operation: CaseSteamImport & Readonly<{ expectedGeneration: number }>,
@@ -44,9 +41,9 @@ export function applyCaseSteamDocumentImport(
 export function stepProjectedCaseHistory(
   root: Root,
   direction: 'undo' | 'redo',
-  rendered: SavedCaseInsertProject,
+  rendered: NormalizedCaseInsertProject | null,
   batch: (run: () => void) => void,
-  mirror: (target: SavedCaseInsertProject) => void,
+  restoreRating: (target: NormalizedCaseInsertProject) => void,
 ) {
   const basis = readCaseSteamDocumentBasis(root, rendered)
   if (!basis) return 'unavailable'
@@ -54,9 +51,6 @@ export function stepProjectedCaseHistory(
   const target = direction === 'undo' ? history?.past.at(-1) : history?.future[0]
   if (!target) return 'no-op'
   if (target.projectType !== 'caseInsert' || !target.metadata) return 'invalid'
-  // Clone only the live mirror; the bounded history retains accepted
-  // immutable references rather than a second copy of the image assets.
-  const projection = structuredClone(target) as unknown as SavedCaseInsertProject
   let status: ReturnType<Root['stepCaseDocumentHistory']> = 'unavailable'
   batch(() => {
     status = root.stepCaseDocumentHistory({
@@ -71,14 +65,14 @@ export function stepProjectedCaseHistory(
       status = 'stale'
       return
     }
-    mirror(projection)
+    restoreRating(target)
   })
   return status
 }
 
 /** Case mark ownership, not any previous hidden Disc donor, controls the
  * restored primary rating toggle. */
-export function shouldEnableCaseHistoryRating(project: SavedCaseInsertProject): boolean {
+export function shouldEnableCaseHistoryRating(project: NormalizedCaseInsertProject): boolean {
   const { templates, spine } = project.caseInsert
   return [templates.cover, templates.tray, spine.left, spine.right].some(
     surface => !!getEnabledCaseInsertMarkSlotForKind(surface.markSlots, 'rating'),

@@ -1399,7 +1399,7 @@ test('real Case preset Apply and attachment-only Detach use the same bounded Und
       const basis = root.getStateSnapshot()
       if (basis.caseSteamProjectionPending) {
         assert.equal(root.acknowledgeCaseSteamProjection({
-          sessionId: original.id, expectedGeneration: basis.generation, projection: projection(),
+          sessionId: original.id, expectedGeneration: basis.generation, document: session().project,
         }), 'committed')
       }
     }

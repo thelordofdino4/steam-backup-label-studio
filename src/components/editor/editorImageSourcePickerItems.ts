@@ -91,7 +91,7 @@ function inferSteamArtworkDimensions(asset: SteamArtworkAsset) {
 }
 
 export function createEditorSteamArtworkPickerItems(
-  assets: SteamArtworkAsset[],
+  assets: readonly SteamArtworkAsset[],
   selectedArtworkId?: string | null,
   target: ImageCandidateTarget = 'background',
 ): ImageCandidatePickerItem[] {

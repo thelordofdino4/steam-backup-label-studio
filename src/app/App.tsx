@@ -244,9 +244,7 @@ import {
   prepareSteamDiscVisualDefaultImport,
   shouldApplySteamPlatformMarksEligibilityChange,
 } from './appSteamDiscVisualImport'
-import {
-  createLegacyProjectForWorkspace,
-} from './appProjectSave'
+import { createDiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 import {
   stageAppProjectOpen,
 } from './appProjectLoad'
@@ -358,7 +356,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [discManualTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const { projectJewelCase, caseMetadata, caseManualTitle, editCaseMetadata, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
+  const { projectJewelCase, caseDocument, editCaseMetadata, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -380,13 +378,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const [discMetadata, setProjectMetadata] = useState<ProjectMetadata>(() =>
     createDefaultProjectMetadata(),
   )
-  const manualGameTitle = activeWorkspace === 'caseInsert' ? caseManualTitle ?? DEFAULT_CASE_INSERT_PROJECT_TITLE : discManualTitle
-  const projectMetadata = activeWorkspace === 'caseInsert' && caseMetadata ? caseMetadata : discMetadata
+  const manualGameTitle = activeWorkspace === 'caseInsert' ? caseDocument?.game.manualTitle ?? DEFAULT_CASE_INSERT_PROJECT_TITLE : discManualTitle
+  const projectMetadata = activeWorkspace === 'caseInsert' && caseDocument?.metadata ? caseDocument.metadata : discMetadata
   const {
     gameSearchQuery,
     setGameSearchQuery,
     steamSearchResults,
-    selectedSteamGame,
+    selectedSteamGame: discSteamGame,
     setSelectedSteamGame,
     isSteamSearchLoading,
     isSteamImportLoading,
@@ -397,6 +395,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   } = useSteamImport({
     announceStatus,
   })
+  const selectedSteamGame = activeWorkspace === 'caseInsert' ? caseDocument?.game.selectedSteamGame ?? null : discSteamGame
   const {
     steamBannerColors,
     setSteamBannerColors,
@@ -1036,9 +1035,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function handleDiscTemplateDocumentEdit(next: DiscTemplateState, projectTemplate: () => void) {
     if (finishBackgroundDrag().status !== 'success') return false
-    const captured = captureCurrentLegacyProject()
-    if (captured.kind !== 'disc') return false
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
+    const captured = captureLegacyDiscProject()
+    if (!captured) return false
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
     if (!basis) return false
     const rendered = getDiscDocumentRenderedOwners()
     const { fields, template } = planDiscTemplateDocumentEdit(next, rendered, planDiscTextLayoutClamp)
@@ -1047,7 +1046,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     const workflow = discGuidedWorkflow
     const guided = workflow.activeLayout ? prepareDiscHistoryGuidedAttachment({
       workflow, current: basis.current.project, target: basis.current.project,
-      plan: mirrorOwners, renderProjection: captured.project, rendered, template,
+      plan: mirrorOwners, renderProjection: captured, rendered, template,
     }) : null
     if (workflow.activeLayout && !guided) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'template', fields },
@@ -1068,9 +1067,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' }>) {
     if (finishBackgroundDrag().status !== 'success') return
-    const captured = captureCurrentLegacyProject()
-    if (captured.kind !== 'disc') return
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
+    const captured = captureLegacyDiscProject()
+    if (!captured) return
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
     if (!basis) return
     applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, operation,
       unstable_batchedUpdates, (accepted) => {
@@ -1082,9 +1081,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function handleDiscTitleArtworkLayoutReset(layout: typeof projectTitleArtwork.layout) {
     if (finishBackgroundDrag().status !== 'success') return false
-    const captured = captureCurrentLegacyProject()
-    if (captured.kind !== 'disc') return false
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
+    const captured = captureLegacyDiscProject()
+    if (!captured) return false
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
     if (!basis) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'reset-title-artwork-layout', layout },
       unstable_batchedUpdates, accepted => {
@@ -1713,11 +1712,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
       return () => {
         if (activeWorkspace === 'disc' && preparedDiscVisualImport && !options.applyCaseInsertBackCoverDefaults) {
-          const captured = captureCurrentLegacyProject()
-          if (captured.kind !== 'disc') return 'declined' as const
+          const captured = captureLegacyDiscProject()
+          if (!captured) return 'declined' as const
           // The async hook has just admitted the session/content revision. A
           // same-content Save As can change generation while the PNG decodes.
-          const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
+          const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
           if (!basis || basis.current.id !== request.sessionId ||
               basis.current.revision !== request.contentRevision || importedState.importedGame.appId !== appId) return 'declined' as const
           const plan = planDiscSteamDocumentImport(preparedDiscVisualImport, {
@@ -1762,13 +1761,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           return changed ? 'committed' as const : 'no-op' as const
         }
         if (options.applyCaseInsertBackCoverDefaults) {
-          const captured = captureCurrentLegacyProject()
-          if (captured.kind !== 'caseInsert') return 'declined' as const
-          const basis = readCaseSteamDocumentBasis(applicationLifecycleRoot, captured.project)
+          const basis = readCaseSteamDocumentBasis(applicationLifecycleRoot, caseDocument)
           if (!basis || basis.current.id !== request.sessionId ||
               basis.current.revision !== request.contentRevision || importedState.importedGame.appId !== appId) return 'declined' as const
           const plan = planCaseSteamDocumentImport({
-            current: captured.project, importedGame: importedState.importedGame,
+            current: { caseInsert: readProjectJewelCase(), savedAt: basis.current.project.savedAt,
+              editor: { activeCaseInsertTemplatePane } },
+            importedGame: importedState.importedGame,
             titleArtworkSeed: caseInsertTitleArtworkSeed,
             metadataPlan: {
               isDifferentSelectedSteamGame, autoRatingCandidate, autoLegalCandidate, nextProjectMetadata,
@@ -1784,10 +1783,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             expectedGeneration: basis.expectedGeneration, proposed: plan.project,
           }, unstable_batchedUpdates, changed => {
             acceptedChange = changed
-            if (changed) {
-              setSelectedSteamGame(importedState.importedGame)
-              setProjectRatingBadge(plan.ratingBadge)
-            }
+            if (changed) setProjectRatingBadge(plan.ratingBadge)
             loadImportedSteamMetadataCandidates(importedState.importedGame)
             clearSteamSearchResults()
           })
@@ -1855,47 +1851,36 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     })
   }
 
-  const captureCurrentLegacyProject = useCallback(
-    () => createLegacyProjectForWorkspace({
-      activeWorkspace,
-      caseInsertProject: {
-        manualGameTitle,
-        selectedSteamGame,
-        projectMetadata,
-        caseInsert: readProjectJewelCase(),
-        activeCaseInsertTemplatePane,
-      },
-      discProject: {
-        discGuidedWorkflow,
-        manualGameTitle,
-        selectedSteamGame,
-        projectMetadata,
-        projectLogoAssets,
-        projectTitleArtwork,
-        projectAdditionalArtwork,
-        projectRatingBadge,
-        projectMediaMark,
-        projectPlatformMarks,
-        projectTechnicalMarks,
-        steamLogoPlacement,
-        steamBannerColors,
-        steamBannerLockupImageUrl,
-        steamBannerLockupImageSource,
-        steamBannerLockupImageSize,
-        steamBannerLockupLayout,
-        steamBannerUseTextFallback,
-        steamBannerFallbackText,
-        discTextSettings,
-        discTextValues,
-        discTextValueSources,
-        discTextTitleValue,
-        discTextHtmlSources,
-        discTextLayout,
-        discTextStyles,
-      },
-    }),
+  const captureLegacyDiscProject = useCallback(
+    () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
+      discGuidedWorkflow,
+      manualGameTitle: discManualTitle,
+      selectedSteamGame: discSteamGame,
+      projectMetadata: discMetadata,
+      projectLogoAssets,
+      projectTitleArtwork,
+      projectAdditionalArtwork,
+      projectRatingBadge,
+      projectMediaMark,
+      projectPlatformMarks,
+      projectTechnicalMarks,
+      steamLogoPlacement,
+      steamBannerColors,
+      steamBannerLockupImageUrl,
+      steamBannerLockupImageSource,
+      steamBannerLockupImageSize,
+      steamBannerLockupLayout,
+      steamBannerUseTextFallback,
+      steamBannerFallbackText,
+      discTextSettings,
+      discTextValues,
+      discTextValueSources,
+      discTextTitleValue,
+      discTextHtmlSources,
+      discTextLayout,
+      discTextStyles,
+    }) : null,
     [
-      activeCaseInsertTemplatePane,
       activeWorkspace,
       discGuidedWorkflow,
       discTextHtmlSources,
@@ -1905,17 +1890,16 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       discTextTitleValue,
       discTextValueSources,
       discTextValues,
-      manualGameTitle,
+      discManualTitle,
       projectAdditionalArtwork,
-      readProjectJewelCase,
       projectLogoAssets,
       projectMediaMark,
-      projectMetadata,
+      discMetadata,
       projectPlatformMarks,
       projectRatingBadge,
       projectTechnicalMarks,
       projectTitleArtwork,
-      selectedSteamGame,
+      discSteamGame,
       steamBannerColors,
       steamBannerFallbackText,
       steamBannerLockupImageSize,
@@ -2205,34 +2189,32 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (!session || session.id !== renderedSessionId || session.kind !== activeWorkspace) return
 
     if (activeWorkspace === 'disc') {
-      const captured = captureCurrentLegacyProject()
-      if (captured.kind !== 'disc') return
+      const captured = captureLegacyDiscProject()
+      if (!captured) return
       if (lifecycle.discHistoryProjectionPending) {
         const outcome = applicationLifecycleRoot.acknowledgeDiscHistoryProjection({
-          sessionId: session.id, expectedGeneration: lifecycle.generation, projection: captured.project,
+          sessionId: session.id, expectedGeneration: lifecycle.generation, projection: captured,
         })
         if (outcome === 'committed') {
           discRatingProjectionBasis.current = {
-            sessionId: session.id, basis: captureDiscRatingLayoutBasis(captured.project.ratingBadge ?? projectRatingBadge),
+            sessionId: session.id, basis: captureDiscRatingLayoutBasis(captured.ratingBadge ?? projectRatingBadge),
           }
         }
         return
       }
       const previous = discRatingProjectionBasis.current
       const outcome = applicationLifecycleRoot.synchronizeDiscLegacyProject({
-        sessionId: session.id, legacy: captured.project,
+        sessionId: session.id, legacy: captured,
         ...(previous?.sessionId === session.id ? { ratingBasis: previous.basis } : {}),
       })
       if (outcome === 'synchronized' || outcome === 'no-op') {
         discRatingProjectionBasis.current = {
-          sessionId: session.id, basis: captureDiscRatingLayoutBasis(captured.project.ratingBadge ?? projectRatingBadge),
+          sessionId: session.id, basis: captureDiscRatingLayoutBasis(captured.ratingBadge ?? projectRatingBadge),
         }
       }
     } else if (lifecycle.caseSteamProjectionPending) {
-      const captured = captureCurrentLegacyProject()
-      if (captured.kind !== 'caseInsert') return
-      applicationLifecycleRoot.acknowledgeCaseSteamProjection({
-        sessionId: session.id, expectedGeneration: lifecycle.generation, projection: captured.project,
+      if (caseDocument) applicationLifecycleRoot.acknowledgeCaseSteamProjection({
+        sessionId: session.id, expectedGeneration: lifecycle.generation, document: caseDocument,
       })
       return
     }
@@ -2250,8 +2232,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     activeCaseInsertNavigationSurface,
     activeWorkspace,
     applicationLifecycleRoot,
-    captureCurrentLegacyProject,
+    captureLegacyDiscProject,
     caseSteamProjectionPending,
+    caseDocument,
     historyProjectionPending,
     projectRatingBadge,
     renderedSessionId,
@@ -2280,13 +2263,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       setDiscTextSettings,
       setDiscTextLayout,
       prepareGuidedAttachment(workflow, target, plan, current) {
-        const projection = captureCurrentLegacyProject()
-        if (projection.kind !== 'disc' || !normalizedProjectValueMatches(documentTemplate, current.template)) return null
+        const projection = captureLegacyDiscProject()
+        if (!projection || !normalizedProjectValueMatches(documentTemplate, current.template)) return null
         const template = plan.template ? readDiscHistoryTemplate(plan.template) : selectedDiscTemplate
         if (!template) return null
         const prepared = prepareDiscHistoryGuidedAttachment({
           workflow, target, plan, current, template,
-          renderProjection: projection.project, rendered: getDiscDocumentRenderedOwners(),
+          renderProjection: projection, rendered: getDiscDocumentRenderedOwners(),
         })
         return prepared ? () => {
           setDiscGuidedWorkflow(prepared.workflow)
@@ -2297,12 +2280,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   )
 
   useLayoutEffect(() => connectCaseHistoryDiagnostic?.(direction => {
-    const captured = captureCurrentLegacyProject()
-    if (captured.kind !== 'caseInsert') return 'unavailable'
-    return stepProjectedCaseHistory(applicationLifecycleRoot, direction, captured.project,
+    return stepProjectedCaseHistory(applicationLifecycleRoot, direction, caseDocument,
       unstable_batchedUpdates, target => {
         if (!target.metadata) return
-        setSelectedSteamGame(target.game.selectedSteamGame)
         const metadata = target.metadata
         const enabled = shouldEnableCaseHistoryRating(target)
         setProjectRatingBadge(current => updateRatingBadgeEnabledState(metadata, current, enabled).ratingBadge)

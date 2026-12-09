@@ -28,11 +28,9 @@ export function useCaseInsertEditorState() {
   const document = useCallback(() => session()?.project.caseInsert ?? defaults, [session])
   const readId = () => session()?.id
   const id = useSyncExternalStore(root.subscribe, readId, readId)
-  const readMetadata = () => session()?.project.metadata
-  const readTitle = () => session()?.project.game.manualTitle
-  const caseMetadata = useSyncExternalStore(root.subscribe, readMetadata, readMetadata)
-  const caseManualTitle = useSyncExternalStore(root.subscribe, readTitle, readTitle)
-  const selected = useSyncExternalStore(root.subscribe, document, document)
+  const readCaseDocument = useCallback(() => session()?.project ?? null, [session])
+  const caseDocument = useSyncExternalStore(root.subscribe, readCaseDocument, readCaseDocument)
+  const selected = caseDocument?.caseInsert ?? defaults
   const { controller: artworkDraft, draft } = useCaseArtworkDraft(root)
   const projectJewelCase = useMemo(() => {
     const project = caseInsertDocumentView(selected)
@@ -205,5 +203,5 @@ export function useCaseInsertEditorState() {
       sessionId: id, expectedRevision: current.revision, guideIds, checked,
     })
   }
-  return { projectJewelCase, caseMetadata, caseManualTitle, editCaseMetadata, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle }
+  return { projectJewelCase, caseDocument, editCaseMetadata, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle }
 }

@@ -21,7 +21,7 @@ type ResolveActiveBackgroundArtworkSourceParams = {
   backgroundImageUrl: string | null
   persistedSource?: PersistedBackgroundArtworkSource | null
   selectedArtworkId: string | null
-  steamArtwork: BackgroundArtworkSourceItem[]
+  steamArtwork: readonly BackgroundArtworkSourceItem[]
   webArtworkCandidates: BackgroundArtworkSourceItem[]
   localSteamScreenshots: BackgroundArtworkSourceItem[]
 }

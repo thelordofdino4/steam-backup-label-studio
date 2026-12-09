@@ -213,7 +213,7 @@ function applyCaseInsertCandidate(
     RestoredCaseInsertProjectState
 
   dependencies.transientEditor.clearPreviewSelections()
-  dependencies.commonProject.setSelectedSteamGame(restored.selectedSteamGame)
+  dependencies.commonProject.setSelectedSteamGame(null)
   dependencies.shell.restoreCaseInsertRoute(
     restored.activeCaseInsertTemplatePane,
     candidate.editorRoute.surface,

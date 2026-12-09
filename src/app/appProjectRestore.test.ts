@@ -221,6 +221,7 @@ test('Case candidate applies the route and transient resets in the lifecycle com
     'setActiveWorkspace',
     'setHomeStatusMessage',
   ])
+  assert.equal(recording.calls.find(call => call.name === 'setSelectedSteamGame')?.value, null)
   assert.deepEqual(recording.calls.find(call => call.name === 'restoreCaseInsertRoute')?.value, { pane: 'tray', surface: 'back' })
   assert.equal(recording.calls.find(call => call.name === 'restoreActiveDiscPresetState')?.value, null)
   assert.equal(recording.calls.find(call => call.name === 'setActiveWorkspace')?.value, 'caseInsert')
