@@ -1,3 +1,4 @@
+import { getRatingBadgePlaceholderImageUrl } from '../assets/assetManifest.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -404,5 +405,40 @@ test('existing background inspection failure remains typed and mutation-free', a
       'project.background-image-resolution-failed',
     )
     assert.doesNotMatch(result.error.userMessage, /private/)
+  }
+})
+
+test('fresh Case Open restores registered rating art on each surface and retains custom and hidden slots', async () => {
+  const project = createBlankJewelCaseSavedProject('Packaged Case rating')
+  const { templates, spine } = project.caseInsert
+  project.metadata = { ...project.metadata!, ratingSystem: 'ESRB', ratingValue: 'T' }
+  const surfaceIds = ['cover', 'tray', 'left', 'right']
+  const expectedUrl = getRatingBadgePlaceholderImageUrl({ ratingSystem: 'ESRB', ratingValue: 'T' })
+  for (const [index, surface] of [templates.cover, templates.tray, spine.left, spine.right].entries()) {
+    const id = surfaceIds[index] + '-rating'
+    surface.markSlots = [{
+      ...createDefaultCaseInsertImageSlot(id, 'Teen badge'),
+      enabled: index !== 1, imageDataUrl: null,
+      imageSource: { source: 'placeholder', sourceId: 'case-rating:ESRB:T' },
+      imageSize: { width: 60, height: 91 },
+      layout: { x: 22, y: 24, scale: 1, rotation: 0 },
+    }]
+  }
+  const uploaded = { ...spine.left.markSlots[0], id: 'custom-rating', imageDataUrl: 'data:image/png;base64,dXBsb2Fk',
+    imageSource: { source: 'custom' as const, sourceId: 'case-rating:ESRB:T' } }
+  spine.left.markSlots.push(uploaded)
+  const result = await stageProjectPackageOpen(packageParams(new TextEncoder().encode(JSON.stringify(project))))
+  assert.equal(result.status, 'success')
+  if (result.status !== 'success' || result.value.projectType !== 'caseInsert') return
+  for (const state of [result.value.normalizedProject.caseInsert, result.value.restoredProject.caseInsert]) {
+    const sides = [state.templates.cover, state.templates.tray, state.spine.left, state.spine.right]
+    for (const [index, side] of sides.entries()) {
+      const slot = side.markSlots[0]
+      assert.equal(slot.id, surfaceIds[index] + '-rating')
+      assert.equal(slot.enabled, index !== 1)
+      assert.deepEqual(slot.layout, { x: 22, y: 24, scale: 1, rotation: 0 })
+      assert.equal(slot.imageDataUrl, expectedUrl)
+    }
+    assert.equal(state.spine.left.markSlots[1].imageDataUrl, uploaded.imageDataUrl)
   }
 })

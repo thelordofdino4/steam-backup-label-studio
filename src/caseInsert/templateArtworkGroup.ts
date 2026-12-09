@@ -8,11 +8,11 @@ import type { JewelCaseSpineSide } from './types.ts'
 export type EditCaseSpineArtwork = (
   side: JewelCaseSpineSide,
   update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
-  target?: CaseInsertPrimaryImageSlotKey | 'logoSlots' | 'steamBanner',
+  target?: CaseInsertPrimaryImageSlotKey | 'logoSlots' | 'steamBanner' | 'markSlots',
 ) => boolean
 export type CaseTemplateArtwork = Pick<ProjectCaseInsertSurfaceState, 'additionalArtworkEnabled' | 'artworkSlots'>
 export type EditCaseTemplateArtwork = (
   pane: CaseInsertTemplatePaneId,
   update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
-  target?: CaseInsertPrimaryImageSlotKey | 'logoSlots' | 'steamBanner',
+  target?: CaseInsertPrimaryImageSlotKey | 'logoSlots' | 'steamBanner' | 'markSlots',
 ) => boolean

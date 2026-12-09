@@ -1,3 +1,4 @@
+import { getRegisteredCaseRatingAsset } from '../assets/assetManifest.ts'
 import type {
   MediaMarkValue,
   PlatformMarkTheme,
@@ -214,14 +215,6 @@ function caseSlotBuiltInId(
   }
 
   if (owner === 'mark') {
-    if (sourceId.startsWith('case-rating:')) {
-      const [, system, value] = sourceId.split(':')
-      if ((system === 'ESRB' || system === 'PEGI' || system === 'USK') &&
-        value && RATING_VALUES[system].has(value)) {
-        return `rating:${system}:${value}`
-      }
-      return null
-    }
     if (sourceId.startsWith('case-media:')) {
       const [, value, theme] = sourceId.split(':')
       return mediaBuiltInId(value, theme)
@@ -463,6 +456,16 @@ function caseSurface(
   return { value: project.caseInsert.spine[side], path: `/caseInsert/spine/${side}` }
 }
 
+function classifyCaseRatingSlot(
+  slot: ProjectCaseInsertImageSlot | undefined,
+): ProjectPackageAssetCaptureDecision | null {
+  const rating = getRegisteredCaseRatingAsset(slot?.imageSource)
+  if (!slot || !rating) return null
+  // A release build can inline the exact registered SVG.
+  if (slot.imageDataUrl === rating.imageUrl) return qualifiedBuiltIn(rating.id)
+  return classifyLeaf(slot.imageDataUrl, rating.id, true, true)
+}
+
 function pushCaseSlot(
   captures: LocatedProjectPackageCapture[],
   ownerId: ProjectPackageAssetOwnerId,
@@ -473,7 +476,7 @@ function pushCaseSlot(
   const builtInId = caseSlotBuiltInId(slot, kind)
   captures.push(capture(
     ownerId,
-    classifyLeaf(
+    (kind === 'mark' ? classifyCaseRatingSlot(slot) : null) ?? classifyLeaf(
       slot?.imageDataUrl,
       builtInId,
       hasAcceptedEvidence(slot?.imageSource, slot?.imageSize),

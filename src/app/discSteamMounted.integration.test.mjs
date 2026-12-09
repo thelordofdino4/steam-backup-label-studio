@@ -2354,3 +2354,132 @@ for (const surface of ['cover', 'spine']) {
     } finally { await page.close() }
   })
 }
+
+for (const surface of ['cover', 'tray', 'spine']) {
+  test('Case media mark history preserves the guide on ' + surface, { timeout: 75_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+      if (surface !== 'cover') {
+        await reveal(page, 'Template')
+        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+        if (surface === 'spine') await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+      }
+      await reveal(page, 'Export Options')
+      await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+      await revealInspectorRole(page, surface === 'spine' ? 'Optional Media Format Type' : 'Game Info Logos')
+      const toggle = page.getByRole('checkbox', { name: 'Show media format mark', exact: true })
+      assert.equal(await toggle.count(), 1)
+      const read = () => page.evaluate(target => {
+        const { project, past } = window.readCaseSteamDiagnostic()
+        const state = project.caseInsert
+        const records = target === 'spine' ? [state.spine.left, state.spine.right] : [state.templates[target]]
+        return { past, guides: state.export.guideIds, slots: records.map(r => r.markSlots.map(s => ({ id: s.id, enabled: s.enabled }))) }
+      }, surface)
+      const before = await read()
+      const checked = await toggle.isChecked()
+      await toggle.setChecked(!checked)
+      await drain(page)
+      const changed = await read()
+      await toggle.setChecked(checked)
+      await drain(page)
+      const restored = await read()
+      assert.deepEqual(restored.guides, before.guides)
+      for (let i = 0; i < changed.slots.length; i++) assert.notDeepEqual(changed.slots[i], before.slots[i])
+      assert.notDeepEqual(restored.slots, changed.slots)
+      assert.deepEqual([before.past, changed.past, restored.past], [1, 2, 3])
+      for (const expected of [changed, before]) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+        assert.deepEqual(await read(), expected)
+      }
+      await toggle.check()
+      await drain(page)
+      const active = await read()
+      const prefix = surface === 'spine' ? 'left-spine' : surface
+      await page.locator('#' + prefix + '-media-media-mark-source').selectOption('custom')
+      await page.locator('#' + prefix + '-media-media-mark-upload').setInputFiles({ name: 'mark.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+      await page.waitForFunction(({ surface, image }) => {
+        const state = window.readCaseSteamDiagnostic().project.caseInsert
+        const records = surface === 'spine' ? [state.spine.left, state.spine.right] : [state.templates[surface]]
+        return records.every(r => r.markSlots.some(s => s.enabled && s.imageDataUrl === image))
+      }, { surface, image: newer.dataUrl })
+      const markState = () => page.evaluate(({ surface, image }) => {
+        const { project, revision, past } = window.readCaseSteamDiagnostic()
+        const state = project.caseInsert
+        const records = surface === 'spine' ? [state.spine.left, state.spine.right] : [state.templates[surface]]
+        const slots = records.map(r => r.markSlots.find(s => s.enabled && s.imageDataUrl === image))
+        return { revision, past, scales: slots.map(s => s.layout.scale), ids: slots.map(s => s.id), bounds: slots.map(s => s.imageSize.contentBounds) }
+      }, { surface, image: newer.dataUrl })
+      const imported = await markState()
+      assert.ok(imported.past > active.past)
+      for (const bounds of imported.bounds) assert.deepEqual(bounds, newer.bounds)
+      if (surface === 'spine') assert.notEqual(imported.ids[0], imported.ids[1])
+      await reveal(page, 'Project File')
+      const slider = page.locator('#' + prefix + '-media-mark-scale')
+      await slider.scrollIntoViewIfNeeded()
+      const box = await slider.boundingBox()
+      assert.ok(box)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * 0.72, box.y + box.height / 2, { steps: 4 })
+      const displayed = Number(await slider.inputValue())
+      assert.notEqual(displayed, imported.scales[0])
+      assert.deepEqual(await markState(), imported)
+      await page.evaluate(() => window.armDiscHistoryOutput('before'))
+      await page.getByRole('button', { name: 'Save Project', exact: true }).press('Enter')
+      await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
+      await page.mouse.up()
+      await page.getByRole('button', { name: 'Export PNG', exact: true }).press('Enter')
+      await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.png)
+      const scales = await page.evaluate(({ surface, ids }) => {
+        window.finishDiscHistoryOutput('before')
+        const state = window.readDiscHistoryOutput('before').project.project.caseInsert
+        const records = surface === 'spine' ? [state.spine.left, state.spine.right] : [state.templates[surface]]
+        return records.map((r, i) => r.markSlots.find(s => s.id === ids[i]).layout.scale)
+      }, { surface, ids: imported.ids })
+      assert.deepEqual(scales, imported.scales.map(() => displayed))
+      assert.equal((await markState()).revision, imported.revision + 1)
+    } finally { await page.close() }
+  })
+}
+
+test('Case rating setup and a placement preset preserve the earlier guide', { timeout: 75_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await revealInspectorRole(page, 'Game Info Logos')
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      const slot = project.caseInsert.templates.cover.markSlots.find(s => s.enabled && s.imageSource?.sourceId?.startsWith('case-rating:'))
+      return { past, guides: project.caseInsert.export.guideIds, metadata: project.metadata,
+        slot: slot ? { id: slot.id, layout: slot.layout } : null }
+    })
+    const before = await read()
+    await page.getByRole('checkbox', { name: 'Show rating badge', exact: true }).check()
+    await drain(page)
+    const enabled = await read()
+    assert.ok(enabled.slot)
+    await page.locator('#cover-rating-badge-layout-preset').selectOption('top-left')
+    await drain(page)
+    const positioned = await read()
+    assert.deepEqual([positioned.slot.layout.x, positioned.slot.layout.y, positioned.slot.layout.scale], [22, 24, 1])
+    assert.deepEqual(positioned.guides, before.guides)
+    assert.deepEqual([before.past, enabled.past, positioned.past], [1, 2, 3])
+    await page.locator('#cover-rating-branding-rating-value').selectOption('T')
+    await drain(page)
+    const classified = await read()
+    assert.equal(classified.metadata.ratingValue, 'T')
+    assert.equal(classified.past, positioned.past + 1)
+    assert.equal(classified.slot.id, positioned.slot.id)
+    for (const expected of [positioned, enabled, before]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual(await read(), expected)
+    }
+  } finally { await page.close() }
+})

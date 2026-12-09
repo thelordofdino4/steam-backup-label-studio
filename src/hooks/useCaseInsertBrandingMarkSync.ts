@@ -1,5 +1,5 @@
 import { useCaseInsertBrandingSyncQueue } from './useCaseInsertBrandingSyncQueue.ts'
-import { useEffect, useRef, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, type ChangeEvent } from 'react'
 import { clampProjectRatingBadgeToSafeZone } from '../layout/discElementSafeZone.ts'
 import {
   clearRatingBadgeImage,
@@ -70,7 +70,7 @@ import {
 } from '../caseInsert/brandingMarkTargetSources.ts'
 
 type UseCaseInsertBrandingMarkSyncOptions = {
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
+  editCaseMarks: (update: (state: ProjectJewelCaseState) => ProjectJewelCaseState, rating?: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>) => boolean
   selectedDiscTemplate: DiscTemplate
   brandingSources: CaseInsertBrandingSourceCatalog
   handleProjectMetadataFieldsChange: (fields: Partial<ProjectMetadata>) => void
@@ -149,7 +149,7 @@ type UseCaseInsertBrandingMarkSyncOptions = {
 }
 
 export function useCaseInsertBrandingMarkSync({
-  setProjectJewelCase,
+  editCaseMarks,
   selectedDiscTemplate,
   brandingSources,
   handleProjectMetadataFieldsChange,
@@ -181,7 +181,7 @@ export function useCaseInsertBrandingMarkSync({
   handleRemoveTechnicalMarkAsset,
 }: UseCaseInsertBrandingMarkSyncOptions) {
   const { scheduleCaseInsertBrandingMarkSlotSync, scheduleCaseInsertBrandingMarkSlotSyncForTarget } =
-    useCaseInsertBrandingSyncQueue(brandingSources, setProjectJewelCase)
+    useCaseInsertBrandingSyncQueue(brandingSources, editCaseMarks)
   const brandingSourcesRef =
     useRef<CaseInsertBrandingSourceCatalog>(brandingSources)
 
@@ -192,7 +192,7 @@ export function useCaseInsertBrandingMarkSync({
   function syncCaseInsertBrandingMarkSlots(
     overrides: Partial<CaseInsertBrandingSourceCatalog> = {},
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editCaseMarks((currentCaseInsert) =>
       syncProjectJewelCaseBrandingMarkSlots(currentCaseInsert, {
         ...brandingSourcesRef.current,
         ...overrides,
@@ -223,7 +223,7 @@ export function useCaseInsertBrandingMarkSync({
     target: CaseInsertBrandingMarkTarget,
     overrides: Partial<CaseInsertBrandingSourceCatalog> = {},
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editCaseMarks((currentCaseInsert) =>
       syncProjectJewelCaseBrandingMarkSlotsForTarget(currentCaseInsert, target, {
         ...brandingSourcesRef.current,
         ...overrides,
@@ -239,7 +239,7 @@ export function useCaseInsertBrandingMarkSync({
     enabled: boolean,
     overrides: Partial<CaseInsertBrandingSourceCatalog> = {},
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    return editCaseMarks((currentCaseInsert) =>
       setProjectJewelCaseBrandingMarkTargetKindEnabled(
         currentCaseInsert,
         target,
@@ -250,6 +250,7 @@ export function useCaseInsertBrandingMarkSync({
           ...overrides,
         },
       ),
+      kind === 'rating' && enabled ? overrides.projectMetadata : undefined,
     )
   }
 
@@ -259,7 +260,7 @@ export function useCaseInsertBrandingMarkSync({
     enabled: boolean,
     overrides: Partial<CaseInsertBrandingSourceCatalog> = {},
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editCaseMarks((currentCaseInsert) =>
       setProjectJewelCaseBrandingMarkTargetSourcePrefixEnabled(
         currentCaseInsert,
         target,
@@ -574,6 +575,13 @@ export function useCaseInsertBrandingMarkSync({
         ...fields,
       }
 
+      if (Object.keys(fields).every(key => key === 'ratingSystem' || key === 'ratingValue')) {
+        const accepted = editCaseMarks(state => syncProjectJewelCaseBrandingMarkSlotsForTarget(state, target, {
+          ...targetBrandingSources, projectMetadata: nextProjectMetadata,
+        }), nextProjectMetadata)
+        if (accepted) handleProjectMetadataFieldsChange(fields)
+        return
+      }
       syncTargetAfter(() => handleProjectMetadataFieldsChange(fields), {
         projectMetadata: nextProjectMetadata,
       })
@@ -617,11 +625,7 @@ export function useCaseInsertBrandingMarkSync({
         enabled,
       )
 
-      if (enabled) {
-        handleProjectMetadataFieldsChange(nextState.metadata)
-      }
-
-      setCaseInsertBrandingMarkTargetKindEnabled(target, 'rating', enabled, {
+      const accepted = setCaseInsertBrandingMarkTargetKindEnabled(target, 'rating', enabled, {
         ...targetBrandingSources,
         projectMetadata: nextState.metadata,
         projectRatingBadge: clampProjectRatingBadgeToSafeZone(
@@ -630,6 +634,7 @@ export function useCaseInsertBrandingMarkSync({
           nextState.metadata,
         ),
       })
+      if (enabled && accepted) handleProjectMetadataFieldsChange({ ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue })
     }
 
     function handleTargetSupplementalUskRatingBadgeEnabledChange(

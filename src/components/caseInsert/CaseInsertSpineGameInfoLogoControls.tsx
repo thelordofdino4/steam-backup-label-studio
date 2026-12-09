@@ -141,6 +141,8 @@ function SpineMarkPlacementControls({
 }) {
   return (
     <CaseInsertMarkPlacementControls
+      rangeGesture={field => slot ? actions.getMarkLayoutGesture(side, slot.id, field) : undefined}
+      onPresetApply={preset => { if (slot) actions.applyMarkLayoutPreset(side, slot.id, preset) }}
       fields={slot ? getCaseInsertSpineMarkPlacementFields(side, slot, layout) : []}
       idPrefix={idPrefix}
       layoutPresets={layoutPresets}

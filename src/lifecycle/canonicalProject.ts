@@ -1,3 +1,4 @@
+import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
@@ -388,12 +389,14 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
   }
   const a = previous.caseInsert.spine, b = next.caseInsert.spine
   if (a.mirrored !== b.mirrored || !(['left', 'right'] as const).every(side =>
-    a[side] === b[side] || (sameJsonValue(a[side].steamBanner as unknown as JsonValue, b[side].steamBanner as unknown as JsonValue) &&
+    a[side] === b[side] || (sameJsonValue(a[side].markSlots as unknown as JsonValue, b[side].markSlots as unknown as JsonValue) &&
+      sameJsonValue(a[side].steamBanner as unknown as JsonValue, b[side].steamBanner as unknown as JsonValue) &&
       sameJsonValue(a[side].logoSlots as unknown as JsonValue, b[side].logoSlots as unknown as JsonValue) &&
       primaryArtworkOwnersMatch(a[side], b[side]) && artworkOwnersMatch(a[side], b[side]) && a[side].title.id === b[side].title.id && titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    if (!sameJsonValue(before.markSlots as unknown as JsonValue, after.markSlots as unknown as JsonValue)) return false
     if (!sameJsonValue(before.steamBanner as unknown as JsonValue, after.steamBanner as unknown as JsonValue)) return false
     if (!sameJsonValue(before.logoSlots as unknown as JsonValue, after.logoSlots as unknown as JsonValue)) return false
     if (!primaryArtworkOwnersMatch(before, after) || !artworkOwnersMatch(before, after)) return false
@@ -509,6 +512,50 @@ function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonl
     return captureCaseSlot(slot, `${path}[${index}]`, capture, existing)
   })
   return slots.length === before.length && slots.every((slot, index) => slot === before[index]) ? before : Object.freeze(slots)
+}
+
+type CaseMarkSurface = CaseInsertTemplatePaneId | JewelCaseSpineSide
+export type CaseMarkChanges = Partial<Record<CaseMarkSurface, readonly CapturedCaseSlot[]>>
+
+export type CaseMarkRating = Pick<import('../project/projectTypes.ts').ProjectMetadata, 'ratingSystem' | 'ratingValue'>
+
+export function replaceCapturedCaseMarks(project: NormalizedCaseInsertProject, changes: CaseMarkChanges, rating?: CaseMarkRating) {
+  if (!isCapturedCaseProject(project) || !changes || Object.keys(changes).some(key => !['cover', 'tray', 'left', 'right'].includes(key))) {
+    throw new TypeError('Invalid Case mark target.')
+  }
+  const capture = new ProjectArtworkCapture()
+  const current = project.caseInsert
+  let templates = current.templates
+  let spine = current.spine
+  for (const key of ['cover', 'tray', 'left', 'right'] as const) {
+    if (!Object.hasOwn(changes, key)) continue
+    const proposed = changes[key]
+    if (!proposed) throw new TypeError('Missing Case mark collection.')
+    if (key === 'cover' || key === 'tray') {
+      const before = templates[key]
+      const markSlots = captureCaseSlots(before.markSlots, proposed, `project.caseInsert.templates.${key}.markSlots`, capture)
+      if (markSlots !== before.markSlots) templates = sortedFrozen({ ...templates, [key]: sortedFrozen({ ...before, markSlots }) })
+    } else {
+      const before = spine[key]
+      const markSlots = captureCaseSlots(before.markSlots, proposed, `project.caseInsert.spine.${key}.markSlots`, capture)
+      if (markSlots !== before.markSlots) spine = sortedFrozen({ ...spine, [key]: sortedFrozen({ ...before, markSlots }) })
+    }
+  }
+  let metadata = project.metadata
+  if (rating) {
+    if (!['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(rating.ratingSystem) || typeof rating.ratingValue !== 'string') {
+      throw new TypeError('Invalid Case rating metadata.')
+    }
+    if (metadata?.ratingSystem !== rating.ratingSystem || metadata?.ratingValue !== rating.ratingValue) {
+      const before = metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
+      metadata = sortedFrozen({ ...before, ratingSystem: rating.ratingSystem, ratingValue: rating.ratingValue })
+    }
+  }
+  if (templates === current.templates && spine === current.spine && metadata === project.metadata) return project
+  const caseInsert = templates === current.templates && spine === current.spine ? current : sortedFrozen({ ...current, templates, spine })
+  const result = sortedFrozen({ ...project, ...(metadata ? { metadata } : {}), caseInsert })
+  capturedProjectSnapshots.add(result)
+  return result
 }
 
 type CaseBanner = NormalizedCaseInsertProject['caseInsert']['spine']['left']['steamBanner']

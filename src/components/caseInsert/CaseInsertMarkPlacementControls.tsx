@@ -5,9 +5,10 @@ import type {
 import type {
   CaseInsertMarkPlacementField,
 } from '../../caseInsert/brandingMarkPlacementFields'
-import { EditorStackedRangeField } from '../editor/EditorRangeField'
+import { EditorStackedRangeField, type EditorRangePointerGesture } from '../editor/EditorRangeField'
 
 export type CaseInsertMarkPlacementControlsProps = {
+  rangeGesture: (field: keyof ProjectCaseInsertLayout) => EditorRangePointerGesture | undefined
   fields: CaseInsertMarkPlacementField[]
   idPrefix: string
   layoutPresets?: readonly {
@@ -36,6 +37,7 @@ export type CaseInsertMarkPlacementControlsProps = {
 
 export function CaseInsertMarkPlacementControls({
   fields,
+  rangeGesture,
   idPrefix,
   layoutPresets = [],
   onLayoutChange,
@@ -98,6 +100,7 @@ export function CaseInsertMarkPlacementControls({
           max={field.max}
           step={field.step}
           value={slot.layout[field.field] ?? 0}
+          pointerGesture={rangeGesture(field.field)}
           onInput={(value) => onLayoutChange(field.field, value)}
           onChange={(value) => onLayoutChange(field.field, value)}
         />

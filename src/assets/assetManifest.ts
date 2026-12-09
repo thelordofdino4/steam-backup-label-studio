@@ -6,6 +6,7 @@ import type {
   PlatformMarkTheme,
   PlatformMarkValue,
   ProjectMetadata,
+  ProjectImageAssetProvenance,
   TechnicalMarkValue,
   BackgroundImageSize,
 } from '../project/projectTypes'
@@ -695,6 +696,20 @@ function getRatingBadgePlaceholderAsset(
     imageUrl: ESRB_RATING_BADGE_IMAGE_URLS.RP,
     overlayLabel,
   }
+}
+
+/** Package v1 stores registered Case rating artwork by identity on all four surfaces. */
+export function getRegisteredCaseRatingAsset(source: ProjectImageAssetProvenance | null | undefined) {
+  if (!source || (source.source !== 'built-in' && source.source !== 'placeholder') ||
+      typeof source.sourceId !== 'string') return null
+  const [role, system, value] = source.sourceId.split(':')
+  if (role !== 'case-rating' || (system !== 'ESRB' && system !== 'PEGI' && system !== 'USK')) return null
+  const catalogue = { ESRB: ESRB_RATING_BADGE_IMAGE_URLS, PEGI: PEGI_RATING_BADGE_IMAGE_URLS, USK: USK_RATING_BADGE_IMAGE_URLS }
+  if (!Object.hasOwn(catalogue[system], value)) return null
+  const id = `rating:${system}:${value}`
+  if (source.sourceId !== `case-${id}` &&
+      !(system === 'USK' && source.sourceId === `case-${id}:supplemental`)) return null
+  return { id, imageUrl: getRatingBadgePlaceholderImageUrl({ ratingSystem: system, ratingValue: value }) }
 }
 
 export function getRatingBadgePlaceholderImageUrl(

@@ -356,6 +356,41 @@ test('Steam banner changes validate complete linked sides, share the upload and 
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
 })
 
+test('Case mark transactions share identical artwork and reject the complete edit on a duplicate slot', () => {
+  const saved = createBlankJewelCaseSavedProject('Mark collections')
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-marks', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read(), basis = { sessionId: before.id, expectedRevision: before.revision }
+  const { newer: png } = makeDiscSteamPngFixtures(1, 2)
+  const mark = (id: string) => ({ ...createDefaultCaseInsertImageSlot(id, 'Media mark', { enabled: true }),
+    imageDataUrl: png.dataUrl, imageSource: createEmbeddedProjectImageAssetProvenance('Custom media mark'),
+    imageSize: { width: png.width, height: png.height, contentBounds: { ...png.bounds } } })
+  const cover = mark('cover-mark'), left = mark('left-mark')
+  assert.equal(root.commitCaseMarks({ ...basis, changes: { cover: [cover], left: [left, left] } }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitCaseMarks({ ...basis, changes: { cover: [cover], left: [left] } }), 'committed')
+  const after = read()
+  assert.equal(after.revision, before.revision + 1)
+  const state = after.project.caseInsert
+  const reference = ProjectArtworkReference.forProperty(state.templates.cover.markSlots[0]!, 'imageDataUrl')
+  assert.ok(reference)
+  assert.equal(ProjectArtworkReference.forProperty(state.spine.left.markSlots[0]!, 'imageDataUrl'), reference)
+  assert.equal(state.spine.right, before.project.caseInsert.spine.right)
+  assert.equal(state.templates.tray, before.project.caseInsert.templates.tray)
+  assert.equal(root.commitCaseMarks({ ...basis, changes: { cover: [] } }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
+  assert.equal(root.commitCaseMarks({ sessionId: after.id, expectedRevision: after.revision,
+    changes: { cover: [] } }), 'committed')
+  assert.equal(read().project.caseInsert.spine.left, state.spine.left)
+  assert.equal(read().project.caseInsert.templates.cover.markSlots.length, 0)
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)

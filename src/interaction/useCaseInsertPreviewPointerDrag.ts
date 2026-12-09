@@ -198,9 +198,9 @@ export type CaseInsertPreviewPointerHandlers = {
 
 function artworkPointerKey(target: CaseInsertDragTarget) {
   if (target.scope === 'spinePrimaryImage') return `case-spine-primary-pointer:${target.side}:${target.slotKey}`
-  if (target.scope === 'spineGroupedImage' && (target.slotKey === 'artworkSlots' || target.slotKey === 'logoSlots')) return `case-spine-pointer:${target.side}:${target.slotId}`
+  if (target.scope === 'spineGroupedImage') return `case-spine-pointer:${target.side}:${target.slotId}`
   if (target.scope === 'templatePrimaryImage') return `case-primary-pointer:${target.paneId}:${target.slotKey}`
-  return target.scope === 'templateGroupedImage' && (target.slotKey === 'artworkSlots' || target.slotKey === 'logoSlots')
+  return target.scope === 'templateGroupedImage'
     ? `case-artwork-pointer:${target.paneId}:${target.slotId}` : null
 }
 
@@ -561,8 +561,8 @@ export function useCaseInsertPreviewPointerDrag({
         activationOptions,
       )
       const key = artworkPointerKey(target)
-      if (key && target.scope === 'templateGroupedImage' && target.slotKey !== 'markSlots') artworkDraft.begin(key, target.paneId, { slotId: target.slotId, collection: target.slotKey })
-      if (key && target.scope === 'spineGroupedImage' && target.slotKey !== 'markSlots') artworkDraft.beginSpine(key, target.side, { slotId: target.slotId, collection: target.slotKey })
+      if (key && target.scope === 'templateGroupedImage') artworkDraft.begin(key, target.paneId, { slotId: target.slotId, collection: target.slotKey })
+      if (key && target.scope === 'spineGroupedImage') artworkDraft.beginSpine(key, target.side, { slotId: target.slotId, collection: target.slotKey })
       if (key && target.scope === 'spinePrimaryImage') artworkDraft.beginSpine(key, target.side, { primary: target.slotKey })
       if (key && target.scope === 'templatePrimaryImage') artworkDraft.begin(key, target.paneId, { primary: target.slotKey })
     },
