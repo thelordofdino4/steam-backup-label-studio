@@ -810,6 +810,69 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+test('Disc banner lockup image, fallback and layout edits retain independent history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await reveal(page, 'Steam Branding')
+    await reveal(page, 'Project File')
+    const fallback = page.getByRole('checkbox', { name: 'Use text fallback for lockup', exact: true })
+    const input = page.locator('#steam-banner-fallback-text')
+    const range = page.locator('#steam-banner-lockup-offset-x')
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      return { past, revision, captures: window.discLegacyCaptureCount, banner: window.readDiscHistoryProject().steamBackupLogo }
+    })
+    const history = [await state()]
+    await page.locator('#steam-banner-lockup-upload').setInputFiles({ name: 'portable-lockup.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+    await page.waitForFunction(url => window.readDiscHistoryProject().steamBackupLogo.lockupImageDataUrl === url, newer.dataUrl)
+    history.push(await state())
+    assert.deepEqual(history[1].banner.lockupImageSize.contentBounds, newer.bounds)
+    await fallback.check()
+    await drain(page)
+    history.push(await state())
+    await input.fill('Portable lockup ')
+    assert.equal(await input.inputValue(), 'Portable lockup ')
+    await drain(page)
+    history.push(await state())
+    assert.equal(history.at(-1).banner.fallbackText, 'Portable lockup')
+    assert.equal(history.at(-1).banner.lockupImageDataUrl, newer.dataUrl)
+    await range.press('End')
+    await drain(page)
+    history.push(await state())
+    assert.equal(history.at(-1).banner.lockupLayout.offsetX, 20)
+    const changed = await captureProjectAndPng(page, 'applied')
+    await page.getByRole('button', { name: 'Reset lockup layout', exact: true }).click()
+    await drain(page)
+    history.push(await state())
+    assert.equal(history.at(-1).banner.lockupLayout.offsetX, 0)
+    await fallback.uncheck()
+    await drain(page)
+    history.push(await state())
+    assert.equal(history.at(-1).banner.lockupImageDataUrl, newer.dataUrl)
+    await page.getByRole('button', { name: 'Reset to default lockup', exact: true }).click()
+    await drain(page)
+    history.push(await state())
+    assert.equal(history.at(-1).banner.lockupImageDataUrl, null)
+    assert.deepEqual(history.map(s => s.past), [1, 2, 3, 4, 4, 4, 4, 4])
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    assert.deepEqual(history.map(s => s.captures), history.map(() => history[0].captures))
+    for (const expected of history.slice(4, -1).reverse()) {
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.deepEqual((await state()).banner, expected.banner)
+      assert.equal(await guide.isChecked(), true)
+    }
+    const restored = await captureProjectAndPng(page, 'undo')
+    assert.deepEqual(restored.project, changed.project)
+    assert.equal(restored.png.pixels, changed.png.pixels)
+  } finally { await page.close() }
+})
+
 test('Disc Steam banner palette edits and reset keep earlier guide history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
