@@ -17,7 +17,7 @@ type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists' | 'textBloc
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
-type LegacySpineSide = Omit<SpineSide, 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled'> & { title: CaseTextBlockPresentation; textBlocks: CaseTextBlockPresentation[] }
+type LegacySpineSide = Omit<SpineSide, 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: CaseTextBlockPresentation; textBlocks: CaseTextBlockPresentation[] }
 type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates' | 'spine'> & {
   spine: Record<JewelCaseSpineSide, LegacySpineSide>
   templates: { cover: LegacySurface; tray: LegacySurface }
@@ -31,8 +31,8 @@ function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
-  const { background, titleArtwork, steamBanner, logoSlots, markSlots } = side
-  return { background, titleArtwork, steamBanner, logoSlots, markSlots, title: caseTextBlockPresentation(side.title),
+  const { steamBanner, logoSlots, markSlots } = side
+  return { steamBanner, logoSlots, markSlots, title: caseTextBlockPresentation(side.title),
     textBlocks: side.textBlocks.map(caseTextBlockPresentation) }
 }
 
@@ -44,7 +44,7 @@ function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['
 }
 
 function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']['left']): SpineSide {
-  return { ...side, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
+  return { ...side, background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
@@ -90,7 +90,8 @@ export function useCaseInsertEditorState() {
       const spine = { ...project.spine }
       for (const side of getJewelCaseSpineEditSides(spine, draft.side)) {
         const next = draft.slots[side]
-        if (next) spine[side] = { ...spine[side], artworkSlots: spine[side].artworkSlots.map(slot => slot.id === next.id ? next : slot) }
+        if (next) spine[side] = draft.primary ? { ...spine[side], [draft.primary]: next }
+          : { ...spine[side], artworkSlots: spine[side].artworkSlots.map(slot => slot.id === next.id ? next : slot) }
       }
       return { ...project, spine }
     }
@@ -129,15 +130,17 @@ export function useCaseInsertEditorState() {
     return result === 'committed' || result === 'no-op'
   }, [artworkDraft, id, readProjectJewelCase, root, session])
 
-  const editSpineArtwork: import('../caseInsert/templateArtworkGroup.ts').EditCaseSpineArtwork = useCallback((side, update) => {
+  const editSpineArtwork: import('../caseInsert/templateArtworkGroup.ts').EditCaseSpineArtwork = useCallback((side, update, primary) => {
     if (artworkDraft.finish().status !== 'success') return false
     const current = session()
     if (!current || current.id !== id) return false
     const spine = current.project.caseInsert.spine
     const updated = update(readProjectJewelCase()).spine
-    const groups: Partial<Record<JewelCaseSpineSide, import('../caseInsert/templateArtworkGroup.ts').CaseTemplateArtwork>> = {}
-    for (const target of getJewelCaseSpineEditSides(spine, side)) groups[target] = updated[target]
-    const result = root.commitCaseSpineArtwork({ sessionId: current.id, expectedRevision: current.revision, side, groups })
+    const sides = getJewelCaseSpineEditSides(spine, side)
+    const edit = primary
+      ? { key: primary, slots: Object.fromEntries(sides.map(target => [target, updated[target][primary]])) }
+      : { groups: Object.fromEntries(sides.map(target => [target, updated[target]])) }
+    const result = root.commitCaseSpineArtwork({ sessionId: current.id, expectedRevision: current.revision, side, ...edit })
     return result === 'committed' || result === 'no-op'
   }, [artworkDraft, id, readProjectJewelCase, root, session])
 

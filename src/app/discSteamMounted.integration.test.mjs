@@ -1229,6 +1229,45 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('linked spine background and logo visibility are independent undoable edits', { timeout: 75_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      const { left, right } = project.caseInsert.spine
+      return { past, guides: project.caseInsert.export.guideIds, background: [left.background.enabled, right.background.enabled],
+        logo: [left.titleArtwork.enabled, right.titleArtwork.enabled], captures: window.discLegacyCaptureCount }
+    })
+    const guide = await read()
+    await revealInspectorRole(page, 'Background Image')
+    await page.getByRole('checkbox', { name: 'Show background image', exact: true }).setChecked(!guide.background[0])
+    await drain(page)
+    const background = await read()
+    await revealInspectorRole(page, 'Vertical Game Logo or Game Title')
+    await page.getByRole('checkbox', { name: 'Show game logo', exact: true }).setChecked(!guide.logo[0])
+    await drain(page)
+    const logo = await read()
+    assert.deepEqual(background.background, guide.background.map(value => !value))
+    assert.deepEqual(logo.logo, guide.logo.map(value => !value))
+    assert.deepEqual(logo.guides, guide.guides)
+    assert.deepEqual([guide.past, background.past, logo.past], [1, 2, 3])
+    assert.equal(logo.captures, guide.captures)
+    for (const prior of [background, guide]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const restored = await read()
+      assert.deepEqual([restored.past, restored.guides, restored.background, restored.logo], [prior.past, prior.guides, prior.background, prior.logo])
+    }
+  } finally { await page.close() }
+})
+
 test('mirrored spine artwork preserves the guide and both side-specific slot IDs in Undo', { timeout: 75_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

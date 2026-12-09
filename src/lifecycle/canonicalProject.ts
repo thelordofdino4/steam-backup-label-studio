@@ -388,14 +388,11 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
   }
   const a = previous.caseInsert.spine, b = next.caseInsert.spine
   if (a.mirrored !== b.mirrored || !(['left', 'right'] as const).every(side =>
-    a[side] === b[side] || (artworkOwnersMatch(a[side], b[side]) && a[side].title.id === b[side].title.id && titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
+    a[side] === b[side] || (primaryArtworkOwnersMatch(a[side], b[side]) && artworkOwnersMatch(a[side], b[side]) && a[side].title.id === b[side].title.id && titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
-    for (const key of ['background', 'titleArtwork'] as const) {
-      if (!sameJsonValue(before[key] as unknown as JsonValue, after[key] as unknown as JsonValue)) return false
-    }
-    if (!artworkOwnersMatch(before, after)) return false
+    if (!primaryArtworkOwnersMatch(before, after) || !artworkOwnersMatch(before, after)) return false
     if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
     const left = before.textBlocks, right = after.textBlocks
     return left === right || (left.length === right.length && left.every((block, index) => {
@@ -406,6 +403,11 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
       return normalizedProjectValueMatches(prior, proposed)
     }))
   })
+}
+
+function primaryArtworkOwnersMatch(before: Pick<SpineDocument['left'], 'background' | 'titleArtwork'>, after: typeof before) {
+  return (['background', 'titleArtwork'] as const).every(key =>
+    sameJsonValue(before[key] as unknown as JsonValue, after[key] as unknown as JsonValue))
 }
 
 function textOwnersMatch<T extends { readonly id: string }>(left: readonly T[], right: readonly T[], contentOf: (entry: T) => unknown) {
@@ -457,14 +459,17 @@ export function replaceCapturedCasePrimaryArtwork(project: NormalizedCaseInsertP
   }
   const surface = project.caseInsert.templates[pane]
   const previous = surface[key]
+  const next = capturePrimarySlot(previous, slot, `project.caseInsert.templates.${pane}.${key}`, new ProjectArtworkCapture())
+  return next === previous ? project : replaceCapturedCaseTemplateSurface(project, pane, { ...surface, [key]: next })
+}
+
+function capturePrimarySlot(previous: CapturedCaseSlot, slot: CapturedCaseSlot | undefined, path: string, capture: ProjectArtworkCapture) {
   if (!slot || slot.id !== previous.id) throw new TypeError('Invalid Case primary artwork slot.')
-  const capture = new ProjectArtworkCapture()
   for (const owner of [previous, previous.defaultSteamLogo]) {
     const ref = owner && ProjectArtworkReference.forProperty(owner, 'imageDataUrl')
     if (ref) capture.retain(ref)
   }
-  const next = captureCaseSlot(slot, `project.caseInsert.templates.${pane}.${key}`, capture, previous)
-  return next === previous ? project : replaceCapturedCaseTemplateSurface(project, pane, { ...surface, [key]: next })
+  return captureCaseSlot(slot, path, capture, previous)
 }
 
 type CaseArtworkGroup = DeepReadonly<import('../caseInsert/templateArtworkGroup.ts').CaseTemplateArtwork>
@@ -504,19 +509,29 @@ export function replaceCapturedCaseArtworkGroup(project: NormalizedCaseInsertPro
   return next ? replaceCapturedCaseTemplateSurface(project, pane, { ...before, ...next }) : project
 }
 
-export function replaceCapturedSpineArtwork(project: NormalizedCaseInsertProject, requested: JewelCaseSpineSide,
-  groups: Partial<Record<JewelCaseSpineSide, CaseArtworkGroup>>) {
+export type SpineArtworkEdit = { groups: Partial<Record<JewelCaseSpineSide, CaseArtworkGroup>> } |
+  { key: import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey; slots: Partial<Record<JewelCaseSpineSide, CapturedCaseSlot>> }
+
+export function replaceCapturedSpineArtwork(project: NormalizedCaseInsertProject, requested: JewelCaseSpineSide, edit: SpineArtworkEdit) {
   if (!isCapturedCaseProject(project) || (requested !== 'left' && requested !== 'right')) throw new TypeError('Invalid spine artwork target.')
   const current = project.caseInsert.spine
   const sides = getJewelCaseSpineEditSides(current, requested)
-  if (Object.keys(groups).length !== sides.length) throw new TypeError('Mismatched spine artwork sides.')
+  const primary = 'slots' in edit
+  if (primary && edit.key !== 'background' && edit.key !== 'titleArtwork') throw new TypeError('Invalid spine primary artwork target.')
+  if (Object.keys(primary ? edit.slots : edit.groups).length !== sides.length) throw new TypeError('Mismatched spine artwork sides.')
   const capture = new ProjectArtworkCapture()
   let spine = current
   for (const side of sides) {
-    const group = groups[side]
-    if (!group) throw new TypeError('Missing spine artwork side.')
-    const next = captureCaseArtworkGroup(current[side], group, `project.caseInsert.spine.${side}`, capture)
-    if (next) spine = sortedFrozen({ ...spine, [side]: sortedFrozen({ ...current[side], ...next }) })
+    const before = current[side], path = `project.caseInsert.spine.${side}`
+    if (primary) {
+      const next = capturePrimarySlot(before[edit.key], edit.slots[side], `${path}.${edit.key}`, capture)
+      if (before[edit.key] !== next) spine = sortedFrozen({ ...spine, [side]: sortedFrozen({ ...before, [edit.key]: next }) })
+    } else {
+      const group = edit.groups[side]
+      if (!group) throw new TypeError('Missing spine artwork side.')
+      const next = captureCaseArtworkGroup(before, group, path, capture)
+      if (next) spine = sortedFrozen({ ...spine, [side]: sortedFrozen({ ...before, ...next }) })
+    }
   }
   return replaceCapturedSpine(project, spine)
 }
