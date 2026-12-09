@@ -1,4 +1,4 @@
-name: Advisory native mirrored spine artwork
+name: Advisory native spine primary artwork
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: spine-artwork
-            source: 240f6db0ba386a1fe146a3e2b6f65fc5140af93f
+          - surface: spine-primary
+            source: 5fcbf67c9c2b4bc0cf0ca4a36e6a078e6c87927a
     runs-on: windows-2022
     timeout-minutes: 42
     env:
