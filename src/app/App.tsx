@@ -362,7 +362,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
+  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, artworkDraft, editTemplateArtwork, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -372,7 +372,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const [selectedCaseInsertTextTarget, setSelectedCaseInsertTextTarget] =
     useState<CaseInsertPreviewTextTarget | null>(null)
   const caseInsertTemplateEditor = useCaseInsertTemplateEditor({
-    editTemplateTextContent, projectJewelCase,
+    editTemplateArtwork, artworkDraft, editTemplateTextContent, projectJewelCase,
     setProjectJewelCase,
     announceStatus,
   })
@@ -965,6 +965,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     cancelCaseInsertPreviewPointerDrag,
     caseInsertPreviewPointerHandlers,
   } = useCaseInsertPreviewPointerDrag({
+    artworkDraft,
     preview: {
       caseInsertPreviewRef,
       activeTemplatePane: activeCaseInsertTemplatePane,
@@ -1948,6 +1949,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   const applicationLifecycleRoot = useApplicationLifecycleRoot({
+    caseInsertContinuousEdit: artworkDraft,
     open: {
       stageCandidate: () => stageAppProjectOpen({
       openDialog: async (options) => open({

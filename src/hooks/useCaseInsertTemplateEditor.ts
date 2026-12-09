@@ -28,6 +28,7 @@ import {
   updateCaseInsertImageSlotFit,
   updateCaseInsertImageSlotFrameField,
   updateCaseInsertImageSlotLayoutField,
+  updateCaseInsertImageSlotLayoutPosition,
 } from '../caseInsert/imageSlotTransitions'
 import {
   setCustomCaseInsertTitleArtworkImage,
@@ -61,6 +62,7 @@ import type {
 } from '../project/additionalArtworkFrame.ts'
 import type {
   ProjectCaseInsertImageFit,
+  ProjectCaseInsertImageSlot,
   ProjectCaseInsertLayout,
   ProjectCaseInsertTextAlign,
   ProjectCaseInsertTextSource,
@@ -106,6 +108,8 @@ import {
 } from '../caseInsert/labelText'
 
 type UseCaseInsertTemplateEditorOptions = {
+  editTemplateArtwork: import('../caseInsert/templateArtworkGroup.ts').EditCaseTemplateArtwork
+  artworkDraft: import('./useCaseArtworkDraft.ts').CaseArtworkDraft
   editTemplateTextContent: import('../caseInsert/templateTextContent.ts').EditCaseTemplateTextContent
   projectJewelCase: ProjectJewelCaseState
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
@@ -113,7 +117,7 @@ type UseCaseInsertTemplateEditorOptions = {
 }
 
 export function useCaseInsertTemplateEditor({
-  editTemplateTextContent, projectJewelCase,
+  editTemplateArtwork, artworkDraft, editTemplateTextContent, projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateEditorOptions) {
@@ -134,6 +138,14 @@ export function useCaseInsertTemplateEditor({
     )
   }, [setProjectJewelCase])
 
+  const editGroupedSlots = useCallback((
+    pane: CaseInsertTemplatePaneId, key: CaseInsertImageSlotGroupKey,
+    update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
+  ) => {
+    if (key === 'artworkSlots') return editTemplateArtwork(pane, update)
+    setProjectJewelCase(update)
+  }, [editTemplateArtwork, setProjectJewelCase])
+
   const updateGroupedImageSlot = useCallback((
     paneId: CaseInsertTemplatePaneId,
     slotKey: CaseInsertImageSlotGroupKey,
@@ -144,9 +156,12 @@ export function useCaseInsertTemplateEditor({
       requireExistingSlot?: boolean
     } = {},
   ) => {
-    setProjectJewelCase((currentCaseInsert) => {
-      if (options.requireExistingSlot &&
-        !currentCaseInsert.templates[paneId][slotKey].some(slot => slot.id === slotId)) return currentCaseInsert
+    let missing = false
+    const result = editGroupedSlots(paneId, slotKey, (currentCaseInsert) => {
+      if (options.requireExistingSlot && !currentCaseInsert.templates[paneId][slotKey].some(slot => slot.id === slotId)) {
+        missing = true
+        return currentCaseInsert
+      }
       const nextCaseInsert = updateCaseInsertTemplateImageSlotInGroup(
         currentCaseInsert,
         paneId,
@@ -163,7 +178,8 @@ export function useCaseInsertTemplateEditor({
         )
         : nextCaseInsert
     })
-  }, [setProjectJewelCase])
+    return result === undefined ? undefined : result && !missing
+  }, [editGroupedSlots])
 
   const updateTextBlock = useCallback((
     paneId: CaseInsertTemplatePaneId,
@@ -432,7 +448,7 @@ export function useCaseInsertTemplateEditor({
       getCaseInsertImageSlotGroupConfig(paneId, slotKey).labelPrefix,
     )
 
-    setProjectJewelCase((currentCaseInsert) =>
+    editGroupedSlots(paneId, slotKey, (currentCaseInsert) =>
       addCaseInsertTemplateImageSlot(currentCaseInsert, paneId, slotKey),
     )
     announceStatus(`Added ${label} slot.`)
@@ -442,7 +458,7 @@ export function useCaseInsertTemplateEditor({
     paneId: CaseInsertTemplatePaneId,
     enabled: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editTemplateArtwork(paneId, (currentCaseInsert) =>
       setCaseInsertTemplateAdditionalArtworkEnabled(
         currentCaseInsert,
         paneId,
@@ -461,7 +477,7 @@ export function useCaseInsertTemplateEditor({
       getCaseInsertImageSlotGroupConfig(paneId, slotKey).labelPrefix,
     )
 
-    setProjectJewelCase((currentCaseInsert) =>
+    editGroupedSlots(paneId, slotKey, (currentCaseInsert) =>
       removeCaseInsertTemplateImageSlot(
         currentCaseInsert,
         paneId,
@@ -495,7 +511,7 @@ export function useCaseInsertTemplateEditor({
     slotId: string,
     label: string,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editGroupedSlots(paneId, slotKey, (currentCaseInsert) =>
       updateProjectCaseInsertTemplate(currentCaseInsert, paneId, (templateState) =>
         renameCaseInsertTemplateImageSlot(templateState, slotKey, slotId, label),
       ),
@@ -579,6 +595,21 @@ export function useCaseInsertTemplateEditor({
     updateGroupedImageSlot(paneId, slotKey, slotId, (slot) =>
       updateCaseInsertImageSlotFit(slot, fit),
     )
+  }
+
+  function artworkRangeGesture(pane: CaseInsertTemplatePaneId, id: string,
+    change: (slot: ProjectCaseInsertImageSlot, value: number) => ProjectCaseInsertImageSlot) {
+    return {
+      begin: (key: string) => artworkDraft.begin(key, pane, id),
+      update: (key: string, value: number) => artworkDraft.update(key, slot => change(slot, value)),
+      finish: artworkDraft.finish,
+      cancel: artworkDraft.cancel,
+    }
+  }
+
+  function handleGroupedImageSlotPositionChange(pane: CaseInsertTemplatePaneId, key: CaseInsertImageSlotGroupKey,
+    id: string, point: { x: number; y: number }) {
+    updateGroupedImageSlot(pane, key, id, slot => updateCaseInsertImageSlotLayoutPosition(slot, point))
   }
 
   function handleGroupedImageSlotLayoutChange(
@@ -948,6 +979,11 @@ export function useCaseInsertTemplateEditor({
     handleUseGroupedImageSlotWebArtwork,
     handleGroupedImageSlotFitChange,
     handleGroupedImageSlotLayoutChange,
+    handleGroupedImageSlotPositionChange,
+    getArtworkLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
+      artworkRangeGesture(pane, id, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    getArtworkFrameGesture: (pane: CaseInsertTemplatePaneId, id: string, field: AdditionalArtworkFrameField) =>
+      artworkRangeGesture(pane, id, (slot, value) => updateCaseInsertImageSlotFrameField(slot, field, value)),
     handleGroupedImageSlotFrameChange,
     handleResetGroupedImageSlotLayout,
     handleResetGroupedImageSlotFrame,

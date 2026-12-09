@@ -143,7 +143,7 @@ function resolveAdapter(
 
 export function createApplicationPngExportCommandOwner(
   getDependencies: () => ApplicationPngExportRuntimeDependencies | null,
-  getDiscBackgroundEdit: GetApplicationCaseInsertContinuousEditPort = () => null,
+  getEditorEdit: GetApplicationCaseInsertContinuousEditPort = () => null,
 ): ApplicationPngExportCommandOwner {
   return Object.freeze({
     availability: 'implemented',
@@ -154,7 +154,7 @@ export function createApplicationPngExportCommandOwner(
       context: ApplicationLifecycleCommandContext,
       operation: ApplicationCommandOperationToken,
     ): Promise<ApplicationCommandResult<ApplicationPngExportSuccess>> {
-      const finished = finishApplicationCaseInsertContinuousEdit(getDiscBackgroundEdit())
+      const finished = finishApplicationCaseInsertContinuousEdit(getEditorEdit())
       if (finished.status !== 'success') return finished
       const current = context.getCurrentStateSnapshot()
       const capabilityContext = Object.freeze({

@@ -446,11 +446,10 @@ test('missing optional screenshots skip without creation and stale Apply cannot 
     noScreenshots.caseInsert.templates.tray.artworkSlots.filter(
       ({ id }) => !/^tray-artwork-[123]$/.test(id),
     )
-  assert.equal(root.synchronizeCurrentProject({
-    sessionId: source.id,
-    kind: 'caseInsert',
-    project: noScreenshots,
-  }), 'synchronized')
+  assert.equal(root.commitCaseArtworkGroup({
+    sessionId: source.id, expectedRevision: source.revision,
+    pane: 'tray', group: noScreenshots.caseInsert.templates.tray,
+  }), 'committed')
   const review = requireReview(owner.beginApply({
     selectedPreset: PRESET,
     requestedScope: { kind: 'complete' },
@@ -1053,11 +1052,10 @@ test('production revision-2 Reapply recomputes current Cover clipping and instal
     'Current square screenshot',
   )
   screenshot.imageSize = { width: 1, height: 1 }
-  assert.equal(root.synchronizeCurrentProject({
-    sessionId: applied.id,
-    kind: 'caseInsert',
-    project: withCurrentArtwork,
-  }), 'synchronized')
+  assert.equal(root.commitCaseArtworkGroup({
+    sessionId: applied.id, expectedRevision: applied.revision,
+    pane: 'tray', group: withCurrentArtwork.caseInsert.templates.tray,
+  }), 'committed')
   commandIds.length = 0
 
   const sourceBeforeReapply = requireCaseSession(root.getLifecycleState())
@@ -1181,11 +1179,10 @@ test('production revision-2 Detach is catalog-independent and preserves every cr
     rotation: 13,
   }
   screenshot.reservedArtworkViewport = structuredClone(CUSTOM_ARTWORK_VIEWPORT)
-  assert.equal(root.synchronizeCurrentProject({
-    sessionId: applied.id,
-    kind: 'caseInsert',
-    project: customized,
-  }), 'synchronized')
+  assert.equal(root.commitCaseArtworkGroup({
+    sessionId: applied.id, expectedRevision: applied.revision,
+    pane: 'tray', group: customized.caseInsert.templates.tray,
+  }), 'committed')
 
   const emptyCatalog = createCaseInsertPresetCatalog()
   assert.equal(emptyCatalog.ok, true)

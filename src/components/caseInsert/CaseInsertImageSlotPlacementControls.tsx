@@ -6,7 +6,7 @@ import type {
 import type {
   CaseInsertImageSourceControlSource,
 } from './CaseInsertImageSourceControls'
-import { EditorRangeField } from '../editor/EditorRangeField'
+import { EditorRangeField, type EditorRangePointerGesture } from '../editor/EditorRangeField'
 
 export type CaseInsertImageLayoutField = Extract<
   keyof ProjectCaseInsertLayout,
@@ -24,6 +24,7 @@ export type CaseInsertImageSlotPlacementField = {
 export type CaseInsertImageSlotPlacementControlsProps = {
   beforeRangeControls?: ReactNode
   featureEnabled: boolean
+  rangeGesture?: (field: CaseInsertImageLayoutField) => EditorRangePointerGesture
   fields: CaseInsertImageSlotPlacementField[]
   onClearImage: () => void
   onFitToRegion?: () => void
@@ -63,6 +64,7 @@ export function CaseInsertImageSlotPlacementControls({
   beforeRangeControls,
   featureEnabled,
   fields,
+  rangeGesture,
   onClearImage,
   onFitToRegion,
   onLayoutChange,
@@ -111,6 +113,7 @@ export function CaseInsertImageSlotPlacementControls({
             min={field.min}
             max={field.max}
             step={field.step}
+            pointerGesture={rangeGesture?.(field.field)}
             value={slot.layout[field.field]}
             onInput={(value) => onLayoutChange(field.field, value)}
             onChange={(value) => onLayoutChange(field.field, value)}

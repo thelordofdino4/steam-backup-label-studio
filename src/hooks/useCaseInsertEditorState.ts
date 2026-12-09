@@ -10,7 +10,10 @@ import type { ProjectCaseInsertSurfaceState, ProjectJewelCaseState } from '../pr
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { normalizedProjectValueMatches, type NormalizedCaseInsertProject } from '../lifecycle/canonicalProject.ts'
 
-type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists' | 'textBlocks'> & {
+import { useCaseArtworkDraft } from './useCaseArtworkDraft.ts'
+import type { EditCaseTemplateArtwork } from '../caseInsert/templateArtworkGroup.ts'
+
+type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled'> & {
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
@@ -23,7 +26,8 @@ type CaseDocument = NormalizedCaseInsertProject['caseInsert']
 const defaults = createDefaultProjectJewelCaseState(DEFAULT_CASE_INSERT_PROJECT_TITLE)
 
 function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
-  return { ...surface, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
+  const { steamBanner, background, titleArtwork, logoSlots, markSlots } = surface
+  return { steamBanner, background, titleArtwork, logoSlots, markSlots, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
@@ -42,7 +46,8 @@ function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
-  return { ...surface, textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
+  return { ...surface, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots],
+    textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
     const list = document.textLists.find(item => item.id === layout.id)
     return list ? { ...layout, ...caseTextListContent(list), items: [...list.items] }
       : { ...layout, enabled: false, items: [], source: 'manual' }
@@ -74,7 +79,15 @@ export function useCaseInsertEditorState() {
     templateType: defaults.templateType, spine: { left: legacySpineSide(defaults.spine.left), right: legacySpineSide(defaults.spine.right) },
     templates: { cover: legacySurface(defaults.templates.cover), tray: legacySurface(defaults.templates.tray) },
   }))
-  const projectJewelCase = useMemo(() => withDocument(fields, selected), [fields, selected])
+  const { controller: artworkDraft, draft } = useCaseArtworkDraft(root)
+  const projectJewelCase = useMemo(() => {
+    const project = withDocument(fields, selected)
+    if (!draft) return project
+    const surface = project.templates[draft.pane]
+    return { ...project, templates: { ...project.templates, [draft.pane]: {
+      ...surface, artworkSlots: surface.artworkSlots.map(slot => slot.id === draft.slot.id ? draft.slot : slot),
+    } } }
+  }, [fields, selected, draft])
   // Ordinary list content and guide edits leave the legacy capture callback stable.
   const readProjectJewelCase = useCallback(() => withDocument(fields, document()), [fields, document])
   const setProjectJewelCase = useCallback((update: SetStateAction<ProjectJewelCaseState>) => {
@@ -91,6 +104,16 @@ export function useCaseInsertEditorState() {
         : { templateType: updated.templateType, spine: { left, right }, templates: { cover, tray } }
     })
   }, [document])
+
+  const editTemplateArtwork: EditCaseTemplateArtwork = useCallback((pane, update) => {
+    if (artworkDraft.finish().status !== 'success') return false
+    const current = session()
+    if (!current || current.id !== id) return false
+    const updated = update(readProjectJewelCase()).templates[pane]
+    const result = root.commitCaseArtworkGroup({ sessionId: current.id, expectedRevision: current.revision, pane,
+      group: { additionalArtworkEnabled: updated.additionalArtworkEnabled, artworkSlots: updated.artworkSlots } })
+    return result === 'committed' || result === 'no-op'
+  }, [artworkDraft, id, readProjectJewelCase, root, session])
 
   const editTemplateTextContent: EditCaseTemplateTextContent = (pane, collection, targetId, update) => {
     const current = session()
@@ -139,5 +162,5 @@ export function useCaseInsertEditorState() {
       sessionId: id, expectedRevision: current.revision, guideIds, checked,
     })
   }
-  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle }
+  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, artworkDraft, editTemplateArtwork, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle }
 }

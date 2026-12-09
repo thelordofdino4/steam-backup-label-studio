@@ -68,11 +68,11 @@ function getPositionPresets(paneId: CaseInsertTemplatePaneId) {
 function OverlayPositionPreset({
   id,
   paneId,
-  onLayoutChange,
+  onPositionChange,
 }: {
   id: string
   paneId: CaseInsertTemplatePaneId
-  onLayoutChange: (field: keyof ProjectCaseInsertLayout, value: number) => void
+  onPositionChange: (point: { x: number; y: number }) => void
 }) {
   const presets = getPositionPresets(paneId)
 
@@ -91,8 +91,7 @@ function OverlayPositionPreset({
             return
           }
 
-          onLayoutChange('x', preset.x)
-          onLayoutChange('y', preset.y)
+          onPositionChange(preset)
           event.currentTarget.value = ''
         }}
       >
@@ -141,7 +140,7 @@ export function PrimaryImageSlotControls({
         <OverlayPositionPreset
           id={`${uploadId}-${source}-placement`}
           paneId={paneId}
-          onLayoutChange={onLayoutChange}
+          onPositionChange={point => { onLayoutChange('x', point.x); onLayoutChange('y', point.y) }}
         />
       ) : null}
       featureEnabled={slot.enabled}
@@ -260,10 +259,11 @@ function GroupedImageSlotControls({
         <OverlayPositionPreset
           id={`${uploadId}-${source}-placement`}
           paneId={paneId}
-          onLayoutChange={onLayoutChange}
+          onPositionChange={point => actions.handleGroupedImageSlotPositionChange(paneId, slotKey, slot.id, point)}
         />
       }
       featureEnabled={slot.enabled}
+      rangeGesture={slotKey === 'artworkSlots' ? field => actions.getArtworkLayoutGesture(paneId, slot.id, field) : undefined}
       fields={getTemplateGroupedImagePlacementFields(
         paneId,
         slotKey,
@@ -379,6 +379,7 @@ function GroupedImageSlotControls({
           />
           <EditorArtworkFrameControls
             idPrefix={uploadId}
+            rangeGesture={field => actions.getArtworkFrameGesture(paneId, slot.id, field)}
             frame={slot.frame}
             onFrameChange={(field, value) =>
               actions.handleGroupedImageSlotFrameChange(

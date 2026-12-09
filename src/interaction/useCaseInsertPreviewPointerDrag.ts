@@ -196,7 +196,13 @@ export type CaseInsertPreviewPointerHandlers = {
   spine: CaseInsertSpinePreviewPointerHandlers
 }
 
+function artworkPointerKey(target: CaseInsertDragTarget) {
+  return target.scope === 'templateGroupedImage' && target.slotKey === 'artworkSlots'
+    ? `case-artwork-pointer:${target.paneId}:${target.slotId}` : null
+}
+
 type UseCaseInsertPreviewPointerDragOptions = {
+  artworkDraft: import('../hooks/useCaseArtworkDraft.ts').CaseArtworkDraft
   preview: {
     caseInsertPreviewRef: RefObject<HTMLDivElement | null>
     activeTemplatePane: CaseInsertTemplatePaneId
@@ -475,6 +481,7 @@ function findSpineTextBlock(
 }
 
 export function useCaseInsertPreviewPointerDrag({
+  artworkDraft,
   preview,
   caseInsert,
   setProjectJewelCase,
@@ -498,12 +505,22 @@ export function useCaseInsertPreviewPointerDrag({
     applyReleasePoint: true,
     stopPropagation: true,
     getBounds: (dragState) => dragState.bounds,
+    onDragEnd: (state, commit) => {
+      const key = artworkPointerKey(state.target)
+      if (key && commit) artworkDraft.finish(key)
+      else if (key) artworkDraft.cancel(key)
+    },
     onDraggedPoint: (dragState, point) => {
       const draggedPoint = clampDragPointToRange(
         point,
         dragState.pointRange,
       )
 
+      const key = artworkPointerKey(dragState.target)
+      if (key) {
+        artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint))
+        return
+      }
       setProjectJewelCase((currentCaseInsert) =>
         updateCaseInsertDragTargetPosition(
           currentCaseInsert,
@@ -540,8 +557,10 @@ export function useCaseInsertPreviewPointerDrag({
         }),
         activationOptions,
       )
+      const key = artworkPointerKey(target)
+      if (key && target.scope === 'templateGroupedImage') artworkDraft.begin(key, target.paneId, target.slotId)
     },
-    [caseInsertPointerDrag, caseInsertPreviewRef, layout],
+    [artworkDraft, caseInsertPointerDrag, caseInsertPreviewRef, layout],
   )
 
   const handleTemplatePrimaryImageSlotPointerDown = useCallback(

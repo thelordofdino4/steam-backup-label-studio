@@ -17,6 +17,7 @@ export type LoadCaseArtworkSource = (
   onStage: (stage: ImportedImagePreparationStage) => void,
 ) => Promise<LoadedCaseInsertImageSlotSource | null>
 
+type ApplyImage = (image: CaseInsertImageSlotImageInput) => boolean | void
 type SelectSlot = (project: ProjectJewelCaseState) => Pick<ProjectCaseInsertImageSlot, 'imageSize'> | null | undefined
 
 export function useCaseArtworkUpload(
@@ -38,7 +39,7 @@ export function useCaseArtworkUpload(
     label: string,
     event: CaseInsertImageSlotUploadFileEvent,
     selectSlot: SelectSlot,
-    apply: (image: CaseInsertImageSlotImageInput) => void,
+    apply: ApplyImage,
     options?: { workflowId: ArtworkWorkflowId; successMessage?: (label: string) => string },
   ) {
     const workflowId = options?.workflowId ?? 'image.case-artwork-import'
@@ -78,7 +79,7 @@ export function useCaseArtworkUpload(
     initialStage: 'download' | 'read',
     loadSource: LoadCaseArtworkSource,
     selectSlot: SelectSlot,
-    apply: (image: CaseInsertImageSlotImageInput) => void,
+    apply: ApplyImage,
     workflowId: ArtworkWorkflowId = 'image.case-artwork-source-import',
   ) {
     const request = asyncWork.begin(lane)
@@ -106,13 +107,14 @@ export function useCaseArtworkUpload(
     observation: ReturnType<typeof startArtworkWorkflow>,
     image: CaseInsertImageSlotImageInput,
     selectSlot: SelectSlot,
-    apply: (image: CaseInsertImageSlotImageInput) => void,
+    apply: ApplyImage,
     successMessage: string,
   ) {
     observation.stage('apply')
     const continuation = asyncWork.captureSessionContinuation()
+    let documentAccepted: boolean | void = undefined
     try {
-      const accepted = asyncWork.commit(request, () => { apply(image) })
+      const accepted = asyncWork.commit(request, () => { documentAccepted = apply(image) })
       if (!accepted) {
         observation.finish(false)
         return
@@ -122,6 +124,13 @@ export function useCaseArtworkUpload(
         announceStatus(observation.failureMessage())
       })
       observation.finish(reported, 'failure')
+      return
+    }
+
+    // A document transaction reports adoption synchronously; legacy slots still require a render receipt.
+    if (typeof documentAccepted === 'boolean') {
+      observation.finish(true, documentAccepted ? 'success' : 'failure')
+      announceStatus(documentAccepted ? successMessage : observation.failureMessage())
       return
     }
 
