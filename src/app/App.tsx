@@ -22,7 +22,6 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { unstable_batchedUpdates } from 'react-dom'
-import type { JewelCaseGuideId } from '../templates/caseInsertTemplates'
 import {
   normalizeCaseInsertNavigationSurfaceForPane,
   type CaseInsertTemplatePaneId,
@@ -109,6 +108,7 @@ import { useLogoAssetDiscovery } from '../hooks/useLogoAssetDiscovery'
 import { useLocalSteamScreenshots } from '../hooks/useLocalSteamScreenshots'
 import { useBackgroundImage } from '../hooks/useBackgroundImage'
 import { useCaseInsertBrandingMarkSync } from '../hooks/useCaseInsertBrandingMarkSync'
+import { useCaseInsertEditorState } from '../hooks/useCaseInsertEditorState'
 import { useCaseInsertTemplateEditor } from '../hooks/useCaseInsertTemplateEditor'
 import { useJewelCaseSpineEditor } from '../hooks/useJewelCaseSpineEditor'
 import { useMediaMarkState } from '../hooks/useMediaMarkState'
@@ -177,7 +177,6 @@ import {
   DEFAULT_CASE_INSERT_PROJECT_TITLE,
   createBlankJewelCaseSavedProject,
   createDefaultProjectJewelCaseState,
-  setProjectJewelCaseExportGuideIds,
 } from '../project/projectCaseInsert'
 import {
   applyCaseInsertBackCoverLegalText,
@@ -362,9 +361,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const [projectJewelCase, setProjectJewelCase] = useState(() =>
-    createDefaultProjectJewelCaseState(DEFAULT_CASE_INSERT_PROJECT_TITLE),
-  )
+  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -1301,28 +1298,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetTitleArtworkLayoutForPlacement(placement)
   }
 
-  function handleCaseInsertExportGuideToggle(
-    guideIds: readonly JewelCaseGuideId[],
-    checked: boolean,
-  ) {
-    setProjectJewelCase((currentCaseInsert) => {
-      const nextGuideIds = new Set(currentCaseInsert.export.guideIds)
-
-      for (const guideId of guideIds) {
-        if (checked) {
-          nextGuideIds.add(guideId)
-        } else {
-          nextGuideIds.delete(guideId)
-        }
-      }
-
-      return setProjectJewelCaseExportGuideIds(
-        currentCaseInsert,
-        Array.from(nextGuideIds),
-      )
-    })
-  }
-
   function handleProjectMetadataFieldsChange(fields: Partial<ProjectMetadata>) {
     const nextProjectMetadata = {
       ...projectMetadata,
@@ -1900,7 +1875,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         manualGameTitle,
         selectedSteamGame,
         projectMetadata,
-        caseInsert: projectJewelCase,
+        caseInsert: readProjectJewelCase(),
         activeCaseInsertTemplatePane,
       },
       discProject: {
@@ -1948,7 +1923,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       discTextValues,
       manualGameTitle,
       projectAdditionalArtwork,
-      projectJewelCase,
+      readProjectJewelCase,
       projectLogoAssets,
       projectMediaMark,
       projectMetadata,
@@ -2097,7 +2072,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               : 'case-tray-card',
             captureInvocation: () => ({
               ...createCaseInsertPngExportInput({
-                caseInsert: projectJewelCase,
+                caseInsert: readProjectJewelCase(),
                 activeTemplatePane: activeCaseInsertTemplatePane,
                 projectMetadata,
                 projectLogoAssets,

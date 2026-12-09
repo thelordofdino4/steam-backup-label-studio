@@ -1,6 +1,6 @@
 import {
   applicationLifecycleStatesAreSemanticallyEqual, captureApplicationLifecycleState,
-  createEmptyApplicationLifecycleState, restoreHistoryCaseProject, replaceActiveDiscDocumentHead, type ApplicationLifecycleState,
+  createEmptyApplicationLifecycleState, replaceActiveCaseDocumentHead, replaceActiveDiscDocumentHead, type ApplicationLifecycleState,
 } from './projectSession.ts'
 import {
   createDocumentHistory, recordDocumentTransition, stepDocumentHistory, type CasePresetHistoryEdge, type DocumentHistory,
@@ -33,7 +33,7 @@ export type ApplicationLifecycleStateStoreOptions = Readonly<{
 type Projection = 'disc' | 'caseInsert'
 type ProjectionFence = Projection | 'casePreset'
 type DocumentCommitPolicy = 'record-disc-transaction' | 'record-disc-transaction-with-projection' |
-  'case-steam-transaction-with-projection' | 'case-preset-transaction'
+  'case-transaction' | 'case-steam-transaction-with-projection' | 'case-preset-transaction'
 
 export interface ApplicationLifecycleStateStore {
   getSnapshot(): ApplicationLifecycleStateSnapshot
@@ -110,7 +110,7 @@ export function createApplicationLifecycleStateStore(
     const attachment = direction === 'undo' ? edge?.before : edge?.after
     const restored = current.kind === 'disc'
       ? replaceActiveDiscDocumentHead(state, current, history.current as CommittedDiscProject)
-      : restoreHistoryCaseProject(state, current, history.current, attachment)
+      : replaceActiveCaseDocumentHead(state, current, history.current, attachment)
     if (restored === state) return result('no-op')
     return publish(basis, captureApplicationLifecycleState(restored), history, kind)
   }
@@ -149,7 +149,7 @@ export function createApplicationLifecycleStateStore(
             if (edge || (current.revision === prior.revision + 1 &&
                 (current.kind === 'disc'
                   ? historyPolicy === 'record-disc-transaction' || historyPolicy === 'record-disc-transaction-with-projection'
-                  : historyPolicy === 'case-steam-transaction-with-projection'))) {
+                  : historyPolicy === 'case-transaction' || historyPolicy === 'case-steam-transaction-with-projection'))) {
               const recorded = recordDocumentTransition(old, current.id, prior.project, current.project, edge)
               if (recorded !== old) history = recorded
             } else if (prior.revision === current.revision && prior.project === current.project) history = old

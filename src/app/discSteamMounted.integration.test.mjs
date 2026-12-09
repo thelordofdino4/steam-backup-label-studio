@@ -745,7 +745,7 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
   } finally { await page.close() }
 })
 
-async function captureDiscProjectAndPng(page, label) {
+async function captureProjectAndPng(page, label) {
   await page.evaluate(label => window.armDiscHistoryOutput(label), label)
   await page.getByRole('button', { name: 'Save Project', exact: true }).click()
   await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.project, label)
@@ -768,7 +768,7 @@ test('Disc export guide checkbox commits directly and Save and PNG follow Undo a
     const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
     const capture = async (label, checked) => {
       assert.equal(await guide.isChecked(), checked)
-      return captureDiscProjectAndPng(page, label)
+      return captureProjectAndPng(page, label)
     }
     const before = await capture('before', false)
     const start = await page.evaluate(() => ({
@@ -809,7 +809,7 @@ test('Disc number badge mode changes the document and rendered output through hi
     const display = page.locator('#disc-number-artwork-mode')
     const badge = page.locator('.disc-number-badge-layer')
     assert.equal(await display.inputValue(), 'text')
-    const before = await captureDiscProjectAndPng(page, 'before')
+    const before = await captureProjectAndPng(page, 'before')
     const start = await page.evaluate(() => ({
       history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount,
     }))
@@ -823,24 +823,24 @@ test('Disc number badge mode changes the document and rendered output through hi
     assert.equal(changed.captures, start.captures)
     assert.equal(changed.history.revision, start.history.revision + 1)
     assert.equal(changed.history.past, start.history.past + 1)
-    const applied = await captureDiscProjectAndPng(page, 'applied')
+    const applied = await captureProjectAndPng(page, 'applied')
     assert.equal(applied.project.project.discNumberArtwork.mode, 'badge')
     assert.notEqual(applied.png.pixels, before.png.pixels)
     for (const [direction, mode, expected] of [['undo', 'text', before], ['redo', 'badge', applied]]) {
       assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
       await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
       assert.equal(await display.inputValue(), mode)
-      const output = await captureDiscProjectAndPng(page, direction)
+      const output = await captureProjectAndPng(page, direction)
       assert.deepEqual(output.project, expected.project)
       assert.equal(output.png.pixels, expected.png.pixels)
     }
     await enabled.uncheck()
     assert.equal(await badge.count(), 0)
-    const hidden = await captureDiscProjectAndPng(page, 'hidden')
+    const hidden = await captureProjectAndPng(page, 'hidden')
     assert.equal(hidden.project.project.discNumberArtwork.mode, 'badge')
     await enabled.check()
     await badge.waitFor({ state: 'visible' })
-    assert.equal((await captureDiscProjectAndPng(page, 'shown')).png.pixels, applied.png.pixels)
+    assert.equal((await captureProjectAndPng(page, 'shown')).png.pixels, applied.png.pixels)
   } finally { await page.close() }
 })
 
@@ -1180,6 +1180,47 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
       assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('redo')), 'committed')
       await settle(index + 1, 2 - index)
       assert.deepEqual(await current(), expected)
+    }
+  } finally { await page.close() }
+})
+
+test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await reveal(page, 'Project File')
+    const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
+    assert.equal(await trim.isChecked(), false)
+    const before = await captureProjectAndPng(page, 'before')
+    const read = () => page.evaluate(() => ({ history: window.readCaseSteamDiagnostic(), captures: window.discLegacyCaptureCount }))
+    const start = await read()
+    await trim.check()
+    await drain(page)
+    const changed = await read()
+    assert.ok(start.captures > 0)
+    assert.equal(changed.captures, start.captures)
+    assert.equal(changed.history.revision, start.history.revision + 1)
+    assert.equal(changed.history.past, start.history.past + 1)
+    assert.equal(changed.history.applicationRevision, start.history.applicationRevision + 1)
+    const applied = await captureProjectAndPng(page, 'applied')
+    assert.deepEqual(applied.project.project.caseInsert.export.guideIds, ['backTrimBounds', 'backPanelBounds'])
+    assert.notEqual(applied.png.pixels, before.png.pixels)
+    for (const [direction, checked, expected] of [['undo', false, before], ['redo', true, applied]]) {
+      assert.equal(await page.evaluate(d => window.stepCaseHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.equal(await trim.isChecked(), checked)
+      const actual = await captureProjectAndPng(page, direction)
+      const persisted = actual.project.project.caseInsertLayoutPreset
+      const expectedRevision = changed.history.applicationRevision + (direction === 'undo' ? 1 : 2)
+      assert.equal(persisted.applicationRevision, expectedRevision)
+      const sameContent = structuredClone(expected.project)
+      sameContent.project.caseInsertLayoutPreset.applicationRevision = expectedRevision
+      assert.deepEqual(actual.project, sameContent)
+      assert.equal(actual.png.pixels, expected.png.pixels)
     }
   } finally { await page.close() }
 })

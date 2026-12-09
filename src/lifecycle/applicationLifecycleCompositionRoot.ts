@@ -1,3 +1,4 @@
+import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { prepareCaseSteamImport, type CaseSteamImport } from './caseSteamOperation.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
 import { prepareDiscSteamImport, type DiscSteamImportAfterState } from './discSteamOperation.ts'
@@ -54,6 +55,7 @@ import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.t
 import type { RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, SavedCaseInsertProject, TitleArtworkLayout } from '../project/projectTypes.ts'
 import {
   replaceActiveDiscDocumentHead,
+  replaceActiveCaseDocumentHead,
   synchronizeActiveProjectContent,
   editDiscBackground,
   replaceActiveDiscRemainder,
@@ -69,6 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
+  replaceCapturedCaseExportGuides,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -238,6 +241,12 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId
     expectedGeneration: number
     direction: 'undo' | 'redo'
+  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseExportGuides(edit: Readonly<{
+    sessionId: ProjectSessionId
+    expectedRevision: number
+    guideIds: readonly JewelCaseGuideId[]
+    checked: boolean
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitDiscSetting(edit: Readonly<{
     sessionId: ProjectSessionId
@@ -556,6 +565,8 @@ export function createApplicationLifecycleCompositionRoot(
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
         !savedDiscBackgroundMatches(project.background, session.project.background) ||
         !discSettingsMatch(project, session.project))) return 'invalid'
+      if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
+        !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
           prepareDiscRatingProjection(session.project.ratingBadge, discRemainderOf(project), input.ratingBasis))
@@ -762,6 +773,19 @@ export function createApplicationLifecycleCompositionRoot(
       } catch {
         return 'invalid'
       }
+    },
+    commitCaseExportGuides(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseExportGuides']>[0]) {
+      const snapshot = stateStore.getSnapshot()
+      const session = snapshot.state.activeSession
+      if (disposed || options.canAcceptCommands?.() === false || snapshot.caseSteamProjectionPending ||
+          snapshot.state.visibleWorkspace !== 'caseInsert' || session?.kind !== 'caseInsert' ||
+          busyCoordinator.getState().occupiedScopes.includes('project.mutation')) return 'unavailable'
+      if (edit.sessionId !== session.id || edit.expectedRevision !== session.revision) return 'stale'
+      try {
+        const project = replaceCapturedCaseExportGuides(session.project, edit.guideIds, edit.checked)
+        return stateStore.commitTransition(snapshot.generation,
+          state => replaceActiveCaseDocumentHead(state, session, project), 'case-transaction').status
+      } catch { return 'invalid' }
     },
     commitDiscSetting(edit: Parameters<ApplicationLifecycleCompositionRoot['commitDiscSetting']>[0]) {
       if (!canCommitDiscBackground()) return 'unavailable'
