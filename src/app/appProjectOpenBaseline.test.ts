@@ -168,6 +168,9 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
 function assertCleanSync(app: ReturnType<typeof harness>) {
   const before = app.root.getStateSnapshot()
   const session = before.state.activeSession!
+  // Open must hand the captured records to the session without serializing
+  // their artwork into another snapshot on the way through editor staging.
+  assert.equal(session.project.template, app.candidate().normalizedProject.template)
   const publications = app.publications()
   const comparison = createCanonicalProjectComparisonValue(captureNormalizedProjectSnapshot(app.snapshot()))
   if (session.kind === 'disc') {

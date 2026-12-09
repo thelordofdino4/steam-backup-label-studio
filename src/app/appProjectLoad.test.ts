@@ -5,6 +5,7 @@ import {
   createBrandingSources,
 } from '../caseInsert/brandingMarkTargetSourcesFixtures.ts'
 import { createDefaultCaseInsertImageSlot } from '../caseInsert/defaults.ts'
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import {
   createBlankJewelCaseSavedProject,
 } from '../project/caseInsertProjectAdapters.ts'
@@ -266,9 +267,13 @@ test('Open staging rejects an invalid array dialog response deterministically', 
 
 test('Disc Open staging returns one complete immutable candidate from the accepted project', async () => {
   const selectedPath = 'D:\\labels\\disc-project.sbls.json'
+  const decodedSize = { width: 320, height: 200 }
   const result = await stageAppProjectOpen(paramsFor(
     createDiscProjectContents('data:image/png;base64,abc'),
-    { openDialog: async () => selectedPath },
+    {
+      openDialog: async () => selectedPath,
+      resolveBackgroundImageSize: async () => decodedSize,
+    },
   ))
 
   assert.equal(result.status, 'success')
@@ -279,6 +284,7 @@ test('Disc Open staging returns one complete immutable candidate from the accept
   assert.equal(candidate.editorRoute.workspace, 'disc')
   assert.equal(candidate.normalizedProject.title, 'Saved Disc')
   assert.equal(candidate.restoredProject.manualGameTitle, 'Saved Disc')
+  decodedSize.width = 640
   assert.deepEqual(candidate.restoredProject.backgroundImageSize, {
     width: 320,
     height: 200,
@@ -320,7 +326,11 @@ test('current Case JSON stages exact viewport, image, and provenance without app
     .templates.tray.artworkSlots[0]
   const restoredSlot = result.value.restoredProject.caseInsert
     .templates.tray.artworkSlots[0]
-  assert.deepEqual(normalizedSlot?.reservedArtworkViewport, CASE_VIEWPORT)
+  assert.ok(normalizedSlot)
+  const artwork = ProjectArtworkReference.forProperty(normalizedSlot, 'imageDataUrl')
+  assert.ok(artwork, 'Open must preserve the captured artwork reference')
+  assert.equal(ProjectArtworkReference.read(artwork), restoredSlot?.imageDataUrl)
+  assert.deepEqual(normalizedSlot.reservedArtworkViewport, CASE_VIEWPORT)
   assert.deepEqual(restoredSlot?.reservedArtworkViewport, CASE_VIEWPORT)
   assert.equal(
     restoredSlot?.imageDataUrl,
