@@ -1435,7 +1435,17 @@ test('Steam import after same-content Save As is one exact undoable edit', { tim
     const read = () => page.evaluate(() => ({
       state: window.readDiscHistoryDiagnostic(), project: window.readDiscHistoryProject(),
     }))
+    const card = page.locator('.selected-game-card')
+    async function verifyGameCard(selection) {
+      if (!selection) {
+        assert.equal(await card.count(), 0)
+        return
+      }
+      assert.equal(await card.locator('h3').innerText(), selection.title)
+      assert.equal(await card.getByText('App ID', { exact: true }).locator('xpath=following-sibling::dd').innerText(), String(selection.appId))
+    }
     const prior = await read()
+    await verifyGameCard(prior.project.game.selectedSteamGame)
     assert.equal(prior.state.path, null)
     assert.equal(prior.state.past, 1)
     await start(page, newer.id)
@@ -1453,6 +1463,7 @@ test('Steam import after same-content Save As is one exact undoable edit', { tim
       return !state.pending && state.revision === revision && window.readDiscHistoryProject().game.selectedSteamGame?.appId === id
     }, { id: newer.id, revision: saved.state.revision + 1 }, { timeout: 12_000 })
     const imported = await read()
+    await verifyGameCard(imported.project.game.selectedSteamGame)
     assert.equal(imported.state.past, 2)
     assert.equal(imported.state.path, saved.state.path)
     assert.equal(imported.state.dirty, true)
@@ -1471,6 +1482,7 @@ test('Steam import after same-content Save As is one exact undoable edit', { tim
       assert.equal(observed.state.path, saved.state.path)
       assert.equal(observed.state.dirty, expected.state.dirty)
       assert.deepEqual(observed.project, expected.project)
+      await verifyGameCard(expected.project.game.selectedSteamGame)
     }
     await step('undo', saved, imported.state.revision + 1)
     await step('redo', imported, imported.state.revision + 2)
