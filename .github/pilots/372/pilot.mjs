@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,13 +21,14 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const isSpine=surface==='spine-content'
+const company=surface==='cover-company'||surface==='tray-company'
 const spinePrimary=surface==='spine-primary'
 const spineArt=surface==='spine-artwork'
 const primaryArt=surface==='primary-artwork'
-const artPane=surface==='cover-artwork'||primaryArt?'cover':'tray'
+const artPane=surface==='cover-artwork'||surface==='cover-company'||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
-const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary
+const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary||company
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -50,7 +51,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(isScreens||primaryArt||spineArt||spinePrimary) {
+if(isScreens||primaryArt||spineArt||spinePrimary||company) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
@@ -311,6 +312,11 @@ try {
         await one(titleCheckbox);return
       }
       await panel('Export Options')
+      if(company){
+        const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Company Logos"]]]'
+        if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
+        return
+      }
       if(spineArt||spinePrimary){
         await click(await named('//*[@role="tab" and normalize-space(.)="Spine"]'))
         for(const name of ['Vertical Game Logo or Game Title',spinePrimary?'Background Image':'Additional Artwork']){
@@ -395,7 +401,22 @@ try {
     })
   }
   const sideToggle=(label,index)=>named('(//label[normalize-space(.)="'+label+'"]/input[@type="checkbox"])['+index+']')
+  async function visibleCompanyLogo(count){
+    await waitFor('custom developer logo count '+count,async()=>{
+      let seen=0
+      for(const id of await all('[data-smoke-id="case-preview-'+artPane+'"] img')){
+        if(await prop(id,'naturalWidth')===30 && await prop(id,'naturalHeight')===19)seen++
+      }
+      return seen===count
+    })
+  }
   async function verifySetting(edited){
+    if(company){
+      assert.equal(await prop(await primaryToggle('Show developer logo'),'checked'),edited)
+      if(edited)assert.equal(await prop(await primaryToggle('Show additional developer 1'),'checked'),false)
+      await visibleCompanyLogo(edited?1:0)
+      return
+    }
     if(spinePrimary){
       assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),edited?'false':'true')
       assert.equal(await prop(await sideToggle('Show background image',1),'checked'),!edited)
@@ -458,6 +479,27 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(company){
+      if(edited){
+        await click(await primaryToggle('Show developer logo'))
+        const extra='//section[./div/*[normalize-space(.)="Additional developer logos"]]'
+        await click(await named(extra+'//button[normalize-space(.)="Add additional logo"]'))
+        const showExtra=await primaryToggle('Show additional developer 1')
+        if(await prop(showExtra,'checked'))await click(showExtra)
+        leftDefaultPixels=await output('bundled-fallback')
+        assert.notEqual(leftDefaultPixels,original)
+        const file=await one('#'+artPane+'-developer-logo-upload')
+        assert.equal(await prop(file,'type'),'file')
+        policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await visibleCompanyLogo(1);await shot('uploaded-developer-logo')
+      }else{
+        await click(await button('Clear logo'))
+        await visibleCompanyLogo(0)
+        assert.equal(await output('restored-bundled-fallback'),leftDefaultPixels)
+        await click(await primaryToggle('Show developer logo'))
+      }
+      await verifySetting(edited);return
+    }
     if(spinePrimary){
       if(edited){
         await click(await sideToggle('Show background image',1))
@@ -594,7 +636,7 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(isList||isScreens||primaryArt||spineArt||spinePrimary){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(isList||isScreens||primaryArt||spineArt||spinePrimary||company){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -625,7 +667,7 @@ try {
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})
-  else assert.deepEqual(saved.caseGuideIds,(coverArt||primaryArt)?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
+  else assert.deepEqual(saved.caseGuideIds,(coverArt||primaryArt||surface==='cover-company')?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
   if(isScreens){
     const archive=JSON.parse(execFileSync('python',['-c',
       'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); t=p["caseInsert"]["templates"][sys.argv[3]]; s=t["artworkSlots"]; print(json.dumps(dict(group=t["additionalArtworkEnabled"], slots=[dict(id=i["id"], label=i["label"], enabled=i["enabled"], size=i["imageSize"]) for i in s], matches=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes),artPane],{encoding:'utf8'}))
@@ -669,6 +711,18 @@ try {
       assert.deepEqual([size.width,size.height,size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     }
     record('Portable spine backgrounds, independent logo visibility and retained Steam defaults',{archive,digests})
+  }
+  if(company){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); s=p["caseInsert"]["templates"][sys.argv[2]]["logoSlots"]; print(json.dumps(dict(slots=[[i["id"],i["label"],i["enabled"],i["imageSize"]] for i in s],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[3] for f in z.namelist()))))',dest,artPane,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.equal(archive.copies,1)
+    assert.equal(archive.slots.length,2)
+    const [first,second]=archive.slots
+    assert.notEqual(first[0],second[0])
+    assert.deepEqual(first.slice(1,3),['Developer logo',true])
+    assert.deepEqual(second.slice(1,3),['Additional developer 1',false])
+    assert.deepEqual([first[3].width,first[3].height,first[3].contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    record('Portable company-logo collection and uploaded image verified',{pane:artPane,archive})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   const packageHash=sha(readFileSync(dest))

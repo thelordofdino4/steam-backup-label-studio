@@ -1,4 +1,4 @@
-name: Advisory native spine primary artwork
+name: Advisory native Cover and Tray company logos
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: spine-primary
-            source: 5fcbf67c9c2b4bc0cf0ca4a36e6a078e6c87927a
+          - surface: cover-company
+            source: 1362ac4206b001a79f191899f71f5f35f651fac1
+          - surface: tray-company
+            source: 1362ac4206b001a79f191899f71f5f35f651fac1
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +69,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify linked spine artwork, right-side hiding, portable Save and reopen
+      - name: Verify company-logo fallback, custom upload, portable Save and reopen
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
