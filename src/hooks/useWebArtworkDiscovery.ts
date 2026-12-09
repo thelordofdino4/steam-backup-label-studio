@@ -45,7 +45,7 @@ const EMPTY_WEB_ARTWORK_DISCOVERY: WebArtworkDiscoveryState = {
   inputKey: null,
 }
 
-function hasUsefulNames(names: string[], metadataName: string) {
+function hasUsefulNames(names: readonly string[], metadataName: string) {
   return names.some((name) => name.trim()) || Boolean(metadataName.trim())
 }
 

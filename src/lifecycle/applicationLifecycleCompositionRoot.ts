@@ -52,7 +52,7 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { normalizeUskRatingValue } from '../project/projectMetadata.ts'
 import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.ts'
-import type { ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, SavedCaseInsertProject, TitleArtworkLayout } from '../project/projectTypes.ts'
+import type { ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, TitleArtworkLayout } from '../project/projectTypes.ts'
 import {
   replaceActiveDiscDocumentHead,
   replaceActiveCaseDocumentHead,
@@ -76,7 +76,6 @@ import {
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
   discSettingKeys, discSettingsMatch, replaceCapturedDiscSetting, type DiscSettingEdit,
-  projectContentsAreSemanticallyEqual,
 } from './canonicalProject.ts'
 
 const UNIMPLEMENTED_TERMINATION = Object.freeze({
@@ -233,7 +232,7 @@ export interface ApplicationLifecycleCompositionRoot {
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseSteamImport(edit: CaseSteamImport & Readonly<{ expectedGeneration: number }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   acknowledgeCaseSteamProjection(input: Readonly<{
-    sessionId: ProjectSessionId; expectedGeneration: number; projection: SavedCaseInsertProject
+    sessionId: ProjectSessionId; expectedGeneration: number; document: NormalizedCaseInsertProject
   }>): 'committed' | 'no-op' | 'stale' | 'invalid'
   commitDiscEditorDocumentEdit(edit: DiscEditorDocumentEdit): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   stepDiscDocumentHistory(input: Readonly<{
@@ -739,12 +738,8 @@ export function createApplicationLifecycleCompositionRoot(
       if (snapshot.state.visibleWorkspace !== 'caseInsert' || current?.kind !== 'caseInsert' ||
           current.id !== input.sessionId || snapshot.generation !== input.expectedGeneration) return 'stale'
       if (!snapshot.caseSteamProjectionPending) return 'no-op'
-      try {
-        const projected = captureNormalizedProjectSnapshot(input.projection)
-        if (projected.projectType !== 'caseInsert' ||
-            !projectContentsAreSemanticallyEqual(projected, current.project)) return 'invalid'
-        return stateStore.acknowledgeDocumentProjection(snapshot.generation, 'caseInsert').status
-      } catch { return 'invalid' }
+      if (input.document !== current.project) return 'invalid'
+      return stateStore.acknowledgeDocumentProjection(snapshot.generation, 'caseInsert').status
     },
     commitDiscEditorDocumentEdit(edit: DiscEditorDocumentEdit) {
       if (!canCommitDiscBackground()) return 'unavailable'

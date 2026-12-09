@@ -34,7 +34,7 @@ export function formatAdditionalArtworkSize(
 }
 
 export function createSteamArtworkPickerItems(
-  assets: SteamArtworkAsset[],
+  assets: readonly SteamArtworkAsset[],
   selectedArtworkId?: string | null,
 ): ImageCandidatePickerItem[] {
   return createEditorSteamArtworkPickerItems(assets, selectedArtworkId)

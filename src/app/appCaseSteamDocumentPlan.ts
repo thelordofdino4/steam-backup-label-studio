@@ -19,7 +19,7 @@ export function planCaseSteamDocumentImport({
   metadataPlan,
   brandingSources,
 }: Readonly<{
-  current: SavedCaseInsertProject
+  current: Pick<SavedCaseInsertProject, 'caseInsert' | 'savedAt' | 'editor'> & Partial<Pick<SavedCaseInsertProject, 'caseInsertLayoutPreset'>>
   importedGame: ApplySteamImportDefaultsToCaseInsertParams['importedGame']
   titleArtworkSeed: ApplySteamImportDefaultsToCaseInsertParams['titleArtworkSeed']
   metadataPlan: SteamImportMetadataPlan
@@ -50,7 +50,7 @@ export function planCaseSteamDocumentImport({
     savedAt: current.savedAt,
   })
   return {
-    project: { ...project, caseInsertLayoutPreset: current.caseInsertLayoutPreset },
+    project: { ...project, caseInsertLayoutPreset: current.caseInsertLayoutPreset ?? project.caseInsertLayoutPreset },
     ratingBadge,
     backCoverStatus: getSteamBackCoverImportStatus(project.caseInsert),
   }
