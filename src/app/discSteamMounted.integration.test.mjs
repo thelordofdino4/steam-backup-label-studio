@@ -2094,6 +2094,9 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
     await title.waitFor({ timeout: 5_000 })
     const visibleBefore = await title.inputValue()
     const before = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    const captures = () => page.evaluate(() => window.discLegacyCaptureCount)
+    const initialCaptures = await captures()
+    const importCard = page.getByRole('heading', { name: 'Incoming Fixture Game', exact: true })
     await start(page, newer.id)
     assert.deepEqual(await page.evaluate(() => window.readCaseSteamDiagnostic()), before,
       'external artwork has not yet completed, so no project owner changes')
@@ -2114,6 +2117,9 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
     assert.equal(legalBlock?.value, legal)
     assert.deepEqual(after.project.caseInsert.export, before.project.caseInsert.export)
     assert.equal(await title.inputValue(), 'Incoming Fixture Game')
+    assert.equal(await importCard.count(), 1)
+    const importCaptures = await captures()
+    const historyCaptures = []
     const step = async (direction, expected, revision, past, future, visibleTitle) => {
       assert.equal(await page.evaluate(direction => window.stepCaseHistoryDiagnostic(direction), direction), 'committed')
       await page.waitForFunction(revision => {
@@ -2126,10 +2132,14 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
       assert.equal(observed.future, future)
       assert.equal(observed.applicationRevision, after.applicationRevision + revision - after.revision)
       assert.equal(await title.inputValue(), visibleTitle)
+      assert.equal(await importCard.count(), expected.project.game.selectedSteamGame ? 1 : 0)
+      historyCaptures.push(await captures())
     }
     await step('undo', before, after.revision + 1, 0, 1, visibleBefore)
     await step('redo', after, after.revision + 2, 1, 0, 'Incoming Fixture Game')
 
+    assert.deepEqual([importCaptures, ...historyCaptures], Array(3).fill(initialCaptures),
+      'Case imports and history can select the committed document without recapturing artwork')
     await page.getByRole('button', { name: 'Find rating/legal candidates' }).click()
     const applyLegal = page.getByRole('button', { name: 'Apply to legal text', exact: true })
     await applyLegal.waitFor({ timeout: 5_000 })
