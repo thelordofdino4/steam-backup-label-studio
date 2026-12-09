@@ -362,7 +362,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
+  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -875,7 +875,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectTechnicalMarks,
   }
   const caseInsertBrandingMarkSync = useCaseInsertBrandingMarkSync({
-    setProjectJewelCase,
+    editCaseMarks,
     selectedDiscTemplate,
     brandingSources: caseInsertBrandingSources,
     handleProjectMetadataFieldsChange,

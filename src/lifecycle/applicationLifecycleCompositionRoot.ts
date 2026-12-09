@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedTemplateLogoSlots, replaceCapturedCaseBanner, type CaseBannerEdit, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedTemplateLogoSlots, replaceCapturedCaseBanner, type CaseBannerEdit, replaceCapturedCaseMarks, type CaseMarkChanges, type CaseMarkRating, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -246,6 +246,7 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId; expectedRevision: number
     side: Parameters<typeof replaceCapturedSpineArtwork>[1]
   } & Parameters<typeof replaceCapturedSpineArtwork>[2]>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseMarks(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; changes: CaseMarkChanges; rating?: CaseMarkRating }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseBanner(edit: Readonly<{ sessionId: ProjectSessionId; expectedRevision: number; change: CaseBannerEdit }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCaseTemplateLogos(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number
@@ -832,6 +833,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseSpineArtwork(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineArtwork']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedSpineArtwork(project, edit.side, edit))
+    },
+    commitCaseMarks(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseMarks']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedCaseMarks(project, edit.changes, edit.rating))
     },
     commitCaseBanner(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseBanner']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseBanner(project, edit.change))

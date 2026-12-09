@@ -136,10 +136,8 @@ export function useCaseInsertTemplateEditor({
     pane: CaseInsertTemplatePaneId, key: CaseInsertImageSlotGroupKey,
     update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
   ) => {
-    if (key === 'artworkSlots') return editTemplateArtwork(pane, update)
-    if (key === 'logoSlots') return editTemplateArtwork(pane, update, key)
-    setProjectJewelCase(update)
-  }, [editTemplateArtwork, setProjectJewelCase])
+    return editTemplateArtwork(pane, update, key === 'artworkSlots' ? undefined : key)
+  }, [editTemplateArtwork])
 
   const updateGroupedImageSlot = useCallback((
     paneId: CaseInsertTemplatePaneId,
@@ -973,6 +971,10 @@ export function useCaseInsertTemplateEditor({
       artworkRangeGesture(pane, { primary: key }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     handlePrimaryImageSlotPositionChange: (pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, point: { x: number; y: number }) =>
       updatePrimaryImageSlot(pane, key, slot => updateCaseInsertImageSlotLayoutPosition(slot, point)),
+    getMarkLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
+      artworkRangeGesture(pane, { slotId: id, collection: 'markSlots' }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    applyMarkLayoutPreset: (pane: CaseInsertTemplatePaneId, id: string, preset: Pick<ProjectCaseInsertLayout, 'x' | 'y' | 'scale'>) =>
+      updateGroupedImageSlot(pane, 'markSlots', id, slot => ({ ...slot, layout: { ...slot.layout, x: preset.x, y: preset.y, scale: preset.scale } })),
     getLogoLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
       artworkRangeGesture(pane, { slotId: id, collection: 'logoSlots' }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     getArtworkLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>

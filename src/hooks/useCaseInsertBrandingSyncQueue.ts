@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   syncProjectJewelCaseBrandingMarkSlots,
   syncProjectJewelCaseBrandingMarkSlotsForTarget,
@@ -22,7 +22,7 @@ type Reconciliation = Readonly<{
  */
 export function useCaseInsertBrandingSyncQueue(
   brandingSources: CaseInsertBrandingSourceCatalog,
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>,
+  editCaseMarks: (update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => void,
 ) {
   const asyncWork = useProjectAsyncWork()
   const pending = useRef<Reconciliation[]>([])
@@ -36,14 +36,14 @@ export function useCaseInsertBrandingSyncQueue(
     if (applicable.length === 0) return
     const authority = asyncWork.begin('image:case-branding-reconciliation')
     asyncWork.commit(authority, () => {
-      setProjectJewelCase(current => applicable.reduce((project, request) => {
+      editCaseMarks(current => applicable.reduce((project, request) => {
         const sources = { ...brandingSources, ...request.overrides }
         return request.target
           ? syncProjectJewelCaseBrandingMarkSlotsForTarget(project, request.target, sources)
           : syncProjectJewelCaseBrandingMarkSlots(project, sources)
       }, current))
     })
-  }, [asyncWork, brandingSources, generation, setProjectJewelCase])
+  }, [asyncWork, brandingSources, generation, editCaseMarks])
 
   function schedule(
     overrides: Partial<CaseInsertBrandingSourceCatalog> = {},

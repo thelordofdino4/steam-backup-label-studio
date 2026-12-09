@@ -3,7 +3,7 @@ import type { ApplicationCaseInsertContinuousEditFinishResult } from '../app/app
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import { updateCaseInsertSteamBannerLockupLayoutField, type CaseInsertSteamBannerLayoutField } from '../caseInsert/steamBanner.ts'
-import type { CaseBannerEdit } from '../lifecycle/canonicalProject.ts'
+import type { CaseBannerEdit, CaseMarkChanges } from '../lifecycle/canonicalProject.ts'
 import type { ProjectCaseInsertImageSlot, ProjectCaseInsertSteamBanner } from '../project/projectTypes.ts'
 
 import { getJewelCaseSpineEditSides, getJewelCaseSpineSideScopedId } from '../caseInsert/jewelCaseTransitions.ts'
@@ -14,7 +14,7 @@ import type { CaseTemplateArtwork } from '../caseInsert/templateArtworkGroup.ts'
 type Slot = ProjectCaseInsertImageSlot
 type Pane = CaseInsertTemplatePaneId
 type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey
-export type CaseArtworkTarget = { primary: Primary } | { slotId: string; collection?: 'artworkSlots' | 'logoSlots' }
+export type CaseArtworkTarget = { primary: Primary } | { slotId: string; collection?: 'artworkSlots' | 'logoSlots' | 'markSlots' }
 type SpineSlots = Partial<Record<JewelCaseSpineSide, Slot>>
 export type CaseBannerLocation = { pane: Pane } | { side: JewelCaseSpineSide }
 type BannerDraft = { target: CaseBannerLocation; field: CaseInsertSteamBannerLayoutField; value: number }
@@ -29,7 +29,7 @@ export function caseBannerPlacement(state: NormalizedCaseInsertProject['caseInse
 }
 
 type Draft = { key: string; sessionId: string; revision: number } & (
-  { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slots: SpineSlots }
+  { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slots: SpineSlots }
 )
 
 function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
@@ -70,6 +70,19 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     let result
     if ('banner' in edit) {
       result = root.commitCaseBanner({ ...basis, change: caseBannerPlacement(session.project.caseInsert, edit.banner) })
+    } else if (edit.collection === 'markSlots') {
+      const changes: CaseMarkChanges = {}
+      if ('side' in edit) {
+        const spine = session.project.caseInsert.spine
+        for (const side of getJewelCaseSpineEditSides(spine, edit.side)) {
+          const next = edit.slots[side]
+          if (next) changes[side] = spine[side].markSlots.map(slot => slot.id === next.id ? next : slot)
+        }
+      } else {
+        const slots = session.project.caseInsert.templates[edit.pane].markSlots
+        changes[edit.pane] = slots.map(slot => slot.id === edit.slot.id ? edit.slot : slot)
+      }
+      result = root.commitCaseMarks({ ...basis, changes })
     } else if ('side' in edit) {
       const spine = session.project.caseInsert.spine
       const change = edit.primary ? { key: edit.primary, slots: edit.slots }
