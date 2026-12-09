@@ -359,6 +359,17 @@ try {
     })
   }
   const primaryToggle=label=>named('//label[normalize-space(.)="'+label+'"]/input[@type="checkbox"]')
+  let leftDefaultPixels
+  const leftScalePath='//input[@type="number" and starts-with(@id,"left-spine-artwork-") and contains(@id,"-local-file-scale-number")]'
+  async function openLeftScale(){
+    // Open the actual disclosures containing this concrete field, outermost first.
+    for(let depth=0;depth<10;depth++){
+      const summaries=await cmd('POST','/elements',{using:'xpath',value:'('+leftScalePath+'/ancestor::details[not(@open)])[1]/summary'})
+      if(!summaries.length)return named(leftScalePath)
+      assert.equal(summaries.length,1);await click(summaries[0][elementId])
+    }
+    throw new Error('Too many closed disclosures above the left scale')
+  }
   const spineGroup=index=>named('(//label[normalize-space(.)="Show additional artwork"]/input[@type="checkbox"])['+index+']')
   async function spineImages(count){
     await waitFor('visible uploaded spine images '+count,async()=>{
@@ -375,6 +386,7 @@ try {
       if(edited){
         assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),'false')
         assert.equal(await prop(await spineGroup(2),'checked'),false)
+        assert.equal(Number(await prop(await named(leftScalePath),'value')),1.72)
       }
       await spineImages(edited?1:0)
       return
@@ -421,8 +433,8 @@ try {
   }
   async function changeSetting(edited){
     if(spineArt){
-      await click(await spineGroup(1))
       if(edited){
+        await click(await spineGroup(1))
         assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),'true')
         await click(await button('Add artwork element'))
         const input=await one('input[type="file"][id^="left-spine-artwork-"]')
@@ -432,8 +444,19 @@ try {
         const paired=await output('paired')
         await click(await mirror());await click(await spineGroup(2))
         await spineImages(1)
-        const single=await output('left-only')
-        assert.notEqual(single,paired)
+        leftDefaultPixels=await output('left-only')
+        assert.notEqual(leftDefaultPixels,paired)
+        const scale=await openLeftScale()
+        assert.equal(Number(await prop(scale,'value')),1)
+        policy();await cmd('POST',element(scale,'value'),{text:'\uE009a\uE0001.72\uE007'})
+        assert.equal(Number(await prop(scale,'value')),1.72)
+        assert.notEqual(await output('left-scaled'),leftDefaultPixels)
+      }else{
+        await openLeftScale()
+        await click(await named(leftScalePath+'/ancestor::fieldset[1]//button[normalize-space(.)="Reset layout"]'))
+        assert.equal(Number(await prop(await named(leftScalePath),'value')),1)
+        assert.equal(await output('left-reset'),leftDefaultPixels)
+        await click(await spineGroup(1))
       }
       await verifySetting(edited)
       return
@@ -575,10 +598,11 @@ try {
   }
   if(spineArt){
     const archive=JSON.parse(execFileSync('python',['-c',
-      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); spine=p["caseInsert"]["spine"]; sides=[spine[k] for k in ["left","right"]]; print(json.dumps(dict(mirrored=spine["mirrored"],groups=[s["additionalArtworkEnabled"] for s in sides],slots=[[dict(id=i["id"],enabled=i["enabled"],size=i["imageSize"]) for i in s["artworkSlots"]] for s in sides],embedded=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); spine=p["caseInsert"]["spine"]; sides=[spine[k] for k in ["left","right"]]; print(json.dumps(dict(mirrored=spine["mirrored"],groups=[s["additionalArtworkEnabled"] for s in sides],slots=[[dict(id=i["id"],enabled=i["enabled"],size=i["imageSize"],scale=i["layout"]["scale"]) for i in s["artworkSlots"]] for s in sides],embedded=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
     assert.equal(archive.mirrored,false);assert.deepEqual(archive.groups,[true,false]);assert.equal(archive.embedded,1)
     const [left,right]=archive.slots;assert.equal(left.length,1);assert.equal(right.length,1)
     assert.notEqual(left[0].id,right[0].id)
+    assert.deepEqual([left[0].scale,right[0].scale],[1.72,1])
     for(const slot of [left[0],right[0]]){
       assert.equal(slot.enabled,true);assert.deepEqual([slot.size.width,slot.size.height],[30,19])
       assert.deepEqual(slot.size.contentBounds,{x:7,y:4,width:14,height:8})

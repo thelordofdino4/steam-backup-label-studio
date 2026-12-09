@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: spine-artwork
-            source: 20943d1ea4d0b5f17fc2e9edc7ef8449adee317a
+            source: 240f6db0ba386a1fe146a3e2b6f65fc5140af93f
     runs-on: windows-2022
     timeout-minutes: 42
     env:
