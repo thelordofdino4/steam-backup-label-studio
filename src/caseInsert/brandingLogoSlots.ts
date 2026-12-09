@@ -90,6 +90,20 @@ export function createCaseInsertLogoFallbackProvenance(
   })
 }
 
+/** Old projects stored an empty role slot with null provenance, or marked its generated
+ * role ID as embedded. Give those known fallbacks their package-v1 provenance on Save. */
+export function projectCaseLogoSlotForSave(slot: ProjectCaseInsertImageSlot): ProjectCaseInsertImageSlot {
+  if (slot.imageDataUrl != null || slot.imageSize != null) return slot
+  const source = slot.imageSource
+  const primary = getCaseInsertPrimaryLogoKey(slot)
+  const key = primary ?? getCaseInsertAdditionalLogoKey(slot)
+  if (!key) return slot
+  const sourceId = primary ? getCaseInsertPrimaryLogoSourceId(key) : getCaseInsertAdditionalLogoSourceId(key, slot.id)
+  if (source && (primary || source.source !== 'embedded' || source.sourceId !== sourceId || source.sourceUrl)) return slot
+  const fallback = createCaseInsertLogoFallbackProvenance(key, sourceId)
+  return { ...slot, imageSource: { ...fallback, sourceLabel: source?.sourceLabel ?? fallback.sourceLabel } }
+}
+
 export function getCaseInsertAdditionalLogoSourceId(
   logoKey: LogoAssetKey,
   slotId: string,
