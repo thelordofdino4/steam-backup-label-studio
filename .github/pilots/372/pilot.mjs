@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -20,7 +20,8 @@ const blockPrefix=blockPane+'-'+titleId
 const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] input[type="checkbox"]'
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
-const isCase=surface==='case'||isList||isBlock
+const isSpine=surface==='spine-content'
+const isCase=surface==='case'||isList||isBlock||isSpine
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -262,6 +263,12 @@ try {
       const paneName=isBlock?blockPane:'tray'
       if(await prop(pane,'value')!==paneName)await click(await one('[data-smoke-id="case-template-pane-select"] option[value="'+paneName+'"]'))
       await one('[data-smoke-id="case-preview-'+paneName+'"]')
+      if(isSpine){
+        await click(await named('//*[@role="tab" and normalize-space(.)="Spine"]'))
+        const group='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Vertical Game Logo or Game Title"]]]'
+        if(!await prop(await named(group),'open'))await click(await named(group+'/summary'))
+        await one('[data-smoke-id="case-spine-mirror-toggle"]');return
+      }
       if(isBlock){
         const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Title"]]]'
         const section=await named(role)
@@ -282,7 +289,27 @@ try {
     if(!await prop(section,'open'))await click(await named(role+'/summary'))
     await one('#disc-number-artwork-mode')
   }
+  const mirror=()=>one('[data-smoke-id="case-spine-mirror-toggle"]')
+  const spineButton=side=>one('[data-smoke-id="case-sidebar-edit-spine-title-'+side+'"]')
+  async function visibleSpines(left,right){
+    for(const [side,expected] of [['left',left],['right',right]]){
+      const layer=await one('[data-smoke-id="case-spine-title-'+side+'"]')
+      assert.equal((await txt(layer)).replace(/\s/g,'').toLowerCase(),expected.replace(/\s/g,'').toLowerCase())
+    }
+  }
+  async function typeSpine(side,value){
+    await click(await spineButton(side))
+    const field=await one('[data-smoke-id="inline-text-input"]')
+    policy();await cmd('POST',element(field,'value'),{text:'\uE009a\uE000'+value})
+    assert.equal(await prop(field,'value'),value)
+    await click(await one('[data-smoke-id="inline-text-done"]'))
+  }
   async function verifySetting(edited){
+    if(isSpine){
+      assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),edited?'false':'true')
+      if(edited)await visibleSpines('Paired','Right only')
+      return
+    }
     if(isBlock){assert.equal(await prop(await one(titleCheckbox),'checked'),edited);return}
     if(isList){
       assert.equal(await prop(await one(listSelector+' input[type="checkbox"]'),'checked'),edited)
@@ -301,6 +328,21 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(isSpine){
+      if(edited){
+        await typeSpine('left','Paired');await visibleSpines('Paired','Paired')
+        await shot('mirrored-titles');await click(await mirror())
+        await typeSpine('right','Right only');await verifySetting(true);await shot('independent-titles')
+      }else{
+        await click(await mirror())
+        await click(await spineButton('left'))
+        await click(await one('[data-smoke-id="inline-text-tab-utilities"]'))
+        await click(await one('[data-smoke-id="inline-text-use-metadata-source"]'))
+        await click(await one('[data-smoke-id="inline-text-done"]'))
+        await visibleSpines(project.metadata.title,project.metadata.title);await verifySetting(false)
+      }
+      return
+    }
     if(isBlock){
       await click(await one(titleCheckbox))
       await verifySetting(edited)
@@ -360,10 +402,11 @@ try {
   await win('POST',target+'/value',{value:['\uE007']});await inApp()
   await waitFor('portable package',()=>existsSync(dest)&&readFileSync(dest).length>0)
   const saved=JSON.parse(execFileSync('python',['-c',
-    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
+    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"spine":dict(mirrored=p.get("caseInsert",{}).get("spine",{}).get("mirrored"),titles=[dict(value=t.get("value"),source=t.get("source")) for s in ["left","right"] for t in [p.get("caseInsert",{}).get("spine",{}).get(s,{}).get("title",{})]]),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
   if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
   else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
+  else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})
   else assert.deepEqual(saved.caseGuideIds,['backTrimBounds','backPanelBounds'])
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
