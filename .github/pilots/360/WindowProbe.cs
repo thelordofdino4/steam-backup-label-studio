@@ -28,6 +28,16 @@ internal static class WindowProbe
             uint pid;
             GetWindowThreadProcessId(hwnd, out pid);
             Require(hwnd != IntPtr.Zero && pid == app.Id, "The original app window is required");
+            if(args[1] == "menu-hit") {
+                GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+                Require(pid==app.Id && IsWindowEnabled(hwnd), "The original native menu owner must be active");
+                var hit=AutomationElement.FromPoint(new System.Windows.Point(int.Parse(args[3]),int.Parse(args[4])));
+                while(hit!=null && hit.Current.ControlType!=ControlType.MenuItem) hit=TreeWalker.ControlViewWalker.GetParent(hit);
+                if(hit==null) { Console.WriteLine("{\"name\":\"\",\"pid\":0,\"runtime\":\"\"}"); return 0; }
+                Console.WriteLine(new JavaScriptSerializer().Serialize(new {name=hit.Current.Name,pid=hit.Current.ProcessId,
+                    runtime=string.Join(".",hit.GetRuntimeId())}));
+                return 0;
+            }
             var main = AutomationElement.FromHandle(hwnd);
             var foreground = GetForegroundWindow();
             GetWindowThreadProcessId(foreground, out pid);

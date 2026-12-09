@@ -247,21 +247,40 @@ try {
     }else{
       assert(winSession)
       const base='/session/'+winSession
-      const item=async(using,value)=>{
+      const item=async(using,value,label)=>{
         const found=(await win('POST',base+'/elements',{using,value})).value
-        assert.equal(found.length,1,'Expected one native menu item '+value)
-        const id=found[0].ELEMENT, p=base+'/element/'+id
-        assert.equal(Number((await win('GET',p+'/attribute/ProcessId')).value),appPid)
-        assert.equal(String((await win('GET',p+'/enabled')).value).toLowerCase(),'true')
-        assert.equal(String((await win('GET',p+'/displayed')).value).toLowerCase(),'true')
-        return {p,name:(await win('GET',p+'/attribute/Name')).value}
+        const candidates=[]
+        for(const entry of found) {
+          const id=entry.ELEMENT, p=base+'/element/'+id
+          const get=async suffix=>(await win('GET',p+'/'+suffix)).value
+          const name=String(await get('attribute/Name'))
+          const normalized=name.replaceAll('&','').split(/\s+Ctrl\+[WQ]$/i)[0].trim()
+          if(normalized!==label || Number(await get('attribute/ProcessId'))!==appPid)continue
+          if(String(await get('enabled')).toLowerCase()!=='true' || String(await get('displayed')).toLowerCase()!=='true')continue
+          const loc=await get('location'),size=await get('size')
+          if(size.width<=0||size.height<=0)continue
+          if(label==='File'){candidates.push({p,name,id});continue}
+          const x=Math.round(loc.x+size.width/2),y=Math.round(loc.y+size.height/2)
+          const hit=native('menu-hit',String(x),String(y))
+          record('Native menu candidate under pointer hit-test',{name,id,loc,size,hit})
+          const hitName=hit.name.replaceAll('&','').split(/\s+Ctrl\+[WQ]$/i)[0].trim()
+          if(hitName===label && hit.pid===appPid)candidates.push({p,name,id,hit,x,y})
+        }
+        if(candidates.length===1)return candidates[0]
+        const top=candidates.filter(c=>c.id===c.hit?.runtime)
+        if(top.length===1)return top[0]
+        if(candidates.length>1 && candidates[0].hit && candidates.every(c=>c.x===candidates[0].x && c.y===candidates[0].y && c.hit?.runtime===candidates[0].hit?.runtime)){
+          // Both UIA projections lead to the identical visible physical menu item.
+          return candidates[0]
+        }
+        throw Error('Could not resolve a unique enabled, visible '+label+' menu target from '+found.length+' projections')
       }
-      const file=await item('name','File')
+      const file=await item('name','File','File')
       assert.equal(file.name,'File')
       record('Native File menu identified',{name:file.name})
       policy();await win('POST',file.p+'/click',{})
       const label=entrance==='file-close'?'Close Window':'Quit Steam Backup Label Studio'
-      const target=await item('xpath','//MenuItem[starts-with(@Name,"'+label+'")]')
+      const target=await item('xpath','//MenuItem[starts-with(@Name,"'+label+'")]',label)
       assert.equal(target.name.replaceAll('&','').split('\t')[0].trim(),label)
       record('Observed enabled native File command',{name:target.name})
       policy()

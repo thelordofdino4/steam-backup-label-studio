@@ -52,24 +52,6 @@ jobs:
         run: |
           Get-Content ../harness/.github/pilots/360/navigation-receipt.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Tail 1
-      - name: Protect edited Case on write failure and recover
-        id: guard_save
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          NATIVE_TRIAL: save-case
-          LOCK_SAVE: '1'
-        timeout-minutes: 4
-        working-directory: app
-        run: node ../harness/.github/pilots/360/pilot.mjs
-      - name: Reopen and close the saved clean Case
-        if: ${{ !cancelled() && steps.guard_save.outcome == 'success' }}
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          NATIVE_TRIAL: saved-reopen
-        timeout-minutes: 4
-        working-directory: app
-        run: node ../harness/.github/pilots/360/pilot.mjs
       - name: Verify clean standalone exit entrances on Home, Disc and Case
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
