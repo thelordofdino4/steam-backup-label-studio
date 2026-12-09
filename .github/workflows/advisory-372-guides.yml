@@ -1,4 +1,4 @@
-name: Advisory native Disc primary rating
+name: Advisory native Disc rating artwork and USK
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-rating
-            source: 392f98ffcbcaf4ce5ee9bc7f8c69597ab68f0d30
+          - surface: disc-rating-art
+            source: 10e93e75ad923d8f598fdd60d7371ba7d467e9bf
     runs-on: windows-2022
     timeout-minutes: 42
     env:
