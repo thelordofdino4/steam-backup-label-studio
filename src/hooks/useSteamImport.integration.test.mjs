@@ -77,7 +77,6 @@ window.searchHarness = {
           if (failApply) throw new Error('private-apply-path')
           if (adoption !== 'committed') return adoption
           applied.push(result)
-          api.setSelectedSteamGame(result.importedGame)
           statuses.push('Imported ' + result.importedGame.title)
           return 'committed'
         }
@@ -114,7 +113,6 @@ window.searchHarness = {
     await act(async () => {
       await api.runSteamImport(42, result => () => {
         applied.push(result)
-        api.setSelectedSteamGame(result.importedGame)
         api.clearSteamSearchResults()
         return 'committed'
       })
@@ -126,7 +124,7 @@ window.searchHarness = {
     return {
       query: api.gameSearchQuery, results: api.steamSearchResults,
       loading: api.isSteamSearchLoading, importLoading: api.isSteamImportLoading,
-      selected: api.selectedSteamGame, statuses: [...statuses], applied: [...applied],
+      selected: applied.at(-1)?.importedGame ?? null, statuses: [...statuses], applied: [...applied],
       requests: requests.map(({ term }) => term), commands: [...commands],
     }
   },

@@ -7,7 +7,7 @@ import { createServer } from 'vite'
 // are controlled. Headless behavior checks are not native/visual acceptance.
 const route = '/__local-steam-screenshot-ownership'
 const html = `<!doctype html><div id="root"></div><script type="module">
-import { act, createElement, StrictMode } from 'react'
+import { act, createElement, StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createApplicationLifecycleRuntime } from '/src/app/applicationLifecycleRuntime.ts'
 import { ApplicationLifecycleRuntimeContext } from '/src/app/applicationLifecycleRuntimeContext.ts'
@@ -18,7 +18,7 @@ import { useLocalSteamScreenshots } from '/src/hooks/useLocalSteamScreenshots.ts
 import { useSteamImport } from '/src/hooks/useSteamImport.ts'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const discoveries = [], imports = [], folders = [], reads = [], statuses = [], selections = [], applied = [], renders = []
-let api, steam, retained, deferThumbnails = false
+let api, steam, setGame, currentGame, retained, deferThumbnails = false
 const thumbnailRequests = []
 window.loadScreenshotThumbnails = (assets,current) => {
  const entries=assets.filter(asset=>!current[asset.id]).map(asset=>[asset.id,'thumbnail:'+asset.id])
@@ -46,15 +46,18 @@ function state() {
  checked:api.hasCheckedLocalSteamScreenshots,loading:api.isLocalSteamScreenshotsLoading}
 }
 function Owner() {
+ const [selectedSteamGame, setSelection]=useState(null)
+ currentGame=selectedSteamGame
+ setGame=setSelection
  steam=useSteamImport({announceStatus})
- api=useLocalSteamScreenshots({selectedSteamGame:steam.selectedSteamGame,announceStatus,
+ api=useLocalSteamScreenshots({selectedSteamGame,announceStatus,
  applyBackgroundImageImport:value=>{applied.push(value);return true},setSelectedArtworkId:value=>selections.push(value)})
  renders.push(state())
  return null
 }
 const root=createRoot(document.getElementById('root'))
 await act(async()=>root.render(createElement(StrictMode,null,createElement(ApplicationLifecycleRuntimeContext.Provider,{value:runtime},createElement(Owner)))))
-await act(async()=>steam.setSelectedSteamGame({appId:1,title:'Game A'}))
+await act(async()=>setGame({appId:1,title:'Game A'}))
 window.screenshotHarness={
  deferThumbnails(){deferThumbnails=true},
  async settleThumbnail(index){await act(async()=>{const request=thumbnailRequests[index];request.resolve(Object.fromEntries(request.entries))})},
@@ -66,9 +69,9 @@ window.screenshotHarness={
  })},
  async change(kind){renders.length=0;await act(async()=>{
   if(kind==='session')await runtime.root.dispatch('project.new-disc')
-  else steam.setSelectedSteamGame(kind==='none'?null:{appId:kind==='same'?1:2,title:kind==='same'?'Renamed A':'Game B'})
+  else setGame(kind==='none'?null:{appId:kind==='same'?1:2,title:kind==='same'?'Renamed A':'Game B'})
  })},
- async startImport(){await act(async()=>{const completion=steam.runSteamImport(2,result=>()=>{steam.setSelectedSteamGame(result.importedGame);return 'committed'});imports.at(-1).completion=completion})},
+ async startImport(){await act(async()=>{const completion=steam.runSteamImport(2,result=>()=>{setGame(result.importedGame);return 'committed'});imports.at(-1).completion=completion})},
  async finishImport(outcome){await act(async()=>{const request=imports.at(-1)
   if(outcome==='cancel')runtime.projectAsyncWork.invalidate('steam-game')
   if(outcome==='failure')request.reject(new Error('import failed'))
@@ -91,7 +94,7 @@ window.screenshotHarness={
  })},
  async clear(kind){await act(async()=>api[kind]())},
  report(){return runtime.diagnostics.snapshot().records},
- snapshot(){return {...state(),game:steam.selectedSteamGame,session:runtime.projectAsyncWork.getCurrentSessionId(),
+ snapshot(){return {...state(),game:currentGame,session:runtime.projectAsyncWork.getCurrentSessionId(),
  thumbnailRequests:thumbnailRequests.map(request=>request.entries.map(([id])=>id)),statuses:[...statuses],selections:[...selections],applied:[...applied],folders:folders.map(f=>f.path),reads:reads.map(r=>r.path),renders:[...renders]}}
 }
 </script>`

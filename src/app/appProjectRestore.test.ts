@@ -108,7 +108,6 @@ function createRecordingDependencies() {
     commonProject: {
       setManualGameTitle: record('setManualGameTitle'),
       setProjectMetadata: record('setProjectMetadata'),
-      setSelectedSteamGame: record('setSelectedSteamGame'),
     },
     discProject: {
       restoreDiscGuidedWorkflow: record('restoreDiscGuidedWorkflow'),
@@ -170,7 +169,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'setProjectMediaMark',
     'setProjectPlatformMarks',
     'setProjectTechnicalMarks',
-    'setSelectedSteamGame',
     'clearDiscArtworkSelection',
     'clearDiscLocalScreenshotResults',
     'restoreDiscTemplateState',
@@ -199,13 +197,11 @@ test('Case candidate applies the route and transient resets in the lifecycle com
   assert.equal(recording.observedBatches.length, 1)
   assert.deepEqual(recording.calls.map(({ name }) => name), [
     'clearPreviewSelections',
-    'setSelectedSteamGame',
     'restoreCaseInsertRoute',
     'restoreActiveDiscPresetState',
     'setActiveWorkspace',
     'setHomeStatusMessage',
   ])
-  assert.equal(recording.calls.find(call => call.name === 'setSelectedSteamGame')?.value, null)
   assert.deepEqual(recording.calls.find(call => call.name === 'restoreCaseInsertRoute')?.value, { pane: 'tray', surface: 'back' })
   assert.equal(recording.calls.find(call => call.name === 'restoreActiveDiscPresetState')?.value, null)
   assert.equal(recording.calls.find(call => call.name === 'setActiveWorkspace')?.value, 'caseInsert')

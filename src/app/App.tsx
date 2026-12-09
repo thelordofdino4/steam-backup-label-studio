@@ -244,9 +244,7 @@ import {
   getAutoAppliedMetadataCandidateStatusMessage,
 } from './appSteamImportPlan'
 import {
-  applyPreparedSteamDiscVisualDefaultImport,
   prepareSteamDiscVisualDefaultImport,
-  shouldApplySteamPlatformMarksEligibilityChange,
 } from './appSteamDiscVisualImport'
 import { createDiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 import {
@@ -293,11 +291,6 @@ type SteamMetadataApplyOptions = {
   applyDiscVisualDefaults?: boolean
 }
 
-type SteamImportOptions = {
-  applyDiscVisualDefaults?: boolean
-  applyCaseInsertBackCoverDefaults?: boolean
-}
-
 type DiscHistoryDiagnostic = (
   step: (direction: 'undo' | 'redo') => ReturnType<typeof stepProjectedDiscHistory>,
 ) => () => void
@@ -334,6 +327,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     activeWorkspace,
     discPreviewRef,
   })
+  const { value: discGame } = useDiscDocumentField('game')
+  const discSteamGame = discGame?.selectedSteamGame ?? null
   const { value: documentTemplate } = useDiscDocumentField('template')
   const {
     selectedDiscTemplateId,
@@ -386,8 +381,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     gameSearchQuery,
     setGameSearchQuery,
     steamSearchResults,
-    selectedSteamGame: discSteamGame,
-    setSelectedSteamGame,
     isSteamSearchLoading,
     isSteamImportLoading,
     resetSteamImportState,
@@ -620,8 +613,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleDiscNumberArtworkModeChange,
     handleDiscNumberArtworkBadgeSetChange,
     enableCurvedCopyrightDiscText,
-    setCopyrightDiscTextEnabled,
-    applySteamImportedDiscTextValues,
   } = useDiscTextEditor({
     projectMetadata,
     selectedDiscTemplate,
@@ -704,7 +695,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectRatingBadge,
     setProjectRatingBadge,
     resetProjectRatingBadge,
-    setRatingBadgeEnabled,
     setRatingBadgeEnabledForAppliedCandidate,
     handleRatingBadgeUpload,
     handleRatingBadgeSourceChange,
@@ -758,7 +748,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handlePlatformMarkLayoutChange,
     handleClearPlatformMarkImage,
     handleResetPlatformMarkLayout,
-    applyProjectPlatformMarksEligibilityChange,
   } = usePlatformMarksState({
     selectedDiscTemplate,
     selectedSteamGame,
@@ -803,7 +792,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleRestoreTitleArtworkDefault,
     handleTitleArtworkUpload,
     prepareSteamTitleArtworkImport,
-    applySteamTitleArtworkImport,
   } = useTitleArtwork({
     selectedDiscTemplate,
     steamLogoPlacement,
@@ -1653,7 +1641,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     cancelCaseInsertPreviewPointerDrag()
     activeDiscPreset.clearActivePreset()
 
-    setSelectedSteamGame(null)
     resetProjectLogoAssets(defaultDiscTemplate)
     resetProjectRatingBadge(defaultDiscTemplate)
     resetProjectMediaMark(defaultDiscTemplate)
@@ -1724,11 +1711,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     await dispatchNewProject('project.new-case')
   }
 
-  async function handleSteamImport(
-    appId: number,
-    options: SteamImportOptions = {},
-  ) {
-    const applyDiscVisualDefaults = options.applyDiscVisualDefaults ?? true
+  async function handleSteamImport(appId: number) {
+    if (activeWorkspace !== 'disc' && activeWorkspace !== 'caseInsert') return
+    const applyDiscVisualDefaults = activeWorkspace === 'disc'
 
     clearSelectedArtwork()
 
@@ -1761,17 +1746,17 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           prepareSteamTitleArtworkImport,
         })
         : null
-      const caseInsertTitleArtworkSeed = options.applyCaseInsertBackCoverDefaults
+      const caseInsertTitleArtworkSeed = activeWorkspace === 'caseInsert'
         ? await createSteamCaseInsertTitleArtworkSeed(importedState.importedGame)
         : null
-      const caseInsertBackCoverCopyFit = options.applyCaseInsertBackCoverDefaults
+      const caseInsertBackCoverCopyFit = activeWorkspace === 'caseInsert'
         ? createFittedSteamBackCoverCopy(importedState.importedGame, {
           legalText: nextProjectMetadata.copyrightText,
         })
         : null
 
       return () => {
-        if (activeWorkspace === 'disc' && preparedDiscVisualImport && !options.applyCaseInsertBackCoverDefaults) {
+        if (activeWorkspace === 'disc' && preparedDiscVisualImport) {
           const captured = captureLegacyDiscProject()
           if (!captured) return 'declined' as const
           // The async hook has just admitted the session/content revision. A
@@ -1790,7 +1775,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           }, unstable_batchedUpdates, accepted => {
             changed = accepted.revision !== basis.current.revision
             if (changed) {
-              setSelectedSteamGame(importedState.importedGame)
               setManualGameTitle(importedState.manualGameTitle)
               setProjectMetadata(nextProjectMetadata)
               setProjectTitleArtwork(plan.titleArtwork)
@@ -1820,7 +1804,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           announceAutoAppliedMetadataCandidates(autoRatingCandidate, autoLegalCandidate, { applyDiscVisualDefaults })
           return changed ? 'committed' as const : 'no-op' as const
         }
-        if (options.applyCaseInsertBackCoverDefaults) {
+        if (activeWorkspace === 'caseInsert') {
           const basis = readCaseSteamDocumentBasis(applicationLifecycleRoot, caseDocument)
           if (!basis || basis.current.id !== request.sessionId ||
               basis.current.revision !== request.contentRevision || importedState.importedGame.appId !== appId) return 'declined' as const
@@ -1855,58 +1839,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           announceStatus(plan.backCoverStatus)
           return acceptedChange ? 'committed' as const : 'no-op' as const
         }
-        loadImportedSteamMetadataCandidates(importedState.importedGame)
-        const discVisualImport = preparedDiscVisualImport
-          ? applyPreparedSteamDiscVisualDefaultImport(preparedDiscVisualImport, {
-            applySteamImportedDiscTextValues,
-            applySteamTitleArtworkImport,
-          })
-          : null
-        setSelectedSteamGame(importedState.importedGame)
-        clearSteamSearchResults()
-        setManualGameTitle(importedState.manualGameTitle)
-        setProjectMetadata(nextProjectMetadata)
-        announceStatus(importedState.statusMessage)
-
-        if (discVisualImport) {
-          if (
-            shouldApplySteamPlatformMarksEligibilityChange(
-              discVisualImport.platformMarkImportStatus,
-            )
-          ) {
-            applyProjectPlatformMarksEligibilityChange(
-              discVisualImport.platformMarks,
-            )
-          }
-          if (autoLegalCandidate) {
-            enableCurvedCopyrightDiscText(autoLegalCandidate.text)
-          } else if (shouldResetGameScopedLegal) {
-            setCopyrightDiscTextEnabled(false)
-          }
-          if (autoRatingCandidate) {
-            setRatingBadgeEnabledForAppliedCandidate(autoRatingCandidate)
-          } else if (shouldResetGameScopedRating) {
-            setRatingBadgeEnabled(false)
-          }
-          clampMetadataBoundDiscTextLayoutsForProjectMetadataFields(
-            [
-              'title',
-              'steamAppId',
-              'developer',
-              'publisher',
-              'copyrightText',
-            ],
-            nextProjectMetadata,
-            discVisualImport.nextDiscTextResolution,
-          )
-          announceStatus(discVisualImport.titleArtworkStatusMessage)
-          announceStatus(discVisualImport.platformMarkStatusMessage)
-        }
-
-        announceAutoAppliedMetadataCandidates(autoRatingCandidate, autoLegalCandidate, {
-          applyDiscVisualDefaults,
-        })
-        return 'committed' as const
+        return 'declined' as const
       }
     })
   }
@@ -1993,7 +1926,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         commonProject: {
           setManualGameTitle,
           setProjectMetadata,
-          setSelectedSteamGame,
         },
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
@@ -2276,9 +2208,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   useLayoutEffect(() => connectDiscHistoryDiagnostic?.(direction =>
     stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
-      setGame: ({ manualTitle, selectedSteamGame }) => {
+      setGame: ({ manualTitle }) => {
         setManualGameTitle(manualTitle)
-        setSelectedSteamGame(selectedSteamGame)
       },
       setMetadata: setProjectMetadata,
       setDiscTextValues,
@@ -2371,12 +2302,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       caseInsertBrandingMarkSync.handleCaseInsertProjectMetadataChange,
     handleProjectMetadataFieldsChange:
       caseInsertBrandingMarkSync.handleCaseInsertProjectMetadataFieldsChange,
-    handleSteamImport: async (appId) => {
-      await handleSteamImport(appId, {
-        applyDiscVisualDefaults: false,
-        applyCaseInsertBackCoverDefaults: true,
-      })
-    },
     handleFindMetadataCandidates: async () => {
       await handleFindAndApplySteamMetadataCandidates({
         applyDiscVisualDefaults: false,

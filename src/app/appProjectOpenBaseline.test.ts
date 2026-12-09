@@ -62,7 +62,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     commonProject: {
       setManualGameTitle(value) { set('manualGameTitle')(value); caseInsert.manualGameTitle = value },
       setProjectMetadata(value) { set('projectMetadata')(value); caseInsert.projectMetadata = value },
-      setSelectedSteamGame(value) { set('selectedSteamGame')(value); caseInsert.selectedSteamGame = value },
     },
     discProject: {
       restoreDiscGuidedWorkflow: set('discGuidedWorkflow'),
@@ -126,7 +125,7 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     return createLegacyProjectForWorkspace({
       activeWorkspace: workspace,
-      discProject: disc as CreateProjectSnapshotParams,
+      discProject: { ...disc, selectedSteamGame: session?.kind === 'disc' ? session.project.game.selectedSteamGame : null } as CreateProjectSnapshotParams,
       caseInsertProject: { ...caseInsert, ...(session?.kind === 'caseInsert' && {
         caseInsert: caseInsertDocumentView(session.project.caseInsert),
         manualGameTitle: session.project.game.manualTitle,
