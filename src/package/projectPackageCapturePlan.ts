@@ -1,3 +1,4 @@
+import { getRatingBadgePlaceholderImageUrl } from '../assets/assetManifest.ts'
 import type {
   MediaMarkValue,
   PlatformMarkTheme,
@@ -214,14 +215,6 @@ function caseSlotBuiltInId(
   }
 
   if (owner === 'mark') {
-    if (sourceId.startsWith('case-rating:')) {
-      const [, system, value] = sourceId.split(':')
-      if ((system === 'ESRB' || system === 'PEGI' || system === 'USK') &&
-        value && RATING_VALUES[system].has(value)) {
-        return `rating:${system}:${value}`
-      }
-      return null
-    }
     if (sourceId.startsWith('case-media:')) {
       const [, value, theme] = sourceId.split(':')
       return mediaBuiltInId(value, theme)
@@ -463,6 +456,27 @@ function caseSurface(
   return { value: project.caseInsert.spine[side], path: `/caseInsert/spine/${side}` }
 }
 
+function classifyCaseRatingSlot(
+  slot: ProjectCaseInsertImageSlot | undefined,
+): ProjectPackageAssetCaptureDecision | null {
+  const sourceId = provenanceBuiltInId(slot?.imageSource)
+  if (!slot || !sourceId) return null
+  const [role, system, value] = sourceId.split(':')
+  if (role !== 'case-rating' ||
+    (system !== 'ESRB' && system !== 'PEGI' && system !== 'USK') ||
+    !RATING_VALUES[system].has(value)) return null
+  const id = `rating:${system}:${value}`
+  if (sourceId !== `case-${id}` &&
+    !(system === 'USK' && sourceId === `case-${id}:supplemental`)) return null
+
+  // Release builds can inline the registered SVG. Only the matching catalogue
+  // image may use the built-in tuple in place of project-owned data.
+  if (slot.imageDataUrl === getRatingBadgePlaceholderImageUrl({
+    ratingSystem: system, ratingValue: value,
+  })) return qualifiedBuiltIn(id)
+  return classifyLeaf(slot.imageDataUrl, id, true, true)
+}
+
 function pushCaseSlot(
   captures: LocatedProjectPackageCapture[],
   ownerId: ProjectPackageAssetOwnerId,
@@ -473,7 +487,7 @@ function pushCaseSlot(
   const builtInId = caseSlotBuiltInId(slot, kind)
   captures.push(capture(
     ownerId,
-    classifyLeaf(
+    (kind === 'mark' ? classifyCaseRatingSlot(slot) : null) ?? classifyLeaf(
       slot?.imageDataUrl,
       builtInId,
       hasAcceptedEvidence(slot?.imageSource, slot?.imageSize),

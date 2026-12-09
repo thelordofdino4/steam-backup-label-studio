@@ -1,3 +1,4 @@
+import { getRatingBadgePlaceholderImageUrl } from '../assets/assetManifest.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -302,6 +303,30 @@ test('Case traversal covers all four surfaces and disabled remembered arrays', (
       .map(({ ownerId }) => ownerId),
     expectedOwners,
   )
+})
+
+test('Case rating capture keeps the registered badge portable and preserves custom bytes', () => {
+  const project = createBlankJewelCaseSavedProject('Case rating')
+  const cover = project.caseInsert.templates.cover
+  const slot = customSlot(cover.background, 'cover-badge', true)
+  slot.imageSource = { source: 'placeholder', sourceId: 'case-rating:ESRB:T' }
+  cover.markSlots = [slot]
+  const decision = () =>
+    byOwner(createPlan(project).captures, 'case.cover.mark.0')?.decision
+
+  slot.imageDataUrl = getRatingBadgePlaceholderImageUrl({
+    ratingSystem: 'ESRB', ratingValue: 'T',
+  })
+  assert.deepEqual(decision(), {
+    kind: 'qualified-built-in', compatibilityId: 'rating:ESRB:T',
+  })
+  slot.imageDataUrl = DATA_URL
+  assert.deepEqual(decision(), { kind: 'project-owned-data-url' })
+  slot.imageSource.source = 'custom'
+  assert.deepEqual(decision(), { kind: 'project-owned-data-url' })
+  slot.imageSource = { source: 'placeholder', sourceId: 'case-rating:ESRB:T:extra' }
+  slot.imageDataUrl = null
+  assert.deepEqual(decision(), { kind: 'unsupported-nonportable-asset' })
 })
 
 test('Case reserved artwork viewport remains non-asset state beside its captured image', () => {
