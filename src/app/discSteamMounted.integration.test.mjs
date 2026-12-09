@@ -758,6 +758,50 @@ async function captureProjectAndPng(page, label) {
   }, label)
 }
 
+test('custom Disc dimensions keep rejected input transient and export the accepted geometry through history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Template')
+    await reveal(page, 'Project File')
+    const type = page.getByLabel('Disc type', { exact: true })
+    await type.selectOption('custom')
+    const outer = page.locator('#disc-custom-outerDiameterMm')
+    const initial = await outer.inputValue()
+    const before = await captureProjectAndPng(page, 'before')
+    const read = () => page.evaluate(() => ({ history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount }))
+    const previous = await read()
+    await outer.fill('')
+    await drain(page)
+    assert.equal(await outer.getAttribute('aria-invalid'), 'true')
+    assert.deepEqual(await read(), previous)
+    await outer.fill('125.5')
+    await drain(page)
+    const changed = await read()
+    assert.equal(changed.history.revision, previous.history.revision + 1)
+    assert.equal(changed.history.past, previous.history.past + 1)
+    const applied = await captureProjectAndPng(page, 'applied')
+    assert.equal(applied.project.project.template.customDimensions.outerDiameterMm, 125.5)
+    // 125.5 mm at 300 DPI plus the established three-pixel outline on either side.
+    assert.equal(applied.png.width, 1488)
+    assert.equal(applied.png.height, applied.png.width)
+    assert.notEqual(applied.png.pixels, before.png.pixels)
+    for (const [direction, value, expected] of [['undo', initial, before], ['redo', '125.5', applied]]) {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.equal(await outer.inputValue(), value)
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+    await type.selectOption('stickyLabelDisc')
+    await outer.waitFor({ state: 'detached' })
+    await type.selectOption('custom')
+    assert.equal(await outer.inputValue(), '125.5')
+  } finally { await page.close() }
+})
+
 test('Disc export guide checkbox commits directly and Save and PNG follow Undo and Redo', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

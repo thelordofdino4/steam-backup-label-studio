@@ -320,7 +320,7 @@ export function prepareDiscHistoryGuidedAttachment({
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
   const verifiedRenderKeys = [
-    'template', 'titleArtwork', 'discText', 'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
+    'titleArtwork', 'discText', 'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
   ] as const
   if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
   const attachment = reconstructActiveDiscPresetState({

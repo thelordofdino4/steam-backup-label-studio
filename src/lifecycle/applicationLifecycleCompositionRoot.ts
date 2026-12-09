@@ -480,14 +480,16 @@ export function createApplicationLifecycleCompositionRoot(
     'schemaVersion', 'projectType', 'editor', 'title', 'savedAt', 'game',
     'metadata', 'logoAssets', 'titleArtwork',
     'additionalArtwork', 'ratingBadge', 'mediaMark', 'platformMarks',
-    'technicalMarks', 'template', 'steamBackupLogo', 'discText',
+    'technicalMarks', 'steamBackupLogo', 'discText',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys])
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template'])
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
-    if (!fields || !discSettingsMatch(fields, session.project, true)) return null
+    if (!fields || !discSettingsMatch(fields, session.project, true) ||
+        (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
+    delete fields.template
     for (const key of discSettingKeys) delete fields[key]
     return fields
   }
@@ -564,7 +566,7 @@ export function createApplicationLifecycleCompositionRoot(
       // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
         !savedDiscBackgroundMatches(project.background, session.project.background) ||
-        !discSettingsMatch(project, session.project))) return 'invalid'
+        !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
         !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)

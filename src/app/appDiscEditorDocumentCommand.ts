@@ -5,11 +5,11 @@ import type { DiscLegacyProjectProjection } from '../project/createProjectSnapsh
 
 /** Do not plan from a stale editor render or accidentally adopt an unrelated
  * editor mutation as part of a template edit. Ignore the capture timestamp. */
-export function readDiscEditorDocumentBasis(root: Root, rendered: DiscLegacyProjectProjection) {
+export function readDiscEditorDocumentBasis(root: Root, rendered: DiscLegacyProjectProjection, renderedTemplate: DiscProjectSession['project']['template'] | undefined) {
   if (!root.canCommitDiscBackground()) return null
   const snapshot = root.getStateSnapshot()
   const current = snapshot.state.activeSession
-  if (current?.kind !== 'disc') return null
+  if (current?.kind !== 'disc' || !normalizedProjectValueMatches(renderedTemplate, current.project.template)) return null
   const keys = new Set([...Object.keys(rendered), 'editor'])
   const synchronized = [...keys].every(key => key === 'background' || key === 'savedAt' ||
     normalizedProjectValueMatches(Reflect.get(rendered, key), Reflect.get(current.project, key)))

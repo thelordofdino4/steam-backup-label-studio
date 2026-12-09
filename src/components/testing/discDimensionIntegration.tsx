@@ -9,6 +9,7 @@ import { createDefaultProjectRatingBadge } from '../../project/projectRatingBadg
 import { createDefaultProjectMediaMark } from '../../project/projectMediaMark'
 import { createDefaultProjectPlatformMarks } from '../../project/projectPlatformMarks'
 import { createDefaultProjectTechnicalMarks } from '../../project/projectTechnicalMarks'
+import type { SavedDiscProject } from '../../project/projectTypes'
 import { discTemplates } from '../../templates/discTemplates'
 import { buildCustomDiscTemplate } from '../../disc/geometry'
 import '../../styles/app-base.css'
@@ -18,9 +19,15 @@ export function Harness() {
   const [status, setStatus] = useState('')
   const [badgeEnabled, setBadgeEnabled] = useState(false)
   const template = discTemplates.standardPrintableDisc
+  const [saved, setSaved] = useState<SavedDiscProject['template']>({ type: 'disc', variant: 'standardPrintableDisc' })
   const model = useDiscTemplate({
+    template: saved,
     announceStatus: setStatus,
-    commitTemplateChange: (_next, project) => { project(); setClamps(value => value + 1); return true },
+    commitTemplateChange: (next, project) => {
+      setSaved({ type: 'disc', variant: next.selectedDiscTemplateId,
+        customDimensions: next.selectedDiscTemplateId === 'custom' ? next.customDiscTemplate : null })
+      project(); setClamps(value => value + 1); return true
+    },
     getGeometryGuardrailState: () => ({
       discTextSettings: { ...DEFAULT_DISC_TEXT_SETTINGS, title: false },
       discTextValues: createDefaultDiscTextValues(), discTextTitle: '',
@@ -36,9 +43,15 @@ export function Harness() {
   })
   return <main style={{ maxWidth: 460 }}>
     <TemplatePanel {...model} />
-    <button onClick={() => model.resetDiscTemplateState()}>Reset project</button>
-    <button onClick={() => model.restoreDiscTemplateState({ selectedDiscTemplateId: 'custom',
-      customDiscTemplate: buildCustomDiscTemplate(template, { safeDiameterMm: 100 }) })}>Restore saved dimensions</button>
+    <button onClick={() => {
+      setSaved({ type: 'disc', variant: 'standardPrintableDisc' })
+      model.resetDiscTemplateState()
+    }}>Reset project</button>
+    <button onClick={() => {
+      const custom = buildCustomDiscTemplate(template, { safeDiameterMm: 100 })
+      setSaved({ type: 'disc', variant: 'custom', customDimensions: custom })
+      model.restoreDiscTemplateState({ selectedDiscTemplateId: 'custom', customDiscTemplate: custom })
+    }}>Restore saved dimensions</button>
     <button onClick={() => setBadgeEnabled(value => !value)}>Toggle badge guardrail</button>
     <output data-testid="committed">{JSON.stringify({ selected: model.selectedDiscTemplate,
       custom: model.customDiscTemplate, guideOverlay: model.guideOverlay, exportSize: model.discExportPreviewFallbackSize, clamps, status })}</output>

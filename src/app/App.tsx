@@ -5,9 +5,9 @@ import { planCaseSteamDocumentImport } from './appCaseSteamDocumentPlan.ts'
 import { planDiscSteamDocumentImport } from './appDiscSteamDocumentPlan.ts'
 import { readDiscEditorDocumentBasis, applyDiscEditorDocumentEdit, type DiscEditorDocumentOperation } from './appDiscEditorDocumentCommand.ts'
 import { planDiscTemplateDocumentEdit } from './appDiscTemplateDocumentPlan.ts'
-import type { DiscTemplateState } from '../templates/discTemplateStateModel.ts'
+import { readSavedDiscTemplate, getDiscTemplateExportPreviewFallbackSize, type DiscTemplateState } from '../templates/discTemplateStateModel.ts'
 import { prepareDiscHistoryGuidedAttachment, readDiscHistoryTemplate, stepProjectedDiscHistory } from './appDiscHistoryProjection.ts'
-import { captureDiscBackgroundExportInput } from '../lifecycle/canonicalProject.ts'
+import { captureDiscBackgroundExportInput, normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { useApplicationTerminationIngress } from './useApplicationTerminationIngress'
 
@@ -100,6 +100,7 @@ import type { TextPanelProps } from '../components/sidebar/textPanelTypes'
 import { useAdditionalArtwork } from '../hooks/useAdditionalArtwork'
 import { normalizeProjectDiscNumberArtwork } from '../discText/discNumberArtwork'
 import { readDiscExportGuides } from '../export/exportGuides'
+import { useDiscDocumentField } from '../hooks/useDiscDocumentField.ts'
 import { useDiscExportGuides } from '../hooks/useDiscExportGuides'
 import { useDiscPreviewSize } from '../hooks/useDiscPreviewSize'
 import { useDiscTemplate } from '../hooks/useDiscTemplate'
@@ -335,21 +336,21 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     activeWorkspace,
     discPreviewRef,
   })
+  const { value: documentTemplate } = useDiscDocumentField('template')
   const {
     selectedDiscTemplateId,
-    customDiscTemplate,
     selectedDiscTemplate,
     defaultDiscTemplate,
     discTemplateOptions,
     customDimensionFields,
     isCustomDiscTemplate,
     guideOverlay,
-    discExportPreviewFallbackSize,
     resetDiscTemplateState,
     restoreDiscTemplateState,
     handleTemplateChange,
     handleCustomDimensionChange,
   } = useDiscTemplate({
+    template: documentTemplate,
     announceStatus,
     commitTemplateChange: handleDiscTemplateDocumentEdit,
     getGeometryGuardrailState,
@@ -1042,7 +1043,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (finishBackgroundDrag().status !== 'success') return false
     const captured = captureCurrentLegacyProject()
     if (captured.kind !== 'disc') return false
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project)
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
     if (!basis) return false
     const rendered = getDiscDocumentRenderedOwners()
     const { fields, template } = planDiscTemplateDocumentEdit(next, rendered, planDiscTextLayoutClamp)
@@ -1074,7 +1075,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (finishBackgroundDrag().status !== 'success') return
     const captured = captureCurrentLegacyProject()
     if (captured.kind !== 'disc') return
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project)
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
     if (!basis) return
     applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, operation,
       unstable_batchedUpdates, (accepted) => {
@@ -1088,7 +1089,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (finishBackgroundDrag().status !== 'success') return false
     const captured = captureCurrentLegacyProject()
     if (captured.kind !== 'disc') return false
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project)
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
     if (!basis) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'reset-title-artwork-layout', layout },
       unstable_batchedUpdates, accepted => {
@@ -1727,7 +1728,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           if (captured.kind !== 'disc') return 'declined' as const
           // The async hook has just admitted the session/content revision. A
           // same-content Save As can change generation while the PNG decodes.
-          const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project)
+          const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured.project, documentTemplate)
           if (!basis || basis.current.id !== request.sessionId ||
               basis.current.revision !== request.contentRevision || importedState.importedGame.appId !== appId) return 'declined' as const
           const plan = planDiscSteamDocumentImport(preparedDiscVisualImport, {
@@ -1890,8 +1891,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         projectMediaMark,
         projectPlatformMarks,
         projectTechnicalMarks,
-        selectedDiscTemplateId,
-        customDiscTemplate,
         steamLogoPlacement,
         steamBannerColors,
         steamBannerLockupImageUrl,
@@ -1912,7 +1911,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     [
       activeCaseInsertTemplatePane,
       activeWorkspace,
-      customDiscTemplate,
       discGuidedWorkflow,
       discTextHtmlSources,
       discTextLayout,
@@ -1931,7 +1929,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectRatingBadge,
       projectTechnicalMarks,
       projectTitleArtwork,
-      selectedDiscTemplateId,
       selectedSteamGame,
       steamBannerColors,
       steamBannerFallbackText,
@@ -2094,10 +2091,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           kind: 'disc',
           physicalTarget: 'disc-label',
           captureInvocation: session => {
+            const template = readSavedDiscTemplate(session.project.template)
             return {
               ...createDiscPngExportInput({
-                selectedDiscTemplateId,
-                selectedDiscTemplate,
+                selectedDiscTemplateId: template.selectedDiscTemplateId,
+                selectedDiscTemplate: template.selectedDiscTemplate,
                 ...captureDiscBackgroundExportInput(session.project.background),
                 ...captureDiscPngLayout(session.project, { discTextSettings, discTextLayout, projectRatingBadge }),
                 selectedSteamGame,
@@ -2126,7 +2124,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               }),
               getPreviewSize: () => getDiscPngExportPreviewWidth(
                 discPreviewRef.current,
-                discExportPreviewFallbackSize,
+                getDiscTemplateExportPreviewFallbackSize(template.selectedDiscTemplate),
               ),
               saveDialog: save,
               confirmDialog: confirm,
@@ -2313,7 +2311,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       setDiscTextLayout,
       prepareGuidedAttachment(workflow, target, plan, current) {
         const projection = captureCurrentLegacyProject()
-        if (projection.kind !== 'disc') return null
+        if (projection.kind !== 'disc' || !normalizedProjectValueMatches(documentTemplate, current.template)) return null
         const template = plan.template ? readDiscHistoryTemplate(plan.template) : selectedDiscTemplate
         if (!template) return null
         const prepared = prepareDiscHistoryGuidedAttachment({

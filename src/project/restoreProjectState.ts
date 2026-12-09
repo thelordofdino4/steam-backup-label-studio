@@ -32,10 +32,9 @@ import {
   createSteamBannerLockupImageState,
   normalizeSteamBannerFallbackText,
 } from '../branding/steamBannerDefaults.ts'
-import { discTemplates, type DiscTemplateId } from '../templates/discTemplates.ts'
+import { readSavedDiscTemplate } from '../templates/discTemplateStateModel.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
 import type { DiscTemplate } from '../types/template'
-import { buildCustomDiscTemplate } from '../disc/geometry.ts'
 import {
   createEmbeddedProjectImageAssetProvenance,
   createProjectImageAssetProvenance,
@@ -139,36 +138,7 @@ function isSavedDiscProject(project: SavedProject): project is SavedDiscProject 
   return project.template?.type === 'disc'
 }
 
-function isDiscTemplateId(value: SelectedDiscTemplateId): value is DiscTemplateId {
-  return value in discTemplates
-}
 
-function restoreTemplateState(project: SavedDiscProject): RestoredProjectTemplateState {
-  const savedTemplateId = project.template.variant
-  const loadedCustomDiscTemplate = project.template.customDimensions
-    ? buildCustomDiscTemplate(project.template.customDimensions)
-    : buildCustomDiscTemplate(discTemplates.standardPrintableDisc)
-
-  if (savedTemplateId === 'custom') {
-    return {
-      selectedDiscTemplateId: 'custom',
-      customDiscTemplate: loadedCustomDiscTemplate,
-      selectedDiscTemplate: loadedCustomDiscTemplate,
-    }
-  }
-
-  if (isDiscTemplateId(savedTemplateId)) {
-    return {
-      selectedDiscTemplateId: savedTemplateId,
-      selectedDiscTemplate: discTemplates[savedTemplateId],
-    }
-  }
-
-  return {
-    selectedDiscTemplateId: 'standardPrintableDisc',
-    selectedDiscTemplate: discTemplates.standardPrintableDisc,
-  }
-}
 
 async function restoreBackgroundImageSize(
   project: SavedDiscProject,
@@ -271,7 +241,7 @@ export async function restoreSavedProjectState(
   project: SavedDiscProject,
   options: RestoreProjectStateOptions = {},
 ): Promise<RestoredProjectState> {
-  const template = restoreTemplateState(project)
+  const template = readSavedDiscTemplate(project.template)
   const guidedRestoreLayoutPolicy = resolveDiscGuidedRestoreLayoutPolicy({
     workflow: restoreSavedDiscGuidedWorkflow(project.editor),
     selectedDiscTemplate: template.selectedDiscTemplate,

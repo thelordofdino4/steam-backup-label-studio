@@ -140,8 +140,8 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     assert.equal(session?.kind, 'disc')
     if (session?.kind !== 'disc') throw new Error('Missing Disc session')
-    const { background, discNumberArtwork, export: output } = materializeDiscProject(session.project)
-    return { ...projection.project, background, discNumberArtwork, export: output }
+    const { background, discNumberArtwork, template, export: output } = materializeDiscProject(session.project)
+    return { ...projection.project, background, discNumberArtwork, template, export: output }
   }
   return {
     root, options, disc, writes, snapshot,
