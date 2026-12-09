@@ -2270,3 +2270,47 @@ test('Case cover artwork settles at the release point without replaying it', { t
     }, layout(restored), { timeout: 4_000 })
   } finally { await page.close() }
 })
+
+for (const surface of ['cover', 'spine']) {
+  test('Case Steam banner history preserves the guide on ' + surface, { timeout: 75_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+      await reveal(page, 'Export Options')
+      await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+      if (surface === 'spine') {
+        await reveal(page, 'Template')
+        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+        await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+      }
+      await reveal(page, 'Steam Branding')
+      const read = () => page.evaluate(target => {
+        const { project, past } = window.readCaseSteamDiagnostic()
+        const state = project.caseInsert
+        const banners = target === 'cover' ? [state.templates.cover.steamBanner]
+          : [state.spine.left.steamBanner, state.spine.right.steamBanner]
+        return { past, guides: state.export.guideIds, flags: banners.map(b => b.useTextFallback) }
+      }, surface)
+      const before = await read()
+      assert.ok(before.past > 0)
+      const fallback = page.getByRole('checkbox', { name: 'Use text fallback for lockup', exact: true })
+      assert.equal(await fallback.count(), 1)
+      await fallback.first().check()
+      await drain(page)
+      const enabled = await read()
+      await fallback.first().uncheck()
+      await drain(page)
+      const restored = await read()
+      assert.deepEqual(enabled.flags, before.flags.map(() => true))
+      assert.deepEqual(restored.flags, before.flags)
+      assert.deepEqual(restored.guides, before.guides)
+      assert.deepEqual([before.past, enabled.past, restored.past], [before.past, before.past + 1, before.past + 2])
+      for (const expected of [enabled, before]) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+        assert.deepEqual(await read(), expected)
+      }
+    } finally { await page.close() }
+  })
+}
