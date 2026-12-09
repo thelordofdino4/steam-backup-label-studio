@@ -810,6 +810,61 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+test('Disc Steam banner palette edits and reset keep earlier guide history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await reveal(page, 'Steam Branding')
+    await reveal(page, 'Project File')
+    const colors = ['gradient-start', 'gradient-end', 'accent'].map(id => page.locator('#steam-banner-' + id))
+    const palette = () => Promise.all(colors.map(input => input.inputValue()))
+    const before = await palette()
+    const authored = ['#cf360c', '#4365ad', '#aed082']
+    const read = () => page.evaluate(() => ({ past: window.readDiscHistoryDiagnostic().past, captures: window.discLegacyCaptureCount }))
+    const history = [await read()]
+    const original = await captureProjectAndPng(page, 'before')
+    for (const [index, color] of authored.entries()) {
+      await colors[index].fill(color)
+      await drain(page)
+      assert.equal(await colors[index].inputValue(), color)
+      history.push(await read())
+    }
+    const edited = await captureProjectAndPng(page, 'applied')
+    assert.deepEqual(edited.project.project.steamBackupLogo.bannerColors, { gradientStart: authored[0], gradientEnd: authored[1], accent: authored[2] })
+    assert.notEqual(edited.png.pixels, original.png.pixels)
+    assert.deepEqual(history.map(state => state.past), [1, 2, 3, 4])
+    assert.deepEqual(history.map(state => state.captures), Array(4).fill(history[0].captures))
+    const step = async direction => {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+    }
+    // This fixture retains four edges. Reach the guide before Reset evicts the oldest edge.
+    for (let n = 0; n < 4; n++) await step('undo')
+    assert.equal(await guide.isChecked(), false)
+    assert.deepEqual(await palette(), before)
+    for (let n = 0; n < 4; n++) await step('redo')
+    assert.equal(await guide.isChecked(), true)
+    assert.deepEqual(await palette(), authored)
+    const beforeReset = await read()
+    await page.getByRole('button', { name: 'Reset banner colors', exact: true }).click()
+    await drain(page)
+    assert.deepEqual(await palette(), before)
+    assert.deepEqual(await read(), { past: 4, captures: beforeReset.captures })
+    for (const [direction, expected, saved] of [['undo', authored, edited], ['redo', before, original]]) {
+      await step(direction)
+      assert.equal(await guide.isChecked(), true)
+      assert.deepEqual(await palette(), expected)
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, saved.project)
+      assert.equal(output.png.pixels, saved.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
 test('Disc export guide checkbox commits directly and Save and PNG follow Undo and Redo', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

@@ -1,3 +1,4 @@
+import { DEFAULT_STEAM_BANNER_COLORS } from '../branding/steamBannerDefaults.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
   applyCaseSteamDocumentImport, readCaseSteamDocumentBasis, stepProjectedCaseHistory, shouldEnableCaseHistoryRating,
@@ -398,7 +399,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const selectedSteamGame = activeWorkspace === 'caseInsert' ? caseDocument?.game.selectedSteamGame ?? null : discSteamGame
   const {
     steamBannerColors,
-    setSteamBannerColors,
+    readSavedBannerColors,
     steamBannerLockupImageUrl,
     setSteamBannerLockupImageUrl,
     steamBannerLockupImageSource,
@@ -1865,7 +1866,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectPlatformMarks,
       projectTechnicalMarks,
       steamLogoPlacement,
-      steamBannerColors,
+      steamBannerColors: readSavedBannerColors(),
       steamBannerLockupImageUrl,
       steamBannerLockupImageSource,
       steamBannerLockupImageSize,
@@ -1900,7 +1901,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectTechnicalMarks,
       projectTitleArtwork,
       discSteamGame,
-      steamBannerColors,
+      readSavedBannerColors,
       steamBannerFallbackText,
       steamBannerLockupImageSize,
       steamBannerLockupImageSource,
@@ -1962,7 +1963,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setProjectTechnicalMarks,
           restoreDiscTemplateState,
           setSteamLogoPlacement,
-          setSteamBannerColors,
           setSteamBannerLockupImageUrl,
           setSteamBannerLockupImageSource,
           setSteamBannerLockupImageSize,
@@ -2080,7 +2080,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectTechnicalMarks,
                 exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle,
-                steamBannerColors,
+                steamBannerColors: session.project.steamBackupLogo.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS,
                 steamBannerLockupImageSize,
                 steamBannerLockupLayout,
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),

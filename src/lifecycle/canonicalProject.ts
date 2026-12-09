@@ -11,6 +11,7 @@ import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.t
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
 import { caseTextListContent, caseTextBlockContent, spineTextRecord, type SpineTitlePlacement, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
+import { DEFAULT_STEAM_BANNER_COLORS, updateSteamBannerColor, type SteamBannerColorField } from '../branding/steamBannerDefaults.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { JEWEL_CASE_GUIDE_IDS } from '../caseInsert/defaults.ts'
@@ -960,8 +961,29 @@ export function savedDiscBackgroundMatches(
 export const discSettingKeys = ['export', 'discNumberArtwork'] as const
 
 export function discSettingsMatch(echo: object, owned: CommittedDiscProject, partial = false) {
+  const banner = Object.getOwnPropertyDescriptor(echo, 'steamBackupLogo')
+  if (!banner && !partial) return false
+  if (banner) {
+    if (!('value' in banner) || !banner.value || typeof banner.value !== 'object') return false
+    const colors = Object.getOwnPropertyDescriptor(banner.value, 'bannerColors')
+    if ((colors && !('value' in colors)) ||
+        !normalizedProjectValueMatches(colors?.value, owned.steamBackupLogo.bannerColors)) return false
+  }
   return discSettingKeys.every(key => (partial && !Object.hasOwn(echo, key)) ||
     normalizedProjectValueMatches(Reflect.get(echo, key), owned[key]))
+}
+
+function withDiscBannerColors(banner: CommittedDiscProject['steamBackupLogo'],
+  colors: NonNullable<CommittedDiscProject['steamBackupLogo']['bannerColors']>) {
+  const next = {} as CommittedDiscProject['steamBackupLogo']
+  for (const key of [...new Set([...Object.keys(banner), 'bannerColors'])].sort()) {
+    const reference = ProjectArtworkReference.forProperty(banner, key)
+    if (reference) ProjectArtworkReference.defineProperty(next, key, reference)
+    else Object.defineProperty(next, key, {
+      enumerable: true, value: key === 'bannerColors' ? colors : Reflect.get(banner, key),
+    })
+  }
+  return Object.freeze(next)
 }
 
 function retainedDiscSettings(owned: CommittedDiscProject) {
@@ -979,13 +1001,18 @@ export function preserveCapturedDiscOwners(
   if (!discSettingsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc settings or template.')
   }
-  if (project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
+  const colors = current.steamBackupLogo.bannerColors
+  const retainPalette = colors !== undefined && colors !== project.steamBackupLogo.bannerColors
+  if (!retainPalette && project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
   const remainder = discRemainders.get(project)
   if (!remainder || !discRemainders.has(current)) throw new TypeError('Committed Disc snapshots are required.')
   if (!committedDiscBackgroundsAreExactlyEqual(project.background, current.background)) {
     throw new TypeError('A legacy projection cannot change Disc background.')
   }
-  const next = Object.freeze({ ...project, background: current.background, ...retainedDiscSettings(current) })
+  const next = Object.freeze({
+    ...project, background: current.background, ...retainedDiscSettings(current),
+    ...(retainPalette && { steamBackupLogo: withDiscBannerColors(project.steamBackupLogo, colors) }),
+  })
   discRemainders.set(next, remainder)
   return next
 }
@@ -1012,6 +1039,10 @@ export function captureDiscRemainderWithOwnedBackground(
     throw new TypeError('A legacy remainder cannot change Disc settings.')
   }
   validateNormalizedDiscProjectRemainder(normalized)
+  const colors = owned.steamBackupLogo.bannerColors
+  if (colors && isJsonObject(normalized.steamBackupLogo)) {
+    Object.defineProperty(normalized.steamBackupLogo, 'bannerColors', { value: colors })
+  }
   deepFreezeJson(normalized)
   const captured = sortedFrozen({
     ...normalized,
@@ -1024,6 +1055,8 @@ export function captureDiscRemainderWithOwnedBackground(
 
 export type DiscSettingEdit =
   | Readonly<{ kind: 'export-guide'; guide: ExportGuideKey; checked: boolean }>
+  | Readonly<{ kind: 'banner-color'; field: SteamBannerColorField; value: string }>
+  | Readonly<{ kind: 'reset-banner-colors' }>
   | DiscNumberArtworkEdit
 
 export function replaceCapturedDiscSetting(project: CommittedDiscProject, edit: DiscSettingEdit) {
@@ -1037,6 +1070,17 @@ export function replaceCapturedDiscSetting(project: CommittedDiscProject, edit: 
     if (current[edit.guide] === edit.checked) return project
     const guides = sortedFrozen(setExportGuideSelection(current, edit.guide, edit.checked))
     next = sortedFrozen({ ...project, export: sortedFrozen({ ...project.export, guides }) })
+  } else if (edit.kind === 'banner-color' || edit.kind === 'reset-banner-colors') {
+    const banner = project.steamBackupLogo
+    const current = banner.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS
+    if (edit.kind === 'banner-color' &&
+        (!Object.hasOwn(DEFAULT_STEAM_BANNER_COLORS, edit.field) || typeof edit.value !== 'string' || !/^#[0-9a-f]{6}$/i.test(edit.value))) {
+      throw new TypeError('Invalid Disc banner color.')
+    }
+    const colors = edit.kind === 'banner-color'
+      ? updateSteamBannerColor(current, edit.field, edit.value) : DEFAULT_STEAM_BANNER_COLORS
+    if (normalizedProjectValueMatches(colors, current)) return project
+    next = sortedFrozen({ ...project, steamBackupLogo: withDiscBannerColors(banner, sortedFrozen({ ...colors })) })
   } else {
     const artwork = editDiscNumberArtwork(project.discNumberArtwork, edit)
     if (artwork === project.discNumberArtwork || artwork === undefined) return project

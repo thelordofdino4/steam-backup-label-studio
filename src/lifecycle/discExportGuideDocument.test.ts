@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { readDiscExportGuides } from '../export/exportGuides.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createApplicationLifecycleCompositionRoot } from './applicationLifecycleCompositionRoot.ts'
@@ -54,4 +55,41 @@ test('a guide edit preserves the pinned legacy Save, untouched slots and newer g
     ...echo, export: after.project.export, title: 'Sibling edit',
   } }), 'synchronized')
   assert.equal(read().project.export, after.project.export)
+})
+
+test('sparse Disc banner palettes preserve the lockup handle and reject a stale color echo', () => {
+  const project = createBlankDiscSavedProject()
+  delete project.steamBackupLogo.bannerColors
+  project.steamBackupLogo.lockupImageDataUrl = 'data:image/png;base64,AA=='
+  const root = createApplicationLifecycleCompositionRoot({
+    initialState: createLoadedProjectSession({ sessionId: 'palette', project,
+      currentPath: 'palette.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'disc')
+    return session
+  }
+  const initial = read()
+  const pinned = pinDiscSaveRevision(initial)
+  const reference = ProjectArtworkReference.forProperty(initial.project.steamBackupLogo, 'lockupImageDataUrl')
+  assert.ok(reference)
+  const basis = { sessionId: initial.id, expectedRevision: initial.revision }
+  assert.equal(root.commitDiscSetting({ ...basis, operation: { kind: 'reset-banner-colors' } }), 'no-op')
+  const change = { ...basis, operation: { kind: 'banner-color' as const, field: 'accent' as const, value: '#aabbcc' } }
+  assert.equal(root.commitDiscSetting(change), 'committed')
+  const palette = read().project.steamBackupLogo.bannerColors
+  assert.equal(palette?.accent, '#aabbcc')
+  assert.equal(ProjectArtworkReference.forProperty(read().project.steamBackupLogo, 'lockupImageDataUrl'), reference)
+  assert.equal(root.commitDiscSetting(change), 'stale')
+  assert.equal(projectPinnedDiscSave(pinned).steamBackupLogo.bannerColors, undefined)
+  assert.equal(root.synchronizeCurrentProject({ sessionId: initial.id, kind: 'disc', project }), 'invalid')
+  const { background, ...legacy } = project
+  assert.ok(background)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: initial.id, legacy }), 'invalid')
+  const sibling = { ...legacy, steamBackupLogo: { ...legacy.steamBackupLogo, bannerColors: { ...palette! }, fallbackText: 'Archive' } }
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: initial.id, legacy: sibling }), 'synchronized')
+  assert.equal(read().project.steamBackupLogo.bannerColors, palette)
+  assert.equal(read().project.steamBackupLogo.fallbackText, 'Archive')
+  assert.equal(ProjectArtworkReference.forProperty(read().project.steamBackupLogo, 'lockupImageDataUrl'), reference)
 })

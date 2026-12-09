@@ -77,7 +77,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
         set('customDiscTemplate')(value.customDiscTemplate ?? value.selectedDiscTemplate)
       },
       setSteamLogoPlacement: set('steamLogoPlacement'),
-      setSteamBannerColors: set('steamBannerColors'),
       setSteamBannerLockupImageUrl: set('steamBannerLockupImageUrl'),
       setSteamBannerLockupImageSource: set('steamBannerLockupImageSource'),
       setSteamBannerLockupImageSize: set('steamBannerLockupImageSize'),
@@ -133,7 +132,10 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     return createLegacyProjectForWorkspace({
       activeWorkspace: workspace,
-      discProject: disc as CreateProjectSnapshotParams,
+      discProject: {
+        ...disc as CreateProjectSnapshotParams,
+        steamBannerColors: session?.kind === 'disc' ? session.project.steamBackupLogo.bannerColors : undefined,
+      },
       caseInsertProject: { ...caseInsert, ...(session?.kind === 'caseInsert' && {
         caseInsert: caseInsertDocumentView(session.project.caseInsert),
         manualGameTitle: session.project.game.manualTitle,
