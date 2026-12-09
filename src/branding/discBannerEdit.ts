@@ -9,6 +9,7 @@ import type { BackgroundImageSize, SavedDiscProject } from '../project/projectTy
 
 type Banner = SavedDiscProject['steamBackupLogo']
 export type DiscBannerEdit =
+  | Readonly<{ kind: 'banner-visibility'; placement: Banner['placement'] }>
   | Readonly<{ kind: 'banner-color'; field: SteamBannerColorField; value: string }>
   | Readonly<{ kind: 'reset-banner-colors' }>
   | Readonly<{ kind: 'reset-banner-layout' }>
@@ -21,6 +22,11 @@ export type DiscBannerEdit =
 /** Return just the fields owned by one control. Sparse legacy defaults survive a no-op. */
 export function editDiscBanner(banner: Banner, edit: DiscBannerEdit): Partial<Banner> | null {
   switch (edit.kind) {
+    case 'banner-visibility':
+      if (!['none', 'top', 'bottom'].includes(edit.placement)) throw new TypeError('Invalid banner placement.')
+      if (edit.placement === banner.placement) return null
+      if (edit.placement !== 'none' && banner.placement !== 'none') throw new TypeError('A side change requires the companion layouts.')
+      return { placement: edit.placement }
     case 'banner-color':
     case 'reset-banner-colors': {
       const current = banner.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS

@@ -958,23 +958,22 @@ export function savedDiscBackgroundMatches(
   return committedDiscBackgroundsAreExactlyEqual({ ...rest, asset: legacyDiscBackgroundAsset(imageDataUrl) }, committed)
 }
 
-export const discSettingKeys = ['export', 'discNumberArtwork'] as const
+export const discSettingKeys = ['export', 'discNumberArtwork', 'steamBackupLogo'] as const
 
 export function discSettingsMatch(echo: object, owned: CommittedDiscProject, partial = false) {
   const banner = Object.getOwnPropertyDescriptor(echo, 'steamBackupLogo')
   if (!banner && !partial) return false
-  if (banner && (!('value' in banner) || !discBannerAppearanceMatches(banner.value, owned.steamBackupLogo))) return false
-  return discSettingKeys.every(key => (partial && !Object.hasOwn(echo, key)) ||
+  if (banner && (!('value' in banner) || !discBannerMatches(banner.value, owned.steamBackupLogo))) return false
+  return discSettingKeys.every(key => key === 'steamBackupLogo' || (partial && !Object.hasOwn(echo, key)) ||
     normalizedProjectValueMatches(Reflect.get(echo, key), owned[key]))
 }
 
 type DiscBanner = CommittedDiscProject['steamBackupLogo']
 
-function discBannerAppearanceMatches(candidate: unknown, owned: DiscBanner) {
+function discBannerMatches(candidate: unknown, owned: DiscBanner) {
   if (candidate === owned) return true
   if (!candidate || typeof candidate !== 'object') return false
   for (const key of new Set([...Object.keys(candidate), ...Object.keys(owned)])) {
-    if (key === 'placement') continue
     const descriptor = Object.getOwnPropertyDescriptor(candidate, key)
     if (!descriptor || !Object.hasOwn(owned, key)) return false
     const reference = ProjectArtworkReference.forProperty(candidate, key)
@@ -998,8 +997,14 @@ function withDiscBannerFields(banner: DiscBanner, fields: Partial<DiscBanner>) {
   return Object.freeze(next)
 }
 
-function retainDiscBannerAppearance(owned: DiscBanner, placement: DiscBanner['placement']) {
-  return placement === owned.placement ? owned : withDiscBannerFields(owned, { placement })
+export function flipCapturedDiscBanner(project: CommittedDiscProject, placement: 'top' | 'bottom') {
+  if (!isCommittedDiscProject(project) || (placement !== 'top' && placement !== 'bottom') ||
+      project.steamBackupLogo.placement === 'none' || project.steamBackupLogo.placement === placement) {
+    throw new TypeError('A banner flip requires two opposite visible sides.')
+  }
+  const next = sortedFrozen({ ...project, steamBackupLogo: withDiscBannerFields(project.steamBackupLogo, { placement }) })
+  discRemainders.set(next, {})
+  return next
 }
 
 function retainedDiscSettings(owned: CommittedDiscProject) {
@@ -1017,8 +1022,7 @@ export function preserveCapturedDiscOwners(
   if (!discSettingsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc settings or template.')
   }
-  const banner = retainDiscBannerAppearance(current.steamBackupLogo, project.steamBackupLogo.placement)
-  if (banner === project.steamBackupLogo && project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
+  if (project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
   const remainder = discRemainders.get(project)
   if (!remainder || !discRemainders.has(current)) throw new TypeError('Committed Disc snapshots are required.')
   if (!committedDiscBackgroundsAreExactlyEqual(project.background, current.background)) {
@@ -1026,7 +1030,7 @@ export function preserveCapturedDiscOwners(
   }
   const next = Object.freeze({
     ...project, background: current.background, ...retainedDiscSettings(current),
-    steamBackupLogo: banner,
+    steamBackupLogo: current.steamBackupLogo,
   })
   discRemainders.set(next, remainder)
   return next
@@ -1057,7 +1061,7 @@ export function captureDiscRemainderWithOwnedBackground(
   deepFreezeJson(normalized)
   const captured = sortedFrozen({
     ...normalized,
-    steamBackupLogo: retainDiscBannerAppearance(owned.steamBackupLogo, (normalized.steamBackupLogo as DiscBanner).placement),
+    steamBackupLogo: owned.steamBackupLogo,
     ...retainedDiscSettings(owned),
     background: owned.background,
   }) as CommittedDiscProject

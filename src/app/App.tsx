@@ -350,8 +350,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     commitTemplateChange: handleDiscTemplateDocumentEdit,
     getGeometryGuardrailState,
   })
-  const [steamLogoPlacement, setSteamLogoPlacement] =
-    useState<SteamLogoPlacement>('top')
   const {
     exportGuides,
     handleExportGuideToggle,
@@ -399,7 +397,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const selectedSteamGame = activeWorkspace === 'caseInsert' ? caseDocument?.game.selectedSteamGame ?? null : discSteamGame
   const {
     steamBannerColors,
-    readSavedBanner,
+    steamLogoPlacement, changeBannerVisibility,
     steamBannerLockupImageUrl,
     steamBannerLockupImageSource,
     steamBannerLockupImageSize,
@@ -594,7 +592,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     restoreDiscTextState,
     planDiscTextLayoutClamp,
     setDiscTextSettings,
-    repositionDiscTextForSteamLogoPlacement,
+    planDiscTextForSteamLogoPlacement,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
@@ -787,7 +785,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectTitleArtwork,
     setProjectTitleArtwork,
     resetProjectTitleArtwork,
-    resetTitleArtworkLayoutForPlacement,
+    planTitleArtworkLayoutForPlacement, acceptTitleArtworkPlacement,
     handleTitleArtworkLayoutChange,
     handleResetTitleArtworkLayout,
     handleRestoreTitleArtworkDefault,
@@ -1275,20 +1273,23 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function handleSteamLogoPlacementChange(placement: SteamLogoPlacement) {
-    const previousPlacement = steamLogoPlacement
-    setSteamLogoPlacement(placement)
-
-    const shouldRepositionForBannerSideChange =
-      previousPlacement !== 'none' &&
-      placement !== 'none' &&
-      previousPlacement !== placement
-
-    if (!shouldRepositionForBannerSideChange) {
+    if (placement === steamLogoPlacement || finishBackgroundDrag().status !== 'success') return
+    if (placement === 'none' || steamLogoPlacement === 'none') {
+      changeBannerVisibility(placement)
       return
     }
-
-    repositionDiscTextForSteamLogoPlacement(placement)
-    resetTitleArtworkLayoutForPlacement(placement)
+    const captured = captureLegacyDiscProject()
+    if (!captured) return
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
+    if (!basis || basis.current.project.steamBackupLogo.placement !== steamLogoPlacement) return
+    const artwork = planTitleArtworkLayoutForPlacement(placement)
+    const layout = planDiscTextForSteamLogoPlacement(placement)
+    applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, {
+      kind: 'flip-banner', placement, artworkLayout: artwork.layout, discTextLayout: layout,
+    }, unstable_batchedUpdates, () => {
+      acceptTitleArtworkPlacement(artwork)
+      setDiscTextLayout(layout)
+    })
   }
 
   function handleProjectMetadataFieldsChange(fields: Partial<ProjectMetadata>) {
@@ -1567,7 +1568,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
     resetDiscTemplateState()
     setDiscGuidedWorkflow(INITIAL_DISC_GUIDED_WORKFLOW_STATE)
-    setSteamLogoPlacement('top')
     invalidateSteamBannerImport()
     clearSelectedArtwork()
     setManualGameTitle(blank?.game.manualTitle ?? 'Untitled Steam Backup Label')
@@ -1859,7 +1859,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMediaMark,
       projectPlatformMarks,
       projectTechnicalMarks,
-      steamBackupLogo: readSavedBanner(steamLogoPlacement),
       discTextSettings,
       discTextValues,
       discTextValueSources,
@@ -1888,8 +1887,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectTechnicalMarks,
       projectTitleArtwork,
       discSteamGame,
-      readSavedBanner,
-      steamLogoPlacement,
     ],
   )
 
@@ -1943,7 +1940,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setProjectPlatformMarks,
           setProjectTechnicalMarks,
           restoreDiscTemplateState,
-          setSteamLogoPlacement,
           restoreDiscTextState,
         },
         transientEditor: {

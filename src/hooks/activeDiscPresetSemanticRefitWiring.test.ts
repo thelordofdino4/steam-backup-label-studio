@@ -255,7 +255,7 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
     'handleDiscTextArcSideChange',
     'handleDiscTextVisualAvoidanceChange',
     'handleResetDiscTextLayout',
-    'repositionDiscTextForSteamLogoPlacement',
+    'planDiscTextForSteamLogoPlacement',
   ]) {
     assert.doesNotMatch(
       getFunctionSource(discTextSource, directLayoutHandler),
@@ -293,7 +293,7 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
 
   for (const handler of [
     'resetProjectTitleArtwork',
-    'resetTitleArtworkLayoutForPlacement',
+    'planTitleArtworkLayoutForPlacement',
     'handleResetTitleArtworkLayout',
   ]) {
     assert.doesNotMatch(

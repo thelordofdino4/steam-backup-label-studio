@@ -62,8 +62,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     setProjectTechnicalMarks:
       ValueSetter<RestoredProjectState['projectTechnicalMarks']>
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
-    setSteamLogoPlacement:
-      ValueSetter<RestoredProjectState['steamLogoPlacement']>
     restoreDiscTextState: ValueSetter<DiscTextRestoreState>
   }>
   transientEditor: Readonly<{
@@ -155,7 +153,6 @@ function applyDiscCandidate(
   dependencies.transientEditor.clearDiscArtworkSelection()
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)
-  dependencies.discProject.setSteamLogoPlacement(restored.steamLogoPlacement)
   dependencies.discProject.restoreDiscTextState({
     discTextSettings: restored.discTextSettings,
     discTextValues: restored.discTextValues,
