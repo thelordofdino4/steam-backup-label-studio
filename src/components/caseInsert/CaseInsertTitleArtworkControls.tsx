@@ -15,7 +15,7 @@ import type {
   CaseInsertImageSlotPlacementField,
 } from './CaseInsertImageSlotPlacementControls'
 import { EditorImageAssetStatusCard } from '../editor/EditorImageAssetStatusCard'
-import { EditorRangeField } from '../editor/EditorRangeField'
+import { EditorRangeField, type EditorRangePointerGesture } from '../editor/EditorRangeField'
 import { OptionalFeatureSection } from '../editor/OptionalFeatureSection'
 
 export type CaseInsertTitleArtworkPlacementField =
@@ -29,6 +29,7 @@ export type CaseInsertTitleArtworkControlsProps = {
     field: CaseInsertImageLayoutField,
     value: number,
   ) => void
+  rangeGesture?: (field: CaseInsertImageLayoutField) => EditorRangePointerGesture
   onResetLayout: () => void
   onRestoreDefault: () => void
   onUpload: (event: ChangeEvent<HTMLInputElement>) => void | Promise<void>
@@ -48,6 +49,7 @@ export function CaseInsertTitleArtworkControls({
   onResetLayout,
   onRestoreDefault,
   onUpload,
+  rangeGesture,
   slot,
   uploadId,
 }: CaseInsertTitleArtworkControlsProps) {
@@ -131,6 +133,7 @@ export function CaseInsertTitleArtworkControls({
             max={field.max}
             step={field.step}
             value={slot.layout[field.field]}
+            pointerGesture={rangeGesture?.(field.field)}
             disabled={!isRenderable}
             onInput={(value) => onLayoutChange(field.field, value)}
             onChange={(value) => onLayoutChange(field.field, value)}

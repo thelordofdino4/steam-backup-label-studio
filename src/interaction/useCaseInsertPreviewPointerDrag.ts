@@ -197,6 +197,7 @@ export type CaseInsertPreviewPointerHandlers = {
 }
 
 function artworkPointerKey(target: CaseInsertDragTarget) {
+  if (target.scope === 'templatePrimaryImage') return `case-primary-pointer:${target.paneId}:${target.slotKey}`
   return target.scope === 'templateGroupedImage' && target.slotKey === 'artworkSlots'
     ? `case-artwork-pointer:${target.paneId}:${target.slotId}` : null
 }
@@ -558,7 +559,8 @@ export function useCaseInsertPreviewPointerDrag({
         activationOptions,
       )
       const key = artworkPointerKey(target)
-      if (key && target.scope === 'templateGroupedImage') artworkDraft.begin(key, target.paneId, target.slotId)
+      if (key && target.scope === 'templateGroupedImage') artworkDraft.begin(key, target.paneId, { slotId: target.slotId })
+      if (key && target.scope === 'templatePrimaryImage') artworkDraft.begin(key, target.paneId, { primary: target.slotKey })
     },
     [artworkDraft, caseInsertPointerDrag, caseInsertPreviewRef, layout],
   )

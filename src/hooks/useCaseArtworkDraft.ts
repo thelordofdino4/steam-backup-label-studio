@@ -6,7 +6,9 @@ import type { ProjectCaseInsertImageSlot } from '../project/projectTypes.ts'
 
 type Slot = ProjectCaseInsertImageSlot
 type Pane = CaseInsertTemplatePaneId
-type Draft = { key: string; sessionId: string; revision: number; pane: Pane; slot: Slot }
+type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey
+export type CaseArtworkTarget = { primary: Primary } | { slotId: string }
+type Draft = { key: string; sessionId: string; revision: number; pane: Pane; primary?: Primary; slot: Slot }
 
 function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
   let draft: Draft | null = null
@@ -33,9 +35,11 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       return { status: 'success', value: undefined }
     }
     const surface = session.project.caseInsert.templates[edit.pane]
-    const slots = surface.artworkSlots.map(slot => slot.id === edit.slot.id ? edit.slot : slot)
-    const result = root.commitCaseArtworkGroup({ sessionId: session.id, expectedRevision: edit.revision, pane: edit.pane,
-      group: { additionalArtworkEnabled: surface.additionalArtworkEnabled, artworkSlots: slots } })
+    const basis = { sessionId: session.id, expectedRevision: edit.revision, pane: edit.pane }
+    const result = edit.primary
+      ? root.commitCasePrimaryArtwork({ ...basis, key: edit.primary, slot: edit.slot })
+      : root.commitCaseArtworkGroup({ ...basis, group: { additionalArtworkEnabled: surface.additionalArtworkEnabled,
+        artworkSlots: surface.artworkSlots.map(slot => slot.id === edit.slot.id ? edit.slot : slot) } })
     if (result === 'committed' || result === 'no-op') {
       cancel()
       return { status: 'success', value: undefined }
@@ -45,13 +49,14 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       feedback: { kind: 'error', message } }
   }
   return {
-    begin(key: string, pane: Pane, id: string) {
+    begin(key: string, pane: Pane, target: CaseArtworkTarget) {
       if (live()) return false
       const session = current()
       const surface = session?.project.caseInsert.templates[pane]
-      const slot = surface?.artworkSlots.find(slot => slot.id === id)
-      if (!session || !surface?.additionalArtworkEnabled || !slot?.enabled) return false
-      draft = { key, sessionId: session.id, revision: session.revision, pane, slot }
+      const primary = 'primary' in target ? target.primary : undefined
+      const slot = 'slotId' in target ? surface?.artworkSlots.find(slot => slot.id === target.slotId) : surface?.[target.primary]
+      if (!session || !slot?.enabled || (!primary && !surface?.additionalArtworkEnabled)) return false
+      draft = { key, sessionId: session.id, revision: session.revision, pane, primary, slot }
       return true
     },
     update(key: string, update: (slot: Slot) => Slot) {

@@ -140,10 +140,11 @@ export function PrimaryImageSlotControls({
         <OverlayPositionPreset
           id={`${uploadId}-${source}-placement`}
           paneId={paneId}
-          onPositionChange={point => { onLayoutChange('x', point.x); onLayoutChange('y', point.y) }}
+          onPositionChange={point => actions.handlePrimaryImageSlotPositionChange(paneId, slotKey, point)}
         />
       ) : null}
       featureEnabled={slot.enabled}
+      rangeGesture={field => actions.getPrimaryArtworkLayoutGesture(paneId, slotKey, field)}
       fields={getTemplatePrimaryImagePlacementFields(paneId, slotKey, slot)}
       onFitToRegion={() =>
         actions.handleFitImageSlotToRegion(paneId, slotKey, slot.label)}

@@ -170,7 +170,7 @@ test('root Case synchronization advances the application revision only for appli
   assert.equal(session.caseInsertPresetApplication.applicationRevision, 0)
 
   const aggregateEdit = structuredClone(titleOnly)
-  aggregateEdit.caseInsert.templates.cover.background.layout.x += 0.01
+  aggregateEdit.caseInsert.templates.cover.steamBanner.enabled = !aggregateEdit.caseInsert.templates.cover.steamBanner.enabled
   assert.equal(root.synchronizeCurrentProject({
     sessionId: 'case-content-root',
     kind: 'caseInsert',
