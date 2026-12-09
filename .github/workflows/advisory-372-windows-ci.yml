@@ -1,0 +1,71 @@
+name: Advisory Windows CI scheduling
+on:
+  push:
+    branches: [pilot/372-windows-ci-scheduling]
+permissions:
+  contents: read
+jobs:
+  tauri-check:
+    name: Windows CI (${{ matrix.files }})
+    strategy:
+      fail-fast: false
+      matrix:
+        files: [default, sequential]
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 94f9543c81883ce0c2030701e99e108e0a6dac37
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js for the authoritative native test runner
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Check Tauri backend
+        run: cargo check --manifest-path src-tauri/Cargo.toml --workspace --locked
+
+      - name: Test application and package codec on Windows
+        run: npm run test:rust
+
+      # Keep the pinned Chromium sandbox on without changing host security.
+      - name: Install frontend test dependencies
+        run: npm ci
+
+      - name: Install pinned Chromium headless shell
+        run: npx --no-install playwright install --only-shell chromium
+
+      - name: Verify sandboxed browser cases
+        run: |
+          $env:SBLS_DISC_HISTORY_PACKAGE_RELAY = Join-Path $env:RUNNER_TEMP 'disc-history-package-relay'
+          New-Item -Path $env:SBLS_DISC_HISTORY_PACKAGE_RELAY -ItemType Directory -ErrorAction Stop | Out-Null
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+          if ((git rev-parse HEAD) -ne '94f9543c81883ce0c2030701e99e108e0a6dac37') { throw 'Unexpected checkout' }
+          $files = @(node scripts/run-tests.mjs --list --sandboxed-browser-only)
+          if ($LASTEXITCODE -ne 0 -or $files.Count -ne 9) { throw 'Unexpected Windows test inventory' }
+          if ('${{ matrix.files }}' -eq 'sequential') {
+            node --test --experimental-strip-types --test-concurrency=1 @files
+          } else {
+            npm run test:node -- --sandboxed-browser-only
+          }
+          exit $LASTEXITCODE
+
+      - name: Reopen packages emitted by the mounted Disc history fixture
+        run: |
+          $env:SBLS_DISC_HISTORY_PACKAGE_RELAY = Join-Path $env:RUNNER_TEMP 'disc-history-package-relay'
+          $result = cargo test --manifest-path src-tauri/Cargo.toml --locked --lib commands::project_packages::tests::mounted_disc_history_packages_reopen_with_exact_committed_content -- --ignored --exact | Tee-Object -Variable report
+          $result
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($report -match 'test result: ok\. 1 passed;')) { throw 'The mounted package reopen test did not run exactly once.' }
