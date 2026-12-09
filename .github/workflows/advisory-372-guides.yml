@@ -1,4 +1,4 @@
-name: Advisory native Disc Game metadata
+name: Advisory native Disc primary rating
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-game
-            source: 69f61b20635cb165778b57b620dc6489596f857d
+          - surface: disc-rating
+            source: 392f98ffcbcaf4ce5ee9bc7f8c69597ab68f0d30
     runs-on: windows-2022
     timeout-minutes: 42
     env:

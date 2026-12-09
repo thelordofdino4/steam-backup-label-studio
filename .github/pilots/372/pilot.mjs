@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -22,6 +22,8 @@ const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
+const discRating=surface==='disc-rating'
+let scaledRating
 const discPalette=surface==='disc-palette'
 const discLockup=surface==='disc-lockup'
 const discPlacement=surface==='disc-placement'
@@ -93,6 +95,7 @@ if(discPalette){
   project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,,authored])=>[field,authored]))
 }
 if(!isCase)project.export={guideMode:'safeZone'}
+if(discRating)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -400,6 +403,12 @@ try {
     return measured[2]
   }
   async function openControl(){
+    if(discRating){
+      const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Info Logos"]]]'
+      const id=await named(role)
+      if(!await prop(id,'open'))await click(await named(role+'/summary'))
+      await primaryToggle('Show rating badge');return
+    }
     if(discGame){await panel('Game');await panel('Additional metadata');return}
     if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
     if(isTemplate){await panel('Template');await one('#disc-template');return}
@@ -575,6 +584,16 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if(discRating){
+      assert.equal(await prop(await primaryToggle('Show rating badge'),'checked'),edited)
+      if(edited){
+        assert.equal(await prop(await one('#branding-rating-system'),'value'),'PEGI')
+        assert.equal(await prop(await one('#branding-rating-value'),'value'),'12')
+        assert.equal(Number(await prop(await one('#rating-badge-scale'),'value')),scaledRating)
+        await one('.disc-rating-badge-layer')
+      }
+      record('Disc rating visibility, selection and scale verified',{edited,scaledRating});return
+    }
     if(discPlacement){
       const side=edited?'bottom':'top'
       assert.equal(await prop(await one('#steam-logo-placement'),'value'),side)
@@ -721,6 +740,27 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(discRating){
+      if(edited){
+        await click(await primaryToggle('Show rating badge'))
+        assert.equal(await prop(await one('#branding-rating-system'),'value'),'ESRB')
+        assert.equal(await prop(await one('#branding-rating-value'),'value'),'E')
+        await click(await one('#branding-rating-system option[value="PEGI"]'))
+        await click(await one('#branding-rating-value option[value="12"]'))
+        leftDefaultPixels=await output('pegi-12-default');assert.notEqual(leftDefaultPixels,original)
+        const range=await one('#rating-badge-scale')
+        const start=Number(await prop(range,'value'))
+        policy();await cmd('POST',element(range,'value'),{text:'\uE010',value:['\uE010']})
+        scaledRating=Number(await prop(range,'value'));assert(scaledRating>start)
+      }else{
+        await click(await button('Reset rating badge layout'))
+        assert.equal(await output('reset-pegi-12'),leftDefaultPixels)
+        await click(await one('#branding-rating-system option[value="ESRB"]'))
+        await click(await one('#branding-rating-value option[value="E"]'))
+        await click(await primaryToggle('Show rating badge'))
+      }
+      await verifySetting(edited);return
+    }
     if(discPlacement){
       if(edited){
         await click(await one('#steam-logo-placement option[value="bottom"]'))
@@ -1076,8 +1116,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -1126,6 +1166,11 @@ try {
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
+  }else if(discRating){
+    assert.equal(saved.guides.safeZone,true)
+    const archive=JSON.parse(execFileSync('python',['-c','import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); m=p["metadata"]; b=p["ratingBadge"]; print(json.dumps([m["ratingSystem"],m["ratingValue"],b["layout"]["enabled"],b["layout"]["scale"],b["uskBadge"]["layout"]["enabled"],b["uskBadge"]["ratingValue"]]))',dest],{encoding:'utf8'}))
+    assert.deepEqual(archive,['PEGI','12',true,scaledRating,false,project.ratingBadge.uskBadge.ratingValue])
+    record('Portable Disc primary rating and retained USK choice verified',{archive})
   }else if(discGame){
     assert.equal(saved.guides.safeZone,true)
     const binding=JSON.parse(execFileSync('python',['-c','import zipfile,sys,json; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["discText"]; print(json.dumps([[p["settings"][k],p["valueSources"][k]] for k in ("title","subtitle","developer")]))',dest],{encoding:'utf8'}))
