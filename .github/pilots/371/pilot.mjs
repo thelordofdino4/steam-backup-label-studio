@@ -257,19 +257,44 @@ async function checkBackground() {
   await waitFor('pointer release clears Disc selection',async()=>!(await all('.preview-element-outline--selected')).length)
   record('Disc drag and full-surface selection',{bounds,outline,before,moved})
   await panel('Project File');await click(await button('Export PNG'));const original=await acceptExport('disc-original')
-  await click(await one('button[aria-label^="Zoom out "]'))
-  await click(await one('button[aria-label^="Pan "][title="Pan up"]'))
+  const rail=await one('[data-smoke-id="preview-viewport-controls"]')
+  const railBox=await rect(rail)
+  const hover={x:Math.round(railBox.x+railBox.width/2),y:Math.round(railBox.y+railBox.height/2)}
+  const hits=(id,x,y)=>cmd('POST','/execute/sync',{script:
+    'return arguments[0].contains(document.elementFromPoint(arguments[1],arguments[2]))',args:[{[elementId]:id},x,y]})
+  assert(await hits(rail,hover.x,hover.y),'Expected the visible viewport control rail')
+  await movePointer('physical-pointer',[{type:'pointerMove',origin:'viewport',...hover}])
+  const zoomIn=await one('button[aria-label^="Zoom in "]'),panDown=await one('button[title="Pan down"]')
+  await waitFor('zoom button center is visible and hit-testable',async()=>{
+    const b=await rect(zoomIn)
+    return hits(zoomIn,Math.round(b.x+b.width/2),Math.round(b.y+b.height/2))
+  })
+  const stage=await one('[data-smoke-id="preview-viewport-stage"]')
+  const overflow=()=>cmd('POST','/execute/sync',{script:
+    'const s=arguments[0],e=s.firstElementChild;return e.offsetHeight*Number(s.style.getPropertyValue("--preview-viewport-zoom"))-s.offsetHeight',
+    args:[{[elementId]:stage}]})
+  for(let i=0;i<8;i++){
+    await click(zoomIn)
+    if(await overflow()>40)break
+  }
+  assert(await overflow()>40,'Zoom must provide vertical pan travel')
+  const zoomedBox=await rect(id)
+  assert(zoomedBox.width>bounds.width+2)
+  await click(panDown)
   const transformed=await rect(id)
-  assert(Math.abs(transformed.width-bounds.width)>2)
+  assert(Math.abs(transformed.y-zoomedBox.y)>3 && Math.abs(transformed.width-zoomedBox.width)<1)
+  record('Physical Disc zoom and pan',{initial:bounds,zoomed:zoomedBox,panned:transformed})
   await click(await button('Export PNG'));const zoomed=await acceptExport('disc-zoomed')
   assert.equal(original,zoomed)
   record('Disc PNG invariant after zoom and pan',{sha256:zoomed,bounds,transformed})
-  const xpath='//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]'
-  const toggle=await named(xpath)
-  const chain=await cmd('POST','/elements',{using:'xpath',value:xpath+'/ancestor::details[not(@open)]/summary'})
-  for(const entry of chain)await click(entry[elementId])
+  const role='//details[summary[normalize-space(.)="Background Image"]]'
+  const roleDetails=await named(role)
+  if(!await prop(roleDetails,'open'))await click(await named(role+'/summary'))
+  const toggle=await named(role+'//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]')
   assert.equal(await prop(toggle,'checked'),true)
-  await click(toggle);assert.equal((await all('[data-preview-editable-id="disc:background"]')).length,0)
+  await click(toggle);await waitFor('hidden background removes its hit surface',async()=>!(await all('[data-preview-editable-id="disc:background"]')).length)
+  await panel('Project File');await click(await button('Export PNG'));const hidden=await acceptExport('disc-hidden')
+  assert.notEqual(hidden,original)
   await click(toggle);await one('[data-preview-editable-id="disc:background"]')
   await panel('Project File');await click(await button('Export PNG'));const restored=await acceptExport('disc-restored')
   assert.equal(restored,original);record('Hidden background restored with identical exported content',{sha256:restored})
