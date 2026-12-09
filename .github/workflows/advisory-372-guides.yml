@@ -6,10 +6,19 @@ permissions:
   contents: read
 jobs:
   layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - surface: guides
+            source: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
+          - surface: badge
+            source: 9ddf9441a0bf143c4205c89d04b1acc70616a767
     runs-on: windows-2022
     timeout-minutes: 42
     env:
-      TESTED_COMMIT: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
+      TESTED_COMMIT: ${{ matrix.source }}
+      MATRIX_SURFACE: ${{ matrix.surface }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,7 +34,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
+          ref: ${{ matrix.source }}
           path: app
       - uses: actions/setup-node@v6
         with:
@@ -64,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-372-export-guides
+          name: native-372-${{ matrix.surface }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14

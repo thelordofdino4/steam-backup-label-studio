@@ -9,8 +9,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
-const surface = 'guides'
-assert.equal(surface,'guides')
+const surface = process.env.MATRIX_SURFACE
+assert(['guides','badge'].includes(surface))
 const evidence = resolve('../evidence',surface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
@@ -22,6 +22,13 @@ const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
 const project=createPerformanceFixture(kind+'-small').project
 project.export={guideMode:'safeZone'}
+if(surface==='badge'){
+  project.discText.settings.discNumber=true
+  project.metadata.discNumber='3'
+  project.discText.values.discNumber='Disc 3'
+  project.discText.valueSources.discNumber='manual'
+  project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
+}
 const bytes=JSON.stringify(project), hash=sha(bytes)
 writeFileSync(fixture,bytes,{flag:'wx'})
 const receipt = {
@@ -229,31 +236,61 @@ try {
     record('Decoded exported RGBA',{name,width:measured[0],height:measured[1],digest:measured[2]})
     return measured[2]
   }
-  await panel('Export Options');assert.equal(await readGuide(),true)
-  const original=await output('legacy-on')
-  await click(await checkbox());assert.equal(await readGuide(),false)
-  const hidden=await output('edited-off');assert.notEqual(hidden,original)
+  async function openControl(){
+    if(surface==='guides'){await panel('Export Options');return}
+    const role='//details[summary[.//h2[normalize-space(.)="Additional Text"]]]'
+    const section=await named(role)
+    if(!await prop(section,'open'))await click(await named(role+'/summary'))
+    await one('#disc-number-artwork-mode')
+  }
+  async function verifySetting(edited){
+    if(surface==='guides'){assert.equal(await readGuide(),!edited);return}
+    assert.equal(await prop(await one('#disc-number-artwork-mode'),'value'),edited?'badge':'text')
+    if(edited){
+      const badge=await one('.disc-number-badge-layer');assert.match(await txt(badge),/3/)
+      await shot('visible-number-badge',badge)
+    }else assert.equal((await all('.disc-number-badge-layer')).length,0)
+  }
+  async function changeSetting(edited){
+    if(surface==='guides')await click(await checkbox())
+    else await click(await one('#disc-number-artwork-mode option[value="'+(edited?'badge':'text')+'"]'))
+    await verifySetting(edited)
+  }
+  await openControl();await verifySetting(false)
+  const original=await output('original')
+  await changeSetting(true)
+  const edited=await output('edited');assert.notEqual(edited,original)
   await click(await button('Save Project'))
   const save=await dialogIs(['Save As'])
   assert.equal(save.focusName.replace(/:$/,''),'File name')
-  const target=await nativeFocused(save),dest=join(folder,'portable-guides.sbls')
+  const target=await nativeFocused(save),dest=join(folder,'portable-'+surface+'.sbls')
   assert(!existsSync(dest));policy()
   await win('POST',target+'/value',{value:['\uE009','a','\uE000',...dest]})
   assert.equal((await dialogIs(['Save As'])).fileName,dest);policy()
   await win('POST',target+'/value',{value:['\uE007']});await inApp()
   await waitFor('portable package',()=>existsSync(dest)&&readFileSync(dest).length>0)
   const saved=JSON.parse(execFileSync('python',['-c',
-    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps(p["export"]["guides"]))',dest],{encoding:'utf8'}))
-  assert.equal(saved.safeZone,false)
-  record('Native Save wrote guide selection',{saved})
+    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"guides":p["export"]["guides"],"number":p.get("discNumberArtwork")}))',dest],{encoding:'utf8'}))
+  if(surface==='guides')assert.equal(saved.guides.safeZone,false)
+  else assert.equal(saved.number.mode,'badge')
+  const packageHash=sha(readFileSync(dest))
+  record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
-  await click(await one('[data-smoke-id="home-load-project"]'));await dialogIs(['Open']);policy()
-  execFileSync(process.env.PICKER_HELPER,[exe,dest],{timeout:30000})
-  await one('[data-smoke-id="disc-preview"]');await panel('Export Options');assert.equal(await readGuide(),false)
-  assert.equal(await output('reopened-off'),hidden)
-  await click(await checkbox());assert.equal(await readGuide(),true)
-  assert.equal(await output('restored-on'),original)
-  record('Reopened selection and restored pixels verified')
+  await click(await one('[data-smoke-id="home-load-project"]'))
+  const openDialog=await dialogIs(['Open'])
+  assert.equal(openDialog.focusName.replace(/:$/,''),'File name')
+  assert.equal(sha(readFileSync(dest)),packageHash)
+  const fileName=await nativeFocused(openDialog);policy()
+  await win('POST',fileName+'/value',{value:['\uE009','a','\uE000',...dest]})
+  const entered=await dialogIs(['Open'])
+  assert.equal(entered.dialogHex,openDialog.dialogHex);assert.equal(entered.fileName,dest)
+  policy();await win('POST',fileName+'/value',{value:['\uE007']});await inApp()
+  await one('[data-smoke-id="disc-preview"]');await openControl();await verifySetting(true)
+  assert.equal(await output('reopened'),edited)
+  await changeSetting(false)
+  assert.equal(await output('restored'),original)
+  assert.equal(sha(readFileSync(dest)),packageHash)
+  record('Reopened selection and restored pixels verified',{surface})
   assert.equal(sha(readFileSync(fixture)),hash)
   record('Completed',{surface,fixtureUnchanged:true})
 } catch(error) {
@@ -265,4 +302,3 @@ try {
   if(session){try{await cmd('DELETE','')}catch{}}
   driver.kill()
 }
-
