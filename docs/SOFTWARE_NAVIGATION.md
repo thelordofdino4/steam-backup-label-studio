@@ -490,3 +490,7 @@ One local full Node case failed while navigating to its Vite fixture in beforeEa
 On the initial spine candidate, the left Reset layout button retained scale 1.72 after unlinking, where the side's default is 1. The actual local-file placement fieldset and button were exercised. This action alone still used updateSpineSides with the legacy setter and its change was dropped by the new projection. Route the existing side-specific default-layout calculation through the checked grouped-slot operation. Repeat the same control and require no change on the right, exactly one Undo step and recovery of the previous left artwork.
 
 The corrected mounted Reset restored the original left scale and left the right record byte-for-byte unchanged. It added one history entry and Undo restored the prior left record.
+
+### Independent spine background and game-logo history
+
+On the corrected grouped-artwork source, open New Case, select Tray and enable trim bounds. Choose Spine and toggle the Background Image and Vertical Game Logo or Game Title checkboxes. Both sides changed on each click and retained their trim guides, but the three successive Undo past counts were 1, 0, 0. These two primary slots still use the older spine setter, independently of additional artwork. Route the existing mirrored primary-image operations through the document and verify linked Undo, unlinked visibility, portable sources and placement.
