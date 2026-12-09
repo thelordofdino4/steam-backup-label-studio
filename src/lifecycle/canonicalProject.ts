@@ -7,7 +7,7 @@ import { readDiscPointLayout, readDiscTextLayoutPatch } from './discLayoutFootpr
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
 import { DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
-import { normalizeString } from '../project/savedProjectNormalization.ts'
+import { normalizeImageSize, normalizeString } from '../project/savedProjectNormalization.ts'
 import { createDefaultProjectMetadata, normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
@@ -28,7 +28,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  ProjectMetadata, RatingBadgeLayout,
+  BackgroundImageSize, ProjectMetadata, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -1094,27 +1094,81 @@ export type DiscPrimaryRatingEdit = Readonly<{
   completeSlot: boolean
 }>
 
+export type DiscRatingAppearanceChange =
+  | Readonly<{ kind: 'source'; source: RatingBadgeSource }>
+  | Readonly<{ kind: 'upload'; url: string; size: BackgroundImageSize }>
+  | Readonly<{ kind: 'clear' | 'usk-layout' }>
+
+export type DiscRatingAppearanceEdit = Readonly<{
+  kind: 'rating-appearance'
+  change: DiscRatingAppearanceChange
+  layout: RatingBadgeLayout
+  uskLayout: RatingBadgeLayout
+  completeSlot: boolean
+}>
+
+type DiscBadge = NonNullable<CommittedDiscProject['ratingBadge']>
+
+function captureRatingAppearance(badge: DiscBadge, change: DiscRatingAppearanceChange) {
+  if (change.kind === 'usk-layout') return badge
+  if (change.kind === 'source') {
+    if (change.source !== 'placeholder' && change.source !== 'custom') throw new TypeError('Invalid rating source.')
+    return badge.source === change.source ? badge : replaceArtworkRecordFields(badge, { source: change.source })
+  }
+  if (change.kind === 'clear') {
+    if (badge.source === 'placeholder' && badge.customImageDataUrl === null && badge.customImageSize === null) return badge
+    return replaceArtworkRecordFields(badge, { source: 'placeholder', customImageDataUrl: null, customImageSize: null })
+  }
+  if (change.kind !== 'upload' || typeof change.url !== 'string' || !change.url.startsWith('data:image/')) {
+    throw new TypeError('Invalid rating image.')
+  }
+  const size = normalizeImageSize(change.size)
+  if (!size) throw new TypeError('Invalid rating image dimensions.')
+  if (badge.source === 'custom' && badge.customImageDataUrl === change.url &&
+      normalizedProjectValueMatches(size, badge.customImageSize)) return badge
+  const fields = toJsonValue({ source: 'custom', customImageDataUrl: change.url, customImageSize: size },
+    'project.ratingBadge', false, new WeakSet(), 0, new ProjectArtworkCapture(), badge)
+  if (fields === OMIT_VALUE || !isJsonObject(fields)) throw new TypeError('Invalid rating image fields.')
+  return replaceArtworkRecordFields(badge, deepFreezeJson(fields) as Partial<DiscBadge>)
+}
+
 function capturedRatingLayout(previous: Readonly<RatingBadgeLayout>, proposed: RatingBadgeLayout) {
   const layout = readDiscPointLayout(proposed)
   if (!layout || typeof layout.enabled !== 'boolean') throw new TypeError('Invalid rating placement.')
   return normalizedProjectValueMatches(previous, layout) ? previous : sortedFrozen({ ...layout, enabled: layout.enabled })
 }
 
-export function replaceCapturedDiscPrimaryRating(project: CommittedDiscProject, edit: DiscPrimaryRatingEdit) {
+export function replaceCapturedDiscRating(project: CommittedDiscProject, edit: DiscPrimaryRatingEdit | DiscRatingAppearanceEdit) {
   const badge = project.ratingBadge
   if (!isCommittedDiscProject(project) || !badge?.layout || !badge.uskBadge?.layout ||
-      !['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(edit.system) ||
-      typeof edit.value !== 'string' || typeof edit.completeSlot !== 'boolean') throw new TypeError('Invalid primary rating.')
-  const before = project.metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
-  const metadata = before.ratingSystem === edit.system && before.ratingValue === edit.value ? project.metadata :
-    sortedFrozen({ ...before, ratingSystem: edit.system, ratingValue: edit.value })
+      typeof edit.completeSlot !== 'boolean') throw new TypeError('Invalid rating edit.')
+  let metadata = project.metadata
+  let appearance = badge
+  if (edit.kind === 'primary-rating') {
+    if (!['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(edit.system) || typeof edit.value !== 'string') {
+      throw new TypeError('Invalid primary rating.')
+    }
+    const before = metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
+    if (before.ratingSystem !== edit.system || before.ratingValue !== edit.value) {
+      metadata = sortedFrozen({ ...before, ratingSystem: edit.system, ratingValue: edit.value })
+    }
+  } else {
+    appearance = captureRatingAppearance(badge, edit.change)
+    if (edit.change.kind !== 'upload' && edit.layout.enabled !== badge.layout.enabled ||
+        edit.change.kind === 'upload' && !edit.layout.enabled ||
+        (edit.change.kind === 'clear' || edit.change.kind === 'usk-layout') && edit.completeSlot) {
+      throw new TypeError('Invalid companion to rating appearance.')
+    }
+  }
   const layout = capturedRatingLayout(badge.layout, edit.layout)
   const uskLayout = capturedRatingLayout(badge.uskBadge.layout, edit.uskLayout)
-  if (uskLayout.enabled !== badge.uskBadge.layout.enabled) throw new TypeError('A primary rating edit cannot toggle the additional USK badge.')
+  if (uskLayout.enabled !== badge.uskBadge.layout.enabled && (edit.kind !== 'rating-appearance' || edit.change.kind !== 'usk-layout')) {
+    throw new TypeError('Only the supplemental layout control may toggle the additional USK badge.')
+  }
   const uskBadge = uskLayout === badge.uskBadge.layout ? badge.uskBadge : sortedFrozen({ ...badge.uskBadge, layout: uskLayout })
-  const ratingBadge = layout === badge.layout && uskBadge === badge.uskBadge ? badge :
-    replaceArtworkRecordFields(badge, { layout, uskBadge })
-  if (edit.completeSlot && (!layout.enabled || edit.system === 'none')) throw new TypeError('A hidden rating cannot complete its guided slot.')
+  const ratingBadge = layout === badge.layout && uskBadge === badge.uskBadge ? appearance :
+    replaceArtworkRecordFields(appearance, { layout, uskBadge })
+  if (edit.completeSlot && (!layout.enabled || !metadata || metadata.ratingSystem === 'none')) throw new TypeError('A hidden rating cannot complete its guided slot.')
   const editor = edit.completeSlot ? completeCapturedDiscSlot(project.editor, DISC_GUIDED_COMPLETION_SLOT_IDS.ratingBadge) : project.editor
   if (metadata === project.metadata && ratingBadge === badge && editor === project.editor) return project
   const next = sortedFrozen({ ...project, ratingBadge, ...(metadata && { metadata }), ...(editor && { editor }) })

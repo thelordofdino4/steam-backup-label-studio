@@ -129,3 +129,35 @@ test('a primary rating transaction preserves custom pixels, the additional USK c
   assert.equal(accepted.background, before.project.background)
   assert.equal(projectPinnedDiscSave(pinned).ratingBadge?.layout.enabled, false)
 })
+
+test('Disc rating source and supplemental edits retain the original artwork handle and reject invalid companions', () => {
+  const project = createBlankDiscSavedProject()
+  project.ratingBadge.customImageDataUrl = 'data:image/png;base64,AA=='
+  const root = createApplicationLifecycleCompositionRoot({
+    initialState: createLoadedProjectSession({ sessionId: 'rating-art', project,
+      currentPath: 'rating.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const before = root.getLifecycleState().activeSession
+  assert.ok(before?.kind === 'disc')
+  const badge = before.project.ratingBadge!
+  const asset = ProjectArtworkReference.forProperty(badge, 'customImageDataUrl')
+  assert.ok(asset)
+  const edit = { kind: 'rating-appearance' as const, sessionId: before.id, expectedGeneration: root.getStateSnapshot().generation,
+    layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot: false }
+  const source = { kind: 'source' as const, source: 'custom' as const }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { ...source, source: 'placeholder' } }), 'no-op')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: source, uskLayout: { ...edit.uskLayout, enabled: true } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'usk-layout' }, layout: { ...edit.layout, enabled: true } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'upload', url: 'invalid', size: {width: 2, height: 1} } }), 'invalid')
+  assert.equal(root.getLifecycleState().activeSession, before)
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: source }), 'committed')
+  const after = root.getLifecycleState().activeSession
+  assert.ok(after?.kind === 'disc')
+  assert.equal(after.project.ratingBadge?.source, 'custom')
+  assert.equal(ProjectArtworkReference.forProperty(after.project.ratingBadge!, 'customImageDataUrl'), asset)
+  assert.equal(after.project.ratingBadge?.uskBadge, badge.uskBadge)
+  assert.equal(after.project.metadata, before.project.metadata)
+  assert.equal(after.project.background, before.project.background)
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'clear' } }), 'stale')
+  assert.equal(root.getLifecycleState().activeSession, after)
+})
