@@ -1,4 +1,4 @@
-import { createDefaultCaseInsertTextStyle, getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole } from '../caseInsert/textStyles.ts'
+import { updateCaseInsertPreviewTextTargetLayoutField } from '../caseInsert/previewTextControls.ts'
 import { useCallback, useContext, useMemo, useState, useSyncExternalStore, type SetStateAction } from 'react'
 import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
 import { createDefaultProjectJewelCaseState, DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
@@ -37,27 +37,22 @@ function legacySpineSide(side: SpineSide): LegacySpineSide {
 }
 
 function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['spine']['left']['textBlocks']): SpineSide['textBlocks'] {
-  return layouts.map(layout => {
-    const block = blocks.find(item => item.id === layout.id)
-    return block ? { ...layout, ...caseTextBlockContent(block), style: block.style }
-      : { ...layout, enabled: false, avoidVisualElements: false, value: '', source: 'manual',
-          style: createDefaultCaseInsertTextStyle(getCaseInsertTextBlockStyleRole(layout)) }
+  return blocks.map(block => {
+    const label = layouts.find(item => item.id === block.id)?.label ?? block.label
+    return { ...block, label }
   })
 }
 
 function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']['left']): SpineSide {
-  return { ...side, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...spineTitlePlacement(document.title), ...caseTextBlockContent(document.title), style: document.title.style }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
+  return { ...side, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...document.title, label: side.title.id === document.title.id ? side.title.label : document.title.label }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
   return { ...surface, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork,
     additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots],
-    textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
-    const list = document.textLists.find(item => item.id === layout.id)
-    return list ? { ...layout, ...caseTextListContent(list), style: list.style, items: [...list.items] }
-      : { ...layout, enabled: false, avoidVisualElements: false, items: [], source: 'manual',
-          style: createDefaultCaseInsertTextStyle(getCaseInsertTextListStyleRole(layout)) }
-  }) }
+    textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: document.textLists.map(list => ({
+      ...list, label: surface.textLists.find(item => item.id === list.id)?.label ?? list.label, items: [...list.items],
+    })) }
 }
 
 function withDocument(fields: LegacyFields, document: CaseDocument): ProjectJewelCaseState {
@@ -89,6 +84,14 @@ export function useCaseInsertEditorState() {
   const projectJewelCase = useMemo(() => {
     const project = withDocument(fields, selected)
     if (!draft) return project
+    if ('text' in draft) {
+      let preview = project
+      for (const field of ['x', 'y', 'width'] as const) {
+        const value = draft.text.offsets[field]
+        if (value !== undefined) preview = updateCaseInsertPreviewTextTargetLayoutField(preview, draft.text.target, field, value)
+      }
+      return preview
+    }
     if ('titlePlacements' in draft) {
       const spine = { ...project.spine }
       for (const side of getJewelCaseSpineEditSides(spine, draft.side)) {

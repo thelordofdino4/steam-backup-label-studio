@@ -1,17 +1,13 @@
 import {
   useCallback,
   useMemo,
-  type Dispatch,
   type PointerEvent,
   type RefObject,
-  type SetStateAction,
 } from 'react'
 import {
   updateCaseInsertImageSlotLayoutPosition,
 } from '../caseInsert/imageSlotTransitions.ts'
 import {
-  getJewelCaseSpineSideScopedId,
-  updateProjectJewelCaseSpineSides,
   type JewelCaseSpineImageSlotGroupKey,
   type JewelCaseSpineImageSlotKey,
 } from '../caseInsert/jewelCaseTransitions.ts'
@@ -21,16 +17,8 @@ import {
   type CaseInsertTemplatePaneId,
 } from '../caseInsert/templateSurfaces.ts'
 import {
-  updateCaseInsertTemplateImageSlot,
-  updateCaseInsertTemplateImageSlotInGroup,
-  updateCaseInsertTemplateTextBlock,
-  updateCaseInsertTemplateTextList,
   type CaseInsertPrimaryImageSlotKey,
 } from '../caseInsert/templateSurfaceTransitions.ts'
-import {
-  updateCaseInsertTextBlockLayoutPosition,
-  updateCaseInsertTextListLayoutPosition,
-} from '../caseInsert/textTransitions.ts'
 import type {
   CaseInsertLayoutPoint,
   JewelCaseSpineSide,
@@ -197,6 +185,9 @@ export type CaseInsertPreviewPointerHandlers = {
 }
 
 function artworkPointerKey(target: CaseInsertDragTarget) {
+  if (target.scope === 'templateTextBlock') return `case-text-pointer:${target.paneId}:${target.textBlockId}`
+  if (target.scope === 'templateTextList') return `case-list-pointer:${target.paneId}:${target.textListId}`
+  if (target.scope === 'spineTextBlock') return `case-text-pointer:${target.side}:${target.textBlockId}`
   if (target.scope === 'spineTitle') return `case-spine-title-pointer:${target.side}`
   if (target.scope === 'spinePrimaryImage') return `case-spine-primary-pointer:${target.side}:${target.slotKey}`
   if (target.scope === 'spineGroupedImage') return `case-spine-pointer:${target.side}:${target.slotId}`
@@ -212,7 +203,6 @@ type UseCaseInsertPreviewPointerDragOptions = {
     activeTemplatePane: CaseInsertTemplatePaneId
   }
   caseInsert: ProjectJewelCaseState
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
 }
 
 function getCaseInsertDragPointRange(
@@ -324,105 +314,6 @@ function createCaseInsertDragState({
   }
 }
 
-function updateCaseInsertDragTargetPosition(
-  state: ProjectJewelCaseState,
-  target: CaseInsertDragTarget,
-  point: CaseInsertLayoutPoint,
-): ProjectJewelCaseState {
-  switch (target.scope) {
-    case 'templatePrimaryImage':
-      return updateCaseInsertTemplateImageSlot(
-        state,
-        target.paneId,
-        target.slotKey,
-        (slot) => updateCaseInsertImageSlotLayoutPosition(slot, point),
-      )
-    case 'templateGroupedImage':
-      return updateCaseInsertTemplateImageSlotInGroup(
-        state,
-        target.paneId,
-        target.slotKey,
-        target.slotId,
-        (slot) => updateCaseInsertImageSlotLayoutPosition(slot, point),
-      )
-    case 'templateTextBlock':
-      return updateCaseInsertTemplateTextBlock(
-        state,
-        target.paneId,
-        target.textBlockId,
-        (textBlock) => updateCaseInsertTextBlockLayoutPosition(textBlock, point),
-      )
-    case 'templateTextList':
-      return updateCaseInsertTemplateTextList(
-        state,
-        target.paneId,
-        target.textListId,
-        (textList) => updateCaseInsertTextListLayoutPosition(textList, point),
-      )
-    case 'spinePrimaryImage':
-      return updateProjectJewelCaseSpineSides(
-        state,
-        target.side,
-        (spineSide) => ({
-          ...spineSide,
-          [target.slotKey]: updateCaseInsertImageSlotLayoutPosition(
-            spineSide[target.slotKey],
-            point,
-          ),
-        }),
-      )
-    case 'spineGroupedImage':
-      return updateProjectJewelCaseSpineSides(
-        state,
-        target.side,
-        (spineSide, side) => {
-          const slotId = getJewelCaseSpineSideScopedId(side, target.slotId)
-
-          return {
-            ...spineSide,
-            [target.slotKey]: spineSide[target.slotKey].map((slot) =>
-              slot.id === slotId
-                ? updateCaseInsertImageSlotLayoutPosition(slot, point)
-                : slot),
-          }
-        },
-      )
-    case 'spineTitle':
-      return updateProjectJewelCaseSpineSides(
-        state,
-        target.side,
-        (spineSide) => ({
-          ...spineSide,
-          title: updateCaseInsertTextBlockLayoutPosition(
-            spineSide.title,
-            point,
-          ),
-        }),
-      )
-    case 'spineTextBlock':
-      return updateProjectJewelCaseSpineSides(
-        state,
-        target.side,
-        (spineSide, side) => {
-          const textBlockId = getJewelCaseSpineSideScopedId(
-            side,
-            target.textBlockId,
-          )
-
-          return {
-            ...spineSide,
-            textBlocks: spineSide.textBlocks.map((textBlock) =>
-              textBlock.id === textBlockId
-                ? updateCaseInsertTextBlockLayoutPosition(textBlock, point)
-                : textBlock),
-          }
-        },
-      )
-    default:
-      return state
-  }
-}
-
 function getTemplateGroupedImageRange(): CaseInsertDragRange {
   return 'percent'
 }
@@ -488,7 +379,6 @@ export function useCaseInsertPreviewPointerDrag({
   artworkDraft,
   preview,
   caseInsert,
-  setProjectJewelCase,
 }: UseCaseInsertPreviewPointerDragOptions) {
   const { activeTemplatePane, caseInsertPreviewRef } = preview
   const layout = useMemo(
@@ -521,18 +411,12 @@ export function useCaseInsertPreviewPointerDrag({
       )
 
       const key = artworkPointerKey(dragState.target)
-      if (key) {
-        if (dragState.target.scope === 'spineTitle') artworkDraft.updateSpineTitleLayout(key, draggedPoint)
-        else artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint))
-        return
-      }
-      setProjectJewelCase((currentCaseInsert) =>
-        updateCaseInsertDragTargetPosition(
-          currentCaseInsert,
-          dragState.target,
-          draggedPoint,
-        ),
-      )
+      if (!key) return
+      const target = dragState.target
+      if (target.scope === 'spineTitle') artworkDraft.updateSpineTitleLayout(key, draggedPoint)
+      else if (target.scope === 'templateTextBlock' || target.scope === 'templateTextList' || target.scope === 'spineTextBlock')
+        artworkDraft.updateText(key, draggedPoint)
+      else artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint))
     },
   })
 
@@ -563,6 +447,8 @@ export function useCaseInsertPreviewPointerDrag({
         activationOptions,
       )
       const key = artworkPointerKey(target)
+      if (key && (target.scope === 'templateTextBlock' || target.scope === 'templateTextList' || target.scope === 'spineTextBlock'))
+        artworkDraft.beginText(key, target)
       if (key && target.scope === 'spineTitle') artworkDraft.beginSpineTitle(key, target.side)
       if (key && target.scope === 'templateGroupedImage') artworkDraft.begin(key, target.paneId, { slotId: target.slotId, collection: target.slotKey })
       if (key && target.scope === 'spineGroupedImage') artworkDraft.beginSpine(key, target.side, { slotId: target.slotId, collection: target.slotKey })

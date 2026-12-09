@@ -2583,6 +2583,7 @@ async function openCaseTextHistoryTarget(page, target) {
     await reveal(page, 'Template')
     await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
   }
+  await reveal(page, 'Project File')
   await reveal(page, 'Export Options')
   await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
   if (target === 'spineBlock') {
@@ -2688,11 +2689,29 @@ for (const target of ['cover', 'tray', 'list', 'spine', 'spineBlock']) {
       const shownWidth = Number(await slider.inputValue())
       assert.notEqual(shownWidth, keyed.widths[0])
       assert.deepEqual(await read(), keyed)
+      const saveWhileHeld = target === 'cover' || target === 'spineBlock'
+      if (saveWhileHeld) {
+        await page.evaluate(() => window.armDiscHistoryOutput('before'))
+        await page.getByRole('button', { name: 'Save Project', exact: true }).press('Enter')
+        await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
+      }
       await page.mouse.up()
       await drain(page)
       const released = await read()
       assert.deepEqual(released.widths, keyed.widths.map(() => shownWidth))
       assert.equal(released.revision, keyed.revision + 1)
+      if (saveWhileHeld) {
+        await page.getByRole('button', { name: 'Export PNG', exact: true }).press('Enter')
+        await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.png)
+        const savedWidths = await page.evaluate(target => {
+          const state = window.readDiscHistoryOutput('before').project.project.caseInsert
+          const blocks = target === 'cover' ? state.templates.cover.textBlocks.filter(block => block.id === 'cover-title-text')
+            : ['left', 'right'].map(side => state.spine[side].textBlocks.find(block => block.id === side + '-spine-subtitle-text'))
+          window.finishDiscHistoryOutput('before')
+          return blocks.map(block => block.layout.width)
+        }, target)
+        assert.deepEqual(savedWidths, released.widths)
+      }
       for (const expected of [keyed, original]) {
         assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
         await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)

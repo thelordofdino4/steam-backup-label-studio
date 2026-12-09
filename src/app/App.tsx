@@ -1,4 +1,4 @@
-import { createSpineTitleRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
+import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
   applyCaseSteamDocumentImport, readCaseSteamDocumentBasis, stepProjectedCaseHistory, shouldEnableCaseHistoryRating,
 } from './appCaseSteamDocumentCommand.ts'
@@ -374,14 +374,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     useState<CaseInsertPreviewTextTarget | null>(null)
   const caseInsertTemplateEditor = useCaseInsertTemplateEditor({
     editTemplateArtwork, artworkDraft, editTemplateTextContent, projectJewelCase,
-    setProjectJewelCase,
     announceStatus,
   })
   const discRoleSectionItems =
     getEditorNavigationShellRoleSectionItems('disc-label')
   const jewelCaseSpineEditor = useJewelCaseSpineEditor({
     editSpineArtwork, artworkDraft, editSpineText, editSpineTitlePlacement, setSpineMirrored, projectJewelCase,
-    setProjectJewelCase,
     announceStatus,
   })
   const [projectMetadata, setProjectMetadata] = useState<ProjectMetadata>(() =>
@@ -972,7 +970,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       activeTemplatePane: activeCaseInsertTemplatePane,
     },
     caseInsert: projectJewelCase,
-    setProjectJewelCase,
   })
 
   const {
@@ -995,7 +992,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   } = createCaseInsertPreviewTextHandlers({
     editSpineText, editSpineTitlePlacement, editTemplateTextContent, projectJewelCase,
     projectMetadata,
-    setProjectJewelCase,
     setSelectedCaseInsertTextTarget,
     resetSpineTitleLayout: jewelCaseSpineEditor.handleResetSpineTitleLayout,
     resetTemplateTextBlockLayout:
@@ -2665,7 +2661,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         onApplyLayoutPreset: handleCaseInsertPreviewTextApplyLayoutPreset,
         onResetStyle: handleCaseInsertPreviewTextResetStyle,
         onResetLayout: handleCaseInsertPreviewTextResetLayout,
-          spineTitleRangeGesture: (side, field) => createSpineTitleRangeGesture(artworkDraft, side, field),
+          textRangeGesture: (target, field) => createCaseTextRangeGesture(artworkDraft, target, field),
           onLayoutChange: handleCaseInsertPreviewTextLayoutChange,
           onAlignChange: handleCaseInsertPreviewTextAlignChange,
           onAvoidVisualElementsChange:

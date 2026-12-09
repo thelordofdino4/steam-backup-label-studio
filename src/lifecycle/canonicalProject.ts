@@ -669,13 +669,26 @@ function captureCaseTextStyle(previous: BlockRecord['style'], proposed: CaseText
   return normalizedProjectValueMatches(previous, normalized) ? previous : sortedFrozen(normalized)
 }
 
+function captureCaseTextLayout(previous: BlockRecord['layout'], proposed: CaseTextBlockContent['layout']) {
+  if (proposed === undefined || proposed === previous) return previous
+  if (!proposed || !['x', 'y', 'scale', 'rotation'].every(key => Object.hasOwn(proposed, key)) ||
+      !Object.entries(proposed).every(([key, value]) =>
+        ['x', 'y', 'scale', 'rotation', 'width', 'fontSizePt'].includes(key) && Number.isFinite(value))) {
+    throw new TypeError('Invalid Case text layout.')
+  }
+  return normalizedProjectValueMatches(previous, proposed) ? previous : sortedFrozen({ ...proposed })
+}
+
 function replaceBlockContent(previous: BlockRecord, content: CaseTextBlockContent) {
   const style = captureCaseTextStyle(previous.style, content.style, getCaseInsertTextBlockStyleRole(previous))
-  const next = caseTextBlockContent({ ...content, style,
+  const layout = captureCaseTextLayout(previous.layout, content.layout)
+  const align = content.align === undefined ? previous.align : content.align
+  if (!['left', 'center', 'right'].includes(align)) throw new TypeError('Invalid Case text alignment.')
+  const next = caseTextBlockContent({ ...content, style, layout, align,
     avoidVisualElements: content.avoidVisualElements === undefined ? previous.avoidVisualElements : content.avoidVisualElements,
   })
   if (typeof next.value !== 'string' || !validTextSource(next)) throw new TypeError('Invalid Case text content.')
-  return normalizedProjectValueMatches(caseTextBlockContent(previous), next) ? previous : sortedFrozen({ ...withoutRichSource(previous), ...next, style })
+  return normalizedProjectValueMatches(caseTextBlockContent(previous), next) ? previous : sortedFrozen({ ...withoutRichSource(previous), ...next, style, layout, align })
 }
 
 export function replaceCapturedCaseSpineText(project: NormalizedCaseInsertProject, edit: CaseSpineTextEdit) {
@@ -692,15 +705,11 @@ export function replaceCapturedCaseSpineText(project: NormalizedCaseInsertProjec
     for (const side of sides) {
       const placement = edit.sides[side]
       if (!placement || !['left', 'center', 'right'].includes(placement.align)) throw new TypeError('Invalid spine title alignment.')
-      const layout = placement.layout
-      if (!layout || !['x', 'y', 'scale', 'rotation'].every(key => Object.hasOwn(layout, key)) ||
-          !Object.entries(layout).every(([key, value]) =>
-            ['x', 'y', 'scale', 'rotation', 'width', 'fontSizePt'].includes(key) && Number.isFinite(value))) {
-        throw new TypeError('Invalid spine title layout.')
-      }
       const original = current[side]
-      if (normalizedProjectValueMatches(spineTitlePlacement(original.title), spineTitlePlacement(placement))) continue
-      const title = sortedFrozen({ ...original.title, align: placement.align, layout: sortedFrozen({ ...layout }) })
+      if (!placement.layout) throw new TypeError('Missing spine title layout.')
+      const layout = captureCaseTextLayout(original.title.layout, placement.layout)
+      if (original.title.align === placement.align && layout === original.title.layout) continue
+      const title = sortedFrozen({ ...original.title, align: placement.align, layout })
       spine = sortedFrozen({ ...spine, [side]: sortedFrozen({ ...original, title }) })
     }
   } else {
@@ -753,7 +762,8 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   if (index < 0) throw new TypeError('Unknown Case text list.')
   const previous = surface.textLists[index]
   const style = captureCaseTextStyle(previous.style, content.style, getCaseInsertTextListStyleRole(previous))
-  const next = caseTextListContent({ ...content, style,
+  const layout = captureCaseTextLayout(previous.layout, content.layout)
+  const next = caseTextListContent({ ...content, style, layout,
     avoidVisualElements: content.avoidVisualElements === undefined ? previous.avoidVisualElements : content.avoidVisualElements,
   })
   if (!Array.isArray(next.items) || !next.items.every(item => typeof item === 'string') ||
@@ -762,7 +772,7 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   }
   if (normalizedProjectValueMatches(caseTextListContent(previous), next)) return project
   const lists = [...surface.textLists]
-  lists[index] = sortedFrozen({ ...withoutRichSource(previous), ...next, style, items: Object.freeze([...next.items]) })
+  lists[index] = sortedFrozen({ ...withoutRichSource(previous), ...next, style, layout, items: Object.freeze([...next.items]) })
   return replaceCapturedCaseTemplateSurface(project, pane, { ...surface, textLists: Object.freeze(lists) })
 }
 

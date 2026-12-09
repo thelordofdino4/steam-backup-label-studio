@@ -4,8 +4,6 @@ import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
   useCallback,
   type ChangeEvent,
-  type Dispatch,
-  type SetStateAction,
 } from 'react'
 import {
   addCaseInsertTemplateImageSlot,
@@ -113,13 +111,11 @@ type UseCaseInsertTemplateEditorOptions = {
   artworkDraft: import('./useCaseArtworkDraft.ts').CaseArtworkDraft
   editTemplateTextContent: import('../caseInsert/templateTextContent.ts').EditCaseTemplateTextContent
   projectJewelCase: ProjectJewelCaseState
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateEditor({
   editTemplateArtwork, artworkDraft, editTemplateTextContent, projectJewelCase,
-  setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateEditorOptions) {
   const asyncWork = useProjectAsyncWork()
@@ -179,7 +175,7 @@ export function useCaseInsertTemplateEditor({
     textBlockId: string,
     updater: Parameters<typeof updateCaseInsertTemplateTextBlock>[3],
   ) => {
-    setProjectJewelCase((currentCaseInsert) =>
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, (currentCaseInsert) =>
       updateCaseInsertTemplateTextBlock(
         currentCaseInsert,
         paneId,
@@ -187,17 +183,12 @@ export function useCaseInsertTemplateEditor({
         updater,
       ),
     )
-  }, [setProjectJewelCase])
+  }, [editTemplateTextContent])
 
-  const applyTemplateTextListAction = useCallback(<TArgs extends unknown[]>(
-    action: (
-      state: ProjectJewelCaseState,
-      ...args: TArgs
-    ) => ProjectJewelCaseState,
-    ...args: TArgs
-  ) => {
-    setProjectJewelCase((state) => action(state, ...args))
-  }, [setProjectJewelCase])
+  const applyTemplateTextListAction = <TArgs extends unknown[]>(
+    action: (state: ProjectJewelCaseState, pane: CaseInsertTemplatePaneId, id: string, ...args: TArgs) => ProjectJewelCaseState,
+    pane: CaseInsertTemplatePaneId, id: string, ...args: TArgs
+  ) => editTemplateTextContent(pane, 'textLists', id, state => action(state, pane, id, ...args))
 
   const applyPrimaryImageSlotAction = useCallback(<TArgs extends unknown[]>(
     action: (state: ProjectJewelCaseState, pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, ...args: TArgs) => ProjectJewelCaseState,

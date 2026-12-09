@@ -77,7 +77,7 @@ export type CaseInsertPreviewTextControlHandlers = {
   ) => void
   onResetStyle: (target: CaseInsertPreviewTextTarget) => void
   onResetLayout: (target: CaseInsertPreviewTextTarget) => void
-  spineTitleRangeGesture?: (side: 'left' | 'right', field: 'width' | 'x' | 'y') => import('../editor/EditorRangeField.tsx').EditorRangePointerGesture
+  textRangeGesture?: (target: CaseInsertPreviewTextTarget, field: 'width' | 'x' | 'y') => import('../editor/EditorRangeField.tsx').EditorRangePointerGesture
   onLayoutChange: (
     target: CaseInsertPreviewTextTarget,
     field: keyof ProjectCaseInsertLayout,
@@ -564,7 +564,7 @@ export function createCaseInsertInlineTextEditorControls({
         max: CASE_INSERT_TEXT_WIDTH_MAX,
         step: 1,
         value: getCaseInsertTextLayoutWidth(layout, widthFallback),
-        pointerGesture: target.scope === 'spineTitle' ? handlers.spineTitleRangeGesture?.(target.side, 'width') : undefined,
+        pointerGesture: handlers.textRangeGesture?.(target, 'width'),
         onChange: (value) => handlers.onLayoutChange(target, 'width', value),
       },
       x: {
@@ -573,7 +573,7 @@ export function createCaseInsertInlineTextEditorControls({
         max: xMax,
         step: xStep,
         value: layout.x,
-        pointerGesture: target.scope === 'spineTitle' ? handlers.spineTitleRangeGesture?.(target.side, 'x') : undefined,
+        pointerGesture: handlers.textRangeGesture?.(target, 'x'),
         onChange: (value) => handlers.onLayoutChange(target, 'x', value),
       },
       y: {
@@ -582,7 +582,7 @@ export function createCaseInsertInlineTextEditorControls({
         max: yMax,
         step: yStep,
         value: layout.y,
-        pointerGesture: target.scope === 'spineTitle' ? handlers.spineTitleRangeGesture?.(target.side, 'y') : undefined,
+        pointerGesture: handlers.textRangeGesture?.(target, 'y'),
         onChange: (value) => handlers.onLayoutChange(target, 'y', value),
       },
       resetLayout: onResetLayout,

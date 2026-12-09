@@ -204,3 +204,34 @@ test('Case text styles are immutable, reject malformed writes and survive older 
     content: { ...content, value: 'New text' } }), 'committed')
   assert.equal(read().project.caseInsert.templates.cover.textBlocks[0].style, savedStyle)
 })
+
+
+test('Case list layout edits freeze the complete placement and preserve old content-only writes', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-layout', currentPath: 'list.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }) })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const original = read()
+  const list = original.project.caseInsert.templates.tray.textLists[0]
+  const basis = { sessionId: original.id, expectedRevision: original.revision, pane: 'tray' as const, id: list.id }
+  const oldContent = { enabled: list.enabled, source: list.source, items: list.items }
+  const layout = { ...list.layout, width: 31 }
+  assert.equal(root.commitCaseTextListContent({ ...basis, content: { ...oldContent, layout: { ...layout, x: NaN } } }), 'invalid')
+  assert.equal(read(), original)
+  assert.equal(root.commitCaseTextListContent({ ...basis, content: { ...oldContent, layout } }), 'committed')
+  const edited = read()
+  const committed = edited.project.caseInsert.templates.tray.textLists[0].layout
+  layout.width = 90
+  assert.equal(committed.width, 31)
+  assert.equal(Object.isFrozen(committed), true)
+  assert.equal(edited.project.caseInsert.templates.cover, original.project.caseInsert.templates.cover)
+  assert.equal(root.synchronizeCurrentProject({ sessionId: original.id, kind: 'caseInsert', project }), 'invalid')
+  assert.equal(root.commitCaseTextListContent({ ...basis, expectedRevision: edited.revision,
+    content: { ...oldContent, items: ['Updated bullet'] } }), 'committed')
+  assert.equal(read().project.caseInsert.templates.tray.textLists[0].layout, committed)
+})
