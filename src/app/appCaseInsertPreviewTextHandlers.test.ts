@@ -29,7 +29,7 @@ test('case insert preview text handlers preserve draft update routing', () => {
     textBlockId: 'cover-title-text',
   }
   const handlers = createCaseInsertPreviewTextHandlers({
-    editTextListContent: (_pane, _id, update) => { caseInsert = applyProjectUpdate(caseInsert, update) },
+    editTemplateTextContent: (_pane, _collection, _id, update) => { caseInsert = applyProjectUpdate(caseInsert, update) },
     projectJewelCase: caseInsert,
     projectMetadata: createDefaultProjectMetadata(),
     setProjectJewelCase: (update) => {
@@ -66,7 +66,7 @@ test('case insert preview text reset layout routes to target-specific editors', 
   const handlers = createCaseInsertPreviewTextHandlers({
     projectJewelCase: createDefaultProjectJewelCaseState('Portal 2'),
     projectMetadata: createDefaultProjectMetadata(),
-    editTextListContent: () => {},
+    editTemplateTextContent: () => {},
     setProjectJewelCase: () => {},
     setSelectedCaseInsertTextTarget: () => {},
     resetSpineTitleLayout: (side) => {

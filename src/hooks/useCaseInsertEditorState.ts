@@ -2,12 +2,15 @@ import { useCallback, useContext, useMemo, useState, useSyncExternalStore, type 
 import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
 import { createDefaultProjectJewelCaseState, DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
 import { caseTextListContent, caseTextListPresentation, type CaseTextListPresentation,
-  type EditCaseTextListContent } from '../caseInsert/textListContent.ts'
+  caseTextBlockContent, caseTextBlockPresentation, type CaseTextBlockPresentation,
+  type EditCaseTemplateTextContent } from '../caseInsert/templateTextContent.ts'
 import type { ProjectCaseInsertSurfaceState, ProjectJewelCaseState } from '../project/projectTypes.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { normalizedProjectValueMatches, type NormalizedCaseInsertProject } from '../lifecycle/canonicalProject.ts'
 
-type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists'> & { textLists: CaseTextListPresentation[] }
+type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists' | 'textBlocks'> & {
+  textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
+}
 type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates'> & {
   templates: { cover: LegacySurface; tray: LegacySurface }
 }
@@ -15,12 +18,15 @@ type CaseDocument = NormalizedCaseInsertProject['caseInsert']
 const defaults = createDefaultProjectJewelCaseState(DEFAULT_CASE_INSERT_PROJECT_TITLE)
 
 function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
-  return { ...surface, textLists: surface.textLists.map(caseTextListPresentation) }
+  return { ...surface, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
 }
 
-function withListContent(surface: LegacySurface, lists: CaseDocument['templates']['tray']['textLists']): ProjectCaseInsertSurfaceState {
-  return { ...surface, textLists: surface.textLists.map(layout => {
-    const list = lists.find(item => item.id === layout.id)
+function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
+  return { ...surface, textBlocks: surface.textBlocks.map(layout => {
+    const block = document.textBlocks.find(item => item.id === layout.id)
+    return block ? { ...layout, ...caseTextBlockContent(block) } : { ...layout, enabled: false, value: '', source: 'manual' }
+  }), textLists: surface.textLists.map(layout => {
+    const list = document.textLists.find(item => item.id === layout.id)
     return list ? { ...layout, ...caseTextListContent(list), items: [...list.items] }
       : { ...layout, enabled: false, items: [], source: 'manual' }
   }) }
@@ -28,8 +34,8 @@ function withListContent(surface: LegacySurface, lists: CaseDocument['templates'
 
 function withDocument(fields: LegacyFields, document: CaseDocument): ProjectJewelCaseState {
   return { ...fields, templates: {
-    cover: withListContent(fields.templates.cover, document.templates.cover.textLists),
-    tray: withListContent(fields.templates.tray, document.templates.tray.textLists),
+    cover: withTextContent(fields.templates.cover, document.templates.cover),
+    tray: withTextContent(fields.templates.tray, document.templates.tray),
   }, export: { ...document.export, surfaces: [...document.export.surfaces], guideIds: [...document.export.guideIds] } }
 }
 
@@ -65,17 +71,20 @@ export function useCaseInsertEditorState() {
     })
   }, [document])
 
-  const editTextListContent: EditCaseTextListContent = (pane, listId, update) => {
+  const editTemplateTextContent: EditCaseTemplateTextContent = (pane, collection, targetId, update) => {
     const current = session()
     if (!current || current.id !== id) return
-    const before = projectJewelCase.templates[pane].textLists.find(list => list.id === listId)
-    const head = current.project.caseInsert.templates[pane].textLists.find(list => list.id === listId)
-    if (!before || !head || !normalizedProjectValueMatches(caseTextListContent(before), caseTextListContent(head))) return
+    const before = projectJewelCase.templates[pane][collection].find(item => item.id === targetId)
+    const head = current.project.caseInsert.templates[pane][collection].find(item => item.id === targetId)
+    if (!before || !head) return
+    const content = (item: typeof head) => 'items' in item ? caseTextListContent(item) : caseTextBlockContent(item)
+    if (!normalizedProjectValueMatches(content(before), content(head))) return
     const updated = typeof update === 'function' ? update(readProjectJewelCase()) : update
-    const after = updated.templates[pane].textLists.find(list => list.id === listId)
-    if (after) root.commitCaseTextListContent({
-      sessionId: id, expectedRevision: current.revision, pane, id: listId, content: caseTextListContent(after),
-    })
+    const after = updated.templates[pane][collection].find(item => item.id === targetId)
+    if (!after) return
+    const target = { sessionId: id, expectedRevision: current.revision, pane, id: targetId }
+    if ('items' in after) root.commitCaseTextListContent({ ...target, content: caseTextListContent(after) })
+    else root.commitCaseTextBlockContent({ ...target, content: caseTextBlockContent(after) })
   }
 
   function handleCaseInsertExportGuideToggle(guideIds: readonly JewelCaseGuideId[], checked: boolean) {
@@ -84,5 +93,5 @@ export function useCaseInsertEditorState() {
       sessionId: id, expectedRevision: current.revision, guideIds, checked,
     })
   }
-  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTextListContent, handleCaseInsertExportGuideToggle }
+  return { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTemplateTextContent, handleCaseInsertExportGuideToggle }
 }

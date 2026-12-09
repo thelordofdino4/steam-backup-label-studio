@@ -1,9 +1,44 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { caseTextListContent } from '../caseInsert/textListContent.ts'
+import { caseTextBlockContent, caseTextListContent } from '../caseInsert/templateTextContent.ts'
 import { createBlankJewelCaseSavedProject } from '../project/caseInsertProjectAdapters.ts'
 import { createApplicationLifecycleCompositionRoot } from './applicationLifecycleCompositionRoot.ts'
 import { createLoadedProjectSession, synchronizeActiveProjectContent } from './projectSession.ts'
+
+test('Case block edits preserve unrelated records and reject stale or malformed writes', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-block', currentPath: 'title.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }), caseHistoryLimit: 4 })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read(), pane = 'cover' as const, id = 'cover-title-text'
+  const cover = before.project.caseInsert.templates.cover
+  const block = cover.textBlocks.find(item => item.id === id)!
+  const edit = { sessionId: before.id, expectedRevision: before.revision, pane, id, content: caseTextBlockContent(block) }
+  assert.equal(root.commitCaseTextBlockContent(edit), 'no-op')
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, id: 'missing' }), 'invalid')
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, content: { ...edit.content, value: [] as never } }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, content: { ...edit.content,
+    enabled: true, value: 'Manual', source: 'manual', contentMode: 'html', htmlSource: '<p>Manual</p>' } }), 'committed')
+  const after = read()
+  assert.equal(after.project.caseInsert.templates.tray, before.project.caseInsert.templates.tray)
+  assert.equal(after.project.caseInsert.templates.cover.titleArtwork, cover.titleArtwork)
+  assert.equal(after.project.caseInsert.templates.cover.textLists, cover.textLists)
+  assert.equal(root.commitCaseTextBlockContent(edit), 'stale')
+  const renamed = createBlankJewelCaseSavedProject('Renamed')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: renamed }), 'invalid')
+  assert.equal(read(), after)
+  const echo = { sessionId: before.id, kind: 'caseInsert' as const, project }
+  assert.equal(root.synchronizeCurrentProject(echo), 'invalid')
+  assert.equal(synchronizeActiveProjectContent(root.getLifecycleState(), echo), root.getLifecycleState())
+  assert.equal(root.commitCaseTextBlockContent({ ...edit, expectedRevision: after.revision }), 'committed')
+  assert.deepEqual(read().project.caseInsert.templates.cover.textBlocks.find(item => item.id === id), block)
+})
 
 test('Case list edits isolate their content, reject stale echoes and preserve current history', () => {
   const project = createBlankJewelCaseSavedProject()

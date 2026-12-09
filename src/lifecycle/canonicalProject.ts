@@ -2,7 +2,7 @@ import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
 } from '../image/discBackgroundAsset.ts'
-import { caseTextListContent, type CaseTextListContent } from '../caseInsert/textListContent.ts'
+import { caseTextListContent, caseTextBlockContent, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
@@ -375,13 +375,68 @@ export function isCapturedCaseProject(value: unknown): value is NormalizedCaseIn
     getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
 }
 
-export function caseTextListOwnersMatch(a: NormalizedCaseInsertProject['caseInsert'], b: NormalizedCaseInsertProject['caseInsert']) {
+export function caseTemplateTextOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
+  // Older complete projections materialize the metadata-backed Cover title on rename.
+  // Accept only the derived value. An authored override still owns its text.
+  const renaming = previous.title !== next.title && next.title === next.game.manualTitle && next.title === next.metadata?.title
   return (['cover', 'tray'] as const).every(pane => {
-    const left = a.templates[pane].textLists
-    const right = b.templates[pane].textLists
-    return left === right || (left.length === right.length && left.every((list, i) =>
-      list.id === right[i].id && normalizedProjectValueMatches(caseTextListContent(list), caseTextListContent(right[i]))))
+    const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
+    const left = before.textBlocks, right = after.textBlocks
+    return left === right || (left.length === right.length && left.every((block, index) => {
+      const other = right[index]
+      if (block.id !== other.id) return false
+      const prior = caseTextBlockContent(block), proposed = caseTextBlockContent(other)
+      if (renaming && pane === 'cover' && block.id === 'cover-title-text' &&
+          prior.source === 'metadata' && proposed.source === 'metadata' && prior.value === previous.title && proposed.value === next.title) {
+        return normalizedProjectValueMatches({ ...prior, value: next.title }, proposed)
+      }
+      return normalizedProjectValueMatches(prior, proposed)
+    }))
   })
+}
+
+function textOwnersMatch<T extends { readonly id: string }>(left: readonly T[], right: readonly T[], contentOf: (entry: T) => unknown) {
+  return left === right || (left.length === right.length && left.every((entry, index) =>
+    entry.id === right[index].id && normalizedProjectValueMatches(contentOf(entry), contentOf(right[index]))))
+}
+
+function validTextSource(next: DeepReadonly<CaseTextListContent | CaseTextBlockContent>) {
+  return typeof next.enabled === 'boolean' && ['manual', 'metadata', 'steam'].includes(next.source) &&
+    (next.contentMode === undefined || ['plain', 'html', 'markdown'].includes(next.contentMode)) &&
+    (next.htmlSource === undefined || typeof next.htmlSource === 'string') &&
+    (next.markdownSource === undefined || typeof next.markdownSource === 'string')
+}
+
+function withoutRichSource<T extends { contentMode?: string; htmlSource?: string; markdownSource?: string }>(previous: T) {
+  const record = { ...previous }
+  delete record.contentMode
+  delete record.htmlSource
+  delete record.markdownSource
+  return record
+}
+
+function replaceCapturedCaseTextSurface(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
+  surface: NormalizedCaseInsertProject['caseInsert']['templates']['tray']) {
+  const { caseInsert } = project
+  const templates = sortedFrozen({ ...caseInsert.templates, [pane]: sortedFrozen(surface) })
+  const captured = sortedFrozen({ ...project, caseInsert: sortedFrozen({ ...caseInsert, templates }) })
+  capturedProjectSnapshots.add(captured)
+  return captured
+}
+
+export function replaceCapturedCaseTextBlockContent(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
+  id: string, content: CaseTextBlockContent) {
+  if (!isCapturedCaseProject(project) || (pane !== 'cover' && pane !== 'tray')) throw new TypeError('Invalid Case text target.')
+  const surface = project.caseInsert.templates[pane]
+  const index = surface.textBlocks.findIndex(block => block.id === id)
+  const next = caseTextBlockContent(content)
+  if (index < 0 || typeof next.value !== 'string' || !validTextSource(next)) throw new TypeError('Invalid Case text content.')
+  const previous = surface.textBlocks[index]
+  if (normalizedProjectValueMatches(caseTextBlockContent(previous), next)) return project
+  const blocks = [...surface.textBlocks]
+  blocks[index] = sortedFrozen({ ...withoutRichSource(previous), ...next })
+  return replaceCapturedCaseTextSurface(project, pane, { ...surface, textBlocks: Object.freeze(blocks) })
 }
 
 export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
@@ -394,23 +449,13 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   const previous = surface.textLists[index]
   const next = caseTextListContent(content)
   if (!Array.isArray(next.items) || !next.items.every(item => typeof item === 'string') ||
-      typeof next.enabled !== 'boolean' || !['manual', 'metadata', 'steam'].includes(next.source) ||
-      (next.contentMode !== undefined && !['plain', 'html', 'markdown'].includes(next.contentMode)) ||
-      (next.htmlSource !== undefined && typeof next.htmlSource !== 'string') ||
-      (next.markdownSource !== undefined && typeof next.markdownSource !== 'string')) {
+      !validTextSource(next)) {
     throw new TypeError('Invalid Case list content.')
   }
   if (normalizedProjectValueMatches(caseTextListContent(previous), next)) return project
-  const record = { ...previous }
-  delete record.contentMode
-  delete record.htmlSource
-  delete record.markdownSource
   const lists = [...surface.textLists]
-  lists[index] = sortedFrozen({ ...record, ...next, items: Object.freeze([...next.items]) })
-  const templates = sortedFrozen({ ...caseInsert.templates, [pane]: sortedFrozen({ ...surface, textLists: Object.freeze(lists) }) })
-  const captured = sortedFrozen({ ...project, caseInsert: sortedFrozen({ ...caseInsert, templates }) })
-  capturedProjectSnapshots.add(captured)
-  return captured
+  lists[index] = sortedFrozen({ ...withoutRichSource(previous), ...next, items: Object.freeze([...next.items]) })
+  return replaceCapturedCaseTextSurface(project, pane, { ...surface, textLists: Object.freeze(lists) })
 }
 
 /** A guide toggle changes only the Case export selection. Trusted sibling

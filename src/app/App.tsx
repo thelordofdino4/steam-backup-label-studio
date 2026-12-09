@@ -362,7 +362,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleExportGuideToggle,
   } = useDiscExportGuides()
   const [manualGameTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
-  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTextListContent, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
+  const { projectJewelCase, readProjectJewelCase, setProjectJewelCase, editTemplateTextContent, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
   const [
@@ -372,7 +372,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const [selectedCaseInsertTextTarget, setSelectedCaseInsertTextTarget] =
     useState<CaseInsertPreviewTextTarget | null>(null)
   const caseInsertTemplateEditor = useCaseInsertTemplateEditor({
-    editTextListContent, projectJewelCase,
+    editTemplateTextContent, projectJewelCase,
     setProjectJewelCase,
     announceStatus,
   })
@@ -991,7 +991,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleCaseInsertPreviewTextUseMetadataValue,
     handleCaseInsertPreviewTextValueChange,
   } = createCaseInsertPreviewTextHandlers({
-    editTextListContent, projectJewelCase,
+    editTemplateTextContent, projectJewelCase,
     projectMetadata,
     setProjectJewelCase,
     setSelectedCaseInsertTextTarget,
@@ -1538,13 +1538,15 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function handleApplyCaseInsertLegalCandidate(candidate: LegalTextCandidate) {
-    applyLegalCandidateToProject(candidate, {
-      applyDiscVisualDefaults: false,
-      announce: false,
+    const session = applicationLifecycleRoot.getLifecycleState().activeSession
+    if (session?.kind !== 'caseInsert') return
+    const nextCase = applyCaseInsertBackCoverLegalText(readProjectJewelCase(), candidate.text)
+    const result = applicationLifecycleRoot.commitCaseLegalSuggestion({
+      sessionId: session.id, expectedRevision: session.revision, text: candidate.text,
     })
-    setProjectJewelCase((currentCaseInsert) =>
-      applyCaseInsertBackCoverLegalText(currentCaseInsert, candidate.text),
-    )
+    if (result !== 'committed' && result !== 'no-op') return
+    handleProjectMetadataFieldsChange({ copyrightText: candidate.text })
+    setProjectJewelCase(nextCase)
     announceStatus('Applied suggested legal text to metadata and tray card.')
   }
 

@@ -1320,6 +1320,67 @@ test('typing in an empty Tray list preserves spaces and starts a second item', {
   } finally { await page.close() }
 })
 
+for (const pane of ['cover', 'tray']) {
+  test('Case ' + pane + ' game-title edits preserve the prior guide and metadata source', { timeout: 90_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+      await reveal(page, 'Template')
+      const selector = page.locator('[data-smoke-id="case-template-pane-select"]')
+      await selector.selectOption('tray')
+      await reveal(page, 'Export Options')
+      await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+      await selector.selectOption(pane)
+      await revealInspectorRole(page, 'Game Title')
+      const card = page.locator('[data-smoke-id="case-sidebar-text-block-' + pane + '-' + pane + '-title-text"]')
+      const enabled = card.getByRole('checkbox', { name: 'Game title', exact: true })
+      const read = () => page.evaluate(p => {
+        const state = window.readCaseSteamDiagnostic()
+        const block = state.project.caseInsert.templates[p].textBlocks.find(b => b.id === p + '-title-text')
+        return { text: block.value, source: block.source, enabled: block.enabled, past: state.past, captures: window.discLegacyCaptureCount }
+      }, pane)
+      const seed = await read()
+      assert.equal(seed.past, 1)
+      await enabled.check()
+      await drain(page)
+      const shown = await read()
+      await card.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-input"]').fill('Authored ' + pane)
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+      await drain(page)
+      const typed = await read()
+      assert.deepEqual([typed.text, typed.source], ['Authored ' + pane, 'manual'])
+      assert.deepEqual([shown.past, typed.past], [2, 3])
+      assert.deepEqual([shown.captures, typed.captures], [seed.captures, seed.captures])
+      await reveal(page, 'Project File')
+      const saved = await captureProjectAndPng(page, 'applied')
+      for (const expected of [shown, seed]) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+        const actual = await read()
+        assert.deepEqual([actual.enabled, actual.source, actual.text], [expected.enabled, expected.source, expected.text])
+      }
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      }
+      const restored = await captureProjectAndPng(page, 'redo')
+      assert.deepEqual(restored.png, saved.png)
+      await card.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-tab-utilities"]').click({ timeout: 5_000 })
+      await page.locator('[data-smoke-id="inline-text-use-metadata-source"]').click({ timeout: 5_000 })
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+      const rebound = await read()
+      assert.equal(rebound.source, 'metadata')
+      assert.equal(rebound.past, typed.past + 1)
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual((await read()).text, typed.text)
+    } finally { await page.close() }
+  })
+}
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
@@ -1412,6 +1473,28 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
     }
     await step('undo', before, after.revision + 1, 0, 1, visibleBefore)
     await step('redo', after, after.revision + 2, 1, 0, 'Incoming Fixture Game')
+
+    await page.getByRole('button', { name: 'Find rating/legal candidates' }).click()
+    const applyLegal = page.getByRole('button', { name: 'Apply to legal text', exact: true })
+    await applyLegal.waitFor({ timeout: 5_000 })
+    await page.locator('#game-metadata-copyright').fill('Earlier legal metadata')
+    await drain(page)
+    const prior = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    assert.equal(prior.project.metadata.copyrightText, 'Earlier legal metadata')
+    await applyLegal.click()
+    await drain(page)
+    const applied = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    assert.equal(applied.revision, prior.revision + 1)
+    assert.equal(applied.past, prior.past + 1)
+    const appliedLegal = applied.project.caseInsert.templates.tray.textBlocks.find(b => b.id === 'tray-copyright-text')
+    assert.equal(appliedLegal.enabled, true)
+    assert.equal(appliedLegal.source, 'steam')
+    assert.equal(appliedLegal.value, applied.project.metadata.copyrightText)
+    assert.notEqual(appliedLegal.value, 'Earlier legal metadata')
+    assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+    await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+    const restoredLegal = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    assert.deepEqual(restoredLegal.project, prior.project)
   } finally { await page.close() }
 })
 
