@@ -1,4 +1,4 @@
-name: Advisory native Case text formatting
+name: Advisory native Case text layout
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: style-tray
-            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
+          - surface: width-cover
+            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+          - surface: width-tray
+            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+          - surface: width-list
+            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
+          - surface: width-spine
+            source: 5ff2d84e67534d1a4eeb6e2eae954de9e100e3b3
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +73,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify Case text formatting through native Save, Open and export
+      - name: Verify Case text layout through native Save, Open and export
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
