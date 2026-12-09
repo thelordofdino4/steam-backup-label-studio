@@ -546,3 +546,9 @@ The registered orientation controls now preserve history at 1, 2, 3, 4 and three
 Both linked titles stayed unchanged during the held move and committed once at Save. The test stopped at the diagnostic sink: it requires both Save and export before finishing. Use the visible Export PNG command after release, then compare the captured saved placements.
 Save during a held linked spine Move captured both final placements in one revision and export completed. In the same inline editor open Utilities, move the Cross slider while held, compare both committed values, then release and verify a single revision at the displayed value.
 The linked Cross slider preserved the committed revision throughout movement and published both displayed positions in a single revision at release. The orientation, held Move at Save, export, and range tests passed together.
+
+### Case text visual avoidance and Undo
+
+On a new Case enable trim bounds. Open the Cover or Tray Game Title (or Tray Feature Bullets) with Edit in preview, or use the linked Spine title. In Utilities toggle Respect visual elements twice. Compare each printed record, earlier guide and Undo depth before and after both toggles.
+Cover, Tray and linked spine titles updated their actual visual-avoidance records but erased prior Undo on each toggle (0, 0). The Tray Feature bullets control disabled Edit in preview on the empty list. Its documented Add item action enables editing; add one bullet and repeat the list case. For the confirmed title cases, bind Respect visual elements to the same per-target document operation as the other persisted text flags and verify preceding edits remain undoable.
+After Add item, the list control changed the saved flag twice and lost both prior edits (0, 0 instead of 4, 5). The callbacks for all four tested targets still used the legacy setter. Migrate the persisted boolean through the existing per-target text document edit and repeat all four controls.
