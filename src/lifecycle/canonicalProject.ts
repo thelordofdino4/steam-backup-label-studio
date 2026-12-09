@@ -566,7 +566,9 @@ export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
   current: CommittedDiscProject,
 ): CommittedDiscProject {
-  if (!discSettingsMatch(project, current)) throw new TypeError('A legacy projection cannot change Disc settings.')
+  if (!discSettingsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template)) {
+    throw new TypeError('A legacy projection cannot change document-owned Disc settings or template.')
+  }
   if (project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
   const remainder = discRemainders.get(project)
   if (!remainder || !discRemainders.has(current)) throw new TypeError('Committed Disc snapshots are required.')

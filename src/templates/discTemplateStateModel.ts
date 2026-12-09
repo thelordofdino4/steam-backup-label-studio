@@ -12,6 +12,7 @@ import {
 } from '../layout/discTemplateGeometryGuardrail.ts'
 import type { SelectedDiscTemplateId } from '../project/projectTypes.ts'
 import type { DiscTemplate } from '../types/template.ts'
+import type { DeepReadonly } from '../lifecycle/canonicalProject.ts'
 import { discTemplates, discTemplateOptions } from './discTemplates.ts'
 
 export type CustomDiscDimensionKey =
@@ -44,7 +45,7 @@ type CustomDimensionUpdateInput = {
   validateGeometry?: ValidateDiscTemplateGeometry
 }
 
-export const DEFAULT_DISC_TEMPLATE_ID: SelectedDiscTemplateId = 'standardPrintableDisc'
+export const DEFAULT_DISC_TEMPLATE_ID = 'standardPrintableDisc' satisfies SelectedDiscTemplateId
 
 export function createDefaultCustomDiscTemplate() {
   return buildCustomDiscTemplate(discTemplates.standardPrintableDisc)
@@ -55,6 +56,20 @@ export function createDefaultDiscTemplateState(): DiscTemplateState {
     selectedDiscTemplateId: DEFAULT_DISC_TEMPLATE_ID,
     customDiscTemplate: createDefaultCustomDiscTemplate(),
   }
+}
+
+/** Open, preview and PNG interpret a saved template through the same geometry owner. */
+export function readSavedDiscTemplate(template: { variant: SelectedDiscTemplateId; customDimensions?: DeepReadonly<DiscTemplate> | null }) {
+  const variant = template.variant
+  if (variant === 'custom') {
+    const source = template.customDimensions
+    const customDiscTemplate = source
+      ? buildCustomDiscTemplate(structuredClone(source) as DiscTemplate)
+      : createDefaultCustomDiscTemplate()
+    return { selectedDiscTemplateId: variant, customDiscTemplate, selectedDiscTemplate: customDiscTemplate }
+  }
+  const selectedDiscTemplateId = Object.hasOwn(discTemplates, variant) ? variant : DEFAULT_DISC_TEMPLATE_ID
+  return { selectedDiscTemplateId, selectedDiscTemplate: discTemplates[selectedDiscTemplateId] }
 }
 
 export function getSelectedDiscTemplate(state: DiscTemplateState) {

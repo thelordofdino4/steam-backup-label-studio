@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { createDiscDimensionEditingState, getDiscDimensionFieldViews, updateDiscDimensionDraft } from '../templates/discDimensionEditing'
+import type { CommittedDiscProject } from '../lifecycle/canonicalProject.ts'
 import type { DiscTemplateGeometryGuardrailState } from '../layout/discTemplateGeometryGuardrail'
 import {
   CUSTOM_OUTER_DIAMETER_MAX_MM,
@@ -11,6 +12,7 @@ import {
   getDiscTemplateExportPreviewFallbackSize,
   getIsCustomDiscTemplate,
   getSelectedDiscTemplate,
+  readSavedDiscTemplate,
   restoreDiscTemplateRuntimeState,
   type DiscTemplateState,
   type CustomDiscDimensionKey,
@@ -18,19 +20,31 @@ import {
 } from '../templates/discTemplateStateModel'
 
 export type UseDiscTemplateOptions = {
+  template: CommittedDiscProject['template'] | undefined
   announceStatus: (message: string) => void
   commitTemplateChange: (state: DiscTemplateState, project: () => void) => boolean
   getGeometryGuardrailState: () => DiscTemplateGeometryGuardrailState
 }
 
+// Invalid input and custom dimensions remembered while a built-in is selected are UI state.
+function dimensionDraft({ rawDraft, diagnostics, templateState }: ReturnType<typeof createDiscDimensionEditingState>) {
+  return { rawDraft, diagnostics,
+    inactiveCustom: templateState.selectedDiscTemplateId === 'custom' ? null : templateState.customDiscTemplate }
+}
+
 export function useDiscTemplate({
+  template,
   announceStatus,
   commitTemplateChange,
   getGeometryGuardrailState,
 }: UseDiscTemplateOptions) {
-  const [dimensionEditing, setDimensionEditing] = useState(() =>
-    createDiscDimensionEditingState(createDefaultDiscTemplateState()))
-  const discTemplateState = dimensionEditing.templateState
+  const saved = useMemo(() => template && readSavedDiscTemplate(template), [template])
+  const [draft, setDraft] = useState(() => dimensionDraft(createDiscDimensionEditingState(createDefaultDiscTemplateState())))
+  const discTemplateState: DiscTemplateState = useMemo(() => ({
+    selectedDiscTemplateId: saved?.selectedDiscTemplateId ?? 'standardPrintableDisc',
+    customDiscTemplate: saved?.customDiscTemplate ?? draft.inactiveCustom ?? createDefaultDiscTemplateState().customDiscTemplate,
+  }), [saved, draft.inactiveCustom])
+  const dimensionEditing = { ...draft, templateState: discTemplateState }
   const selectedDiscTemplate = useMemo(
     () => getSelectedDiscTemplate(discTemplateState),
     [discTemplateState],
@@ -46,12 +60,12 @@ export function useDiscTemplate({
   )
 
   function resetDiscTemplateState() {
-    setDimensionEditing(createDiscDimensionEditingState(createDefaultDiscTemplateState()))
+    setDraft(dimensionDraft(createDiscDimensionEditingState(createDefaultDiscTemplateState())))
   }
 
   function restoreDiscTemplateState(templateState: RestorableDiscTemplateState) {
-    setDimensionEditing(current => createDiscDimensionEditingState(
-      restoreDiscTemplateRuntimeState(current.templateState, templateState)))
+    setDraft(dimensionDraft(createDiscDimensionEditingState(
+      restoreDiscTemplateRuntimeState(discTemplateState, templateState))))
   }
 
   function handleTemplateChange(templateId: RestorableDiscTemplateState['selectedDiscTemplateId']) {
@@ -61,7 +75,7 @@ export function useDiscTemplate({
     )
 
     if (commitTemplateChange(templateChange.state, () =>
-      setDimensionEditing(createDiscDimensionEditingState(templateChange.state)))) {
+      setDraft(dimensionDraft(createDiscDimensionEditingState(templateChange.state))))) {
       announceStatus(templateChange.statusMessage)
     }
   }
@@ -73,9 +87,9 @@ export function useDiscTemplate({
     const dimensionChange = updateDiscDimensionDraft(
       dimensionEditing, field, value, getGeometryGuardrailState())
     if (dimensionChange.changed && dimensionChange.selectedTemplateToClamp) {
-      commitTemplateChange(dimensionChange.state.templateState, () => setDimensionEditing(dimensionChange.state))
+      commitTemplateChange(dimensionChange.state.templateState, () => setDraft(dimensionDraft(dimensionChange.state)))
     } else {
-      setDimensionEditing(dimensionChange.state)
+      setDraft(dimensionDraft(dimensionChange.state))
     }
     if (dimensionChange.statusMessage) announceStatus(dimensionChange.statusMessage)
   }

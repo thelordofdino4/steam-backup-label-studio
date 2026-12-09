@@ -67,9 +67,11 @@ test('template commits existing owner clamps in one recorded revision; exact und
   }, layout => layout)
   assert.notDeepEqual(fields.titleArtwork.layout, original.layout)
   assert.equal(fields.titleArtwork.imageDataUrl, original.imageDataUrl)
-  const capturedBasis = readDiscEditorDocumentBasis(root, project)
+  const { template: renderedTemplate, ...unmigrated } = project
+  assert.equal(readDiscEditorDocumentBasis(root, unmigrated, fields.template), null)
+  const capturedBasis = readDiscEditorDocumentBasis(root, unmigrated, renderedTemplate)
   assert.ok(capturedBasis)
-  assert.equal(readDiscEditorDocumentBasis(root, { ...project, title: 'unrelated editor change' }), null)
+  assert.equal(readDiscEditorDocumentBasis(root, { ...unmigrated, title: 'unrelated editor change' }, renderedTemplate), null)
   const pinned = pinDiscSaveRevision(preset)
   let mirror = 0
   assert.equal(applyDiscEditorDocumentEdit(root, capturedBasis, { kind: 'template', fields },
@@ -98,6 +100,7 @@ test('template commits existing owner clamps in one recorded revision; exact und
   assert.equal(root.stepDiscDocumentHistory({ ...basis(), direction: 'undo' }), 'committed')
   assert.equal(read().project, preset.project)
   assert.equal(acknowledge(), 'committed')
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: read().id, legacy: { ...legacy(), template: fields.template } }), 'invalid')
   assert.equal(root.stepDiscDocumentHistory({ ...basis(), direction: 'undo' }), 'committed')
   assert.equal(read().project, before.project)
 })
