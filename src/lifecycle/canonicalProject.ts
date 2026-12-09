@@ -3,6 +3,8 @@ import {
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
 } from '../image/discBackgroundAsset.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
+import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
+import { JEWEL_CASE_GUIDE_IDS } from '../caseInsert/defaults.ts'
 import type { EditorProjectType } from '../editor/editorTypes.ts'
 import { DEFAULT_EXPORT_GUIDES, readDiscExportGuides, setExportGuideSelection, type ExportGuideKey } from '../export/exportGuides.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
@@ -364,6 +366,26 @@ export function captureNormalizedProjectSnapshot(
   ) as unknown as NormalizedPersistableProject
   capturedProjectSnapshots.add(captured as object)
   return captured
+}
+
+/** A guide toggle changes only the Case export selection. Trusted sibling
+ * records, including the image references on all surfaces, keep their identity. */
+export function replaceCapturedCaseExportGuides(project: NormalizedCaseInsertProject, ids: readonly JewelCaseGuideId[], checked: boolean) {
+  if (!capturedProjectSnapshots.has(project) || project.projectType !== 'caseInsert' || typeof checked !== 'boolean' ||
+      !Array.isArray(ids) || !ids.length || ids.some(id => !JEWEL_CASE_GUIDE_IDS.includes(id))) {
+    throw new TypeError('Invalid Case export guide edit.')
+  }
+  const settings = project.caseInsert.export
+  const selection = new Set(settings.guideIds)
+  if (ids.every(id => selection.has(id) === checked)) return project
+  for (const id of ids) {
+    if (checked) selection.add(id)
+    else selection.delete(id)
+  }
+  const nextSettings = sortedFrozen({ ...settings, guideIds: Object.freeze([...selection]) })
+  const next = sortedFrozen({ ...project, caseInsert: sortedFrozen({ ...project.caseInsert, export: nextSettings }) })
+  capturedProjectSnapshots.add(next)
+  return next
 }
 
 export function isCommittedDiscProject(value: unknown): value is CommittedDiscProject {

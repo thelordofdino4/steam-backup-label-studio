@@ -11,6 +11,7 @@ import {
   createCanonicalProjectComparisonValue,
   getNormalizedProjectKind,
   normalizedProjectSnapshotsAreExactlyEqual,
+  normalizedProjectValueMatches,
   projectContentsAreSemanticallyEqual,
   preserveCapturedDiscOwners,
   replaceCapturedDiscBackground,
@@ -434,10 +435,9 @@ export function replaceActiveDiscDocumentHead(
   return Object.freeze({ ...state, activeSession: replaceSessionProject(expected, captured) })
 }
 
-/** An import history step restores the document but keeps the *current*
- * Case attachment, route and Save metadata. The assignment basis is rebound
- * by the existing Case companion owner at a fresh monotonic revision. */
-export function restoreHistoryCaseProject(
+/** Install an accepted Case edit or history target. Keep the current route and
+ * Save metadata and rebind the preset companion at a monotonic revision. */
+export function replaceActiveCaseDocumentHead(
   state: ApplicationLifecycleState,
   expected: CaseInsertProjectSession,
   target: CapturedLifecycleProject,
@@ -940,6 +940,8 @@ export function synchronizeActiveProjectContent(
     return state
   }
   if (getNormalizedProjectKind(project) !== captured.kind) return state
+  if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
+      !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export))) return state
   if (session.kind === 'disc') {
     try {
       project = preserveCapturedDiscOwners(project as NormalizedDiscProject, session.project)
