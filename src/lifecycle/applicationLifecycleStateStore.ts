@@ -14,7 +14,6 @@ export type ApplicationLifecycleStateSnapshot = Readonly<{
   caseHistory?: DocumentHistory
   discHistoryProjectionPending?: true
   caseSteamProjectionPending?: true
-  casePresetProjectionPending?: true
 }>
 export type ApplicationLifecycleStateTransition = (current: ApplicationLifecycleState) => ApplicationLifecycleState
 export type ApplicationLifecycleStateCommitResult = Readonly<{
@@ -26,12 +25,10 @@ export type ApplicationLifecycleStateStoreOptions = Readonly<{
   initialState?: ApplicationLifecycleState
   discHistoryLimit?: number
   caseHistoryLimit?: number
-  casePresetProjection?: boolean
   onSubscriberError?: (error: unknown) => void
 }>
 
 type Projection = 'disc' | 'caseInsert'
-type ProjectionFence = Projection | 'casePreset'
 type DocumentCommitPolicy = 'record-disc-transaction' | 'record-disc-transaction-with-projection' |
   'case-transaction' | 'case-steam-transaction-with-projection' | 'case-preset-transaction'
 
@@ -48,13 +45,12 @@ export interface ApplicationLifecycleStateStore {
   dispose(): void
 }
 
-function makeSnapshot(generation: number, state: ApplicationLifecycleState, history?: DocumentHistory, pending?: ProjectionFence) {
+function makeSnapshot(generation: number, state: ApplicationLifecycleState, history?: DocumentHistory, pending?: Projection) {
   return Object.freeze({
     generation, state,
     ...(history ? state.activeSession?.kind === 'caseInsert' ? { caseHistory: history } : { discHistory: history } : {}),
     ...(pending === 'disc' ? { discHistoryProjectionPending: true as const } : {}),
-    ...(pending === 'caseInsert' || pending === 'casePreset' ? { caseSteamProjectionPending: true as const } : {}),
-    ...(pending === 'casePreset' ? { casePresetProjectionPending: true as const } : {}),
+    ...(pending === 'caseInsert' ? { caseSteamProjectionPending: true as const } : {}),
   })
 }
 
@@ -79,7 +75,7 @@ export function createApplicationLifecycleStateStore(
     Object.freeze({ status, snapshot: at })
 
   function publish(
-    basis: ApplicationLifecycleStateSnapshot, state: ApplicationLifecycleState, history?: DocumentHistory, pending?: ProjectionFence,
+    basis: ApplicationLifecycleStateSnapshot, state: ApplicationLifecycleState, history?: DocumentHistory, pending?: Projection,
   ): ApplicationLifecycleStateCommitResult {
     if (basis !== snapshot) return result('stale')
     const committed = makeSnapshot(basis.generation + 1, state, history, pending)
@@ -159,16 +155,15 @@ export function createApplicationLifecycleStateStore(
           history ??= createDocumentHistory(current.id, current.project, limit)
         }
       }
-      let pending: ProjectionFence | undefined
+      let pending: Projection | undefined
       if (prior && current && prior.kind === current.kind && prior.id === current.id) {
         if (current.revision === prior.revision + 1 &&
             ((current.kind === 'disc' && historyPolicy === 'record-disc-transaction-with-projection') ||
-             (current.kind === 'caseInsert' && (historyPolicy === 'case-steam-transaction-with-projection' ||
-               (historyPolicy === 'case-preset-transaction' && options.casePresetProjection))))) {
-          pending = historyPolicy === 'case-preset-transaction' ? 'casePreset' : current.kind
+             (current.kind === 'caseInsert' && historyPolicy === 'case-steam-transaction-with-projection'))) {
+          pending = current.kind
         } else if (prior.revision === current.revision && prior.project === current.project &&
             (basis.discHistoryProjectionPending || basis.caseSteamProjectionPending)) {
-          pending = basis.casePresetProjectionPending ? 'casePreset' : current.kind
+          pending = current.kind
         }
       }
       return publish(basis, next, history, pending)

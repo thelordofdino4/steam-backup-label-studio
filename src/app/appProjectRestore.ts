@@ -80,10 +80,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
       ValueSetter<RestoredProjectState['steamBannerFallbackText']>
     restoreDiscTextState: ValueSetter<DiscTextRestoreState>
   }>
-  caseInsertProject: Readonly<{
-    setProjectJewelCase:
-      ValueSetter<RestoredCaseInsertProjectState['caseInsert']>
-  }>
   transientEditor: Readonly<{
     clearPreviewSelections: () => void
     clearDiscArtworkSelection: () => void
@@ -220,7 +216,6 @@ function applyCaseInsertCandidate(
   dependencies.commonProject.setManualGameTitle(restored.manualGameTitle)
   dependencies.commonProject.setProjectMetadata(restored.projectMetadata)
   dependencies.commonProject.setSelectedSteamGame(restored.selectedSteamGame)
-  dependencies.caseInsertProject.setProjectJewelCase(restored.caseInsert)
   dependencies.shell.restoreCaseInsertRoute(
     restored.activeCaseInsertTemplatePane,
     candidate.editorRoute.surface,

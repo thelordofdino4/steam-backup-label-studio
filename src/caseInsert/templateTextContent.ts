@@ -24,8 +24,6 @@ export function spineTextRecord<T extends { readonly id: string }>(spine: { titl
 type TextSource = Pick<ProjectCaseInsertTextBlock, 'enabled' | 'source' | 'contentMode' | 'htmlSource' | 'markdownSource'> & { avoidVisualElements?: boolean; style?: ProjectCaseInsertTextBlock['style']; layout?: ProjectCaseInsertTextBlock['layout'] }
 export type CaseTextListContent = TextSource & Pick<ProjectCaseInsertTextList, 'items'>
 export type CaseTextBlockContent = TextSource & Pick<ProjectCaseInsertTextBlock, 'value'> & Partial<Pick<ProjectCaseInsertTextBlock, 'align'>>
-export type CaseTextListPresentation = Omit<ProjectCaseInsertTextList, keyof CaseTextListContent>
-export type CaseTextBlockPresentation = Omit<ProjectCaseInsertTextBlock, keyof CaseTextBlockContent>
 export type EditCaseTemplateTextContent = (
   pane: CaseInsertTemplatePaneId, collection: 'textBlocks' | 'textLists', id: string,
   update: SetStateAction<ProjectJewelCaseState>,
@@ -42,12 +40,4 @@ export function caseTextListContent(list: TextSource & { items: readonly string[
 
 export function caseTextBlockContent(block: CaseTextBlockContent) {
   return { ...textSource(block), value: block.value, ...(block.align !== undefined && { align: block.align }) }
-}
-
-export function caseTextListPresentation({ id, label }: CaseTextListPresentation): CaseTextListPresentation {
-  return { id, label }
-}
-
-export function caseTextBlockPresentation(block: ProjectCaseInsertTextBlock): CaseTextBlockPresentation {
-  return caseTextListPresentation(block)
 }

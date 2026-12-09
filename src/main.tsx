@@ -30,7 +30,7 @@ export const mountFrontendApplication: MountApplication = (root, setStage, obser
     import.meta.env.DEV, import.meta.env.VITE_SBLS_INTERACTION_TIMING,
   ) ? createInteractionPerformanceObserver() : undefined
   const lifecycleRuntime = createApplicationLifecycleRuntime({
-    performanceObserver, casePresetProjection: true, documentHistoryLimit: 16,
+    performanceObserver, documentHistoryLimit: 16,
   })
   const unbindInteractionSession = bindInteractionSession(interactionObserver, lifecycleRuntime.root)
   setStage('menu-initialization')

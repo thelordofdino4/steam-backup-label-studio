@@ -6,7 +6,7 @@ import {
 } from '../image/discBackgroundAsset.ts'
 import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.ts'
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
-import { caseTextListContent, caseTextBlockContent, spineTextRecord, spineTitlePlacement, type SpineTitlePlacement, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
+import { caseTextListContent, caseTextBlockContent, spineTextRecord, type SpineTitlePlacement, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
@@ -380,50 +380,34 @@ export function isCapturedCaseProject(value: unknown): value is NormalizedCaseIn
 }
 
 export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
-  // Older complete projections materialize the metadata-backed Cover title on rename.
-  // Accept only the derived value. An authored override still owns its text.
-  const renaming = previous.title !== next.title && next.title === next.game.manualTitle && next.title === next.metadata?.title
-  const titleMatches = (prev: CaseTextBlockContent, proposed: CaseTextBlockContent) => {
-    if (renaming && prev.source === 'metadata' && proposed.source === 'metadata' && prev.value === previous.title && proposed.value === next.title)
-      return normalizedProjectValueMatches({ ...prev, value: next.title }, proposed)
-    return normalizedProjectValueMatches(prev, proposed)
+  const before = previous.caseInsert
+  const after = next.caseInsert
+  const matches = (expected: typeof before) => sameJsonValue(expected as unknown as JsonValue, after as unknown as JsonValue)
+  if (previous.title === next.title || next.title !== next.game.manualTitle || next.title !== next.metadata?.title) {
+    return matches(before)
   }
-  const a = previous.caseInsert.spine, b = next.caseInsert.spine
-  if (a.mirrored !== b.mirrored || !(['left', 'right'] as const).every(side =>
-    a[side] === b[side] || (sameJsonValue(a[side].markSlots as unknown as JsonValue, b[side].markSlots as unknown as JsonValue) &&
-      sameJsonValue(a[side].steamBanner as unknown as JsonValue, b[side].steamBanner as unknown as JsonValue) &&
-      sameJsonValue(a[side].logoSlots as unknown as JsonValue, b[side].logoSlots as unknown as JsonValue) &&
-      primaryArtworkOwnersMatch(a[side], b[side]) && artworkOwnersMatch(a[side], b[side]) &&
-      a[side].title.id === b[side].title.id &&
-      normalizedProjectValueMatches(spineTitlePlacement(a[side].title), spineTitlePlacement(b[side].title)) &&
-      titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
-      textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
-  return (['cover', 'tray'] as const).every(pane => {
-    const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
-    if (!sameJsonValue(before.markSlots as unknown as JsonValue, after.markSlots as unknown as JsonValue)) return false
-    if (!sameJsonValue(before.steamBanner as unknown as JsonValue, after.steamBanner as unknown as JsonValue)) return false
-    if (!sameJsonValue(before.logoSlots as unknown as JsonValue, after.logoSlots as unknown as JsonValue)) return false
-    if (!primaryArtworkOwnersMatch(before, after) || !artworkOwnersMatch(before, after)) return false
-    if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
-    const left = before.textBlocks, right = after.textBlocks
-    return left === right || (left.length === right.length && left.every((block, index) => {
-      const other = right[index]
-      if (block.id !== other.id) return false
-      const prior = caseTextBlockContent(block), proposed = caseTextBlockContent(other)
-      if (pane === 'cover' && block.id === 'cover-title-text') return titleMatches(prior, proposed)
-      return normalizedProjectValueMatches(prior, proposed)
-    }))
+
+  // Legacy metadata renames may materialize the new title in the cover and
+  // spine title records. Remove this exception with the shared metadata mirror.
+  function renamedTitle<T extends { readonly source: string; readonly value: string }>(old: T, proposed?: T): T {
+    return old.source === 'metadata' && old.value === previous.title && proposed?.value === next.title
+      ? { ...old, value: next.title } : old
+  }
+  const { cover } = before.templates
+  const { left, right } = before.spine
+  return matches({
+    ...before,
+    templates: { ...before.templates, cover: {
+      ...cover,
+      textBlocks: cover.textBlocks.map((block, index) => block.id === 'cover-title-text'
+        ? renamedTitle(block, after.templates.cover.textBlocks[index]) : block),
+    } },
+    spine: {
+      ...before.spine,
+      left: { ...left, title: renamedTitle(left.title, after.spine.left.title) },
+      right: { ...right, title: renamedTitle(right.title, after.spine.right.title) },
+    },
   })
-}
-
-function primaryArtworkOwnersMatch(before: Pick<SpineDocument['left'], 'background' | 'titleArtwork'>, after: typeof before) {
-  return (['background', 'titleArtwork'] as const).every(key =>
-    sameJsonValue(before[key] as unknown as JsonValue, after[key] as unknown as JsonValue))
-}
-
-function textOwnersMatch<T extends { readonly id: string }>(left: readonly T[], right: readonly T[], contentOf: (entry: T) => unknown) {
-  return left === right || (left.length === right.length && left.every((entry, index) =>
-    entry.id === right[index].id && normalizedProjectValueMatches(contentOf(entry), contentOf(right[index]))))
 }
 
 function validTextSource(next: DeepReadonly<CaseTextListContent | CaseTextBlockContent>) {
@@ -484,11 +468,6 @@ function capturePrimarySlot(previous: CapturedCaseSlot, slot: CapturedCaseSlot |
 }
 
 type CaseArtworkGroup = DeepReadonly<import('../caseInsert/templateArtworkGroup.ts').CaseTemplateArtwork>
-
-function artworkOwnersMatch(before: CaseArtworkGroup, after: CaseArtworkGroup) {
-  return before.additionalArtworkEnabled === after.additionalArtworkEnabled &&
-    sameJsonValue(before.artworkSlots as unknown as JsonValue, after.artworkSlots as unknown as JsonValue)
-}
 
 /** Capture changed artwork records at their registered package paths. Unchanged slots,
  * including their image handles, remain shared by the current and preceding revisions. */

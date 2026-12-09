@@ -40,6 +40,38 @@ test('Case block edits preserve unrelated records and reject stale or malformed 
   assert.deepEqual(read().project.caseInsert.templates.cover.textBlocks.find(item => item.id === id), block)
 })
 
+test('a whole-project echo cannot replace Case labels or discard earlier Undo', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-labels', currentPath: 'labels.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }), caseHistoryLimit: 4 })
+  const before = root.getLifecycleState().activeSession
+  assert.ok(before?.kind === 'caseInsert')
+  const block = before.project.caseInsert.templates.cover.textBlocks[0]
+  assert.equal(root.commitCaseTextBlockContent({
+    sessionId: before.id, expectedRevision: before.revision, pane: 'cover', id: block.id,
+    content: { ...caseTextBlockContent(block), enabled: !block.enabled },
+  }), 'committed')
+  const after = root.getStateSnapshot()
+  assert.equal(after.caseHistory?.past.length, 1)
+  const current = after.state.activeSession
+  assert.ok(current?.kind === 'caseInsert')
+  for (const change of [
+    (view: typeof project.caseInsert) => { view.templates.cover.textBlocks[0].label = 'Stale cover' },
+    (view: typeof project.caseInsert) => { view.templates.tray.textLists[0].label = 'Stale list' },
+    (view: typeof project.caseInsert) => { view.spine.left.title.label = 'Stale title' },
+    (view: typeof project.caseInsert) => { view.spine.right.textBlocks[0].label = 'Stale subtitle' },
+  ]) {
+    const stale = structuredClone(current.project) as typeof project
+    change(stale.caseInsert)
+    const echo = { sessionId: before.id, kind: 'caseInsert' as const, project: stale }
+    assert.equal(root.synchronizeCurrentProject(echo), 'invalid')
+    assert.equal(synchronizeActiveProjectContent(after.state, echo), after.state)
+    assert.equal(root.getStateSnapshot(), after)
+  }
+})
+
+
 test('mirrored spine blocks commit as one edit and unlinked edits preserve the opposite side', () => {
   const project = createBlankJewelCaseSavedProject()
   const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({

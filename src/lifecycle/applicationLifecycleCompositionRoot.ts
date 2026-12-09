@@ -104,7 +104,6 @@ export type ApplicationLifecycleCompositionRootOptions = Readonly<{
   initialState?: ApplicationLifecycleState
   discHistoryLimit?: number
   caseHistoryLimit?: number
-  casePresetProjection?: boolean
   ports?: ApplicationLifecycleCommandPorts
   exportPng?: ApplicationPngExportCommandOwner
   termination?: ApplicationTerminationCapabilities
@@ -355,7 +354,6 @@ export function createApplicationLifecycleCompositionRoot(
     ...(options.initialState ? { initialState: options.initialState } : {}),
     ...(options.discHistoryLimit === undefined ? {} : { discHistoryLimit: options.discHistoryLimit }),
     ...(options.caseHistoryLimit === undefined ? {} : { caseHistoryLimit: options.caseHistoryLimit }),
-    ...(options.casePresetProjection === undefined ? {} : { casePresetProjection: options.casePresetProjection }),
     ...(options.onSubscriberError
       ? { onSubscriberError: options.onSubscriberError }
       : {}),
@@ -619,7 +617,6 @@ export function createApplicationLifecycleCompositionRoot(
         !savedDiscBackgroundMatches(project.background, session.project.background) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
-        !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export) ||
         !caseDocumentOwnersMatch(session.project, project))) return 'invalid'
       const prepared = session.kind === 'disc' && isCapturedSavedDiscProject(project)
         ? replaceActiveDiscRemainder(snapshot.state, session,
