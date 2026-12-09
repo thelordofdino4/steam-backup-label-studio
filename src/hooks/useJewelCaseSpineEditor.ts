@@ -95,6 +95,8 @@ import {
 } from '../caseInsert/labelText'
 
 type UseJewelCaseSpineEditorOptions = {
+  editSpineArtwork: import('../caseInsert/templateArtworkGroup.ts').EditCaseSpineArtwork
+  artworkDraft: import('./useCaseArtworkDraft.ts').CaseArtworkDraft
   editSpineText: import('../caseInsert/templateTextContent.ts').EditSpineTextContent
   setSpineMirrored: (mirrored: boolean) => boolean
   projectJewelCase: ProjectJewelCaseState
@@ -103,7 +105,7 @@ type UseJewelCaseSpineEditorOptions = {
 }
 
 export function useJewelCaseSpineEditor({
-  editSpineText, setSpineMirrored, projectJewelCase,
+  editSpineArtwork, artworkDraft, editSpineText, setSpineMirrored, projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseJewelCaseSpineEditorOptions) {
@@ -132,6 +134,12 @@ export function useJewelCaseSpineEditor({
     }))
   }, [updateSpineSides])
 
+  const editGroupedSlots = useCallback((side: JewelCaseSpineSide, key: JewelCaseSpineImageSlotGroupKey,
+    update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => {
+    if (key === 'artworkSlots') return editSpineArtwork(side, update)
+    setProjectJewelCase(update)
+  }, [editSpineArtwork, setProjectJewelCase])
+
   const updateSpineGroupedImageSlot = useCallback((
     side: JewelCaseSpineSide,
     slotKey: JewelCaseSpineImageSlotGroupKey,
@@ -142,10 +150,14 @@ export function useJewelCaseSpineEditor({
       requireExistingSlot?: boolean
     } = {},
   ) => {
-    setProjectJewelCase(current => {
+    let missing = false
+    const result = editGroupedSlots(side, slotKey, current => {
       const requestedId = getJewelCaseSpineSideScopedId(side, slotId)
       if (options.requireExistingSlot &&
-        !current.spine[side][slotKey].some(slot => slot.id === requestedId)) return current
+        !current.spine[side][slotKey].some(slot => slot.id === requestedId)) {
+        missing = true
+        return current
+      }
       return updateProjectJewelCaseSpineSides(current, side, (spineSide, targetSide) => {
         const targetSlotId = getJewelCaseSpineSideScopedId(targetSide, slotId)
 
@@ -160,7 +172,8 @@ export function useJewelCaseSpineEditor({
         }
       })
     })
-  }, [setProjectJewelCase])
+    return result === undefined ? undefined : result && !missing
+  }, [editGroupedSlots])
 
   const applySpineTextAction = useCallback(<TArgs extends unknown[]>(
     action: (
@@ -587,7 +600,7 @@ export function useJewelCaseSpineEditor({
     side: JewelCaseSpineSide,
     slotKey: JewelCaseSpineImageSlotGroupKey,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editGroupedSlots(side, slotKey, (currentCaseInsert) =>
       updateProjectJewelCaseSpineSides(
         currentCaseInsert,
         side,
@@ -617,11 +630,17 @@ export function useJewelCaseSpineEditor({
     )
   }
 
+  function spineArtworkGesture(side: JewelCaseSpineSide, id: string, change: (slot: ProjectCaseInsertImageSlot, value: number) => ProjectCaseInsertImageSlot) {
+    return { begin: (key: string) => artworkDraft.beginSpine(key, side, id),
+      update: (key: string, value: number) => artworkDraft.update(key, slot => change(slot, value)),
+      finish: artworkDraft.finish, cancel: artworkDraft.cancel }
+  }
+
   function handleSpineAdditionalArtworkEnabledChange(
     side: JewelCaseSpineSide,
     enabled: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editSpineArtwork(side, (currentCaseInsert) =>
       updateProjectJewelCaseSpineSides(
         currentCaseInsert,
         side,
@@ -639,7 +658,7 @@ export function useJewelCaseSpineEditor({
     slotId: string,
   ) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editGroupedSlots(side, slotKey, (currentCaseInsert) =>
       updateProjectJewelCaseSpineSides(
         currentCaseInsert,
         side,
@@ -914,6 +933,10 @@ export function useJewelCaseSpineEditor({
     handleSpineSteamBannerColorChange,
     handleResetSpineSteamBannerColors,
     handleSpineAdditionalArtworkEnabledChange,
+    getSpineArtworkLayoutGesture: (side: JewelCaseSpineSide, id: string, field: keyof ProjectCaseInsertLayout) =>
+      spineArtworkGesture(side, id, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    getSpineArtworkFrameGesture: (side: JewelCaseSpineSide, id: string, field: AdditionalArtworkFrameField) =>
+      spineArtworkGesture(side, id, (slot, value) => updateCaseInsertImageSlotFrameField(slot, field, value)),
     handleAddSpineGroupedImageSlot,
     handleAddSpineAdditionalLogoSlot,
     handleRemoveSpineGroupedImageSlot,

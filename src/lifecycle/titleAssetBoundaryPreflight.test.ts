@@ -184,6 +184,43 @@ test('Case primary artwork retains both Steam references through edits and rejec
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
 })
 
+test('mirrored spine artwork validates both sides before publishing and shares the uploaded asset', () => {
+  const saved = createBlankJewelCaseSavedProject('Mirrored spine artwork')
+  const { newer: png } = makeDiscSteamPngFixtures(2, 3)
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'spine-art', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const head = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const initial = head(), spine = initial.project.caseInsert.spine
+  const group = (side: 'left' | 'right') => ({ additionalArtworkEnabled: true, artworkSlots: [{
+    ...createDefaultCaseInsertImageSlot(side + '-spine-artwork-1', 'Pair', { enabled: true }),
+    imageDataUrl: png.dataUrl, imageSource: createEmbeddedProjectImageAssetProvenance('Pair'),
+    imageSize: { width: png.width, height: png.height, contentBounds: { ...png.bounds } },
+  }] })
+  const left = group('left'), right = group('right')
+  const basis = { sessionId: initial.id, expectedRevision: initial.revision, side: 'left' as const }
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, groups: { left } }), 'invalid')
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, groups: { left, right: { ...right, artworkSlots: [null as never] } } }), 'invalid')
+  assert.equal(head(), initial)
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, groups: { left, right } }), 'committed')
+  const next = head()
+  const slots = ['left', 'right'].map(side => next.project.caseInsert.spine[side as 'left' | 'right'].artworkSlots[0]!)
+  const reference = ProjectArtworkReference.forProperty(slots[0]!, 'imageDataUrl')
+  assert.ok(reference)
+  assert.equal(ProjectArtworkReference.forProperty(slots[1]!, 'imageDataUrl'), reference)
+  assert.notEqual(slots[0]!.id, slots[1]!.id)
+  left.artworkSlots[0]!.imageSize.contentBounds.x++
+  assert.deepEqual(slots[0]!.imageSize?.contentBounds, png.bounds)
+  assert.equal(next.project.caseInsert.spine.left.title, spine.left.title)
+  assert.equal(next.project.caseInsert.templates, initial.project.caseInsert.templates)
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, groups: { left, right } }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: initial.id, kind: 'caseInsert', project: saved }), 'invalid')
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)

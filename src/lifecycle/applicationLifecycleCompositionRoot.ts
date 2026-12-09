@@ -71,7 +71,7 @@ import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
+  replaceCapturedCaseExportGuides, replaceCapturedCaseTextListContent, replaceCapturedCaseTextBlockContent, replaceCapturedCaseSpineText, type CaseSpineTextEdit, replaceCapturedCaseArtworkGroup, replaceCapturedCasePrimaryArtwork, replaceCapturedSpineArtwork, caseDocumentOwnersMatch, type NormalizedCaseInsertProject,
   savedDiscBackgroundMatches,
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
@@ -241,6 +241,11 @@ export interface ApplicationLifecycleCompositionRoot {
     sessionId: ProjectSessionId
     expectedGeneration: number
     direction: 'undo' | 'redo'
+  }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  commitCaseSpineArtwork(edit: Readonly<{
+    sessionId: ProjectSessionId; expectedRevision: number
+    side: Parameters<typeof replaceCapturedSpineArtwork>[1]
+    groups: Parameters<typeof replaceCapturedSpineArtwork>[2]
   }>): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   commitCasePrimaryArtwork(edit: Readonly<{
     sessionId: ProjectSessionId; expectedRevision: number
@@ -819,6 +824,9 @@ export function createApplicationLifecycleCompositionRoot(
     },
     commitCaseExportGuides(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseExportGuides']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCaseExportGuides(project, edit.guideIds, edit.checked))
+    },
+    commitCaseSpineArtwork(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCaseSpineArtwork']>[0]) {
+      return commitCaseEdit(edit, project => replaceCapturedSpineArtwork(project, edit.side, edit.groups))
     },
     commitCasePrimaryArtwork(edit: Parameters<ApplicationLifecycleCompositionRoot['commitCasePrimaryArtwork']>[0]) {
       return commitCaseEdit(edit, project => replaceCapturedCasePrimaryArtwork(project, edit.pane, edit.key, edit.slot))

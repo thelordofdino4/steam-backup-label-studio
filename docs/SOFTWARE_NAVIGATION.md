@@ -478,3 +478,9 @@ The release-point test passed with the visible first displacement, the uncommitt
 ### Mirrored spine artwork history
 
 After the Cover and Tray primary-artwork correction, open New Case and select Tray. Enable Show trim bounds, select the Spine tab, expand Additional Artwork, check Show additional artwork and click Add artwork element. The two sides both became enabled and gained distinct side-scoped IDs. The trim guides survived, but the Undo counts were 1, 0, 0, expected 1, 2, 3. The spine editor still uses the legacy Case setter for these mirrored changes. Preserve one simultaneous transaction for both sides and independent stable IDs, then repeat this sequence and verify undoing and redoing the addition. Unlinked editing, image sources and placement need separate verification.
+
+The mirrored toggle and addition now produced three history entries, and Undo/Redo restored both side-specific IDs. Extend the same route through the left slot's local-file input, Save during a held scale edit, then unlink the spines and hide only the right group. Compare the retained image and pixels after Undo.
+
+The mirrored run reached Save and produced the project. The diagnostic output fixture requires both a real project and PNG before finishDiscHistoryOutput can retire the armed sink. Export after the held Save and await its PNG before closing that sink. The native file workflow has independent dialogs.
+
+The completed mounted check saved the current scale for both linked slots in one revision. Unlinking and hiding only the right group changed the PNG while retaining its source, and Undo reproduced the original paired pixels. Both slot IDs and image bounds survived.
