@@ -18,6 +18,8 @@ import {
   type RenderTransformedBox,
 } from '../render/imageRenderArtifact.ts'
 
+import { getTransformedBoundingSize } from '../layout/rotatedBoxBounds.ts'
+
 export type CaseInsertArtworkViewportLayout = Readonly<{
   templateId: string
   width: number
@@ -156,21 +158,6 @@ function normalizeRotation(rotation: number) {
   return normalized > 180 ? normalized - 360 : normalized
 }
 
-function getRotatedBoundingSize(
-  width: number,
-  height: number,
-  rotationDegrees: number,
-) {
-  const radians = rotationDegrees * Math.PI / 180
-  const cosine = Math.abs(Math.cos(radians))
-  const sine = Math.abs(Math.sin(radians))
-
-  return {
-    width: width * cosine + height * sine,
-    height: width * sine + height * cosine,
-  }
-}
-
 type BasisRectResolution =
   | Readonly<{ status: 'resolved'; rect: RenderPixelRect }>
   | Readonly<{ status: 'missing' }>
@@ -231,11 +218,11 @@ function getOuterGeometry(
   const rotationDegrees = normalizeRotation(layout.rotation)
   const requestedWidth = basisRect.width * widthPercent / 100 * layout.scale
   const requestedHeight = basisRect.height * heightPercent / 100 * layout.scale
-  const requestedBoundingSize = getRotatedBoundingSize(
-    requestedWidth,
-    requestedHeight,
+  const requestedBoundingSize = getTransformedBoundingSize({
+    width: requestedWidth,
+    height: requestedHeight,
     rotationDegrees,
-  )
+  })
   const containmentScale = Math.min(
     1,
     basisRect.width / requestedBoundingSize.width,
@@ -243,7 +230,7 @@ function getOuterGeometry(
   )
   const width = requestedWidth * containmentScale
   const height = requestedHeight * containmentScale
-  const boundingSize = getRotatedBoundingSize(width, height, rotationDegrees)
+  const boundingSize = getTransformedBoundingSize({ width, height, rotationDegrees })
   const requestedCenter = {
     x: basisRect.x + basisRect.width * clamp(layout.x, 0, 100) / 100,
     y: basisRect.y + basisRect.height * clamp(layout.y, 0, 100) / 100,

@@ -157,6 +157,40 @@ test('spine image slider ranges shrink to rotated safe strip bounds', () => {
   )
 })
 
+test('spine placement and slider limits contain the four painted active-content corners', () => {
+  const tray = createJewelCasePreviewLayout('jewelCase', 'back')
+  for (const side of ['left', 'right'] as const) {
+    const safe = tray.regions.find(region => region.regionId === `${side}SpineSafe`)!.bounds
+    for (const rotation of [-135, -32, 30, 45, 128]) {
+      const slot = setCaseInsertImageSlotImage(
+        createDefaultCaseInsertImageSlot('padded-mark', 'Padded mark', {
+          enabled: true,
+          layout: { scale: 0.75, x: 100, y: 0, rotation },
+        }),
+        {
+          imageDataUrl: 'data:image/png;base64,fixture',
+          imageSize: { width: 160, height: 160, contentBounds: { x: 12, y: 9, width: 96, height: 32 } },
+        },
+      )
+      const box = getJewelCaseSpineImageSlotPreviewLayout(side, slot, tray, 'artwork')
+      assert.ok(box)
+      assert.ok(Math.abs(box.width / box.height - 3) < 1e-6)
+      const radians = rotation * Math.PI / 180
+      const corners = [-1, 1].flatMap(x => [-1, 1].map(y => ({
+        x: box.center.x + (x * box.width * Math.cos(radians) - y * box.height * Math.sin(radians)) / 2,
+        y: box.center.y + (x * box.width * Math.sin(radians) + y * box.height * Math.cos(radians)) / 2,
+      })))
+      const right = Math.max(...corners.map(point => point.x))
+      const top = Math.min(...corners.map(point => point.y))
+      assert.ok(Math.abs(right - (safe.x + safe.width)) < 1e-6, `${side} ${rotation}° right edge`)
+      assert.ok(Math.abs(top - safe.y) < 1e-6, `${side} ${rotation}° top edge`)
+      const ranges = getJewelCaseSpineImageSlotLayoutSliderRanges(side, slot, tray, 'artwork')
+      assert.ok(Math.abs(ranges.x.max - (box.center.x - safe.x) * 100 / safe.width) <= 0.1)
+      assert.ok(Math.abs(ranges.y.min - (box.center.y - safe.y) * 100 / safe.height) <= 0.1)
+    }
+  }
+})
+
 test('spine reserved-artwork ranges use canonical rotated viewport bounds', () => {
   const state = createDefaultProjectJewelCaseState('Portal 2')
   const layout = createJewelCasePreviewLayout('jewelCase', 'back')

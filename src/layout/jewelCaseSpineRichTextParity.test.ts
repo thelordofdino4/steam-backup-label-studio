@@ -27,13 +27,19 @@ for (const side of ['left', 'right'] as const) {
 
       const painted: { text: string; x: number; y: number }[] = []
       const context = {
-        save() {}, restore() {},
-        fillText(text: string, x: number, y: number) { painted.push({ text, x, y }) },
+        save() {},
+        restore() {},
+        fillText(text: string, x: number, y: number) {
+          painted.push({ text, x, y })
+        },
       } as unknown as CanvasRenderingContext2D
       drawComputedTextLayout(context, { ...layout, bounds: layout.textBounds }, { align })
       const editorLines = getSpineInlineTextEditorGeometryLines({
-        ...layout, baseFontFamily: 'Arial', baseFontSizePx: layout.fontSizePx,
-        baseFontStyle: 'normal', baseFontWeight: 800,
+        ...layout,
+        baseFontFamily: 'Arial',
+        baseFontSizePx: layout.fontSizePx,
+        baseFontStyle: 'normal',
+        baseFontWeight: 800,
       })
 
       for (const [index, line] of layout.lines.entries()) {

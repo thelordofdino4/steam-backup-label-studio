@@ -77,6 +77,17 @@ styled runs and a second line through the layout, caret and PNG adapters.
 On the December 9 baseline, both noncentered alignments misplaced styled runs
 on both spines. The centered controls passed.
 
+## Rotated Case artwork
+
+Legacy spine overlays use the active image's aspect ratio to size the local
+box. Their safe-zone clamp, slider limits and avoidance bounds now use the
+same rotated rectangle extent as adopted artwork viewports. The local image
+keeps its scale and rotation. An oversized legacy box still centers on the
+constrained axis. Exact quarter turns retain their original dimensions.
+The corner test uses transparent padding, both spines, and five angles from
+the one-degree rotation control. It compares the rotated corners at the
+slider limits with the safe edges.
+
 ## Evidence and acceptance gates
 
 - `backgroundImage.test.ts` checks explicit numeric fit, crop, projection,
