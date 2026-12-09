@@ -1228,6 +1228,98 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('Tray feature bullets preserve the preceding guide edit and remain undoable', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
+    await trim.check()
+    await revealInspectorRole(page, 'Feature Bullets / Callouts')
+    const list = page.locator('[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]')
+    const enabled = list.getByRole('checkbox', { name: 'Feature bullets', exact: true })
+    const read = () => page.evaluate(() => {
+      const state = window.readCaseSteamDiagnostic()
+      const field = state.project.caseInsert.templates.tray.textLists.find(value => value.id === 'tray-feature-bullets')
+      return { revision: state.revision, past: state.past, enabled: field.enabled, items: field.items, captures: window.discLegacyCaptureCount }
+    })
+    const seed = await read()
+    assert.equal(seed.past, 1)
+    await enabled.check()
+    await drain(page)
+    const checked = await read()
+    await list.getByRole('button', { name: 'Add item', exact: true }).click()
+    await drain(page)
+    const added = await read()
+    assert.deepEqual(added.items, ['New item'])
+    assert.deepEqual([checked.revision, added.revision], [seed.revision + 1, seed.revision + 2])
+    assert.deepEqual([checked.past, added.past], [2, 3])
+    assert.deepEqual([checked.captures, added.captures], [seed.captures, seed.captures])
+    await list.getByRole('button', { name: 'Edit in preview' }).click()
+    const input = page.locator('[data-smoke-id="inline-text-input"]')
+    await input.fill('Portable feature', { timeout: 5_000 })
+    await page.locator('[data-smoke-id="inline-text-done"]').click({ timeout: 5_000 })
+    const typed = await read()
+    assert.deepEqual(typed.items, ['Portable feature'])
+    assert.equal(typed.past, added.past + 1)
+    assert.equal(typed.captures, seed.captures)
+    await reveal(page, 'Project File')
+    const saved = await captureProjectAndPng(page, 'applied')
+    const savedList = saved.project.project.caseInsert.templates.tray.textLists.find(entry => entry.id === 'tray-feature-bullets')
+    assert.deepEqual(savedList.items, typed.items)
+    for (const expected of [added, checked, seed]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const restored = await read()
+      assert.deepEqual(restored.items, expected.items)
+      assert.equal(restored.enabled, expected.enabled)
+      assert.equal(await trim.isChecked(), true)
+    }
+    const undone = await captureProjectAndPng(page, 'undo')
+    assert.notEqual(undone.png.pixels, saved.png.pixels)
+    for (const expected of [checked, added, typed]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual((await read()).items, expected.items)
+    }
+    const redone = await captureProjectAndPng(page, 'redo')
+    assert.deepEqual(redone.png, saved.png)
+  } finally { await page.close() }
+})
+
+test('typing in an empty Tray list preserves spaces and starts a second item', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await revealInspectorRole(page, 'Feature Bullets / Callouts')
+    const list = page.locator('[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]')
+    await list.getByRole('checkbox', { name: 'Feature bullets', exact: true }).check()
+    await list.getByRole('button', { name: 'Add item' }).click()
+    await list.getByRole('button', { name: 'Edit in preview' }).click()
+    const input = page.locator('[data-smoke-id="inline-text-input"]')
+    await input.fill('')
+    await input.pressSequentially('Portable feature', { timeout: 5_000 })
+    assert.match(await input.inputValue(), /Portable feature$/)
+    const plainItems = await page.evaluate(() => window.readCaseSteamDiagnostic().project.caseInsert.templates.tray.textLists
+      .find(entry => entry.id === 'tray-feature-bullets').items)
+    assert.deepEqual(plainItems, ['Portable feature'])
+    await input.press('Enter')
+    await input.pressSequentially('Second item')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    await reveal(page, 'Project File')
+    const saved = await captureProjectAndPng(page, 'applied')
+    const savedList = saved.project.project.caseInsert.templates.tray.textLists.find(entry => entry.id === 'tray-feature-bullets')
+    assert.equal(savedList.contentMode, 'html')
+    assert.deepEqual(savedList.items, ['\u2022 Portable feature', '\u2022 Second item'])
+  } finally { await page.close() }
+})
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

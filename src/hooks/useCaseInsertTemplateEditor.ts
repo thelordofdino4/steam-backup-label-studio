@@ -106,13 +106,14 @@ import {
 } from '../caseInsert/labelText'
 
 type UseCaseInsertTemplateEditorOptions = {
+  editTextListContent: import('../caseInsert/textListContent.ts').EditCaseTextListContent
   projectJewelCase: ProjectJewelCaseState
   setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateEditor({
-  projectJewelCase,
+  editTextListContent, projectJewelCase,
   setProjectJewelCase,
   announceStatus,
 }: UseCaseInsertTemplateEditorOptions) {
@@ -792,23 +793,16 @@ export function useCaseInsertTemplateEditor({
     textListId: string,
     enabled: boolean,
   ) {
-    applyTemplateTextListAction(
-      setCaseInsertTemplateTextListEnabled,
-      paneId,
-      textListId,
-      enabled,
-    )
+    editTextListContent(paneId, textListId, state =>
+      setCaseInsertTemplateTextListEnabled(state, paneId, textListId, enabled))
   }
 
   function handleAddTextListItem(
     paneId: CaseInsertTemplatePaneId,
     textListId: string,
   ) {
-    applyTemplateTextListAction(
-      addCaseInsertTemplateTextListItem,
-      paneId,
-      textListId,
-    )
+    editTextListContent(paneId, textListId, state =>
+      addCaseInsertTemplateTextListItem(state, paneId, textListId))
   }
 
   function handleTextListItemValueChange(
@@ -817,13 +811,8 @@ export function useCaseInsertTemplateEditor({
     index: number,
     value: string,
   ) {
-    applyTemplateTextListAction(
-      updateCaseInsertTemplateTextListItemValue,
-      paneId,
-      textListId,
-      index,
-      value,
-    )
+    editTextListContent(paneId, textListId, state =>
+      updateCaseInsertTemplateTextListItemValue(state, paneId, textListId, index, value))
   }
 
   function handleTextListAvoidVisualElementsChange(
@@ -845,12 +834,8 @@ export function useCaseInsertTemplateEditor({
     index: number,
   ) {
     asyncWork.invalidateAll()
-    applyTemplateTextListAction(
-      removeCaseInsertTemplateTextListItem,
-      paneId,
-      textListId,
-      index,
-    )
+    editTextListContent(paneId, textListId, state =>
+      removeCaseInsertTemplateTextListItem(state, paneId, textListId, index))
   }
 
   function handleTextListLayoutChange(

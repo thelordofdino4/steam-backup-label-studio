@@ -469,6 +469,7 @@ export function getJewelCaseBackTextListPreviewLayout(
   textList: ProjectCaseInsertTextList,
   layout: CaseInsertPreviewLayout,
   avoidanceRegions: CaseInsertTextAvoidanceRegion[] = [],
+  editingEmptyList = false,
 ): JewelCaseBackTextListLayout | null {
   const safeBounds = getJewelCaseBackPreviewRegionBounds(layout, 'backPanelSafe')
   const htmlDocument = isHtmlTextEnabled(textList)
@@ -484,7 +485,7 @@ export function getJewelCaseBackTextListPreviewLayout(
         .filter(Boolean)
     : textList.items.map((item) => item.trim()).filter(Boolean)
 
-  if (!safeBounds || !textList.enabled || items.length === 0) {
+  if (!safeBounds || !textList.enabled || (!editingEmptyList && items.length === 0)) {
     return null
   }
 

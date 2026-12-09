@@ -5,6 +5,7 @@ import type {
 } from '../editor/editorTypes.ts'
 import type { SavedDiscProject, SavedProject } from '../project/projectTypes.ts'
 import {
+  caseTextListOwnersMatch,
   captureDiscRemainderWithOwnedBackground,
   captureLifecycleProjectSnapshot,
   materializeDiscProject,
@@ -941,7 +942,8 @@ export function synchronizeActiveProjectContent(
   }
   if (getNormalizedProjectKind(project) !== captured.kind) return state
   if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
-      !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export))) return state
+      !normalizedProjectValueMatches(project.caseInsert.export, session.project.caseInsert.export) ||
+      !caseTextListOwnersMatch(project.caseInsert, session.project.caseInsert))) return state
   if (session.kind === 'disc') {
     try {
       project = preserveCapturedDiscOwners(project as NormalizedDiscProject, session.project)

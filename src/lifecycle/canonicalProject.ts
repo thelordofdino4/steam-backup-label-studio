@@ -2,6 +2,8 @@ import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
   readDiscBackgroundAsset, reuseDiscBackgroundAsset, type DiscBackgroundAsset,
 } from '../image/discBackgroundAsset.ts'
+import { caseTextListContent, type CaseTextListContent } from '../caseInsert/textListContent.ts'
+import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { JEWEL_CASE_GUIDE_IDS } from '../caseInsert/defaults.ts'
@@ -371,6 +373,44 @@ export function captureNormalizedProjectSnapshot(
 export function isCapturedCaseProject(value: unknown): value is NormalizedCaseInsertProject {
   return typeof value === 'object' && value !== null && capturedProjectSnapshots.has(value) &&
     getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
+}
+
+export function caseTextListOwnersMatch(a: NormalizedCaseInsertProject['caseInsert'], b: NormalizedCaseInsertProject['caseInsert']) {
+  return (['cover', 'tray'] as const).every(pane => {
+    const left = a.templates[pane].textLists
+    const right = b.templates[pane].textLists
+    return left === right || (left.length === right.length && left.every((list, i) =>
+      list.id === right[i].id && normalizedProjectValueMatches(caseTextListContent(list), caseTextListContent(right[i]))))
+  })
+}
+
+export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId,
+  id: string, content: DeepReadonly<CaseTextListContent>) {
+  if (!isCapturedCaseProject(project) || (pane !== 'cover' && pane !== 'tray')) throw new TypeError('Invalid Case list target.')
+  const { caseInsert } = project
+  const surface = caseInsert.templates[pane]
+  const index = surface.textLists.findIndex(list => list.id === id)
+  if (index < 0) throw new TypeError('Unknown Case text list.')
+  const previous = surface.textLists[index]
+  const next = caseTextListContent(content)
+  if (!Array.isArray(next.items) || !next.items.every(item => typeof item === 'string') ||
+      typeof next.enabled !== 'boolean' || !['manual', 'metadata', 'steam'].includes(next.source) ||
+      (next.contentMode !== undefined && !['plain', 'html', 'markdown'].includes(next.contentMode)) ||
+      (next.htmlSource !== undefined && typeof next.htmlSource !== 'string') ||
+      (next.markdownSource !== undefined && typeof next.markdownSource !== 'string')) {
+    throw new TypeError('Invalid Case list content.')
+  }
+  if (normalizedProjectValueMatches(caseTextListContent(previous), next)) return project
+  const record = { ...previous }
+  delete record.contentMode
+  delete record.htmlSource
+  delete record.markdownSource
+  const lists = [...surface.textLists]
+  lists[index] = sortedFrozen({ ...record, ...next, items: Object.freeze([...next.items]) })
+  const templates = sortedFrozen({ ...caseInsert.templates, [pane]: sortedFrozen({ ...surface, textLists: Object.freeze(lists) }) })
+  const captured = sortedFrozen({ ...project, caseInsert: sortedFrozen({ ...caseInsert, templates }) })
+  capturedProjectSnapshots.add(captured)
+  return captured
 }
 
 /** A guide toggle changes only the Case export selection. Trusted sibling

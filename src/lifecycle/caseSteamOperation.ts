@@ -1,7 +1,7 @@
 import type { ProjectMetadata, SavedCaseInsertProject } from '../project/projectTypes.ts'
-import { captureNormalizedProjectSnapshot, normalizedProjectValueMatches } from './canonicalProject.ts'
+import { captureNormalizedProjectSnapshot, normalizedProjectValueMatches, projectContentsAreSemanticallyEqual } from './canonicalProject.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
-import { synchronizeActiveProjectContent, type ApplicationLifecycleState } from './projectSession.ts'
+import { replaceActiveCaseDocumentHead, type ApplicationLifecycleState } from './projectSession.ts'
 
 export type CaseSteamImport = Readonly<{
   sessionId: string
@@ -88,9 +88,9 @@ export function prepareCaseSteamImport(
       ...session.project, game: { ...game, selectedSteamGame: selected },
       title: proposal.title, metadata, caseInsert,
     } as SavedCaseInsertProject, session.project)
-    const next = synchronizeActiveProjectContent(state, {
-      sessionId: session.id, kind: 'caseInsert', project: project as SavedCaseInsertProject,
-    })
+    if (project.projectType !== 'caseInsert') return { status: 'invalid' }
+    if (projectContentsAreSemanticallyEqual(project, session.project)) return { status: 'no-op' }
+    const next = replaceActiveCaseDocumentHead(state, session, project)
     return next === state ? { status: 'no-op' } : { status: 'prepared', state: next }
   } catch {
     return { status: 'invalid' }

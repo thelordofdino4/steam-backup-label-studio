@@ -27,10 +27,12 @@ import {
   caseInsertExportPxToFontSizePt,
   getCaseInsertTextSizeRoleFromId,
 } from '../../caseInsert/textSizing'
+import { isHtmlTextEnabled } from '../../text/htmlText.ts'
 import { getRenderedCaseInsertTextBlock } from '../../caseInsert/textContent'
 import {
   getCaseInsertPreviewTextEditValue,
   getCaseInsertPreviewTextListEditValue,
+  getCaseTextListWhitespaceDraft,
 } from '../../caseInsert/previewTextEditing'
 import {
   caseInsertPreviewTextTargetsMatch,
@@ -466,17 +468,23 @@ function CaseInsertTemplateTextList({
   const [htmlSourceTargetKey, setHtmlSourceTargetKey] =
     useState<string | null>(null)
   const isHtmlSourceEditing = isSelected && htmlSourceTargetKey === targetKey
+  const committedValue = getCaseInsertPreviewTextListEditValue(textList)
+  const [draft, setDraft] = useState<ReturnType<typeof getCaseTextListWhitespaceDraft>>(null)
+  const plainInput = isSelected && textList.enabled && !isHtmlSourceEditing && !isHtmlTextEnabled(textList)
+  const activeDraft = plainInput && draft?.committed === committedValue ? draft : null
+  if (draft && !activeDraft) setDraft(null)
   const textListLayout = getJewelCaseBackTextListPreviewLayout(
     textList,
     layout,
     avoidanceRegions,
+    isSelected,
   )
 
   if (!textListLayout) {
     return null
   }
 
-  const editValue = getCaseInsertPreviewTextListEditValue(textList)
+  const editValue = activeDraft?.value ?? committedValue
   const sourceValue = getCaseInsertPreviewTextListEditValue(textList, {
     sourceMode: true,
   })
@@ -588,8 +596,10 @@ function CaseInsertTemplateTextList({
           targetKey={targetKey}
           value={editValue}
           textareaStyle={{ textAlign: 'left' }}
-          onValueChange={(value, options) =>
-            onTextTargetValueChange(textTarget, value, options)}
+          onValueChange={(value, options) => {
+            setDraft(plainInput && !options?.sourceMode ? getCaseTextListWhitespaceDraft(value) : null)
+            onTextTargetValueChange(textTarget, value, options)
+          }}
           onMoveHandlePointerDown={(event) =>
             pointerHandlers.handleTemplateTextListPointerDown(
               event,
