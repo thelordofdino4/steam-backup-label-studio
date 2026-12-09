@@ -296,6 +296,36 @@ test('Case template logos reject stale or duplicate slots and share the exact up
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
 })
 
+test('linked spine logo arrays validate together before publishing either side', () => {
+  const saved = createBlankJewelCaseSavedProject('Linked company logos')
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'paired-company', currentPath: 'portable.sbls', persistenceFormat: 'sbls-package-v1', project: saved,
+  }) })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read(), basis = { sessionId: before.id, expectedRevision: before.revision, side: 'left' as const }
+  const { newer: png } = makeDiscSteamPngFixtures(1, 2)
+  const create = (side: string) => ({ ...createDefaultCaseInsertImageSlot(side + '-spine-logo-1', 'Developer logo', { enabled: true }),
+    imageDataUrl: png.dataUrl, imageSource: createEmbeddedProjectImageAssetProvenance('Developer logo'),
+    imageSize: { width: png.width, height: png.height, contentBounds: { ...png.bounds } } })
+  const left = create('left'), right = create('right')
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, logos: { left: [left] } }), 'invalid')
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, logos: { left: [left], right: [right, right] } }), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, logos: { left: [left], right: [right] } }), 'committed')
+  const next = read().project.caseInsert
+  const reference = ProjectArtworkReference.forProperty(next.spine.left.logoSlots[0]!, 'imageDataUrl')
+  assert.ok(reference)
+  assert.equal(ProjectArtworkReference.forProperty(next.spine.right.logoSlots[0]!, 'imageDataUrl'), reference)
+  assert.equal(next.spine.right.markSlots, before.project.caseInsert.spine.right.markSlots)
+  assert.equal(next.templates, before.project.caseInsert.templates)
+  assert.equal(root.commitCaseSpineArtwork({ ...basis, logos: { left: [], right: [] } }), 'stale')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: saved }), 'invalid')
+})
+
 test('matching encoded lengths never make different Case artwork clean', () => {
   const first = createBlankJewelCaseSavedProject('Exact artwork')
   const second = structuredClone(first)

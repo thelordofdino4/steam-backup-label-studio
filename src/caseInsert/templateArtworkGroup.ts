@@ -8,7 +8,7 @@ import type { JewelCaseSpineSide } from './types.ts'
 export type EditCaseSpineArtwork = (
   side: JewelCaseSpineSide,
   update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
-  primary?: CaseInsertPrimaryImageSlotKey,
+  target?: CaseInsertPrimaryImageSlotKey | 'logoSlots',
 ) => boolean
 export type CaseTemplateArtwork = Pick<ProjectCaseInsertSurfaceState, 'additionalArtworkEnabled' | 'artworkSlots'>
 export type EditCaseTemplateArtwork = (

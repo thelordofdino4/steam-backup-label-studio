@@ -1269,6 +1269,49 @@ test('paired spine developer logos add one history entry and preserve earlier ed
       await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
       assert.deepEqual(await read(), prior)
     }
+    for (const prior of [enabled, added]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual(await read(), prior)
+    }
+    const pair = () => page.evaluate(() => {
+      const { project, past, revision } = window.readCaseSteamDiagnostic()
+      const { left, right } = project.caseInsert.spine
+      return { past, revision, logos: [left, right].map(s => s.logoSlots.find(slot => slot.label === 'Developer logo')) }
+    })
+    const before = await pair()
+    await page.locator('#left-spine-developer-logo-upload-alignment-preset').selectOption({ label: 'Stacked right upper' })
+    const aligned = await pair()
+    assert.equal(aligned.past, before.past + 1)
+    for (const logo of aligned.logos) assert.deepEqual([logo.layout.x, logo.layout.y], [80, 72])
+    await page.locator('#left-spine-developer-logo-upload').setInputFiles({ name: 'linked.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+    await page.waitForFunction(expected => window.readCaseSteamDiagnostic().project.caseInsert.spine.right.logoSlots
+      .some(slot => slot.label === 'Developer logo' && slot.imageDataUrl === expected), newer.dataUrl)
+    const loaded = await pair()
+    for (const logo of loaded.logos) assert.deepEqual(logo.imageSize.contentBounds, newer.bounds)
+    await reveal(page, 'Project File')
+    const slider = page.locator('#left-spine-developer-logo-upload-scale')
+    await slider.scrollIntoViewIfNeeded()
+    const box = await slider.boundingBox()
+    assert.ok(box)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 4 })
+    const shown = Number(await slider.inputValue())
+    assert.notEqual(shown, loaded.logos[0].layout.scale)
+    assert.deepEqual(await pair(), loaded)
+    await page.evaluate(() => window.armDiscHistoryOutput('before'))
+    await page.getByRole('button', { name: 'Save Project', exact: true }).press('Enter')
+    await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
+    await page.mouse.up()
+    await page.getByRole('button', { name: 'Export PNG', exact: true }).press('Enter')
+    await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.png)
+    const saved = await page.evaluate(() => {
+      window.finishDiscHistoryOutput('before')
+      return window.readDiscHistoryOutput('before').project.project.caseInsert.spine
+    })
+    for (const side of ['left', 'right']) assert.equal(saved[side].logoSlots.find(s => s.label === 'Developer logo').layout.scale, shown)
+    assert.equal((await pair()).revision, loaded.revision + 1)
   } finally { await page.close() }
 })
 

@@ -22,6 +22,7 @@ import {
   updateCaseInsertImageSlotFit,
   updateCaseInsertImageSlotFrameField,
   updateCaseInsertImageSlotLayoutField,
+  updateCaseInsertImageSlotLayoutPosition,
 } from '../caseInsert/imageSlotTransitions'
 import {
   setCustomCaseInsertTitleArtworkImage,
@@ -122,6 +123,7 @@ export function useJewelCaseSpineEditor({
   const editGroupedSlots = useCallback((side: JewelCaseSpineSide, key: JewelCaseSpineImageSlotGroupKey,
     update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => {
     if (key === 'artworkSlots') return editSpineArtwork(side, update)
+    if (key === 'logoSlots') return editSpineArtwork(side, update, key)
     setProjectJewelCase(update)
   }, [editSpineArtwork, setProjectJewelCase])
 
@@ -202,7 +204,7 @@ export function useJewelCaseSpineEditor({
   } = useJewelCaseSpineLogoEditor({
     uploadCaseArtwork,
     applyCaseArtworkSource,
-    setProjectJewelCase,
+    editLogos: (side, update) => editSpineArtwork(side, update, 'logoSlots'),
     announceStatus,
   })
 
@@ -897,6 +899,10 @@ export function useJewelCaseSpineEditor({
     handleSpineAdditionalArtworkEnabledChange,
     getSpinePrimaryArtworkLayoutGesture: (side: JewelCaseSpineSide, primary: JewelCaseSpineImageSlotKey, field: keyof ProjectCaseInsertLayout) =>
       spineArtworkGesture(side, { primary }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    getSpineLogoLayoutGesture: (side: JewelCaseSpineSide, id: string, field: keyof ProjectCaseInsertLayout) =>
+      spineArtworkGesture(side, { slotId: id, collection: 'logoSlots' }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    handleSpineLogoPositionChange: (side: JewelCaseSpineSide, id: string, point: { x: number; y: number }) =>
+      updateSpineGroupedImageSlot(side, 'logoSlots', id, slot => updateCaseInsertImageSlotLayoutPosition(slot, point)),
     getSpineArtworkLayoutGesture: (side: JewelCaseSpineSide, id: string, field: keyof ProjectCaseInsertLayout) =>
       spineArtworkGesture(side, { slotId: id }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     getSpineArtworkFrameGesture: (side: JewelCaseSpineSide, id: string, field: AdditionalArtworkFrameField) =>
