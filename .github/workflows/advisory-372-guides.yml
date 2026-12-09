@@ -1,4 +1,4 @@
-name: Advisory native spine company logos
+name: Advisory native Case Steam banners
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: spine-company
-            source: 7275803dd0c01b62042c01305db1928d835f9699
+          - surface: cover-banner
+            source: 73f90c39f09aae9580f6c8f73b06546247b77da4
+          - surface: spine-banner
+            source: 73f90c39f09aae9580f6c8f73b06546247b77da4
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +69,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify company-logo fallback, custom upload, portable Save and reopen
+      - name: Verify Steam banner sources, portable Save and reopened export
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}

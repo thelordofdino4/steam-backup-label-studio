@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,15 +21,17 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const isSpine=surface==='spine-content'
+const spineBanner=surface==='spine-banner'
+const banner=spineBanner||surface==='cover-banner'
 const spineCompany=surface==='spine-company'
 const company=surface==='cover-company'||surface==='tray-company'
 const spinePrimary=surface==='spine-primary'
 const spineArt=surface==='spine-artwork'
 const primaryArt=surface==='primary-artwork'
-const artPane=surface==='cover-artwork'||surface==='cover-company'||primaryArt?'cover':'tray'
+const artPane=surface==='cover-artwork'||surface==='cover-company'||surface==='cover-banner'||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
-const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany
+const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -52,7 +54,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany) {
+if(isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
@@ -313,6 +315,15 @@ try {
         await one(titleCheckbox);return
       }
       await panel('Export Options')
+      if(banner){
+        if(spineBanner){
+          await click(await named('//*[@role="tab" and normalize-space(.)="Spine"]'))
+          const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Vertical Game Logo or Game Title"]]]'
+          if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
+        }
+        await panel('Steam Branding')
+        return
+      }
       if(company){
         const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Company Logos"]]]'
         if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
@@ -412,6 +423,17 @@ try {
     })
   }
   async function verifySetting(edited){
+    if(banner){
+      assert.equal(await prop(await sideToggle('Show Steam banner',1),'checked'),true)
+      assert.equal(await prop(await sideToggle('Use text fallback for lockup',1),'checked'),false)
+      if(spineBanner){
+        assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),edited?'false':'true')
+        if(edited)assert.equal(await prop(await sideToggle('Use text fallback for lockup',2),'checked'),true)
+      }
+      await visibleCompanyLogo(edited?1:0)
+      return
+    }
+
     if(spineCompany){
       assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),edited?'false':'true')
       assert.equal(await prop(await sideToggle('Show developer logo',1),'checked'),edited)
@@ -487,6 +509,37 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(banner){
+      const fallback=()=>sideToggle('Use text fallback for lockup',1)
+      if(edited){
+        await click(await fallback())
+        assert.notEqual(await output('text-fallback'),original)
+        await click(await fallback())
+        assert.equal(await output('restored-default'),original)
+        const file=await one('#'+(spineBanner?'left-spine':'cover')+'-steam-banner-lockup-upload')
+        policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await visibleCompanyLogo(spineBanner?2:1)
+        leftDefaultPixels=await output('custom-lockup')
+        assert.notEqual(leftDefaultPixels,original)
+        if(spineBanner){
+          await click(await mirror())
+          await click(await sideToggle('Use text fallback for lockup',2))
+          await visibleCompanyLogo(1)
+          assert.notEqual(await output('right-fallback'),leftDefaultPixels)
+        }
+        await shot('visible-custom-banner')
+      }else{
+        if(spineBanner){
+          await click(await sideToggle('Use text fallback for lockup',2))
+          await visibleCompanyLogo(2)
+          assert.equal(await output('paired-custom-again'),leftDefaultPixels)
+          await click(await mirror())
+        }
+        await click(await button('Reset to default lockup'))
+      }
+      await verifySetting(edited);return
+    }
+
     if(spineCompany){
       if(edited){
         await click(await sideToggle('Show developer logo',1))
@@ -673,7 +726,7 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -704,7 +757,7 @@ try {
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})
-  else assert.deepEqual(saved.caseGuideIds,(coverArt||primaryArt||surface==='cover-company')?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
+  else assert.deepEqual(saved.caseGuideIds,(coverArt||primaryArt||surface==='cover-company'||surface==='cover-banner')?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
   if(isScreens){
     const archive=JSON.parse(execFileSync('python',['-c',
       'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); t=p["caseInsert"]["templates"][sys.argv[3]]; s=t["artworkSlots"]; print(json.dumps(dict(group=t["additionalArtworkEnabled"], slots=[dict(id=i["id"], label=i["label"], enabled=i["enabled"], size=i["imageSize"]) for i in s], matches=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes),artPane],{encoding:'utf8'}))
@@ -774,6 +827,18 @@ try {
     }
     for(const i of [0,1])assert.notEqual(archive.sides[0][i][0],archive.sides[1][i][0])
     record('Verified paired company-logo slot identities, sources and independent visibility',{archive})
+  }
+  if(banner){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); c=json.loads(z.read("project.json"))["caseInsert"]; bs=[c["spine"][s]["steamBanner"] for s in ["left","right"]] if sys.argv[2]=="spine-banner" else [c["templates"]["cover"]["steamBanner"]]; print(json.dumps(dict(mirror=c["spine"]["mirrored"],banners=[dict(enabled=b["enabled"],fallback=b["useTextFallback"],size=b["lockupImageSize"]) for b in bs],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[3] for f in z.namelist()))))',dest,surface,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.equal(archive.copies,1)
+    if(spineBanner)assert.equal(archive.mirror,false)
+    assert.deepEqual(archive.banners.map(b=>b.fallback),spineBanner?[false,true]:[false])
+    for(const b of archive.banners){
+      assert.equal(b.enabled,true)
+      assert.deepEqual([b.size.width,b.size.height,b.size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    }
+    record('Portable Steam banners, custom image bounds and independent fallback verified',{archive})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   const packageHash=sha(readFileSync(dest))
