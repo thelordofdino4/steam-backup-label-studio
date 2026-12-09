@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,6 +21,7 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const isSpine=surface==='spine-content'
+const spineCompany=surface==='spine-company'
 const company=surface==='cover-company'||surface==='tray-company'
 const spinePrimary=surface==='spine-primary'
 const spineArt=surface==='spine-artwork'
@@ -28,7 +29,7 @@ const primaryArt=surface==='primary-artwork'
 const artPane=surface==='cover-artwork'||surface==='cover-company'||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
-const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary||company
+const isCase=surface==='case'||isList||isBlock||isSpine||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
@@ -51,7 +52,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(isScreens||primaryArt||spineArt||spinePrimary||company) {
+if(isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
@@ -317,9 +318,9 @@ try {
         if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
         return
       }
-      if(spineArt||spinePrimary){
+      if(spineArt||spinePrimary||spineCompany){
         await click(await named('//*[@role="tab" and normalize-space(.)="Spine"]'))
-        for(const name of ['Vertical Game Logo or Game Title',spinePrimary?'Background Image':'Additional Artwork']){
+        for(const name of ['Vertical Game Logo or Game Title',spineCompany?'Company Logo':spinePrimary?'Background Image':'Additional Artwork']){
           const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="'+name+'"]]]'
           if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
         }
@@ -411,6 +412,13 @@ try {
     })
   }
   async function verifySetting(edited){
+    if(spineCompany){
+      assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),edited?'false':'true')
+      assert.equal(await prop(await sideToggle('Show developer logo',1),'checked'),edited)
+      if(edited)assert.equal(await prop(await sideToggle('Show developer logo',2),'checked'),false)
+      await visibleCompanyLogo(edited?1:0)
+      return
+    }
     if(company){
       assert.equal(await prop(await primaryToggle('Show developer logo'),'checked'),edited)
       if(edited)assert.equal(await prop(await primaryToggle('Show additional developer 1'),'checked'),false)
@@ -479,6 +487,34 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(spineCompany){
+      if(edited){
+        await click(await sideToggle('Show developer logo',1))
+        const extra='//section[./div/*[normalize-space(.)="Additional developer logos"]]'
+        await click(await named(extra+'//button[normalize-space(.)="Add additional logo"]'))
+        const showExtra=await sideToggle('Show additional developer 1',1)
+        if(await prop(showExtra,'checked'))await click(showExtra)
+        const fallback=await output('bundled-pair')
+        record('Measured enabled bundled spine logos against hidden state',{hidden:original,fallback,changed:fallback!==original})
+        const file=await one('#left-spine-developer-logo-upload')
+        policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await visibleCompanyLogo(2);await shot('paired-company-logos')
+        leftDefaultPixels=await output('paired-custom-logos')
+        assert.notEqual(leftDefaultPixels,fallback)
+        await click(await mirror());await click(await sideToggle('Show developer logo',2))
+        await visibleCompanyLogo(1)
+        assert.notEqual(await output('left-only'),leftDefaultPixels)
+      }else{
+        await click(await sideToggle('Show developer logo',2))
+        await visibleCompanyLogo(2)
+        assert.equal(await output('paired-again'),leftDefaultPixels)
+        await click(await mirror());await click(await button('Clear logo'))
+        await visibleCompanyLogo(0)
+        await output('cleared')
+        await click(await sideToggle('Show developer logo',1))
+      }
+      await verifySetting(edited);return
+    }
     if(company){
       if(edited){
         await click(await primaryToggle('Show developer logo'))
@@ -637,7 +673,7 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(isList||isScreens||primaryArt||spineArt||spinePrimary||company){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -724,6 +760,20 @@ try {
     assert.deepEqual(second.slice(1,3),['Additional developer 1',false])
     assert.deepEqual([first[3].width,first[3].height,first[3].contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     record('Portable company-logo collection and uploaded image verified',{pane:artPane,archive})
+  }
+  if(spineCompany){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); s=p["caseInsert"]["spine"]; print(json.dumps(dict(mirror=s["mirrored"],sides=[[[i["id"],i["label"],i["enabled"],i["imageSize"]] for i in s[k]["logoSlots"]] for k in ["left","right"]],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.equal(archive.mirror,false);assert.equal(archive.copies,1)
+    for(const [index,slots] of archive.sides.entries()){
+      assert.equal(slots.length,2)
+      const [primary,extra]=slots
+      assert.deepEqual(primary.slice(1,3),['Developer logo',index===0])
+      assert.deepEqual(extra.slice(1,3),['Additional developer 1',false])
+      assert.deepEqual([primary[3].width,primary[3].height,primary[3].contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    }
+    for(const i of [0,1])assert.notEqual(archive.sides[0][i][0],archive.sides[1][i][0])
+    record('Verified paired company-logo slot identities, sources and independent visibility',{archive})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   const packageHash=sha(readFileSync(dest))
