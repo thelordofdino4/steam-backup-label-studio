@@ -2,7 +2,9 @@ import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ApplicationCaseInsertContinuousEditFinishResult } from '../app/applicationCaseInsertContinuousEditPort.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import type { ProjectCaseInsertImageSlot } from '../project/projectTypes.ts'
+import { updateCaseInsertSteamBannerLockupLayoutField, type CaseInsertSteamBannerLayoutField } from '../caseInsert/steamBanner.ts'
+import type { CaseBannerEdit } from '../lifecycle/canonicalProject.ts'
+import type { ProjectCaseInsertImageSlot, ProjectCaseInsertSteamBanner } from '../project/projectTypes.ts'
 
 import { getJewelCaseSpineEditSides, getJewelCaseSpineSideScopedId } from '../caseInsert/jewelCaseTransitions.ts'
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
@@ -14,8 +16,20 @@ type Pane = CaseInsertTemplatePaneId
 type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey
 export type CaseArtworkTarget = { primary: Primary } | { slotId: string; collection?: 'artworkSlots' | 'logoSlots' }
 type SpineSlots = Partial<Record<JewelCaseSpineSide, Slot>>
+export type CaseBannerLocation = { pane: Pane } | { side: JewelCaseSpineSide }
+type BannerDraft = { target: CaseBannerLocation; field: CaseInsertSteamBannerLayoutField; value: number }
+
+export function caseBannerPlacement(state: NormalizedCaseInsertProject['caseInsert'], { target, field, value }: BannerDraft): CaseBannerEdit {
+  if ('pane' in target) return { pane: target.pane, banner: updateCaseInsertSteamBannerLockupLayoutField(state.templates[target.pane].steamBanner, field, value) }
+  const banners: Partial<Record<JewelCaseSpineSide, ProjectCaseInsertSteamBanner>> = {}
+  for (const side of getJewelCaseSpineEditSides(state.spine, target.side)) {
+    banners[side] = updateCaseInsertSteamBannerLockupLayoutField(state.spine[side].steamBanner, field, value)
+  }
+  return { side: target.side, banners }
+}
+
 type Draft = { key: string; sessionId: string; revision: number } & (
-  { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slots: SpineSlots }
+  { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slots: SpineSlots }
 )
 
 function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
@@ -54,7 +68,9 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     }
     const basis = { sessionId: session.id, expectedRevision: edit.revision }
     let result
-    if ('side' in edit) {
+    if ('banner' in edit) {
+      result = root.commitCaseBanner({ ...basis, change: caseBannerPlacement(session.project.caseInsert, edit.banner) })
+    } else if ('side' in edit) {
       const spine = session.project.caseInsert.spine
       const change = edit.primary ? { key: edit.primary, slots: edit.slots }
         : edit.collection === 'logoSlots' ? { logos: Object.fromEntries(getJewelCaseSpineEditSides(spine, edit.side).map(side => {
@@ -80,6 +96,21 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       feedback: { kind: 'error', message } }
   }
   return {
+    beginBanner(key: string, target: CaseBannerLocation, field: CaseInsertSteamBannerLayoutField) {
+      const session = current()
+      if (!session || live()) return false
+      const state = session.project.caseInsert
+      const banner = 'pane' in target ? state.templates[target.pane].steamBanner : state.spine[target.side].steamBanner
+      if (!banner.enabled) return false
+      draft = { key, sessionId: session.id, revision: session.revision, banner: { target, field, value: banner.lockupLayout[field] ?? 0 } }
+      return true
+    },
+    updateBanner(key: string, value: number) {
+      const active = live()
+      if (!active || !('banner' in active) || active.key !== key || active.banner.value === value) return
+      draft = { ...active, banner: { ...active.banner, value } }
+      notify()
+    },
     begin(key: string, pane: Pane, target: CaseArtworkTarget) {
       if (live()) return false
       const session = current()
@@ -110,7 +141,7 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     },
     update(key: string, update: (slot: Slot) => Slot) {
       const active = live()
-      if (!active || active.key !== key) return
+      if (!active || 'banner' in active || active.key !== key) return
       if ('slots' in active) {
         const next = { ...active.slots }
         for (const side of ['left', 'right'] as const) {
@@ -133,6 +164,11 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
 }
 
 export type CaseArtworkDraft = ReturnType<typeof createCaseArtworkDraft>
+
+export function createCaseBannerRangeGesture(controller: CaseArtworkDraft, target: CaseBannerLocation, field: CaseInsertSteamBannerLayoutField) {
+  return { begin: (key: string) => controller.beginBanner(key, target, field), update: controller.updateBanner,
+    finish: controller.finish, cancel: controller.cancel }
+}
 
 export function useCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
   const controller = useMemo(() => createCaseArtworkDraft(root), [root])

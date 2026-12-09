@@ -10,14 +10,14 @@ import type { ProjectCaseInsertSurfaceState, ProjectJewelCaseState } from '../pr
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { normalizedProjectValueMatches, type NormalizedCaseInsertProject } from '../lifecycle/canonicalProject.ts'
 
-import { useCaseArtworkDraft } from './useCaseArtworkDraft.ts'
+import { caseBannerPlacement, useCaseArtworkDraft } from './useCaseArtworkDraft.ts'
 import type { EditCaseTemplateArtwork } from '../caseInsert/templateArtworkGroup.ts'
 
-type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'logoSlots' | 'textLists' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & {
+type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'steamBanner' | 'logoSlots' | 'textLists' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & {
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
-type LegacySpineSide = Omit<SpineSide, 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: CaseTextBlockPresentation; textBlocks: CaseTextBlockPresentation[] }
+type LegacySpineSide = Omit<SpineSide, 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: CaseTextBlockPresentation; textBlocks: CaseTextBlockPresentation[] }
 type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates' | 'spine'> & {
   spine: Record<JewelCaseSpineSide, LegacySpineSide>
   templates: { cover: LegacySurface; tray: LegacySurface }
@@ -26,13 +26,13 @@ type CaseDocument = NormalizedCaseInsertProject['caseInsert']
 const defaults = createDefaultProjectJewelCaseState(DEFAULT_CASE_INSERT_PROJECT_TITLE)
 
 function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
-  const { steamBanner, markSlots } = surface
-  return { steamBanner, markSlots, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
+  const { markSlots } = surface
+  return { markSlots, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
-  const { steamBanner, markSlots } = side
-  return { steamBanner, markSlots, title: caseTextBlockPresentation(side.title),
+  const { markSlots } = side
+  return { markSlots, title: caseTextBlockPresentation(side.title),
     textBlocks: side.textBlocks.map(caseTextBlockPresentation) }
 }
 
@@ -44,11 +44,11 @@ function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['
 }
 
 function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']['left']): SpineSide {
-  return { ...side, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
+  return { ...side, steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
-  return { ...surface, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork,
+  return { ...surface, steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork,
     additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots],
     textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
     const list = document.textLists.find(item => item.id === layout.id)
@@ -86,6 +86,19 @@ export function useCaseInsertEditorState() {
   const projectJewelCase = useMemo(() => {
     const project = withDocument(fields, selected)
     if (!draft) return project
+    if ('banner' in draft) {
+      const change = caseBannerPlacement(selected, draft.banner)
+      if ('pane' in change) {
+        const surface = project.templates[change.pane]
+        return { ...project, templates: { ...project.templates, [change.pane]: { ...surface, steamBanner: change.banner } } }
+      }
+      const spine = { ...project.spine }
+      for (const side of getJewelCaseSpineEditSides(spine, change.side)) {
+        const banner = change.banners[side]
+        if (banner) spine[side] = { ...spine[side], steamBanner: banner }
+      }
+      return { ...project, spine }
+    }
     if ('side' in draft) {
       const spine = { ...project.spine }
       for (const side of getJewelCaseSpineEditSides(spine, draft.side)) {
@@ -124,7 +137,8 @@ export function useCaseInsertEditorState() {
     if (!current || current.id !== id) return false
     const updated = update(readProjectJewelCase()).templates[pane]
     const basis = { sessionId: current.id, expectedRevision: current.revision, pane }
-    const result = target === 'logoSlots' ? root.commitCaseTemplateLogos({ ...basis, slots: updated.logoSlots })
+    const result = target === 'steamBanner' ? root.commitCaseBanner({ ...basis, change: { pane, banner: updated.steamBanner } })
+      : target === 'logoSlots' ? root.commitCaseTemplateLogos({ ...basis, slots: updated.logoSlots })
       : target ? root.commitCasePrimaryArtwork({ ...basis, key: target, slot: updated[target] })
       : root.commitCaseArtworkGroup({ ...basis, group: { additionalArtworkEnabled: updated.additionalArtworkEnabled, artworkSlots: updated.artworkSlots } })
     return result === 'committed' || result === 'no-op'
@@ -137,6 +151,11 @@ export function useCaseInsertEditorState() {
     const spine = current.project.caseInsert.spine
     const updated = update(readProjectJewelCase()).spine
     const sides = getJewelCaseSpineEditSides(spine, side)
+    if (target === 'steamBanner') {
+      const banners = Object.fromEntries(sides.map(side => [side, updated[side].steamBanner]))
+      const result = root.commitCaseBanner({ sessionId: current.id, expectedRevision: current.revision, change: { side, banners } })
+      return result === 'committed' || result === 'no-op'
+    }
     const edit = target === 'logoSlots'
       ? { logos: Object.fromEntries(sides.map(side => [side, updated[side].logoSlots])) }
       : target ? { key: target, slots: Object.fromEntries(sides.map(side => [side, updated[side][target]])) }

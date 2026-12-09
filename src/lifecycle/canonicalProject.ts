@@ -388,11 +388,13 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
   }
   const a = previous.caseInsert.spine, b = next.caseInsert.spine
   if (a.mirrored !== b.mirrored || !(['left', 'right'] as const).every(side =>
-    a[side] === b[side] || (sameJsonValue(a[side].logoSlots as unknown as JsonValue, b[side].logoSlots as unknown as JsonValue) &&
+    a[side] === b[side] || (sameJsonValue(a[side].steamBanner as unknown as JsonValue, b[side].steamBanner as unknown as JsonValue) &&
+      sameJsonValue(a[side].logoSlots as unknown as JsonValue, b[side].logoSlots as unknown as JsonValue) &&
       primaryArtworkOwnersMatch(a[side], b[side]) && artworkOwnersMatch(a[side], b[side]) && a[side].title.id === b[side].title.id && titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    if (!sameJsonValue(before.steamBanner as unknown as JsonValue, after.steamBanner as unknown as JsonValue)) return false
     if (!sameJsonValue(before.logoSlots as unknown as JsonValue, after.logoSlots as unknown as JsonValue)) return false
     if (!primaryArtworkOwnersMatch(before, after) || !artworkOwnersMatch(before, after)) return false
     if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
@@ -507,6 +509,52 @@ function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonl
     return captureCaseSlot(slot, `${path}[${index}]`, capture, existing)
   })
   return slots.length === before.length && slots.every((slot, index) => slot === before[index]) ? before : Object.freeze(slots)
+}
+
+type CaseBanner = NormalizedCaseInsertProject['caseInsert']['spine']['left']['steamBanner']
+
+export type CaseBannerEdit =
+  | { pane: CaseInsertTemplatePaneId; banner: CaseBanner }
+  | { side: JewelCaseSpineSide; banners: Partial<Record<JewelCaseSpineSide, CaseBanner>> }
+
+function captureCaseBanner(previous: CaseBanner, proposed: CaseBanner, path: string, capture: ProjectArtworkCapture) {
+  if (previous === proposed) return previous
+  const value = toJsonValue(proposed, path, false, new WeakSet(), 0, capture, previous)
+  if (value === OMIT_VALUE || !isJsonObject(value) || typeof value.enabled !== 'boolean' ||
+      typeof value.useTextFallback !== 'boolean' || typeof value.fallbackText !== 'string' ||
+      !(typeof value.lockupImageDataUrl === 'string' || value.lockupImageDataUrl === null)) {
+    throw new TypeError('Invalid Case Steam banner.')
+  }
+  const { colors, lockupLayout, lockupImageSize } = value
+  if (!isJsonObject(colors) || !['gradientStart', 'gradientEnd', 'accent'].every(key => typeof colors[key] === 'string') ||
+      !isJsonObject(lockupLayout) || !['scale', 'x', 'y', 'rotation'].every(key => typeof lockupLayout[key] === 'number') ||
+      !(lockupImageSize === null || (isJsonObject(lockupImageSize) && typeof lockupImageSize.width === 'number' && typeof lockupImageSize.height === 'number'))) {
+    throw new TypeError('Invalid Case Steam banner appearance.')
+  }
+  return sameJsonValue(value, previous as unknown as JsonValue) ? previous : deepFreezeJson(value) as unknown as CaseBanner
+}
+
+export function replaceCapturedCaseBanner(project: NormalizedCaseInsertProject, edit: CaseBannerEdit) {
+  if (!isCapturedCaseProject(project)) throw new TypeError('Expected a captured Case project.')
+  const capture = new ProjectArtworkCapture()
+  if ('pane' in edit) {
+    if (edit.pane !== 'cover' && edit.pane !== 'tray') throw new TypeError('Invalid Case banner pane.')
+    const surface = project.caseInsert.templates[edit.pane]
+    const steamBanner = captureCaseBanner(surface.steamBanner, edit.banner, `project.caseInsert.templates.${edit.pane}.steamBanner`, capture)
+    return steamBanner === surface.steamBanner ? project : replaceCapturedCaseTemplateSurface(project, edit.pane, { ...surface, steamBanner })
+  }
+  if (edit.side !== 'left' && edit.side !== 'right') throw new TypeError('Invalid Case banner side.')
+  const current = project.caseInsert.spine
+  const sides = getJewelCaseSpineEditSides(current, edit.side)
+  if (Object.keys(edit.banners).length !== sides.length) throw new TypeError('Mismatched spine banner sides.')
+  let spine = current
+  for (const side of sides) {
+    const proposed = edit.banners[side]
+    if (!proposed) throw new TypeError('Missing spine banner.')
+    const steamBanner = captureCaseBanner(current[side].steamBanner, proposed, `project.caseInsert.spine.${side}.steamBanner`, capture)
+    if (steamBanner !== current[side].steamBanner) spine = sortedFrozen({ ...spine, [side]: sortedFrozen({ ...current[side], steamBanner }) })
+  }
+  return replaceCapturedSpine(project, spine)
 }
 
 export function replaceCapturedTemplateLogoSlots(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId, proposed: readonly CapturedCaseSlot[]) {

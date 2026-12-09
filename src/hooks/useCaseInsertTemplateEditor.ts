@@ -1,3 +1,4 @@
+import { createCaseBannerRangeGesture } from './useCaseArtworkDraft.ts'
 import { useCaseArtworkUpload, type LoadCaseArtworkSource } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import {
@@ -217,7 +218,7 @@ export function useCaseInsertTemplateEditor({
     handleResetSteamBannerColors,
   } = useCaseInsertTemplateSteamBannerEditor({
     uploadCaseArtwork,
-    setProjectJewelCase,
+    editBanner: (paneId, update) => editTemplateArtwork(paneId, update, 'steamBanner'),
     announceStatus,
   })
   const {
@@ -942,6 +943,8 @@ export function useCaseInsertTemplateEditor({
     handleSteamBannerEnabledChange,
     handleSteamBannerLockupUpload,
     handleClearSteamBannerLockup,
+    bannerRangeGesture: (pane: CaseInsertTemplatePaneId, field: import('../caseInsert/steamBanner.ts').CaseInsertSteamBannerLayoutField) =>
+      createCaseBannerRangeGesture(artworkDraft, { pane }, field),
     handleSteamBannerLockupLayoutChange,
     handleResetSteamBannerLockupLayout,
     handleSteamBannerUseTextFallbackChange,

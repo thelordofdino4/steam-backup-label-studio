@@ -18,6 +18,7 @@ export type CaseInsertSteamBannerControlsProps = {
   onEnabledChange: (enabled: boolean) => void
   onLockupUpload: (event: ChangeEvent<HTMLInputElement>) => void | Promise<void>
   onClearLockup: () => void
+  rangeGesture: (field: CaseInsertSteamBannerLayoutField) => import('../editor/EditorRangeField').EditorRangePointerGesture
   onLayoutChange: (
     field: CaseInsertSteamBannerLayoutField,
     value: number,
@@ -68,6 +69,7 @@ export function CaseInsertSteamBannerControls({
   onEnabledChange,
   onLockupUpload,
   onClearLockup,
+  rangeGesture,
   onLayoutChange,
   onResetLayout,
   onUseTextFallbackChange,
@@ -83,6 +85,7 @@ export function CaseInsertSteamBannerControls({
       max: field.max,
       step: field.step,
       value: banner.lockupLayout[field.field] ?? 0,
+      pointerGesture: rangeGesture(field.field),
       onInput: (value) => onLayoutChange(field.field, value),
       onChange: (value) => onLayoutChange(field.field, value),
     }))

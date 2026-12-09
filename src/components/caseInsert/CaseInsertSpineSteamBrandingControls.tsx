@@ -27,6 +27,7 @@ export function CaseInsertSpineSteamBrandingControls({
               actions.handleSpineSteamBannerLockupUpload(side, event)}
             onClearLockup={() =>
               actions.handleClearSpineSteamBannerLockup(side)}
+            rangeGesture={field => actions.bannerRangeGesture(side, field)}
             onLayoutChange={(field, value) =>
               actions.handleSpineSteamBannerLockupLayoutChange(
                 side,

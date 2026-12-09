@@ -2311,6 +2311,46 @@ for (const surface of ['cover', 'spine']) {
         await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
         assert.deepEqual(await read(), expected)
       }
+      const prefix = surface === 'cover' ? 'cover-steam-banner' : 'left-spine-steam-banner'
+      await page.locator('#' + prefix + '-lockup-upload').setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+      await page.waitForFunction(({ surface, image }) => {
+        const state = window.readCaseSteamDiagnostic().project.caseInsert
+        const banners = surface === 'cover' ? [state.templates.cover.steamBanner] : [state.spine.left.steamBanner, state.spine.right.steamBanner]
+        return banners.every(b => b.lockupImageDataUrl === image)
+      }, { surface, image: newer.dataUrl })
+      await reveal(page, 'Project File')
+      const snapshot = () => page.evaluate(surface => {
+        const { project, past, revision } = window.readCaseSteamDiagnostic()
+        const state = project.caseInsert
+        const banners = surface === 'cover' ? [state.templates.cover.steamBanner] : [state.spine.left.steamBanner, state.spine.right.steamBanner]
+        return { past, revision, scales: banners.map(b => b.lockupLayout.scale), bounds: banners.map(b => b.lockupImageSize.contentBounds) }
+      }, surface)
+      const imported = await snapshot()
+      for (const bounds of imported.bounds) assert.deepEqual(bounds, newer.bounds)
+      const slider = page.locator('#' + prefix + '-scale')
+      await slider.scrollIntoViewIfNeeded()
+      const box = await slider.boundingBox()
+      assert.ok(box)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * 0.74, box.y + box.height / 2, { steps: 4 })
+      const displayed = Number(await slider.inputValue())
+      assert.notEqual(displayed, imported.scales[0])
+      assert.deepEqual(await snapshot(), imported)
+      await page.evaluate(() => window.armDiscHistoryOutput('before'))
+      await page.getByRole('button', { name: 'Save Project', exact: true }).press('Enter')
+      await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
+      await page.mouse.up()
+      await page.getByRole('button', { name: 'Export PNG', exact: true }).press('Enter')
+      await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.png)
+      const scales = await page.evaluate(surface => {
+        window.finishDiscHistoryOutput('before')
+        const state = window.readDiscHistoryOutput('before').project.project.caseInsert
+        const banners = surface === 'cover' ? [state.templates.cover.steamBanner] : [state.spine.left.steamBanner, state.spine.right.steamBanner]
+        return banners.map(b => b.lockupLayout.scale)
+      }, surface)
+      assert.deepEqual(scales, imported.scales.map(() => displayed))
+      assert.equal((await snapshot()).revision, imported.revision + 1)
     } finally { await page.close() }
   })
 }

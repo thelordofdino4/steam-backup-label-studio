@@ -2,8 +2,6 @@ import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import type {
   ChangeEvent,
-  Dispatch,
-  SetStateAction,
 } from 'react'
 import type {
   CaseInsertSteamBannerColorField,
@@ -29,13 +27,13 @@ import type {
 
 type UseCaseInsertTemplateSteamBannerEditorOptions = {
   uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
+  editBanner: (target: CaseInsertTemplatePaneId, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => boolean
   announceStatus: (message: string) => void
 }
 
 export function useCaseInsertTemplateSteamBannerEditor({
   uploadCaseArtwork,
-  setProjectJewelCase,
+  editBanner,
   announceStatus,
 }: UseCaseInsertTemplateSteamBannerEditorOptions) {
   const asyncWork = useProjectAsyncWork()
@@ -43,7 +41,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
     paneId: CaseInsertTemplatePaneId,
     enabled: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       setCaseInsertTemplateSteamBannerEnabled(currentCaseInsert, paneId, enabled),
     )
   }
@@ -57,14 +55,14 @@ export function useCaseInsertTemplateSteamBannerEditor({
       'Steam banner lockup',
       event,
       state => ({ imageSize: state.templates[paneId].steamBanner.lockupImageSize }),
-      image => setProjectJewelCase(state => setCustomCaseInsertTemplateSteamBannerLockupImage(state, paneId, image)),
+      image => editBanner(paneId, state => setCustomCaseInsertTemplateSteamBannerLockupImage(state, paneId, image)),
       { workflowId: 'image.case-banner-import', successMessage: () => 'Applied the Steam banner lockup.' },
     )
   }
 
   function handleClearSteamBannerLockup(paneId: CaseInsertTemplatePaneId) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       resetCaseInsertTemplateSteamBannerLockupImage(currentCaseInsert, paneId),
     )
     announceStatus('Reset Steam banner lockup image to the default asset.')
@@ -75,7 +73,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
     field: CaseInsertSteamBannerLayoutField,
     value: number,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       updateCaseInsertTemplateSteamBannerLockupLayoutValue(
         currentCaseInsert, paneId, field, value,
       ),
@@ -86,7 +84,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
     paneId: CaseInsertTemplatePaneId,
   ) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       resetCaseInsertTemplateSteamBannerLockupDefaultLayout(
         currentCaseInsert, paneId,
       ),
@@ -98,7 +96,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
     paneId: CaseInsertTemplatePaneId,
     useTextFallback: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       setCaseInsertTemplateSteamBannerUseTextFallback(
         currentCaseInsert, paneId, useTextFallback,
       ),
@@ -114,7 +112,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
     paneId: CaseInsertTemplatePaneId,
     fallbackText: string,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       updateCaseInsertTemplateSteamBannerFallbackText(
         currentCaseInsert, paneId, fallbackText,
       ),
@@ -126,7 +124,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
     field: CaseInsertSteamBannerColorField,
     value: string,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       updateCaseInsertTemplateSteamBannerColor(
         currentCaseInsert, paneId, field, value,
       ),
@@ -135,7 +133,7 @@ export function useCaseInsertTemplateSteamBannerEditor({
 
   function handleResetSteamBannerColors(paneId: CaseInsertTemplatePaneId) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editBanner(paneId, (currentCaseInsert) =>
       resetCaseInsertTemplateSteamBannerColors(currentCaseInsert, paneId),
     )
     announceStatus('Reset Steam banner colors to the default palette.')
