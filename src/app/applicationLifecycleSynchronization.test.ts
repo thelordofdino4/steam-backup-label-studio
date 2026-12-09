@@ -1,3 +1,4 @@
+import { caseTextBlockContent } from '../caseInsert/templateTextContent.ts'
 import { materializeDiscProject } from '../lifecycle/canonicalProject.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -175,7 +176,13 @@ test('root Case synchronization advances the application revision only for appli
     sessionId: 'case-content-root',
     kind: 'caseInsert',
     project: aggregateEdit,
-  }), 'synchronized')
+  }), 'invalid')
+  assert.equal(root.getLifecycleState().activeSession, session)
+  const block = aggregateEdit.caseInsert.templates.cover.textBlocks[0]
+  assert.equal(root.commitCaseTextBlockContent({
+    sessionId: session.id, expectedRevision: session.revision, pane: 'cover', id: block.id,
+    content: caseTextBlockContent(block),
+  }), 'committed')
   session = root.getLifecycleState().activeSession
   assert.equal(session?.revision, 2)
   assert.equal(session?.kind, 'caseInsert')
