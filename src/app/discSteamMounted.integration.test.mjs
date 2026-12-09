@@ -1319,6 +1319,17 @@ test('mirrored spine artwork preserves the guide and both side-specific slot IDs
     assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
     await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
     assert.deepEqual((await captureProjectAndPng(page, 'shown')).png, both.png)
+    const leftScale = section.locator('input[type="range"][id^="left-spine-artwork-"][id$="-local-file-scale"]')
+    const beforeReset = await current()
+    await leftScale.locator('xpath=ancestor::fieldset[1]').getByRole('button', { name: 'Reset layout', exact: true }).click()
+    await drain(page)
+    const reset = await current()
+    assert.equal(reset.left.layout.scale, loaded.left.layout.scale)
+    assert.deepEqual(reset.right, beforeReset.right)
+    assert.equal(reset.past, beforeReset.past + 1)
+    assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+    await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+    assert.deepEqual((await current()).left, beforeReset.left)
   } finally { await page.close() }
 })
 

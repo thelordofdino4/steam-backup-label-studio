@@ -144,7 +144,7 @@ export function useJewelCaseSpineEditor({
     side: JewelCaseSpineSide,
     slotKey: JewelCaseSpineImageSlotGroupKey,
     slotId: string,
-    updater: (slot: ProjectCaseInsertImageSlot) => ProjectCaseInsertImageSlot,
+    updater: (slot: ProjectCaseInsertImageSlot, targetSide: JewelCaseSpineSide) => ProjectCaseInsertImageSlot,
     options: {
       enableAdditionalArtwork?: boolean
       requireExistingSlot?: boolean
@@ -168,7 +168,7 @@ export function useJewelCaseSpineEditor({
             ? true
             : spineSide.additionalArtworkEnabled,
           [slotKey]: spineSide[slotKey].map((slot) =>
-            slot.id === targetSlotId ? updater(slot) : slot),
+            slot.id === targetSlotId ? updater(slot, targetSide) : slot),
         }
       })
     })
@@ -831,24 +831,9 @@ export function useJewelCaseSpineEditor({
     slotId: string,
   ) {
     asyncWork.invalidateAll()
-    updateSpineSides(side, (spineSide, targetSide) => {
-      const targetSlotId = getJewelCaseSpineSideScopedId(targetSide, slotId)
-
-      return {
-        ...spineSide,
-        [slotKey]: spineSide[slotKey].map((slot) =>
-          slot.id === targetSlotId
-            ? {
-              ...slot,
-              layout: getSpineGroupedImageSlotResetLayout(
-                targetSide,
-                slotKey,
-                slot,
-              ),
-            }
-            : slot),
-      }
-    })
+    updateSpineGroupedImageSlot(side, slotKey, slotId, (slot, targetSide) => ({
+      ...slot, layout: getSpineGroupedImageSlotResetLayout(targetSide, slotKey, slot),
+    }))
   }
 
   function handleResetSpineGroupedImageSlotFrame(
