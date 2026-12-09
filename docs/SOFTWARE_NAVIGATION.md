@@ -474,3 +474,7 @@ Both corrected non-UI boundaries passed. The actual mounted Tray game-logo uploa
 The full mounted suite reached the Cover Steam logo and captured its pointer, then the previous release-point test timed out waiting for a committed layout change while the pointer was still held. The new owner previews that move in the element and commits on release. For the same 12/6 then 24/12 pointer coordinates, observe the actual preview bounds before release, require the document to stay put, and compare the released preview delta with twice the first delta. Preserve the later detachment, hidden-state, and second-drag assertions.
 
 The release-point test passed with the visible first displacement, the uncommitted document during the hold, the doubled released displacement, preserved hidden geometry, and a subsequent drag after showing the logo again.
+
+### Mirrored spine artwork history
+
+After the Cover and Tray primary-artwork correction, open New Case and select Tray. Enable Show trim bounds, select the Spine tab, expand Additional Artwork, check Show additional artwork and click Add artwork element. The two sides both became enabled and gained distinct side-scoped IDs. The trim guides survived, but the Undo counts were 1, 0, 0, expected 1, 2, 3. The spine editor still uses the legacy Case setter for these mirrored changes. Preserve one simultaneous transaction for both sides and independent stable IDs, then repeat this sequence and verify undoing and redoing the addition. Unlinked editing, image sources and placement need separate verification.

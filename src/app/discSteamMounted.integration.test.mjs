@@ -1229,6 +1229,46 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('mirrored spine artwork preserves the guide and both side-specific slot IDs in Undo', { timeout: 75_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+    await revealInspectorRole(page, 'Additional Artwork')
+    const read = () => page.evaluate(() => {
+      const { past, project } = window.readCaseSteamDiagnostic()
+      const spine = project.caseInsert.spine
+      return { past, guides: project.caseInsert.export.guideIds, mirrored: spine.mirrored,
+        sides: [spine.left, spine.right].map(side => ({ enabled: side.additionalArtworkEnabled, ids: side.artworkSlots.map(slot => slot.id) })) }
+    })
+    const guide = await read()
+    assert.equal(guide.mirrored, true)
+    assert.ok(guide.sides.every(side => !side.enabled))
+    await page.getByRole('checkbox', { name: 'Show additional artwork', exact: true }).check()
+    await drain(page)
+    const enabled = await read()
+    await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
+    await drain(page)
+    const added = await read()
+    assert.ok(enabled.sides.every(side => side.enabled))
+    assert.ok(added.sides.every((side, i) => side.ids.length === guide.sides[i].ids.length + 1))
+    assert.notEqual(added.sides[0].ids.at(-1), added.sides[1].ids.at(-1))
+    assert.deepEqual(added.guides, guide.guides)
+    assert.deepEqual([guide.past, enabled.past, added.past], [1, 2, 3])
+    assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+    await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+    assert.deepEqual(await read(), enabled)
+    assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+    await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+    assert.deepEqual(await read(), added)
+  } finally { await page.close() }
+})
+
 test('Case background and title visibility preserve an earlier trim guide', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
