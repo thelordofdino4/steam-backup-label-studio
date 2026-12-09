@@ -1,4 +1,4 @@
-name: Advisory native mirrored spine titles
+name: Advisory native Case screenshot slots
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: spine-content
-            source: 187b06d271083a855362c85b3fb3a3559fe6b5f6
+          - surface: screenshots
+            source: 0355ec90680b574aef23dc5c49f8010ffe7b4f91
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +67,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify the linked and independent rotated titles, Save and reopen
+      - name: Verify uploaded screenshot, hide and show, portable Save and reopen
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
