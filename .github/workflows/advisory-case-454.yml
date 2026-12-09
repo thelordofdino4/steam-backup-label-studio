@@ -1,0 +1,61 @@
+name: Advisory Case WebDriver pilot
+on:
+  push:
+    branches: [pilot/454-windows-webdriver]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+
+      TESTED_COMMIT: 26d06632179f14e4cd76c6ea01b5c7c74162b25d
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/pilots/454
+          path: harness
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 26d06632179f14e4cd76c6ea01b5c7c74162b25d
+          path: app
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build exact source as a standalone release
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash src-tauri/target/release/app.exe | Select-Object -ExpandProperty Hash
+      - name: Prepare the Windows drivers and fixture
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./harness/.github/pilots/454/prepare.ps1
+      - name: Observe Home, submit the owned picker and inspect native previews
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        timeout-minutes: 4
+        working-directory: app
+        run: node ../harness/.github/pilots/454/pilot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: advisory-454-webview
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
