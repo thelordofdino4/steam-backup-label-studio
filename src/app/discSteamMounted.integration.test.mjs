@@ -1228,6 +1228,41 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('Tray screenshot controls preserve the preceding guide edit and slot identity', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await revealInspectorRole(page, 'Screenshots')
+    const enabled = page.getByRole('checkbox', { name: 'Show screenshots', exact: true })
+    const read = () => page.evaluate(() => {
+      const { past, project } = window.readCaseSteamDiagnostic()
+      const tray = project.caseInsert.templates.tray
+      return { past, enabled: tray.additionalArtworkEnabled, ids: tray.artworkSlots.map(slot => slot.id) }
+    })
+    const guide = await read()
+    assert.equal(guide.past, 1)
+    if (guide.enabled) await enabled.uncheck()
+    else await enabled.check()
+    await drain(page)
+    const toggled = await read()
+    if (!toggled.enabled) await enabled.check()
+    await drain(page)
+    const beforeAdd = await read()
+    await page.getByRole('button', { name: 'Add screenshot/supporting art', exact: true }).click()
+    await drain(page)
+    const added = await read()
+    assert.equal(toggled.enabled, !guide.enabled)
+    assert.deepEqual(added.ids.slice(0, -1), beforeAdd.ids)
+    assert.equal(added.ids.length, beforeAdd.ids.length + 1)
+    assert.deepEqual([guide.past, toggled.past, added.past], [1, 2, guide.enabled ? 4 : 3])
+  } finally { await page.close() }
+})
+
 test('Tray feature bullets preserve the preceding guide edit and remain undoable', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
