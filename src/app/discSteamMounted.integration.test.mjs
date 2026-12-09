@@ -810,6 +810,66 @@ test('custom Disc dimensions keep rejected input transient and export the accept
   } finally { await page.close() }
 })
 
+test('Disc banner side and visibility preserve guide history and compound geometry', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await reveal(page, 'Steam Branding')
+    await reveal(page, 'Project File')
+    const placement = page.locator('#steam-logo-placement')
+    const enabled = page.getByRole('checkbox', { name: 'Show Steam banner', exact: true })
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      const { steamBackupLogo, titleArtwork, discText } = window.readDiscHistoryProject()
+      return { past, revision, side: steamBackupLogo.placement, artwork: titleArtwork.layout, text: discText.layout }
+    })
+    const history = [await state()]
+    const top = await captureProjectAndPng(page, 'before')
+    await placement.selectOption('bottom')
+    await drain(page)
+    history.push(await state())
+    const bottom = await captureProjectAndPng(page, 'applied')
+    assert.notEqual(bottom.png.pixels, top.png.pixels)
+    await enabled.uncheck()
+    await drain(page)
+    history.push(await state())
+    await enabled.check()
+    await drain(page)
+    history.push(await state())
+    assert.deepEqual(history.map(s => s.side), ['top', 'bottom', 'none', 'bottom'])
+    assert.notDeepEqual(history[1].text, history[0].text)
+    assert.notDeepEqual(history[1].artwork, history[0].artwork)
+    for (const s of history.slice(2)) {
+      assert.deepEqual(s.text, history[1].text)
+      assert.deepEqual(s.artwork, history[1].artwork)
+    }
+    assert.deepEqual(history.map(s => s.past), [1, 2, 3, 4])
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    for (const expected of history.slice(0, -1).reverse()) {
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      const restored = await state()
+      assert.equal(restored.side, expected.side)
+      assert.deepEqual(restored.text, expected.text)
+      assert.deepEqual(restored.artwork, expected.artwork)
+      assert.equal(await enabled.isChecked(), expected.side !== 'none')
+      assert.equal(await guide.isChecked(), true)
+    }
+    const restored = await captureProjectAndPng(page, 'undo')
+    assert.deepEqual(restored.project, top.project)
+    assert.equal(restored.png.pixels, top.png.pixels)
+    assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('redo')), 'committed')
+    await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+    const redone = await captureProjectAndPng(page, 'redo')
+    assert.deepEqual(redone.project, bottom.project)
+    assert.equal(redone.png.pixels, bottom.png.pixels)
+  } finally { await page.close() }
+})
+
 test('Disc banner lockup image, fallback and layout edits retain independent history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
