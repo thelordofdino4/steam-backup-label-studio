@@ -1,4 +1,4 @@
-name: Advisory native Case screenshot slots
+name: Advisory native Case additional artwork
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: screenshots
+          - surface: cover-artwork
             source: 0355ec90680b574aef23dc5c49f8010ffe7b4f91
     runs-on: windows-2022
     timeout-minutes: 42

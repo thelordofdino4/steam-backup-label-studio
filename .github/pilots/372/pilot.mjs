@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,7 +21,9 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const isSpine=surface==='spine-content'
-const isScreens=surface==='screenshots'
+const artPane=surface==='cover-artwork'?'cover':'tray'
+const isScreens=surface==='screenshots'||surface==='cover-artwork'
+const coverArt=surface==='cover-artwork'
 const isCase=surface==='case'||isList||isBlock||isSpine||isScreens
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
@@ -50,7 +52,7 @@ if(isScreens) {
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
   writeFileSync(screenshotPath,screenshotBytes,{flag:'wx'})
-  assert.equal(project.caseInsert.templates.tray.artworkSlots.length,0)
+  assert.equal(project.caseInsert.templates[artPane].artworkSlots.length,0)
 }
 const bytes=JSON.stringify(project), hash=sha(bytes)
 writeFileSync(fixture,bytes,{flag:'wx'})
@@ -269,7 +271,7 @@ try {
     if(isCase){
       await panel('Template')
       const pane=await one('[data-smoke-id="case-template-pane-select"]')
-      const paneName=isBlock?blockPane:'tray'
+      const paneName=isBlock?blockPane:artPane
       if(await prop(pane,'value')!==paneName)await click(await one('[data-smoke-id="case-template-pane-select"] option[value="'+paneName+'"]'))
       await one('[data-smoke-id="case-preview-'+paneName+'"]')
       if(isSpine){
@@ -286,7 +288,7 @@ try {
       }
       await panel('Export Options')
       if(isScreens){
-        const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Screenshots"]]]'
+        const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="'+(coverArt?'Additional Artwork':'Screenshots')+'"]]]'
         if(!await prop(await named(role),'open'))await click(await named(role+'/summary'))
         return
       }
@@ -318,9 +320,9 @@ try {
     assert.equal(await prop(field,'value'),value)
     await click(await one('[data-smoke-id="inline-text-done"]'))
   }
-  const groupVisible=()=>named('//label[normalize-space(.)="Show screenshots"]/input[@type="checkbox"]')
-  const shotCard='input[type="file"][id^="tray-artworkSlots-"]'
-  const slotLabel='input.repeated-visual-card-label-input[id^="tray-artworkSlots-"]'
+  const groupVisible=()=>named('//label[normalize-space(.)="'+(coverArt?'Show additional artwork':'Show screenshots')+'"]/input[@type="checkbox"]')
+  const shotCard='input[type="file"][id^="'+artPane+'-artworkSlots-"]'
+  const slotLabel='input.repeated-visual-card-label-input[id^="'+artPane+'-artworkSlots-"]'
   const shotImages='.case-insert-template-framed-artwork img'
   async function screenPixelsVisible(shown){
     await waitFor('uploaded image visibility '+shown,async()=>{
@@ -364,7 +366,7 @@ try {
     if(isScreens){
       await click(await groupVisible())
       if(edited){
-        await click(await button('Add screenshot/supporting art'))
+        await click(await button(coverArt?'Add artwork element':'Add screenshot/supporting art'))
         const label=await one(slotLabel)
         policy();await cmd('POST',element(label,'value'),{text:'\uE009a\uE000Portable screenshot'})
         assert.equal(await prop(label,'value'),'Portable screenshot')
@@ -372,7 +374,7 @@ try {
         assert.equal(await prop(input,'type'),'file')
         policy();await cmd('POST',element(input,'value'),{text:screenshotPath})
         await screenPixelsVisible(true)
-        await shot('uploaded-tray-screenshot')
+        await shot('uploaded-'+artPane+'-artwork')
       }
       await verifySetting(edited)
       return
@@ -462,14 +464,14 @@ try {
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})
-  else assert.deepEqual(saved.caseGuideIds,['backTrimBounds','backPanelBounds'])
+  else assert.deepEqual(saved.caseGuideIds,coverArt?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
   if(isScreens){
     const archive=JSON.parse(execFileSync('python',['-c',
-      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); t=p["caseInsert"]["templates"]["tray"]; s=t["artworkSlots"]; print(json.dumps(dict(group=t["additionalArtworkEnabled"], slots=[dict(id=i["id"], label=i["label"], enabled=i["enabled"], size=i["imageSize"]) for i in s], matches=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+      'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); t=p["caseInsert"]["templates"][sys.argv[3]]; s=t["artworkSlots"]; print(json.dumps(dict(group=t["additionalArtworkEnabled"], slots=[dict(id=i["id"], label=i["label"], enabled=i["enabled"], size=i["imageSize"]) for i in s], matches=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes),artPane],{encoding:'utf8'}))
     assert.equal(archive.group,true);assert.equal(archive.slots.length,1);assert.equal(archive.slots[0].enabled,true)
     assert.equal(archive.slots[0].label,'Portable screenshot');assert(archive.slots[0].id)
     assert.deepEqual([archive.slots[0].size.width,archive.slots[0].size.height],[30,19]);assert.equal(archive.matches,1)
-    record('Portable package contains the uploaded PNG and its enabled named Tray slot',{archive,assetSha256:sha(screenshotBytes)})
+    record('Portable package contains the uploaded PNG and its enabled named slot',{pane:artPane,archive,assetSha256:sha(screenshotBytes)})
   }
   if(isList)assert.deepEqual(saved.list,{enabled:true,items:[expectedTyped]})
   const packageHash=sha(readFileSync(dest))
