@@ -417,3 +417,7 @@ Exact CI 46051950820 Linux job 140685175008 passed 257 tests in the failing batc
 ### 2026-12-08 #379 Case upload diagnostic fixture
 The mounted synthetic fixture passed 48/50 tests. The two positive grouped tests received apply failure because their fixture invoked createDefaultCaseInsertImageSlot with an object instead of its positional ID and label. The generated fixture slot did not match test-slot; the primary, missing-target, validation, and cancellation controls passed. Correct the fixture IDs and labels using the documented signature before rerunning. No native interaction occurred.
 Corrected mounted run: all 50 tests passed, including existing target adoption, missing target without a Case state change, stale cancellation, preflight rejection and closing the picker. The fixture swaps only the native codec boundary; it does not establish native picker acceptance.
+
+### 2026-12-09 #371 rotated Case text
+
+On main `01eb4157` a two-line styled title on each spine placed the first left-aligned PNG run at -582.3 local pixels while its preview line began at -80. The mirrored right-alignment cases also failed, and both centered controls passed. The spine layout recentered the line for its visible host but left its styled runs in the original reserved box. Recenter runs in the same layout step, then repeat all six alignments with the PNG and caret adapters. For Windows verification, open a disposable Case through Home, select Tray, observe both styled titles and their selection, and compare the corresponding colored spans with the exported Tray PNG.
