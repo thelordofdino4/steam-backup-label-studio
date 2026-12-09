@@ -1,3 +1,4 @@
+import { getRegisteredCaseRatingAsset } from '../assets/assetManifest.ts'
 import {
   DEFAULT_CASE_INSERT_TEMPLATE_TYPE,
   type SupportedCaseInsertTemplateType,
@@ -286,6 +287,7 @@ function normalizeCaseInsertImageSlot(
   value: unknown,
   defaults: ProjectCaseInsertImageSlot,
   options: {
+    restoreRatingArtwork?: boolean
     supportsSteamDefaultLogo?: boolean
     reservedArtworkViewportOwner?: CaseInsertReservedArtworkViewportOwner
   } = {},
@@ -328,7 +330,7 @@ function normalizeCaseInsertImageSlot(
     ),
     label: normalizeString(record.label, defaults.label),
     enabled: normalizeBoolean(record.enabled, defaults.enabled),
-    imageDataUrl,
+    imageDataUrl: imageDataUrl ?? (options.restoreRatingArtwork ? getRegisteredCaseRatingAsset(imageSource)?.imageUrl ?? null : null),
     imageSource,
     imageSize: normalizeImageSize(record.imageSize) ?? defaults.imageSize,
     defaultSteamLogo,
@@ -345,6 +347,7 @@ function normalizeCaseInsertImageSlotArray(
   labelPrefix: string,
   defaults: ProjectCaseInsertImageSlot[] = [],
   options: Readonly<{
+    restoreRatingArtwork?: boolean
     reservedArtworkViewportOwner?: CaseInsertReservedArtworkViewportOwner
   }> = {},
 ) {
@@ -644,6 +647,7 @@ function normalizeCaseInsertSurfaceState(
       `${idPrefix}-mark`,
       `${labelPrefix} mark`,
       defaults.markSlots,
+      { restoreRatingArtwork: true },
     ),
     textBlocks: normalizeCaseInsertTextBlockArray(
       record.textBlocks ?? record.text,
@@ -820,6 +824,7 @@ function normalizeJewelCaseSpineSideState(
       `${idPrefix}-mark`,
       'Mark',
       defaults.markSlots,
+      { restoreRatingArtwork: true },
     ),
     title: normalizeCaseInsertTextBlock(record.title ?? record.titleText, defaults.title),
     textBlocks: normalizeCaseInsertTextBlockArray(

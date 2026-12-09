@@ -1,4 +1,4 @@
-import { getRatingBadgePlaceholderImageUrl } from '../assets/assetManifest.ts'
+import { getRegisteredCaseRatingAsset } from '../assets/assetManifest.ts'
 import type {
   MediaMarkValue,
   PlatformMarkTheme,
@@ -459,22 +459,11 @@ function caseSurface(
 function classifyCaseRatingSlot(
   slot: ProjectCaseInsertImageSlot | undefined,
 ): ProjectPackageAssetCaptureDecision | null {
-  const sourceId = provenanceBuiltInId(slot?.imageSource)
-  if (!slot || !sourceId) return null
-  const [role, system, value] = sourceId.split(':')
-  if (role !== 'case-rating' ||
-    (system !== 'ESRB' && system !== 'PEGI' && system !== 'USK') ||
-    !RATING_VALUES[system].has(value)) return null
-  const id = `rating:${system}:${value}`
-  if (sourceId !== `case-${id}` &&
-    !(system === 'USK' && sourceId === `case-${id}:supplemental`)) return null
-
-  // Release builds can inline the registered SVG. Only the matching catalogue
-  // image may use the built-in tuple in place of project-owned data.
-  if (slot.imageDataUrl === getRatingBadgePlaceholderImageUrl({
-    ratingSystem: system, ratingValue: value,
-  })) return qualifiedBuiltIn(id)
-  return classifyLeaf(slot.imageDataUrl, id, true, true)
+  const rating = getRegisteredCaseRatingAsset(slot?.imageSource)
+  if (!slot || !rating) return null
+  // A release build can inline the exact registered SVG.
+  if (slot.imageDataUrl === rating.imageUrl) return qualifiedBuiltIn(rating.id)
+  return classifyLeaf(slot.imageDataUrl, rating.id, true, true)
 }
 
 function pushCaseSlot(
