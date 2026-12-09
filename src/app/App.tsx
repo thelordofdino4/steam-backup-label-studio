@@ -1,4 +1,4 @@
-import { DEFAULT_STEAM_BANNER_COLORS } from '../branding/steamBannerDefaults.ts'
+import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
   applyCaseSteamDocumentImport, readCaseSteamDocumentBasis, stepProjectedCaseHistory, shouldEnableCaseHistoryRating,
@@ -399,20 +399,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const selectedSteamGame = activeWorkspace === 'caseInsert' ? caseDocument?.game.selectedSteamGame ?? null : discSteamGame
   const {
     steamBannerColors,
-    readSavedBannerColors,
+    readSavedBanner,
     steamBannerLockupImageUrl,
-    setSteamBannerLockupImageUrl,
     steamBannerLockupImageSource,
-    setSteamBannerLockupImageSource,
     steamBannerLockupImageSize,
-    setSteamBannerLockupImageSize,
     steamBannerLockupLayout,
-    setSteamBannerLockupLayout,
     steamBannerUseTextFallback,
-    setSteamBannerUseTextFallback,
     steamBannerFallbackText,
-    setSteamBannerFallbackText,
-    resetSteamBannerState,
+    invalidateSteamBannerImport,
     handleSteamBannerLockupUpload,
     handleClearSteamBannerLockup,
     handleSteamBannerUseTextFallbackChange,
@@ -1574,7 +1568,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetDiscTemplateState()
     setDiscGuidedWorkflow(INITIAL_DISC_GUIDED_WORKFLOW_STATE)
     setSteamLogoPlacement('top')
-    resetSteamBannerState()
+    invalidateSteamBannerImport()
     clearSelectedArtwork()
     setManualGameTitle(blank?.game.manualTitle ?? 'Untitled Steam Backup Label')
     setProjectMetadata(blank?.metadata ?? createDefaultProjectMetadata())
@@ -1865,14 +1859,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMediaMark,
       projectPlatformMarks,
       projectTechnicalMarks,
-      steamLogoPlacement,
-      steamBannerColors: readSavedBannerColors(),
-      steamBannerLockupImageUrl,
-      steamBannerLockupImageSource,
-      steamBannerLockupImageSize,
-      steamBannerLockupLayout,
-      steamBannerUseTextFallback,
-      steamBannerFallbackText,
+      steamBackupLogo: readSavedBanner(steamLogoPlacement),
       discTextSettings,
       discTextValues,
       discTextValueSources,
@@ -1901,13 +1888,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectTechnicalMarks,
       projectTitleArtwork,
       discSteamGame,
-      readSavedBannerColors,
-      steamBannerFallbackText,
-      steamBannerLockupImageSize,
-      steamBannerLockupImageSource,
-      steamBannerLockupImageUrl,
-      steamBannerLockupLayout,
-      steamBannerUseTextFallback,
+      readSavedBanner,
       steamLogoPlacement,
     ],
   )
@@ -1963,12 +1944,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setProjectTechnicalMarks,
           restoreDiscTemplateState,
           setSteamLogoPlacement,
-          setSteamBannerLockupImageUrl,
-          setSteamBannerLockupImageSource,
-          setSteamBannerLockupImageSize,
-          setSteamBannerLockupLayout,
-          setSteamBannerUseTextFallback,
-          setSteamBannerFallbackText,
           restoreDiscTextState,
         },
         transientEditor: {
@@ -2068,10 +2043,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 ...captureDiscPngLayout(session.project, { discTextSettings, discTextLayout, projectRatingBadge }),
                 selectedSteamGame,
                 manualGameTitle,
-                steamLogoPlacement,
-                steamBannerUseTextFallback,
-                steamBannerFallbackText,
-                steamBannerLockupImageUrl,
+                steamLogoPlacement: session.project.steamBackupLogo.placement,
+                ...readDiscBannerAppearance(session.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL),
                 projectLogoAssets,
                 projectTitleArtwork,
                 projectMetadata,
@@ -2080,9 +2053,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectTechnicalMarks,
                 exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle,
-                steamBannerColors: session.project.steamBackupLogo.bannerColors ?? DEFAULT_STEAM_BANNER_COLORS,
-                steamBannerLockupImageSize,
-                steamBannerLockupLayout,
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
                 projectAdditionalArtwork,
                 discTextValues,

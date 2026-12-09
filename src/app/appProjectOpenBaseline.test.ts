@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL } from '../assets/assetManifest.ts'
 import { createBrandingSources } from '../caseInsert/brandingMarkTargetSourcesFixtures.ts'
 import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
@@ -77,12 +78,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
         set('customDiscTemplate')(value.customDiscTemplate ?? value.selectedDiscTemplate)
       },
       setSteamLogoPlacement: set('steamLogoPlacement'),
-      setSteamBannerLockupImageUrl: set('steamBannerLockupImageUrl'),
-      setSteamBannerLockupImageSource: set('steamBannerLockupImageSource'),
-      setSteamBannerLockupImageSize: set('steamBannerLockupImageSize'),
-      setSteamBannerLockupLayout: set('steamBannerLockupLayout'),
-      setSteamBannerUseTextFallback: set('steamBannerUseTextFallback'),
-      setSteamBannerFallbackText: set('steamBannerFallbackText'),
       restoreDiscTextState: (value) => { Object.assign(disc, value) },
     },
     transientEditor: {
@@ -134,7 +129,7 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
       activeWorkspace: workspace,
       discProject: {
         ...disc as CreateProjectSnapshotParams,
-        steamBannerColors: session?.kind === 'disc' ? session.project.steamBackupLogo.bannerColors : undefined,
+        ...(session?.kind === 'disc' && { steamBackupLogo: session.project.steamBackupLogo }),
       },
       caseInsertProject: { ...caseInsert, ...(session?.kind === 'caseInsert' && {
         caseInsert: caseInsertDocumentView(session.project.caseInsert),
@@ -425,6 +420,9 @@ test('minimal legacy conversion sends a portable built-in request and adopts its
   const reopened = harness(projectedContents, 'sbls-package-v1')
   await reopened.open()
   assertCleanSync(reopened)
-  assert.equal(reopened.disc.steamBannerLockupImageUrl, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL)
-  assert.equal(reopened.disc.steamBannerLockupImageSource?.source, 'built-in')
+  const current = reopened.root.getLifecycleState().activeSession
+  assert.ok(current?.kind === 'disc')
+  const appearance = readDiscBannerAppearance(current.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL)
+  assert.equal(appearance.steamBannerLockupImageUrl, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL)
+  assert.equal(appearance.steamBannerLockupImageSource?.source, 'built-in')
 })

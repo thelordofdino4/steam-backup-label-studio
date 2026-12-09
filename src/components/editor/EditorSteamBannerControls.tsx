@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { normalizeSteamBannerFallbackText } from '../../branding/steamBannerDefaults.ts'
 import { IMPORTED_IMAGE_ACCEPT } from '../../image/importedImagePolicy'
 import type { ChangeEvent, ReactNode } from 'react'
 import {
@@ -45,6 +47,19 @@ export type EditorSteamBannerControlsProps = {
   onUseTextFallbackChange: (useTextFallback: boolean) => void
   placementControls?: ReactNode
   useTextFallback: boolean
+}
+
+function FallbackTextInput({ id, value, change }: { id: string; value: string; change: (text: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return <input id={id} type="text"
+    value={draft !== null && normalizeSteamBannerFallbackText(draft) === value ? draft : value}
+    onChange={event => {
+      const text = event.target.value
+      setDraft(normalizeSteamBannerFallbackText(text) === text ? null : text)
+      change(text)
+    }}
+    onBlur={() => setDraft(null)}
+  />
 }
 
 export function EditorSteamBannerControls({
@@ -170,13 +185,7 @@ export function EditorSteamBannerControls({
             >
               Fallback lockup text
             </label>
-            <input
-              id={`${idPrefix}-fallback-text`}
-              type="text"
-              value={fallbackText}
-              onChange={(event) =>
-                onFallbackTextChange(event.target.value)}
-            />
+            <FallbackTextInput id={`${idPrefix}-fallback-text`} value={fallbackText} change={onFallbackTextChange} />
             <p className="hint">Blank text renders as STEAM.</p>
           </>
         ) : (

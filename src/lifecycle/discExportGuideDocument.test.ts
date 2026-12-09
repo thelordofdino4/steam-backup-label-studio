@@ -87,9 +87,9 @@ test('sparse Disc banner palettes preserve the lockup handle and reject a stale 
   const { background, ...legacy } = project
   assert.ok(background)
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: initial.id, legacy }), 'invalid')
-  const sibling = { ...legacy, steamBackupLogo: { ...legacy.steamBackupLogo, bannerColors: { ...palette! }, fallbackText: 'Archive' } }
+  const sibling = { ...legacy, steamBackupLogo: { ...legacy.steamBackupLogo, bannerColors: { ...palette! }, placement: 'bottom' as const } }
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: initial.id, legacy: sibling }), 'synchronized')
   assert.equal(read().project.steamBackupLogo.bannerColors, palette)
-  assert.equal(read().project.steamBackupLogo.fallbackText, 'Archive')
+  assert.equal(read().project.steamBackupLogo.placement, 'bottom')
   assert.equal(ProjectArtworkReference.forProperty(read().project.steamBackupLogo, 'lockupImageDataUrl'), reference)
 })
