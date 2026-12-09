@@ -13,8 +13,11 @@ import type {
   ProjectDiscNumberArtwork,
 } from '../project/projectTypes.ts'
 
-export type DiscNumberArtworkMode = ProjectDiscNumberArtwork['mode']
-export type DiscNumberBadgeSet = ProjectDiscNumberArtwork['badgeSet']
+import type { DiscNumberBadgeSet } from './discNumberArtworkSettings.ts'
+export {
+  createDefaultProjectDiscNumberArtwork, normalizeProjectDiscNumberArtwork, updateDiscNumberArtworkMode,
+  updateDiscNumberArtworkBadgeSet, type DiscNumberArtworkMode, type DiscNumberBadgeSet,
+} from './discNumberArtworkSettings.ts'
 
 export type DiscNumberBadgeSetOption = {
   value: DiscNumberBadgeSet
@@ -37,45 +40,6 @@ export const DISC_NUMBER_BADGE_SET_OPTIONS: readonly DiscNumberBadgeSetOption[] 
 
 export const DISC_NUMBER_BADGE_WIDTH_PERCENT = 18
 export const DISC_NUMBER_BADGE_HEIGHT_PERCENT = 9.6
-
-export function createDefaultProjectDiscNumberArtwork(): ProjectDiscNumberArtwork {
-  return {
-    mode: 'text',
-    badgeSet: 'starterRing',
-  }
-}
-
-export function normalizeProjectDiscNumberArtwork(
-  discNumberArtwork: Partial<ProjectDiscNumberArtwork> | undefined,
-): ProjectDiscNumberArtwork {
-  return {
-    mode: discNumberArtwork?.mode === 'badge' ? 'badge' : 'text',
-    badgeSet:
-      discNumberArtwork?.badgeSet === 'starterRing'
-        ? 'starterRing'
-        : 'starterRing',
-  }
-}
-
-export function updateDiscNumberArtworkMode(
-  discNumberArtwork: ProjectDiscNumberArtwork,
-  mode: DiscNumberArtworkMode,
-): ProjectDiscNumberArtwork {
-  return {
-    ...discNumberArtwork,
-    mode,
-  }
-}
-
-export function updateDiscNumberArtworkBadgeSet(
-  discNumberArtwork: ProjectDiscNumberArtwork,
-  badgeSet: DiscNumberBadgeSet,
-): ProjectDiscNumberArtwork {
-  return {
-    ...discNumberArtwork,
-    badgeSet,
-  }
-}
 
 export function getEffectiveDiscTextSettingsForDiscNumberArtwork(
   settings: DiscTextSettings,

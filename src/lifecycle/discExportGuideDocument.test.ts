@@ -21,18 +21,18 @@ test('a guide edit preserves the pinned legacy Save, untouched slots and newer g
   }
   const before = read()
   const pin = pinDiscSaveRevision(before)
-  const edit = { sessionId: before.id, expectedRevision: before.revision, guide: 'safeZone' as const, checked: false }
+  const edit = { sessionId: before.id, expectedRevision: before.revision, operation: { kind: 'export-guide' as const, guide: 'safeZone' as const, checked: false } }
   assert.equal(readDiscExportGuides(before.project.export).safeZone, true)
-  assert.equal(root.commitDiscExportGuide({ ...edit, checked: true }), 'no-op')
-  assert.equal(root.commitDiscExportGuide({ ...edit, sessionId: 'earlier' }), 'stale')
+  assert.equal(root.commitDiscSetting({ ...edit, operation: { ...edit.operation, checked: true } }), 'no-op')
+  assert.equal(root.commitDiscSetting({ ...edit, sessionId: 'earlier' }), 'stale')
   available = false
-  assert.equal(root.commitDiscExportGuide(edit), 'unavailable')
+  assert.equal(root.commitDiscSetting(edit), 'unavailable')
   available = true
   assert.equal(read(), before)
-  assert.equal(root.commitDiscExportGuide(edit), 'committed')
+  assert.equal(root.commitDiscSetting(edit), 'committed')
   const after = read()
   assert.equal(after.revision, before.revision + 1)
-  assert.equal(root.commitDiscExportGuide(edit), 'stale')
+  assert.equal(root.commitDiscSetting(edit), 'stale')
   assert.deepEqual(after.project.export, { ...project.export, guides: {
     centerHole: true, outerEdge: true, printableArea: true, safeZone: false,
   } })

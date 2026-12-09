@@ -6,7 +6,6 @@ import {
   createDefaultDiscTextLayout,
   createDefaultDiscTextValues,
 } from '../discText/index.ts'
-import { createDefaultProjectDiscNumberArtwork } from '../discText/discNumberArtwork.ts'
 import { createDefaultDiscTextStyles } from '../discText/styles.ts'
 import {
   DISC_ROLE_PRESET_IDS,
@@ -141,7 +140,6 @@ function createCurrentState(): DiscRolePresetCurrentState {
       imageSize: { width: 900, height: 300 },
       layout: { enabled: false, scale: 1.8, x: 17, y: 23 },
     },
-    projectDiscNumberArtwork: createDefaultProjectDiscNumberArtwork(),
     discTextSettings: {
       ...DEFAULT_DISC_TEXT_SETTINGS,
       title: false,

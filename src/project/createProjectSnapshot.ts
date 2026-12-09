@@ -83,17 +83,16 @@ type DiscBackgroundProjectionParam =
   | 'backgroundScale' | 'backgroundOffset' | 'backgroundImageUrl'
   | 'backgroundImageSource' | 'backgroundImageSize' | 'isBackgroundArtworkEnabled'
 
-export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam | 'exportGuides'>
-export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export'>
+export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam | 'exportGuides' | 'projectDiscNumberArtwork'>
+export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'discNumberArtwork'>
 
-export function createDiscLegacyProjectProjection({
+function projectDiscEditorFields({
   discGuidedWorkflow,
   manualGameTitle,
   selectedSteamGame,
   projectMetadata,
   projectLogoAssets,
   projectTitleArtwork,
-  projectDiscNumberArtwork,
   projectAdditionalArtwork,
   projectRatingBadge,
   projectMediaMark,
@@ -116,7 +115,7 @@ export function createDiscLegacyProjectProjection({
   discTextHtmlSources,
   discTextLayout,
   discTextStyles,
-}: DiscLegacyProjectProjectionParams): DiscLegacyProjectProjection {
+}: DiscLegacyProjectProjectionParams, owned?: Pick<CreateProjectSnapshotParams, 'projectDiscNumberArtwork' | 'exportGuides'>) {
   const guidedLayout = createSavedDiscGuidedLayout(discGuidedWorkflow)
   const shouldPersistLockupImage = shouldPersistSteamBannerLockupImage(
     steamBannerLockupImageUrl,
@@ -125,7 +124,7 @@ export function createDiscLegacyProjectProjection({
 
   return {
     schemaVersion: CURRENT_PROJECT_SCHEMA_VERSION,
-    projectType: 'disc',
+    projectType: 'disc' as const,
     ...(guidedLayout ? { editor: { guidedLayout } } : {}),
     title: manualGameTitle,
     savedAt: new Date().toISOString(),
@@ -136,14 +135,14 @@ export function createDiscLegacyProjectProjection({
     metadata: projectMetadata,
     logoAssets: projectLogoAssets,
     titleArtwork: projectTitleArtwork,
-    discNumberArtwork: projectDiscNumberArtwork,
+    ...(owned && { discNumberArtwork: owned.projectDiscNumberArtwork }),
     additionalArtwork: projectAdditionalArtwork,
     ratingBadge: projectRatingBadge,
     mediaMark: projectMediaMark,
     platformMarks: projectPlatformMarks,
     technicalMarks: projectTechnicalMarks,
     template: {
-      type: 'disc',
+      type: 'disc' as const,
       variant: selectedDiscTemplateId,
       customDimensions: selectedDiscTemplateId === 'custom' ? customDiscTemplate : null,
     },
@@ -157,6 +156,7 @@ export function createDiscLegacyProjectProjection({
       useTextFallback: steamBannerUseTextFallback,
       fallbackText: normalizeSteamBannerFallbackText(steamBannerFallbackText),
     },
+    ...(owned && { export: { guides: owned.exportGuides } }),
     discText: {
       settings: discTextSettings,
       values: discTextValues,
@@ -169,17 +169,18 @@ export function createDiscLegacyProjectProjection({
   }
 }
 
+export function createDiscLegacyProjectProjection(input: DiscLegacyProjectProjectionParams): DiscLegacyProjectProjection {
+  return projectDiscEditorFields(input)
+}
+
 /** Full transport projection is used for New/Open staging, not legacy edits. */
 export function createProjectSnapshot(params: CreateProjectSnapshotParams): SavedDiscProject {
   const {
     backgroundScale, backgroundOffset, backgroundImageUrl, backgroundImageSource,
-    backgroundImageSize, isBackgroundArtworkEnabled, exportGuides, ...legacy
+    backgroundImageSize, isBackgroundArtworkEnabled, projectDiscNumberArtwork, exportGuides, ...legacy
   } = params
-  const { discText, ...project } = createDiscLegacyProjectProjection(legacy)
   return {
-    ...project,
-    export: { guides: exportGuides },
-    discText,
+    ...projectDiscEditorFields(legacy, { projectDiscNumberArtwork, exportGuides }),
     background: {
       enabled: isBackgroundArtworkEnabled,
       scale: backgroundScale,

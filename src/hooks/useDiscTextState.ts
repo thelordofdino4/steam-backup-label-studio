@@ -1,4 +1,5 @@
-import { useContext, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
+import { useDiscDocumentField } from './useDiscDocumentField.ts'
 import { InteractionPerformanceContext } from '../diagnostics/InteractionPerformanceContext.ts'
 import { observeInteraction } from '../diagnostics/interactionPerformanceObserver.ts'
 import {
@@ -24,11 +25,9 @@ import {
   type DiscTextValueSources,
   type MetadataBoundDiscTextKey,
 } from '../project/metadataDiscText'
-import type { ProjectDiscNumberArtwork, ProjectMetadata } from '../project/projectTypes'
+import type { ProjectMetadata } from '../project/projectTypes'
 import {
-  createDefaultProjectDiscNumberArtwork,
-  updateDiscNumberArtworkBadgeSet,
-  updateDiscNumberArtworkMode,
+  normalizeProjectDiscNumberArtwork,
   type DiscNumberArtworkMode,
   type DiscNumberBadgeSet,
 } from '../discText/discNumberArtwork'
@@ -136,7 +135,6 @@ export type DiscLegalPresetPlacementInput = Readonly<{
 }>
 
 type DiscTextStateSnapshot = {
-  projectDiscNumberArtwork: ProjectDiscNumberArtwork
   discTextSettings: DiscTextSettings
   discTextValues: DiscTextValues
   discTextValueSources: DiscTextValueSources
@@ -182,9 +180,8 @@ export function useDiscTextState({
   const [selectedDiscTextKey, setSelectedDiscTextKey] =
     useState<DiscTextKey | null>(null)
   const interactionObserver = useContext(InteractionPerformanceContext)
-  const [projectDiscNumberArtwork, setProjectDiscNumberArtwork] = useState(() =>
-    createDefaultProjectDiscNumberArtwork(),
-  )
+  const numberArtwork = useDiscDocumentField('discNumberArtwork')
+  const projectDiscNumberArtwork = useMemo(() => normalizeProjectDiscNumberArtwork(numberArtwork.value), [numberArtwork.value])
 
   function resolveDiscTextForMetadata(
     metadata: ProjectMetadata,
@@ -340,7 +337,6 @@ export function useDiscTextState({
     template: DiscTemplate = selectedDiscTemplate,
     placement: SteamLogoPlacement = steamLogoPlacement,
   ) {
-    setProjectDiscNumberArtwork(createDefaultProjectDiscNumberArtwork())
     setDiscTextSettings(DEFAULT_DISC_TEXT_SETTINGS)
     setDiscTextValues(createDefaultDiscTextValues())
     setDiscTextValueSources(createDefaultDiscTextValueSources())
@@ -351,7 +347,6 @@ export function useDiscTextState({
   }
 
   function restoreDiscTextState({
-    projectDiscNumberArtwork: restoredProjectDiscNumberArtwork,
     discTextSettings: restoredDiscTextSettings,
     discTextValues: restoredDiscTextValues,
     discTextValueSources: restoredDiscTextValueSources,
@@ -360,7 +355,6 @@ export function useDiscTextState({
     discTextLayout: restoredDiscTextLayout,
     discTextStyles: restoredDiscTextStyles,
   }: DiscTextStateSnapshot) {
-    setProjectDiscNumberArtwork(restoredProjectDiscNumberArtwork)
     setDiscTextSettings(restoredDiscTextSettings)
     setDiscTextValues(restoredDiscTextValues)
     setDiscTextValueSources(restoredDiscTextValueSources)
@@ -1233,15 +1227,15 @@ export function useDiscTextState({
   }
 
   function handleDiscNumberArtworkModeChange(mode: DiscNumberArtworkMode) {
-    setProjectDiscNumberArtwork((currentArtwork) =>
-      updateDiscNumberArtworkMode(currentArtwork, mode),
-    )
+    numberArtwork.edit((root, session) => root.commitDiscSetting({
+      sessionId: session.id, expectedRevision: session.revision, operation: { kind: 'number-mode', mode },
+    }))
   }
 
   function handleDiscNumberArtworkBadgeSetChange(badgeSet: DiscNumberBadgeSet) {
-    setProjectDiscNumberArtwork((currentArtwork) =>
-      updateDiscNumberArtworkBadgeSet(currentArtwork, badgeSet),
-    )
+    numberArtwork.edit((root, session) => root.commitDiscSetting({
+      sessionId: session.id, expectedRevision: session.revision, operation: { kind: 'number-badge-set', badgeSet },
+    }))
   }
 
   function enableCurvedCopyrightDiscText(copyrightText?: string) {
