@@ -1381,6 +1381,58 @@ for (const pane of ['cover', 'tray']) {
   })
 }
 
+test('mirrored and independent spine edits preserve the earlier guide and opposite title', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+    await revealInspectorRole(page, 'Vertical Game Logo or Game Title')
+    const mirror = page.locator('[data-smoke-id="case-spine-mirror-toggle"]')
+    assert.equal(await mirror.getAttribute('aria-pressed'), 'true')
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      const { left, right, mirrored } = project.caseInsert.spine
+      return { mirrored, left: left.title.value, right: right.title.value, past, captures: window.discLegacyCaptureCount }
+    })
+    const seed = await read()
+    const typeTitle = async (side, value) => {
+      await page.locator('[data-smoke-id="case-sidebar-edit-spine-title-' + side + '"]').click()
+      await page.locator('[data-smoke-id="inline-text-input"]').fill(value)
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+      await drain(page)
+    }
+    await typeTitle('left', 'Both spines')
+    const both = await read()
+    await mirror.click()
+    const separate = await read()
+    await typeTitle('right', 'Right only')
+    const split = await read()
+    assert.deepEqual([both.left, both.right, split.left, split.right], ['Both spines', 'Both spines', 'Both spines', 'Right only'])
+    assert.deepEqual([seed.past, both.past, separate.past, split.past], [1, 2, 3, 4])
+    assert.deepEqual([both.captures, separate.captures, split.captures], [seed.captures, seed.captures, seed.captures])
+    await reveal(page, 'Project File')
+    const saved = await captureProjectAndPng(page, 'applied')
+    for (const expected of [separate, both, seed]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const actual = await read()
+      assert.deepEqual([actual.left, actual.right, actual.mirrored], [expected.left, expected.right, expected.mirrored])
+    }
+    for (const expected of [both, separate, split]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      const actual = await read()
+      assert.deepEqual([actual.left, actual.right, actual.mirrored], [expected.left, expected.right, expected.mirrored])
+    }
+    assert.deepEqual((await captureProjectAndPng(page, 'redo')).png, saved.png)
+  } finally { await page.close() }
+})
+
 test('Case tray guide pair commits as one edit and survives Save, PNG and history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
