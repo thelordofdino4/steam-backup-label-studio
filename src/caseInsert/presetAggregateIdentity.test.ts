@@ -283,7 +283,54 @@ test('equivalent clones and record order share one detached immutable identity',
   assert.equal(identity(frozen), first.aggregateContentIdentity)
 })
 
-test('fixed asset fixtures preserve golden v1 identities independently of checkout paths', () => {
+test('only an owned detached validation result is reused; caller mutation is still observed', () => {
+  const mutable = createBlankJewelCaseSavedProject().caseInsert
+  const first = validateCaseInsertPresetAggregateContent(mutable)
+  assert.ok(first.ok)
+  assert.equal(validateCaseInsertPresetAggregateContent(first.aggregate), first)
+  const wrapper = Object.freeze(mutable)
+  assert.notEqual(validateCaseInsertPresetAggregateContent(wrapper), first)
+  mutable.templates.cover.background.imageDataUrl = 'data:image/png;base64,QkM='
+  mutable.templates.cover.background.imageSize = { width: 2, height: 3 }
+  mutable.templates.cover.background.imageSource = createProjectImageAssetProvenance({
+    source: 'uploaded', sourceLabel: 'Changed fixture',
+  })
+  const changed = validateCaseInsertPresetAggregateContent(wrapper)
+  assert.ok(changed.ok)
+  assert.notEqual(changed.aggregateContentIdentity, first.aggregateContentIdentity)
+})
+
+test('a new layout identity does not stream the unchanged captured artwork again', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const bg = project.caseInsert.templates.cover.background
+  bg.imageDataUrl = 'data:image/png;base64,' + 'A'.repeat(256 * 1024)
+  bg.imageSize = { width: 512, height: 512 }
+  bg.imageSource = createProjectImageAssetProvenance({ source: 'uploaded', sourceLabel: 'Fixture' })
+  const before = captureNormalizedProjectSnapshot(project)
+  assert.equal(before.projectType, 'caseInsert')
+  const first = identity(before.caseInsert)
+  bg.enabled = !bg.enabled
+  const after = captureNormalizedProjectSnapshot(project, before)
+  assert.equal(after.projectType, 'caseInsert')
+  const encodeInto = TextEncoder.prototype.encodeInto
+  let bulkCalls = 0
+  TextEncoder.prototype.encodeInto = function (source, target) {
+    if (source.length >= 4096) bulkCalls++
+    return encodeInto.call(this, source, target)
+  }
+  try {
+    assert.notEqual(identity(after.caseInsert), first)
+    assert.equal(bulkCalls, 0)
+    // A detached raw compatibility input has no handle and must prove the
+    // same identity against its actual bytes rather than reusing a guess.
+    assert.equal(identity(structuredClone(after.caseInsert)), identity(after.caseInsert))
+    assert.ok(bulkCalls > 0)
+  } finally {
+    TextEncoder.prototype.encodeInto = encodeInto
+  }
+})
+
+test('fixed asset fixtures preserve golden v1 encoding and verify the v2 artwork digest projection', () => {
   const mutable = createBlankJewelCaseSavedProject().caseInsert
   // Built-in URLs resolve relative to import.meta.url in Node. Pin fixture bytes
   // so this compatibility oracle is identical in worktrees, CI, and installed paths.
@@ -294,9 +341,8 @@ test('fixed asset fixtures preserve golden v1 identities independently of checko
     surface.steamBanner.lockupImageDataUrl = 'data:image/png;base64,QUJDRA=='
   }
   assert.equal(
-    identity(mutable),
-    `${CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX}` +
-      '9cec6926974770ce7c541b36211b6b3ae91f4db36a79dca4e1f5cc7fdaa6b1d1',
+    nodeSha256(legacyDeterministicIdentityEncoding(mutable)),
+    '9cec6926974770ce7c541b36211b6b3ae91f4db36a79dca4e1f5cc7fdaa6b1d1',
   )
 
   const assetBearing = structuredClone(mutable)
@@ -309,10 +355,24 @@ test('fixed asset fixtures preserve golden v1 identities independently of checko
     })
   assetBearing.templates.cover.background.imageSize = { width: 2, height: 3 }
   assert.equal(
-    identity(assetBearing),
-    `${CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX}` +
-      '50a57de66f3c042ee0c1d9af8282185540f3fb6d21fbee62611828773770452d',
+    nodeSha256(legacyDeterministicIdentityEncoding(assetBearing)),
+    '50a57de66f3c042ee0c1d9af8282185540f3fb6d21fbee62611828773770452d',
   )
+  for (const raw of [mutable, assetBearing]) {
+    const projected = structuredClone(raw)
+    for (const surface of [projected.templates.cover, projected.templates.tray, projected.spine.left, projected.spine.right]) {
+      const banner = surface.steamBanner as unknown as Record<string, unknown>
+      const source = banner.lockupImageDataUrl as string
+      banner.lockupImageDataUrl = ['encoded-source-sha256', source.length, nodeSha256(source)]
+    }
+    const background = projected.templates.cover.background as unknown as Record<string, unknown>
+    if (typeof background.imageDataUrl === 'string') {
+      const source = background.imageDataUrl
+      background.imageDataUrl = ['encoded-source-sha256', source.length, nodeSha256(source)]
+    }
+    assert.equal(identity(raw), CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX +
+      nodeSha256(legacyDeterministicIdentityEncoding(projected)))
+  }
 })
 
 test('canonical viewport absence preserves legacy identity while active state participates', () => {

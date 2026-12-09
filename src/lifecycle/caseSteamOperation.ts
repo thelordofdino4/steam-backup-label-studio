@@ -87,7 +87,7 @@ export function prepareCaseSteamImport(
     const project = captureNormalizedProjectSnapshot({
       ...session.project, game: { ...game, selectedSteamGame: selected },
       title: proposal.title, metadata, caseInsert,
-    } as SavedCaseInsertProject)
+    } as SavedCaseInsertProject, session.project)
     const next = synchronizeActiveProjectContent(state, {
       sessionId: session.id, kind: 'caseInsert', project: project as SavedCaseInsertProject,
     })

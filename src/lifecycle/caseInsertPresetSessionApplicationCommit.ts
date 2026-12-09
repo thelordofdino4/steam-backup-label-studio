@@ -421,7 +421,7 @@ function buildSuccessorSession(
     project = captureNormalizedProjectSnapshot({
       ...source.project,
       caseInsert: adoption.state.snapshot.caseInsert,
-    } as unknown as SavedProject) as CaseInsertProjectSession['project']
+    } as unknown as SavedProject, source.project) as CaseInsertProjectSession['project']
   } catch {
     return failure(
       'invalid-successor-snapshot',

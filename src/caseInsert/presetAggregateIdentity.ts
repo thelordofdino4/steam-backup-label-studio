@@ -4,9 +4,15 @@ import {
 } from '../presets/caseInsertPresetDeterministicIdentity.ts'
 import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
 import { normalizeProjectJewelCaseState } from './normalization.ts'
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
+import { isProjectArtworkSourcePath } from '../lifecycle/projectArtworkProjection.ts'
+import { createCaseInsertPresetIdentityDigest } from '../presets/caseInsertPresetIdentityDigest.ts'
+
+const validatedFrozenAggregates = new WeakMap<object, Extract<CaseInsertPresetAggregateContentValidationResult, { ok: true }>>()
+const sourceDigests = new WeakMap<ProjectArtworkReference, string>()
 
 export const CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX =
-  'case:preset-aggregate-content:v1:' as const
+  'case:preset-aggregate-content:v2:' as const
 
 export type CaseInsertPresetAggregateContentIdentity =
   `${typeof CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX}${string}`
@@ -119,11 +125,16 @@ function clonePlainInput(value: unknown): PlainCloneResult {
     const result: PlainRecord = {}
     for (const key of keys as string[]) {
       const descriptor = descriptors[key]
-      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable) {
+      const reference = ProjectArtworkReference.forProperty(current, key)
+      if (!descriptor || (!('value' in descriptor) && !reference) || !descriptor.enumerable) {
         return { ok: false, code: 'record-accessor-unsupported' }
       }
-      const child = clone(descriptor.value, depth + 1)
+      const child = clone(reference ? ProjectArtworkReference.read(reference) : descriptor.value, depth + 1)
       if (!child.ok) return child
+      if (reference) {
+        ProjectArtworkReference.defineProperty(result, key, reference)
+        continue
+      }
       Object.defineProperty(result, key, {
         value: child.value,
         enumerable: true,
@@ -174,9 +185,39 @@ function failure(code: string): CaseInsertPresetAggregateContentValidationFailur
   })
 }
 
+/** Assignment identities are reconstructed at Open, not persisted. Version 2
+ * hashes each exact registered source once per live reference, then hashes the
+ * canonical aggregate with compact typed source digests at those same paths. */
+function projectAggregateIdentity(value: unknown, source: unknown, path: string): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry, index) => projectAggregateIdentity(
+      entry, Array.isArray(source) ? source[index] : undefined, `${path}[${index}]`,
+    ))
+  }
+  if (!isRecord(value)) return value
+  const prior = isRecord(source) ? source : undefined
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => {
+    const childPath = `${path}.${key.replace(/[.[\]\\]/g, '\\$&')}`
+    if (typeof entry === 'string' && isProjectArtworkSourcePath(childPath)) {
+      const reference = prior ? ProjectArtworkReference.forProperty(prior, key) : undefined
+      let digest = reference ? sourceDigests.get(reference) : undefined
+      if (digest === undefined) {
+        digest = createCaseInsertPresetIdentityDigest(entry)
+        if (reference) sourceDigests.set(reference, digest)
+      }
+      return [key, ['encoded-source-sha256', entry.length, digest]]
+    }
+    return [key, projectAggregateIdentity(entry, prior?.[key], childPath)]
+  }))
+}
+
 export function validateCaseInsertPresetAggregateContent(
   value: unknown,
 ): CaseInsertPresetAggregateContentValidationResult {
+  if (isRecord(value)) {
+    const cached = validatedFrozenAggregates.get(value)
+    if (cached) return cached
+  }
   const cloned = clonePlainInput(value)
   if (!cloned.ok || !isRecord(cloned.value)) {
     return failure(cloned.ok ? 'aggregate-root-invalid' : cloned.code)
@@ -196,18 +237,24 @@ export function validateCaseInsertPresetAggregateContent(
   try {
     aggregateContentIdentity =
       `${CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX}${
-        createCaseInsertPresetDeterministicIdentityDigest(normalized)
+        createCaseInsertPresetDeterministicIdentityDigest(projectAggregateIdentity(
+          normalized, cloned.value, 'project.caseInsert',
+        ))
       }`
   } catch {
     return failure('aggregate-identity-unavailable')
   }
 
-  return deepFreeze({
+  const validated = deepFreeze({
     ok: true,
     status: 'validated' as const,
     aggregate: normalized,
     aggregateContentIdentity,
-  })
+  } as const)
+  // The detached result owns every child. Memoize only objects produced by
+  // this validator, never a caller-frozen wrapper around mutable input.
+  validatedFrozenAggregates.set(validated.aggregate, validated)
+  return validated
 }
 
 export function isCaseInsertPresetAggregateContentIdentity(
@@ -215,5 +262,5 @@ export function isCaseInsertPresetAggregateContentIdentity(
 ): value is CaseInsertPresetAggregateContentIdentity {
   return typeof value === 'string' && value.startsWith(
     CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX,
-  ) && value.length > CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX.length
+  ) && /^[0-9a-f]{64}$/.test(value.slice(CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX.length))
 }

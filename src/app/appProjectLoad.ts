@@ -164,27 +164,42 @@ class ProjectOpenBackgroundImageResolutionError extends Error {
   }
 }
 
-function deepFreeze<Value>(value: Value): Value {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-
-  for (const nested of Object.values(value as Record<string, unknown>)) {
-    deepFreeze(nested)
-  }
-
-  return Object.freeze(value)
-}
-
 function captureCandidate(
   candidate: StagedProjectOpenCandidate,
 ): StagedProjectOpenCandidate {
-  if (candidate.projectType === 'disc') {
-    const { stagedDiscBackground, ...persistedAndRestore } = candidate
-    const frozen = deepFreeze(structuredClone(persistedAndRestore))
-    return Object.freeze({ ...frozen, ...(stagedDiscBackground === undefined ? {} : { stagedDiscBackground }) })
+  // The validated project already owns its frozen records and artwork handles.
+  // Copy the editor's mutable containers, sharing immutable string values across
+  // both views. A structured clone would serialize the embedded artwork again.
+  const copies = new WeakMap<object, object>([[candidate.normalizedProject, candidate.normalizedProject]])
+  if (candidate.projectType === 'disc' && candidate.stagedDiscBackground) {
+    copies.set(candidate.stagedDiscBackground, candidate.stagedDiscBackground)
   }
-  return deepFreeze(structuredClone(candidate))
+
+  function copy(value: unknown): unknown {
+    if (value === null || typeof value !== 'object') {
+      return typeof value === 'function' || typeof value === 'symbol' ? structuredClone(value) : value
+    }
+    const existing = copies.get(value)
+    if (existing) return existing
+    const prototype = Object.getPrototypeOf(value)
+    if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
+      const cloned: object = structuredClone(value)
+      // A structured clone of a class instance is an ordinary record. Its
+      // nested fields need the same ownership and freeze as the other records.
+      const result = Object.getPrototypeOf(cloned) === Object.prototype
+        ? copy(cloned) as object : Object.freeze(cloned)
+      copies.set(value, result)
+      return result
+    }
+    const target: object = Array.isArray(value) ? new Array(value.length) : {}
+    copies.set(value, target)
+    for (const [key, child] of Object.entries(value)) {
+      Object.defineProperty(target, key, { value: copy(child), enumerable: true })
+    }
+    return Object.freeze(target)
+  }
+
+  return copy(candidate) as StagedProjectOpenCandidate
 }
 
 function failure(
