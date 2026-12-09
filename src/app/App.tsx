@@ -1538,13 +1538,15 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function handleApplyCaseInsertLegalCandidate(candidate: LegalTextCandidate) {
-    applyLegalCandidateToProject(candidate, {
-      applyDiscVisualDefaults: false,
-      announce: false,
+    const session = applicationLifecycleRoot.getLifecycleState().activeSession
+    if (session?.kind !== 'caseInsert') return
+    const nextCase = applyCaseInsertBackCoverLegalText(readProjectJewelCase(), candidate.text)
+    const result = applicationLifecycleRoot.commitCaseLegalSuggestion({
+      sessionId: session.id, expectedRevision: session.revision, text: candidate.text,
     })
-    setProjectJewelCase((currentCaseInsert) =>
-      applyCaseInsertBackCoverLegalText(currentCaseInsert, candidate.text),
-    )
+    if (result !== 'committed' && result !== 'no-op') return
+    handleProjectMetadataFieldsChange({ copyrightText: candidate.text })
+    setProjectJewelCase(nextCase)
     announceStatus('Applied suggested legal text to metadata and tray card.')
   }
 

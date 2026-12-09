@@ -1,5 +1,7 @@
+import { applyCaseLegalTextToTrayBlocks } from '../caseInsert/steamBackCoverImport.ts'
+import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import type { ProjectMetadata, SavedCaseInsertProject } from '../project/projectTypes.ts'
-import { captureNormalizedProjectSnapshot, normalizedProjectValueMatches, projectContentsAreSemanticallyEqual } from './canonicalProject.ts'
+import { captureNormalizedProjectSnapshot, normalizedProjectValueMatches, projectContentsAreSemanticallyEqual, type NormalizedCaseInsertProject } from './canonicalProject.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
 import { replaceActiveCaseDocumentHead, type ApplicationLifecycleState } from './projectSession.ts'
 
@@ -8,6 +10,22 @@ export type CaseSteamImport = Readonly<{
   expectedRevision: number
   proposed: SavedCaseInsertProject
 }>
+
+/** Applying a legal suggestion updates source metadata and the printed Tray block together. */
+export function prepareCaseLegalSuggestion(project: NormalizedCaseInsertProject, text: string) {
+  if (typeof text !== 'string') throw new TypeError('Invalid legal copy.')
+  const { caseInsert } = project
+  const tray = caseInsert.templates.tray
+  const metadata = project.metadata ?? normalizeProjectMetadata(undefined, project.title, project.game.selectedSteamGame?.appId)
+  const next = captureNormalizedProjectSnapshot({
+    ...project, metadata: { ...metadata, copyrightText: text },
+    caseInsert: { ...caseInsert, templates: { ...caseInsert.templates,
+      tray: { ...tray, textBlocks: applyCaseLegalTextToTrayBlocks(tray.textBlocks, text) },
+    } },
+  } as SavedCaseInsertProject, project)
+  if (next.projectType !== 'caseInsert') throw new TypeError('Invalid Case project.')
+  return projectContentsAreSemanticallyEqual(project, next) ? project : next
+}
 
 const editKeys = new Set(['sessionId', 'expectedRevision', 'proposed'])
 const projectKeys = new Set(['schemaVersion', 'projectType', 'title', 'savedAt',

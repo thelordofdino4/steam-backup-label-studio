@@ -1473,6 +1473,28 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
     }
     await step('undo', before, after.revision + 1, 0, 1, visibleBefore)
     await step('redo', after, after.revision + 2, 1, 0, 'Incoming Fixture Game')
+
+    await page.getByRole('button', { name: 'Find rating/legal candidates' }).click()
+    const applyLegal = page.getByRole('button', { name: 'Apply to legal text', exact: true })
+    await applyLegal.waitFor({ timeout: 5_000 })
+    await page.locator('#game-metadata-copyright').fill('Earlier legal metadata')
+    await drain(page)
+    const prior = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    assert.equal(prior.project.metadata.copyrightText, 'Earlier legal metadata')
+    await applyLegal.click()
+    await drain(page)
+    const applied = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    assert.equal(applied.revision, prior.revision + 1)
+    assert.equal(applied.past, prior.past + 1)
+    const appliedLegal = applied.project.caseInsert.templates.tray.textBlocks.find(b => b.id === 'tray-copyright-text')
+    assert.equal(appliedLegal.enabled, true)
+    assert.equal(appliedLegal.source, 'steam')
+    assert.equal(appliedLegal.value, applied.project.metadata.copyrightText)
+    assert.notEqual(appliedLegal.value, 'Earlier legal metadata')
+    assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+    await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+    const restoredLegal = await page.evaluate(() => window.readCaseSteamDiagnostic())
+    assert.deepEqual(restoredLegal.project, prior.project)
   } finally { await page.close() }
 })
 

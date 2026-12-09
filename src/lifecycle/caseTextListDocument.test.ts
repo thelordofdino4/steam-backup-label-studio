@@ -30,6 +30,9 @@ test('Case block edits preserve unrelated records and reject stale or malformed 
   assert.equal(after.project.caseInsert.templates.cover.titleArtwork, cover.titleArtwork)
   assert.equal(after.project.caseInsert.templates.cover.textLists, cover.textLists)
   assert.equal(root.commitCaseTextBlockContent(edit), 'stale')
+  const renamed = createBlankJewelCaseSavedProject('Renamed')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'caseInsert', project: renamed }), 'invalid')
+  assert.equal(read(), after)
   const echo = { sessionId: before.id, kind: 'caseInsert' as const, project }
   assert.equal(root.synchronizeCurrentProject(echo), 'invalid')
   assert.equal(synchronizeActiveProjectContent(root.getLifecycleState(), echo), root.getLifecycleState())

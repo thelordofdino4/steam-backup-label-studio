@@ -375,11 +375,24 @@ export function isCapturedCaseProject(value: unknown): value is NormalizedCaseIn
     getNormalizedProjectKind(value as NormalizedPersistableProject) === 'caseInsert'
 }
 
-export function caseTemplateTextOwnersMatch(a: NormalizedCaseInsertProject['caseInsert'], b: NormalizedCaseInsertProject['caseInsert']) {
+export function caseTemplateTextOwnersMatch(previous: NormalizedCaseInsertProject, next: NormalizedCaseInsertProject) {
+  // Older complete projections materialize the metadata-backed Cover title on rename.
+  // Accept only the derived value. An authored override still owns its text.
+  const renaming = previous.title !== next.title && next.title === next.game.manualTitle && next.title === next.metadata?.title
   return (['cover', 'tray'] as const).every(pane => {
-    const previous = a.templates[pane], next = b.templates[pane]
-    return textOwnersMatch(previous.textLists, next.textLists, caseTextListContent) &&
-      textOwnersMatch(previous.textBlocks, next.textBlocks, caseTextBlockContent)
+    const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
+    const left = before.textBlocks, right = after.textBlocks
+    return left === right || (left.length === right.length && left.every((block, index) => {
+      const other = right[index]
+      if (block.id !== other.id) return false
+      const prior = caseTextBlockContent(block), proposed = caseTextBlockContent(other)
+      if (renaming && pane === 'cover' && block.id === 'cover-title-text' &&
+          prior.source === 'metadata' && proposed.source === 'metadata' && prior.value === previous.title && proposed.value === next.title) {
+        return normalizedProjectValueMatches({ ...prior, value: next.title }, proposed)
+      }
+      return normalizedProjectValueMatches(prior, proposed)
+    }))
   })
 }
 

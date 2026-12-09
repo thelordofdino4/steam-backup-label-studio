@@ -240,30 +240,26 @@ export function applySteamBackCoverImportToCaseInsert(
   }
 }
 
+export function applyCaseLegalTextToTrayBlocks(blocks: readonly ProjectCaseInsertTextBlock[], text: string, replaceExisting = true) {
+  const value = normalizeSteamBackCoverText(text)
+  return blocks.map(block => TRAY_COPYRIGHT_TEXT_IDS.has(block.id)
+    ? updateSteamTextBlock(block, value, replaceExisting, true)
+    : block)
+}
+
 export function applyCaseInsertBackCoverLegalText(
   caseInsert: ProjectJewelCaseState,
   legalText: string,
   options: { replaceExisting?: boolean } = {},
 ) {
   const tray = caseInsert.templates.tray
-  const normalizedLegalText = normalizeSteamBackCoverText(legalText)
-
   return {
     ...caseInsert,
     templates: {
       ...caseInsert.templates,
       tray: {
         ...tray,
-        textBlocks: tray.textBlocks.map((textBlock) =>
-          TRAY_COPYRIGHT_TEXT_IDS.has(textBlock.id)
-            ? updateSteamTextBlock(
-                textBlock,
-                normalizedLegalText,
-                options.replaceExisting ?? true,
-                true,
-              )
-            : textBlock,
-        ),
+        textBlocks: applyCaseLegalTextToTrayBlocks(tray.textBlocks, legalText, options.replaceExisting),
       },
     },
   }
