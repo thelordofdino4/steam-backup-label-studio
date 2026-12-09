@@ -1,4 +1,4 @@
-name: Advisory native Case marks and rating
+name: Advisory native Case spine title placement
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: tray-marks
-            source: bd54a25bb480a585d4ed870ac1befd5585ae0832
+          - surface: spine-placement
+            source: 3fecd1b99459c002a01c1bd6711a8a110695368b
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -67,7 +67,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify Case marks and rating through native Save, Open and export
+      - name: Verify spine title placement through native Save, Open and export
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
