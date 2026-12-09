@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -23,6 +23,7 @@ const blockMarker='Portable '+blockPane+' title'
 const gameCase=surface==='game-fields'
 const discPalette=surface==='disc-palette'
 const discLockup=surface==='disc-lockup'
+const discPlacement=surface==='disc-placement'
 const widthCase=surface.startsWith('width-')
 const labelFor = id => 'Archive label ' + id
 const textStyle=surface.startsWith('style-')
@@ -388,7 +389,7 @@ try {
     return measured[2]
   }
   async function openControl(){
-    if(discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
+    if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
     if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
     if(isCase){
@@ -562,6 +563,13 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if(discPlacement){
+      const side=edited?'bottom':'top'
+      assert.equal(await prop(await one('#steam-logo-placement'),'value'),side)
+      assert.equal(await prop(await primaryToggle('Show Steam banner'),'checked'),true)
+      await one('.steam-brand-banner.'+side)
+      record('Displayed side and preview match',{side});return
+    }
     if(discLockup){
       const fallback=await named('//label[normalize-space(.)="Use text fallback for lockup"]/input')
       assert.equal(await prop(fallback,'checked'),edited)
@@ -701,6 +709,29 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(discPlacement){
+      if(edited){
+        await click(await one('#steam-logo-placement option[value="bottom"]'))
+        await verifySetting(true)
+        const shown=await output('bottom-visible')
+        assert.notEqual(shown,original)
+        await click(await primaryToggle('Show Steam banner'))
+        assert.equal(await prop(await primaryToggle('Show Steam banner'),'checked'),false)
+        assert.equal((await cmd('POST','/elements',{using:'css selector',value:'.steam-brand-banner'})).length,0)
+        const hidden=await output('bottom-hidden')
+        assert.notEqual(hidden,shown)
+        await click(await primaryToggle('Show Steam banner'))
+        await verifySetting(true)
+        assert.equal(await output('bottom-visible-again'),shown)
+      }else{
+        await click(await button('Main Menu'));await one('#home-title')
+        await click(await one('[data-smoke-id="home-load-project"]'))
+        await dialogIs(['Open']);policy();nativeHelper()
+        await one('[data-smoke-id="disc-preview"]');await openControl()
+        await verifySetting(false)
+      }
+      return
+    }
     if(discLockup){
       const fallback=await named('//label[normalize-space(.)="Use text fallback for lockup"]/input')
       if(edited){
@@ -1061,6 +1092,15 @@ try {
   const saved=JSON.parse(execFileSync('python',['-c',
     'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"spine":dict(mirrored=p.get("caseInsert",{}).get("spine",{}).get("mirrored"),titles=[dict(value=t.get("value"),source=t.get("source")) for s in ["left","right"] for t in [p.get("caseInsert",{}).get("spine",{}).get(s,{}).get("title",{})]]),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
   if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
+  else if(discPlacement){
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps([p["steamBackupLogo"]["placement"],p["titleArtwork"]["layout"],p["discText"]["layout"]["title"]]))',dest],{encoding:'utf8'}))
+    assert.equal(archive[0],'bottom')
+    assert.equal(archive[1].enabled,project.titleArtwork.layout.enabled)
+    assert.notEqual(archive[1].y,project.titleArtwork.layout.y)
+    assert.notEqual(archive[2].y,project.discText.layout.title.y)
+    record('Portable bottom banner and companion geometry verified',{placement:archive[0],artworkY:archive[1].y,textY:archive[2].y})
+  }
   else if(discLockup){
     const archive=JSON.parse(execFileSync('python',['-c',
       'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); b=json.loads(z.read("project.json"))["steamBackupLogo"]; print(json.dumps(dict(size=b["lockupImageSize"],source=b["lockupImageSource"]["sourceLabel"],fallback=b["useTextFallback"],text=b["fallbackText"],x=b["lockupLayout"]["offsetX"],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))

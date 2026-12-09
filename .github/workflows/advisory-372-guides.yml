@@ -1,4 +1,4 @@
-name: Advisory native Disc lockup history
+name: Advisory native Disc banner placement
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-lockup
-            source: 9d2ea0d6cc61dba1fe5d68ddd505065a7d2a18fa
+          - surface: disc-placement
+            source: 740a91292806445dad1b936ece419c6b85645017
     runs-on: windows-2022
     timeout-minutes: 42
     env:
