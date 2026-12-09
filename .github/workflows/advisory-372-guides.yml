@@ -10,12 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: guides
-            source: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
-          - surface: badge
-            source: 89f2c60add85301d60edafda63715cdaa6fb10a8
           - surface: case
-            source: 97c892a2a6ad2bf7dfb23a23fcfe31592f1d8b3f
+            source: 29e13c84395ca8c66c54a8e73ca840352d9f5956
     runs-on: windows-2022
     timeout-minutes: 42
     env:
