@@ -2,8 +2,6 @@ import type { useCaseArtworkUpload } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type {
   ChangeEvent,
-  Dispatch,
-  SetStateAction,
 } from 'react'
 import {
   getCaseInsertPrimaryLogoLabel,
@@ -40,14 +38,14 @@ import type {
 type UseJewelCaseSpineLogoEditorOptions = {
   uploadCaseArtwork: ReturnType<typeof useCaseArtworkUpload>['upload']
   applyCaseArtworkSource: ReturnType<typeof useCaseArtworkUpload>['applySource']
-  setProjectJewelCase: Dispatch<SetStateAction<ProjectJewelCaseState>>
+  editLogos: (side: JewelCaseSpineSide, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState) => boolean
   announceStatus: (message: string) => void
 }
 
 export function useJewelCaseSpineLogoEditor({
   uploadCaseArtwork,
   applyCaseArtworkSource,
-  setProjectJewelCase,
+  editLogos,
   announceStatus,
 }: UseJewelCaseSpineLogoEditorOptions) {
   const asyncWork = useProjectAsyncWork()
@@ -55,7 +53,7 @@ export function useJewelCaseSpineLogoEditor({
     side: JewelCaseSpineSide,
     logoKey: LogoAssetKey,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(side, (currentCaseInsert) =>
       addJewelCaseSpineAdditionalLogoSlot(currentCaseInsert, side, logoKey),
     )
     announceStatus(`Added ${side} spine additional ${logoKey} logo.`)
@@ -66,7 +64,7 @@ export function useJewelCaseSpineLogoEditor({
     logoKey: LogoAssetKey,
     enabled: boolean,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(side, (currentCaseInsert) =>
       setJewelCaseSpinePrimaryLogoSlotEnabled(
         currentCaseInsert,
         side,
@@ -86,7 +84,7 @@ export function useJewelCaseSpineLogoEditor({
       getCaseInsertPrimaryLogoLabel(logoKey),
       event,
       state => getCaseInsertPrimaryLogoSlot(state.spine[side], logoKey),
-      image => setProjectJewelCase(state => setJewelCaseSpinePrimaryLogoSlotImage(state, side, logoKey, image)),
+      image => editLogos(side, state => setJewelCaseSpinePrimaryLogoSlotImage(state, side, logoKey, image)),
       { workflowId: 'image.case-logo-import', successMessage: label => `Selected ${side} spine ${label} image.` },
     )
   }
@@ -97,7 +95,7 @@ export function useJewelCaseSpineLogoEditor({
     field: keyof ProjectCaseInsertLayout,
     value: number,
   ) {
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(side, (currentCaseInsert) =>
       updateJewelCaseSpinePrimaryLogoSlotLayoutValue(
         currentCaseInsert,
         side,
@@ -113,7 +111,7 @@ export function useJewelCaseSpineLogoEditor({
     logoKey: LogoAssetKey,
   ) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(side, (currentCaseInsert) =>
       resetJewelCaseSpinePrimaryLogoSlotDefaultLayout(
         currentCaseInsert,
         side,
@@ -127,7 +125,7 @@ export function useJewelCaseSpineLogoEditor({
     logoKey: LogoAssetKey,
   ) {
     asyncWork.invalidateAll()
-    setProjectJewelCase((currentCaseInsert) =>
+    editLogos(side, (currentCaseInsert) =>
       clearJewelCaseSpinePrimaryLogoSlotImage(
         currentCaseInsert,
         side,
@@ -156,7 +154,7 @@ export function useJewelCaseSpineLogoEditor({
         }
       },
       state => getCaseInsertPrimaryLogoSlot(state.spine[side], logoKey),
-      image => setProjectJewelCase(state => setJewelCaseSpinePrimaryLogoSlotImage(state, side, logoKey, image)),
+      image => editLogos(side, state => setJewelCaseSpinePrimaryLogoSlotImage(state, side, logoKey, image)),
       'image.case-logo-candidate-import',
     )
   }

@@ -217,7 +217,8 @@ export function SpineGroupedImageSlotControls({
     <CaseInsertImageSlotPlacementControls
       featureEnabled={slot.enabled}
       fields={getSpineImageSlotPlacementFields(side, slot, role, layout)}
-      rangeGesture={slotKey === 'artworkSlots' ? field => actions.getSpineArtworkLayoutGesture(side, slot.id, field) : undefined}
+      rangeGesture={slotKey === 'logoSlots' ? field => actions.getSpineLogoLayoutGesture(side, slot.id, field)
+        : slotKey === 'artworkSlots' ? field => actions.getSpineArtworkLayoutGesture(side, slot.id, field) : undefined}
       onLayoutChange={onLayoutChange}
       onResetLayout={() =>
         actions.handleResetSpineGroupedImageSlotLayout(

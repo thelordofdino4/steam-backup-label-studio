@@ -15,7 +15,7 @@ type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertP
 export type CaseArtworkTarget = { primary: Primary } | { slotId: string; collection?: 'artworkSlots' | 'logoSlots' }
 type SpineSlots = Partial<Record<JewelCaseSpineSide, Slot>>
 type Draft = { key: string; sessionId: string; revision: number } & (
-  { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; slots: SpineSlots }
+  { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slots: SpineSlots }
 )
 
 function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
@@ -55,8 +55,12 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
     const basis = { sessionId: session.id, expectedRevision: edit.revision }
     let result
     if ('side' in edit) {
+      const spine = session.project.caseInsert.spine
       const change = edit.primary ? { key: edit.primary, slots: edit.slots }
-        : { groups: spineDraftGroups(session.project.caseInsert.spine, edit.side, edit.slots) }
+        : edit.collection === 'logoSlots' ? { logos: Object.fromEntries(getJewelCaseSpineEditSides(spine, edit.side).map(side => {
+          const next = edit.slots[side]
+          return [side, spine[side].logoSlots.map(slot => slot.id === next?.id ? next : slot)]
+        })) } : { groups: spineDraftGroups(spine, edit.side, edit.slots) }
       result = root.commitCaseSpineArtwork({ ...basis, side: edit.side, ...change })
     } else {
       const surface = session.project.caseInsert.templates[edit.pane]
@@ -92,15 +96,16 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       const session = current()
       if (!session) return false
       const spine = session.project.caseInsert.spine, slots: SpineSlots = {}
+      const collection = ('slotId' in target && target.collection) || 'artworkSlots'
       const primary = 'primary' in target ? target.primary : undefined
       for (const editedSide of getJewelCaseSpineEditSides(spine, side)) {
         const state = spine[editedSide]
         const slot = 'primary' in target ? state[target.primary] :
-          state.artworkSlots.find(item => item.id === getJewelCaseSpineSideScopedId(editedSide, target.slotId))
+          state[collection].find(item => item.id === getJewelCaseSpineSideScopedId(editedSide, target.slotId))
         if (slot) slots[editedSide] = slot
       }
-      if ((!primary && !spine[side].additionalArtworkEnabled) || !slots[side]?.enabled) return false
-      draft = { key, sessionId: session.id, revision: session.revision, side, slots, primary }
+      if ((!primary && collection === 'artworkSlots' && !spine[side].additionalArtworkEnabled) || !slots[side]?.enabled) return false
+      draft = { key, sessionId: session.id, revision: session.revision, side, slots, primary, collection }
       return true
     },
     update(key: string, update: (slot: Slot) => Slot) {

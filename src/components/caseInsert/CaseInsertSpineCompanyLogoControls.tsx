@@ -53,6 +53,8 @@ export function CaseInsertSpineCompanyLogoControls({
               paneId="spine"
               logoKey="developer"
               slot={developerLogoSlot}
+              rangeGesture={developerLogoSlot ? field => actions.getSpineLogoLayoutGesture(side, developerLogoSlot.id, field) : undefined}
+              onApplyPosition={developerLogoSlot ? point => actions.handleSpineLogoPositionChange(side, developerLogoSlot.id, point) : undefined}
               uploadId={`${side}-spine-developer-logo-upload`}
               fields={developerLogoSlot
                 ? getSpineImageSlotPlacementFields(
@@ -132,6 +134,8 @@ export function CaseInsertSpineCompanyLogoControls({
               paneId="spine"
               logoKey="publisher"
               slot={publisherLogoSlot}
+              rangeGesture={publisherLogoSlot ? field => actions.getSpineLogoLayoutGesture(side, publisherLogoSlot.id, field) : undefined}
+              onApplyPosition={publisherLogoSlot ? point => actions.handleSpineLogoPositionChange(side, publisherLogoSlot.id, point) : undefined}
               uploadId={`${side}-spine-publisher-logo-upload`}
               fields={publisherLogoSlot
                 ? getSpineImageSlotPlacementFields(
