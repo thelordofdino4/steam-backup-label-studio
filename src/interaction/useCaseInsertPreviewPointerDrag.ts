@@ -197,6 +197,7 @@ export type CaseInsertPreviewPointerHandlers = {
 }
 
 function artworkPointerKey(target: CaseInsertDragTarget) {
+  if (target.scope === 'spineTitle') return `case-spine-title-pointer:${target.side}`
   if (target.scope === 'spinePrimaryImage') return `case-spine-primary-pointer:${target.side}:${target.slotKey}`
   if (target.scope === 'spineGroupedImage') return `case-spine-pointer:${target.side}:${target.slotId}`
   if (target.scope === 'templatePrimaryImage') return `case-primary-pointer:${target.paneId}:${target.slotKey}`
@@ -521,7 +522,8 @@ export function useCaseInsertPreviewPointerDrag({
 
       const key = artworkPointerKey(dragState.target)
       if (key) {
-        artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint))
+        if (dragState.target.scope === 'spineTitle') artworkDraft.updateSpineTitleLayout(key, draggedPoint)
+        else artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint))
         return
       }
       setProjectJewelCase((currentCaseInsert) =>
@@ -561,6 +563,7 @@ export function useCaseInsertPreviewPointerDrag({
         activationOptions,
       )
       const key = artworkPointerKey(target)
+      if (key && target.scope === 'spineTitle') artworkDraft.beginSpineTitle(key, target.side)
       if (key && target.scope === 'templateGroupedImage') artworkDraft.begin(key, target.paneId, { slotId: target.slotId, collection: target.slotKey })
       if (key && target.scope === 'spineGroupedImage') artworkDraft.beginSpine(key, target.side, { slotId: target.slotId, collection: target.slotKey })
       if (key && target.scope === 'spinePrimaryImage') artworkDraft.beginSpine(key, target.side, { primary: target.slotKey })

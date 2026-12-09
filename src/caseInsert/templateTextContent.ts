@@ -7,6 +7,14 @@ import { getJewelCaseSpineSideScopedId } from './jewelCaseTransitions.ts'
 import type { JewelCaseSpineSide } from './types.ts'
 
 export type SpineTextTarget = Extract<CaseInsertPreviewTextTarget, { scope: 'spineTitle' | 'spineTextBlock' }>
+export type EditSpineTitlePlacement = (
+  side: JewelCaseSpineSide, update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
+) => void
+export type SpineTitlePlacement = Pick<ProjectCaseInsertTextBlock, 'align' | 'layout'>
+export function spineTitlePlacement({ align, layout }: SpineTitlePlacement): SpineTitlePlacement {
+  return { align, layout }
+}
+
 export type EditSpineTextContent = (target: SpineTextTarget, update: SetStateAction<ProjectJewelCaseState>) => void
 
 export function spineTextRecord<T extends { readonly id: string }>(spine: { title: T; textBlocks: readonly T[] }, side: JewelCaseSpineSide, target: SpineTextTarget) {

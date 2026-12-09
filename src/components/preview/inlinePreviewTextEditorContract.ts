@@ -111,6 +111,7 @@ export type InlinePreviewTextEditorSelectControl<T extends string = string> = {
 }
 
 export type InlinePreviewTextEditorRangeControl = {
+  pointerGesture?: import('../editor/EditorRangeField.tsx').EditorRangePointerGesture
   label: string
   max: number
   min: number

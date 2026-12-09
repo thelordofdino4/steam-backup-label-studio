@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type InputHTMLAttributes,
   type ReactNode,
   type PointerEvent,
 } from 'react'
@@ -41,6 +42,61 @@ type RangeNumberDraftState = {
   draftValue: string
   isDirty: boolean
   sourceValue: string
+}
+
+export function EditorRangeSlider({
+  gestureId, pointerGesture, onInput, onChange, ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'onInput' | 'onChange' | 'type'> & {
+  gestureId: string
+  pointerGesture?: EditorRangePointerGesture
+  onInput?: (value: number) => void
+  onChange: (value: number) => void
+}) {
+  const rangePointer = useRef<{ id: number; key: string; gesture: EditorRangePointerGesture; live: boolean } | null>(null)
+  useEffect(() => () => {
+    const active = rangePointer.current
+    if (active?.live) active.gesture.cancel(active.key)
+  }, [])
+
+  function beginRangePointer(event: PointerEvent<HTMLInputElement>) {
+    if (!pointerGesture || !event.isPrimary || event.button !== 0 || rangePointer.current) return
+    const key = `disc-background-range:${gestureId}:${event.pointerId}`
+    const live = pointerGesture.begin(key)
+    rangePointer.current = { id: event.pointerId, key, gesture: pointerGesture, live }
+    // Preserve browser range mechanics; capture only delivers termination.
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function finishRangePointer(event: PointerEvent<HTMLInputElement>) {
+    const active = rangePointer.current
+    if (!active || active.id !== event.pointerId) return
+    rangePointer.current = null
+    if (!active.live) return
+    if (event.type === 'pointerup') active.gesture.finish(active.key)
+    else active.gesture.cancel(active.key)
+  }
+
+  function applyRangeValue(value: number, live: boolean) {
+    const active = rangePointer.current
+    if (active) {
+      if (active.live) active.gesture.update(active.key, value)
+      return
+    }
+    if (live) onInput?.(value)
+    else onChange(value)
+  }
+
+  return <input
+    {...input}
+    type="range"
+    onPointerDown={pointerGesture ? beginRangePointer : undefined}
+    onPointerUp={pointerGesture ? finishRangePointer : undefined}
+    onPointerCancel={pointerGesture ? finishRangePointer : undefined}
+    onLostPointerCapture={pointerGesture ? finishRangePointer : undefined}
+    onInput={onInput || pointerGesture
+      ? event => applyRangeValue(getEditorRangeFieldValue(event.currentTarget.value), true) : undefined}
+    onChange={event => applyRangeValue(getEditorRangeFieldValue(event.currentTarget.value), false)}
+  />
 }
 
 function EditorRangeInput({
@@ -138,62 +194,12 @@ function EditorRangeInput({
     }
   }
 
-  const rangePointer = useRef<{ id: number; key: string; gesture: EditorRangePointerGesture; live: boolean } | null>(null)
-  useEffect(() => () => {
-    const active = rangePointer.current
-    if (active?.live) active.gesture.cancel(active.key)
-  }, [])
-
-  function beginRangePointer(event: PointerEvent<HTMLInputElement>) {
-    if (!pointerGesture || !event.isPrimary || event.button !== 0 || rangePointer.current) return
-    const key = `disc-background-range:${id}:${event.pointerId}`
-    const live = pointerGesture.begin(key)
-    rangePointer.current = { id: event.pointerId, key, gesture: pointerGesture, live }
-    // Preserve browser range mechanics; capture only delivers termination.
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-
-  function finishRangePointer(event: PointerEvent<HTMLInputElement>) {
-    const active = rangePointer.current
-    if (!active || active.id !== event.pointerId) return
-    rangePointer.current = null
-    if (!active.live) return
-    if (event.type === 'pointerup') active.gesture.finish(active.key)
-    else active.gesture.cancel(active.key)
-  }
-
-  function applyRangeValue(value: number, live: boolean) {
-    const active = rangePointer.current
-    if (active) {
-      if (active.live) active.gesture.update(active.key, value)
-      return
-    }
-    if (live) onInput?.(value)
-    else onChange(value)
-  }
-
   return (
     <span className="editor-range-field-control">
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onPointerDown={pointerGesture ? beginRangePointer : undefined}
-        onPointerUp={pointerGesture ? finishRangePointer : undefined}
-        onPointerCancel={pointerGesture ? finishRangePointer : undefined}
-        onLostPointerCapture={pointerGesture ? finishRangePointer : undefined}
-        onInput={
-          onInput || pointerGesture
-            ? (event) =>
-                applyRangeValue(getEditorRangeFieldValue(event.currentTarget.value), true)
-            : undefined
-        }
-        onChange={(event) =>
-          applyRangeValue(getEditorRangeFieldValue(event.currentTarget.value), false)}
+      <EditorRangeSlider
+        id={id} gestureId={id} pointerGesture={pointerGesture}
+        min={min} max={max} step={step} value={value} disabled={disabled}
+        onInput={onInput} onChange={onChange}
       />
       <span className="editor-range-number-control" style={numberInputStyle}>
         <input

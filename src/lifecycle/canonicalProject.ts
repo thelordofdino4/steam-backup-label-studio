@@ -5,7 +5,7 @@ import {
 } from '../image/discBackgroundAsset.ts'
 import { getJewelCaseSpineEditSides } from '../caseInsert/jewelCaseTransitions.ts'
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
-import { caseTextListContent, caseTextBlockContent, spineTextRecord, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
+import { caseTextListContent, caseTextBlockContent, spineTextRecord, spineTitlePlacement, type SpineTitlePlacement, type SpineTextTarget, type CaseTextBlockContent, type CaseTextListContent } from '../caseInsert/templateTextContent.ts'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts'
 import { editDiscNumberArtwork, type DiscNumberArtworkEdit } from '../discText/discNumberArtworkSettings.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
@@ -392,7 +392,10 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
     a[side] === b[side] || (sameJsonValue(a[side].markSlots as unknown as JsonValue, b[side].markSlots as unknown as JsonValue) &&
       sameJsonValue(a[side].steamBanner as unknown as JsonValue, b[side].steamBanner as unknown as JsonValue) &&
       sameJsonValue(a[side].logoSlots as unknown as JsonValue, b[side].logoSlots as unknown as JsonValue) &&
-      primaryArtworkOwnersMatch(a[side], b[side]) && artworkOwnersMatch(a[side], b[side]) && a[side].title.id === b[side].title.id && titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
+      primaryArtworkOwnersMatch(a[side], b[side]) && artworkOwnersMatch(a[side], b[side]) &&
+      a[side].title.id === b[side].title.id &&
+      normalizedProjectValueMatches(spineTitlePlacement(a[side].title), spineTitlePlacement(b[side].title)) &&
+      titleMatches(caseTextBlockContent(a[side].title), caseTextBlockContent(b[side].title)) &&
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
@@ -655,6 +658,7 @@ export function replaceCapturedSpineArtwork(project: NormalizedCaseInsertProject
 type SpineDocument = NormalizedCaseInsertProject['caseInsert']['spine']
 type BlockRecord = SpineDocument['left']['title']
 export type CaseSpineTextEdit = { kind: 'mirror'; mirrored: boolean } |
+  { kind: 'title-placement'; side: JewelCaseSpineSide; sides: Partial<Record<JewelCaseSpineSide, SpineTitlePlacement>> } |
   { kind: 'content'; target: SpineTextTarget; sides: Partial<Record<JewelCaseSpineSide, CaseTextBlockContent>> }
 
 function replaceBlockContent(previous: BlockRecord, content: CaseTextBlockContent) {
@@ -670,6 +674,24 @@ export function replaceCapturedCaseSpineText(project: NormalizedCaseInsertProjec
   if (edit.kind === 'mirror') {
     if (typeof edit.mirrored !== 'boolean') throw new TypeError('Invalid spine mirror state.')
     if (edit.mirrored !== current.mirrored) spine = sortedFrozen({ ...current, mirrored: edit.mirrored })
+  } else if (edit.kind === 'title-placement') {
+    if (edit.side !== 'left' && edit.side !== 'right') throw new TypeError('Invalid spine side.')
+    const sides = getJewelCaseSpineEditSides(current, edit.side)
+    if (Object.keys(edit.sides).length !== sides.length) throw new TypeError('Mismatched spine title placements.')
+    for (const side of sides) {
+      const placement = edit.sides[side]
+      if (!placement || !['left', 'center', 'right'].includes(placement.align)) throw new TypeError('Invalid spine title alignment.')
+      const layout = placement.layout
+      if (!layout || !['x', 'y', 'scale', 'rotation'].every(key => Object.hasOwn(layout, key)) ||
+          !Object.entries(layout).every(([key, value]) =>
+            ['x', 'y', 'scale', 'rotation', 'width', 'fontSizePt'].includes(key) && Number.isFinite(value))) {
+        throw new TypeError('Invalid spine title layout.')
+      }
+      const original = current[side]
+      if (normalizedProjectValueMatches(spineTitlePlacement(original.title), spineTitlePlacement(placement))) continue
+      const title = sortedFrozen({ ...original.title, align: placement.align, layout: sortedFrozen({ ...layout }) })
+      spine = sortedFrozen({ ...spine, [side]: sortedFrozen({ ...original, title }) })
+    }
   } else {
     const { target } = edit
     if (edit.kind !== 'content' || !['spineTitle', 'spineTextBlock'].includes(target.scope) || !['left', 'right'].includes(target.side))
