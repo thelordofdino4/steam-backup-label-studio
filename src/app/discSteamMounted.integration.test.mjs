@@ -1229,6 +1229,42 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
   } finally { await page.close() }
 })
 
+test('Tray company logos preserve the guide Undo through a primary toggle and an additional developer logo', { timeout: 75_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Template')
+    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await reveal(page, 'Export Options')
+    await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+    await revealInspectorRole(page, 'Company Logos')
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      return { past, guides: project.caseInsert.export.guideIds, slots: project.caseInsert.templates.tray.logoSlots.map(s => ({ id: s.id, enabled: s.enabled })) }
+    })
+    const guide = await read()
+    const developer = page.getByRole('checkbox', { name: 'Show developer logo', exact: true })
+    assert.equal(await developer.isChecked(), false)
+    await developer.check()
+    await drain(page)
+    const enabled = await read()
+    const section = page.getByRole('region', { name: 'Additional developer logos', exact: true })
+    await section.getByRole('button', { name: 'Add additional logo', exact: true }).click()
+    await drain(page)
+    const added = await read()
+    assert.deepEqual(added.guides, guide.guides)
+    assert.notDeepEqual(enabled.slots, guide.slots)
+    assert.equal(added.slots.length, enabled.slots.length + 1)
+    assert.deepEqual([guide.past, enabled.past, added.past], [1, 2, 3])
+    for (const prior of [enabled, guide]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual(await read(), prior)
+    }
+  } finally { await page.close() }
+})
+
 test('linked spine background and logo visibility are independent undoable edits', { timeout: 75_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
