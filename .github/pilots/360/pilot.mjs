@@ -9,19 +9,23 @@ import { setTimeout as sleep } from 'node:timers/promises'
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 const trial = process.env.NATIVE_TRIAL || 'open'
-assert(['open','held-case','clean-home','save-case','saved-reopen'].includes(trial))
-const evidence = resolve('../evidence',trial)
+assert(['open','held-case','clean-home','save-case','saved-reopen','clean-entrance'].includes(trial))
+const surface=process.env.MATRIX_SURFACE
+const entrance=process.env.MATRIX_ENTRANCE
+if(trial==='clean-entrance')assert(['home','disc','case'].includes(surface) && ['window-close','alt-f4','file-close','file-quit'].includes(entrance))
+const key=trial==='clean-entrance' ? [trial,surface,entrance].join('-') : trial
+const evidence = resolve('../evidence',key)
 mkdirSync(evidence, { recursive: true })
 const exe = resolve('src-tauri/target/release/app.exe')
-const folder = join(process.env.RUNNER_TEMP, 'case360-disposable-'+trial)
+const folder = join(process.env.RUNNER_TEMP, 'case360-disposable-'+key)
 mkdirSync(folder)
-const fixture = join(folder, 'case-large-legacy.json')
+const fixture = join(folder,surface==='disc'?'disc-large-legacy.json':'case-large-legacy.json')
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const { createPerformanceFixture } = await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
-const project = createPerformanceFixture('case-large').project
+const project = createPerformanceFixture(surface==='disc'?'disc-large':'case-large').project
 const bytes = JSON.stringify(project)
 const hash = sha(bytes)
-assert.equal(hash, '5313bb3599065d11ad9e7dea1f322e0769971d43a704c9812c11b9f0635dfa4f')
+assert.equal(hash, surface==='disc'?'a8d5cd35cbf49c709943470330032d5b0ef538688c8fde52d415703767d5d334':'5313bb3599065d11ad9e7dea1f322e0769971d43a704c9812c11b9f0635dfa4f')
 writeFileSync(fixture, bytes, { flag: 'wx' })
 const receipt = {
   source: process.env.TESTED_COMMIT,
@@ -222,8 +226,32 @@ try {
   const identity=native('identify'); mainHwnd=identity.main; appPid=identity.pid
   record('Exact standalone at Home',identity)
   await shot('01-home')
-  if (trial === 'open' || trial === 'save-case') await prepareWindowsKeys()
-  if (trial === 'clean-home') {
+  if (trial === 'open' || trial === 'save-case' || entrance==='alt-f4') await prepareWindowsKeys()
+  if(trial==='clean-entrance'){
+    await click(await one('[data-smoke-id="home-load-project"]'))
+    await dialogIs(['Open'])
+    if(surface==='home'){
+      native('cancel-dialog','Open');await inApp();assert.equal((await all('#home-resume-project')).length,0)
+    } else {
+      policy();nativeHelper()
+      await one(surface==='case'?'[data-smoke-id="case-preview-cover"]':'[data-smoke-id="disc-preview"]')
+    }
+    await inApp();assert.equal((await all('#project-replacement-title')).length,0)
+    record('Deliberate clean termination',{surface,entrance})
+    let transportError
+    if(entrance==='window-close'){native('window-close')}
+    else if(entrance==='alt-f4'){
+      assert(winSession);const pre=observe();assert(pre.foregroundIsMain && pre.mainEnabled && !pre.modal)
+      policy()
+      try{await win('POST','/session/'+winSession+'/keys',{value:['\uE00A','\uE034','\uE000']})}catch(e){transportError=e.message}
+    }else{
+      native('file-menu')
+      try{native(entrance)}catch(e){transportError=e.message}
+    }
+    await waitForExit()
+    assert.equal(sha(readFileSync(fixture)),hash)
+    record('Clean process exited',{surface,entrance,sourceUnchanged:true,transportError:transportError||null})
+  } else if (trial === 'clean-home') {
     await click(await one('[data-smoke-id="home-load-project"]'))
     await dialogIs(['Open'])
     native('cancel-dialog','Open')
@@ -247,7 +275,16 @@ try {
     await one('[data-smoke-id="case-preview-cover"]');await panel('Export Options')
     if(trial === 'save-case'){
       await guideIs(false);await click(await guide());await guideIs(true)
-      await panel('Project File');await click(await button('Save Project'))
+      const firstGuarded=process.env.SAVE_VIA_CLOSE==='1'
+      let safeInitial
+      if(firstGuarded){
+        safeInitial=await prop(await namedSafeGuide(),'checked')
+        await click(await namedSafeGuide());assert.equal(await prop(await namedSafeGuide(),'checked'),!safeInitial)
+        await inApp();record('Deliberate native Close with two unsaved edits on the legacy Case')
+        native('window-close');await uniqueGuard();await click(await button('Save'))
+      } else {
+        await panel('Project File');await click(await button('Save Project'))
+      }
       const dlg=await dialogIs(['Save As'])
       assert(winSession && dlg.ownerIsMain && !dlg.mainEnabled && dlg.focusWithinDialog)
       assert.equal(dlg.focusName.replace(/:$/,''),'File name')
@@ -264,22 +301,30 @@ try {
       assert.equal(named.dialogHex,dlg.dialogHex);assert.equal(named.fileName,output)
       assert(named.focusWithinDialog && named.focusName===dlg.focusName)
       policy()
-      await win('POST',endpoint+'/value',{value:['\uE007']})
-      await inApp()
-      const beforeWrite=await waitFor('normal Save package at the witnessed destination',()=>existsSync(output)&&readFileSync(output),10000)
-      assert.equal(beforeWrite.readUInt32BE(),0x504b0304)
-      record('Normal Save adopted the witnessed package path',{bytes:beforeWrite.length,sha256:sha(beforeWrite),files:readdirSync(folder)})
-      const safe=await namedSafeGuide()
-      const safeInitial=await prop(safe,'checked')
-      await click(safe)
-      assert.equal(await prop(await namedSafeGuide(),'checked'),!safeInitial)
-      record('Changed another saved guide before guarded Close',{safeInitial,safeExpected:!safeInitial})
-      await inApp();record('Submitting deliberate native Close and Save to the verified current path')
-      native('window-close');await uniqueGuard()
-      await confirmFinalClick(await button('Save'))
+      let enterError
+      try { await win('POST',endpoint+'/value',{value:['\uE007']}) } catch(e) { enterError=e.message }
+      if(firstGuarded){
+        await waitForExit()
+        record('Observed actual PID exit after guarded Save As confirmation',{enterError:enterError||null})
+      } else {
+        if(enterError)throw Error(enterError)
+        await inApp()
+        const beforeWrite=await waitFor('normal Save package at the witnessed destination',()=>existsSync(output)&&readFileSync(output),10000)
+        assert.equal(beforeWrite.readUInt32BE(),0x504b0304)
+        record('Normal Save adopted the witnessed package path',{bytes:beforeWrite.length,sha256:sha(beforeWrite),files:readdirSync(folder)})
+        const safe=await namedSafeGuide()
+        safeInitial=await prop(safe,'checked')
+        await click(safe)
+        assert.equal(await prop(await namedSafeGuide(),'checked'),!safeInitial)
+        record('Changed another saved guide before guarded Close',{safeInitial,safeExpected:!safeInitial})
+        await inApp();record('Submitting deliberate native Close and Save to the verified current path')
+        native('window-close');await uniqueGuard()
+        await confirmFinalClick(await button('Save'))
+        assert.notEqual(sha(readFileSync(output)),sha(beforeWrite))
+      }
       const bytes=readFileSync(output);assert.equal(bytes.readUInt32BE(),0x504b0304)
-      assert.notEqual(sha(bytes),sha(beforeWrite));assert.equal(sha(readFileSync(fixture)),hash)
-      record('Native Close/Save wrote changed package and exited',{sha256:sha(bytes),bytes:bytes.length,sourceUnchanged:true})
+      assert.equal(sha(readFileSync(fixture)),hash)
+      record('Guarded package verified on disk',{firstGuarded,sha256:sha(bytes),bytes:bytes.length,sourceUnchanged:true,files:readdirSync(folder)})
       writeFileSync(join(process.env.RUNNER_TEMP,'360-package-sha.txt'),sha(bytes),{flag:'wx'})
       writeFileSync(join(process.env.RUNNER_TEMP,'360-case-safe.txt'),String(!safeInitial),{flag:'wx'})
     } else {

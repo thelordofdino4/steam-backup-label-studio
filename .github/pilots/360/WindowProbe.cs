@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -14,6 +15,20 @@ internal static class WindowProbe
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr hwnd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     static void Require(bool test, string why) { if (!test) throw new InvalidOperationException(why); }
+
+    static AutomationElement MenuItem(AutomationElement main, int pid, string name) {
+        var cond = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem);
+        var roots = new List<AutomationElement> {main};
+        var popupCondition = new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, pid),
+            new PropertyCondition(AutomationElement.ClassNameProperty, "#32768"));
+        roots.AddRange(AutomationElement.RootElement.FindAll(TreeScope.Children, popupCondition).Cast<AutomationElement>());
+        var offered = roots.SelectMany(r => r.FindAll(TreeScope.Descendants, cond).Cast<AutomationElement>())
+            .Where(e => e.Current.IsEnabled && !e.Current.IsOffscreen).ToList();
+        var found = offered.Where(e => e.Current.Name.Replace("&", "").Split('\t')[0].Trim() == name)
+            .GroupBy(e => string.Join(".",e.GetRuntimeId())).Select(g => g.First()).ToArray();
+        Require(found.Length==1, "Expected one enabled "+name+". Visible menu items: "+string.Join(", ",offered.Select(e=>e.Current.Name)));
+        return found[0];
+    }
 
     [MTAThread] static int Main(string[] args)
     {
@@ -64,7 +79,17 @@ internal static class WindowProbe
             }
             var focusName = focusWithinDialog ? focus.Current.Name : null;
             bool mainEnabled = IsWindowEnabled(hwnd);
-            if (mode == "window-close")
+            if (mode == "file-menu") {
+                Require(foreground == hwnd && count == 0 && mainEnabled && main.Current.IsEnabled, "Native File menu unavailable");
+                var item = MenuItem(main,app.Id,"File"); object pattern;
+                if(item.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out pattern))
+                    ((ExpandCollapsePattern)pattern).Expand();
+                else ((InvokePattern)item.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            } else if(mode == "file-close" || mode == "file-quit") {
+                Require(pid == app.Id && mainEnabled && count == 0, "Expected active app menu");
+                var item = MenuItem(main,app.Id,mode == "file-close" ? "Close Window" : "Quit Steam Backup Label Studio");
+                ((InvokePattern)item.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+            } else if (mode == "window-close")
             {
                 Require(foreground == hwnd && count == 0 && IsWindowEnabled(hwnd) && main.Current.IsEnabled &&
                         state != WindowInteractionState.BlockedByModalWindow, "Native window is unavailable for Close");
