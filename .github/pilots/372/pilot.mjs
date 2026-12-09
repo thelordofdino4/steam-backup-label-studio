@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge'].includes(surface))
+assert(['guides','badge','case'].includes(surface))
 const evidence = resolve('../evidence',surface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
@@ -21,7 +21,7 @@ const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
 const project=createPerformanceFixture(kind+'-small').project
-project.export={guideMode:'safeZone'}
+if(surface!=='case')project.export={guideMode:'safeZone'}
 if(surface==='badge'){
   project.discText.settings.discNumber=true
   project.metadata.discNumber='3'
@@ -225,8 +225,8 @@ try {
   await prepareWindowsKeys();assert(winSession)
   await click(await one('[data-smoke-id="home-load-project"]'))
   await dialogIs(['Open']);policy();nativeHelper()
-  await one('[data-smoke-id="disc-preview"]')
-  const checkbox=()=>named('//label[normalize-space(.)="Safe zone guide"]/input[@type="checkbox"]')
+  await one(surface==='case'?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]')
+  const checkbox=()=>named('//label[normalize-space(.)="'+(surface==='case'?'Show trim bounds':'Safe zone guide')+'"]/input[@type="checkbox"]')
   const readGuide=async()=>prop(await checkbox(),'checked')
   const output=async(name)=>{
     await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
@@ -238,13 +238,19 @@ try {
   }
   async function openControl(){
     if(surface==='guides'){await panel('Export Options');return}
-    const role='//details[summary[.//h2[normalize-space(.)="Additional Text"]]]'
+    if(surface==='case'){
+      await panel('Template')
+      const pane=await one('[data-smoke-id="case-template-pane-select"]')
+      if(await prop(pane,'value')!=='tray')await click(await one('[data-smoke-id="case-template-pane-select"] option[value="tray"]'))
+      await one('[data-smoke-id="case-preview-tray"]');await panel('Export Options');return
+    }
+    const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Additional Text"]]]'
     const section=await named(role)
     if(!await prop(section,'open'))await click(await named(role+'/summary'))
     await one('#disc-number-artwork-mode')
   }
   async function verifySetting(edited){
-    if(surface==='guides'){assert.equal(await readGuide(),!edited);return}
+    if(surface!=='badge'){assert.equal(await readGuide(),surface==='case'?edited:!edited);return}
     assert.equal(await prop(await one('#disc-number-artwork-mode'),'value'),edited?'badge':'text')
     if(edited){
       const badge=await one('.disc-number-badge-layer');assert.match(await txt(badge),/3/)
@@ -252,7 +258,7 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
-    if(surface==='guides')await click(await checkbox())
+    if(surface!=='badge')await click(await checkbox())
     else await click(await one('#disc-number-artwork-mode option[value="'+(edited?'badge':'text')+'"]'))
     await verifySetting(edited)
   }
@@ -270,9 +276,10 @@ try {
   await win('POST',target+'/value',{value:['\uE007']});await inApp()
   await waitFor('portable package',()=>existsSync(dest)&&readFileSync(dest).length>0)
   const saved=JSON.parse(execFileSync('python',['-c',
-    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"guides":p["export"]["guides"],"number":p.get("discNumberArtwork")}))',dest],{encoding:'utf8'}))
+    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds")}))',dest],{encoding:'utf8'}))
   if(surface==='guides')assert.equal(saved.guides.safeZone,false)
-  else assert.equal(saved.number.mode,'badge')
+  else if(surface==='badge')assert.equal(saved.number.mode,'badge')
+  else assert.deepEqual(saved.caseGuideIds,['backTrimBounds','backPanelBounds'])
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
@@ -285,7 +292,7 @@ try {
   const entered=await dialogIs(['Open'])
   assert.equal(entered.dialogHex,openDialog.dialogHex);assert.equal(entered.fileName,dest)
   policy();await win('POST',fileName+'/value',{value:['\uE007']});await inApp()
-  await one('[data-smoke-id="disc-preview"]');await openControl();await verifySetting(true)
+  await one(surface==='case'?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]');await openControl();await verifySetting(true)
   assert.equal(await output('reopened'),edited)
   await changeSetting(false)
   assert.equal(await output('restored'),original)

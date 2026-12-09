@@ -13,7 +13,9 @@ jobs:
           - surface: guides
             source: 64c6b5d22c2be34e255e01b9bcea9b5c3e51520b
           - surface: badge
-            source: 9ddf9441a0bf143c4205c89d04b1acc70616a767
+            source: 89f2c60add85301d60edafda63715cdaa6fb10a8
+          - surface: case
+            source: 97c892a2a6ad2bf7dfb23a23fcfe31592f1d8b3f
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -61,6 +63,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m pip install Pillow==11.3.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The shared probe reports File name only in Save As. Use the same
+          # ValuePattern read for the owned Open dialog on this disposable runner.
+          $probe = './prior/.github/pilots/360/WindowProbe.cs'
+          $code = [IO.File]::ReadAllText((Resolve-Path $probe))
+          $old = 'if (modal && title == "Save As")'
+          if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
+          [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
       - name: Verify legacy guide, Save, reopen and exported pixels
         working-directory: app
