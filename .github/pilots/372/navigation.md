@@ -66,3 +66,5 @@ Disc rating artwork and USK: use the Game Info Logos heading and its Rating badg
 The product head advanced only to split an incorrect root test expectation: a busy projection reports unavailable; stale generation is tested before the commit. Repeat identical native coverage against the updated exact PR head.
 
 The Windows pilot reached built-in PEGI and exported its pixels, then WebDriver rejected the upload path as non-string. The pilot fixture initializer omitted disc-rating-art, so screenshotPath was undefined and the product had received no upload. Include rating artwork in disposable PNG generation and limit the Case slot assertion to Case fixtures. Repeat the same controls and native round trip on a82a2f51.
+
+Verify the identical corrected PNG fixture against df5a47a5. The sole change since a82a2f51 updates the preset wiring test to check both semantic fitting paths and manual geometry.

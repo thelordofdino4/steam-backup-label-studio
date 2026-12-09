@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: disc-rating-art
-            source: a82a2f512e5b71233b271e39ec37854bd3bf3cec
+            source: df5a47a557c4c7aa5bde6d091ceae700eb4d3f2a
     runs-on: windows-2022
     timeout-minutes: 42
     env:
