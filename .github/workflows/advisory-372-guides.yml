@@ -1,4 +1,4 @@
-name: Advisory native Case text avoidance
+name: Advisory native Case text formatting
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,14 +10,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: avoid-cover
-            source: c32688cf8e2895d4c816d6dd2e64a9fb6714f100
-          - surface: avoid-tray
-            source: c32688cf8e2895d4c816d6dd2e64a9fb6714f100
-          - surface: avoid-spine
-            source: c32688cf8e2895d4c816d6dd2e64a9fb6714f100
-          - surface: avoid-list
-            source: c32688cf8e2895d4c816d6dd2e64a9fb6714f100
+          - surface: style-cover
+            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
+          - surface: style-tray
+            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
+          - surface: style-spine
+            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
+          - surface: style-list
+            source: 99d00d0eb2c6a5671ade87c13296d4dd3b17d718
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -73,7 +73,7 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify Case text avoidance through native Save, Open and export
+      - name: Verify Case text formatting through native Save, Open and export
         working-directory: app
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}

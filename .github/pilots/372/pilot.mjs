@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -20,7 +20,11 @@ const blockPrefix=blockPane+'-'+titleId
 const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] input[type="checkbox"]'
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
-const avoidance=surface.startsWith('avoid-'),avoidSpine=surface==='avoid-spine',avoidList=surface==='avoid-list'
+const textStyle=surface.startsWith('style-')
+const avoidance=surface.startsWith('avoid-')||textStyle,avoidSpine=surface==='avoid-spine'||surface==='style-spine',avoidList=surface==='avoid-list'||surface==='style-list'
+function prepareStyle(record){
+  if(textStyle)Object.assign(record.style,{backgroundEnabled:false,backgroundOpacity:1,backgroundPadding:3,backgroundColor:'#d90076'})
+}
 const placement=surface==='spine-placement'
 const isSpine=surface==='spine-content'
 const rating=surface==='cover-rating'
@@ -33,7 +37,7 @@ const company=surface==='cover-company'||surface==='tray-company'
 const spinePrimary=surface==='spine-primary'
 const spineArt=surface==='spine-artwork'
 const primaryArt=surface==='primary-artwork'
-const artPane=surface==='avoid-cover'||surface==='cover-artwork'||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating||primaryArt?'cover':'tray'
+const artPane=surface==='style-cover'||surface==='avoid-cover'||surface==='cover-artwork'||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating||primaryArt?'cover':'tray'
 const isScreens=surface==='screenshots'||surface==='cover-artwork'
 const coverArt=surface==='cover-artwork'
 const isCase=surface==='case'||isList||isBlock||isSpine||placement||avoidance||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating
@@ -106,6 +110,7 @@ if(avoidance&&!avoidSpine){
   template.titleArtwork.enabled=false
   template.background.enabled=false
   Object.assign(target,{enabled:true,source:'manual',avoidVisualElements:false})
+  prepareStyle(target)
   if(avoidList)target.items=['Portable printed archives','Searchable reference collection','Retained originals']
   else Object.assign(target,{value:'Portable text for the archive and printed collection',align:'left'})
   Object.assign(target.layout,{x:50,y:50,width:82,fontSizePt:15})
@@ -117,6 +122,7 @@ if(avoidSpine){
   for(const side of ['left','right']){
     const row=project.caseInsert.spine[side]
     Object.assign(row.title,{enabled:true,source:'manual',value:'Portable printed reference collection',avoidVisualElements:false})
+    prepareStyle(row.title)
     Object.assign(row.title.layout,{x:50,y:50,width:80,fontSizePt:11})
     Object.assign(row.titleArtwork,{enabled:true,imageDataUrl:art.imageDataUrl,imageSize:structuredClone(art.imageSize),imageSource:structuredClone(art.imageSource)})
     Object.assign(row.titleArtwork.layout,{x:50,y:50,scale:1})
@@ -486,8 +492,8 @@ try {
       assert.equal(closed.length,1);await click(closed[0][elementId])
     }
     await click(await named(target))
-    await click(await one('[data-smoke-id="inline-text-tab-utilities"]'))
-    return one('[data-smoke-id="inline-text-checkbox-respect-visual-elements"]')
+    await click(await one(textStyle?'[data-smoke-id="inline-text-tab-art"]':'[data-smoke-id="inline-text-tab-utilities"]'))
+    return one(textStyle?'[data-smoke-id="inline-text-checkbox-background"]':'[data-smoke-id="inline-text-checkbox-respect-visual-elements"]')
   }
   async function chooseOrientation(side,angle){
     const target='//select[@id="'+side+'-spine-title-orientation"]'
@@ -936,10 +942,10 @@ try {
   else assert.deepEqual(saved.caseGuideIds,(surface==='avoid-cover'||coverArt||primaryArt||surface==='cover-company'||surface==='cover-banner'||surface==='cover-marks'||rating)?['frontTrimBounds']:['backTrimBounds','backPanelBounds'])
   if(avoidance){
     const records=JSON.parse(execFileSync('python',['-c',
-      'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); c=p["caseInsert"]; t=c["templates"][sys.argv[3]]; v=[c["spine"][s]["title"] for s in ["left","right"]] if sys.argv[2]=="avoid-spine" else [next(x for x in (t["textLists"] if sys.argv[2]=="avoid-list" else t["textBlocks"]) if x["id"]==sys.argv[4])]; print(json.dumps([[x["id"],x["enabled"],x["avoidVisualElements"]] for x in v]))',dest,surface,artPane,avoidList?'tray-feature-bullets':avoidanceBlock],{encoding:'utf8'}))
+      'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); c=p["caseInsert"]; t=c["templates"][sys.argv[3]]; v=[c["spine"][s]["title"] for s in ["left","right"]] if sys.argv[2] in ("avoid-spine","style-spine") else [next(x for x in (t["textLists"] if sys.argv[2] in ("avoid-list","style-list") else t["textBlocks"]) if x["id"]==sys.argv[4])]; print(json.dumps([[x["id"],x["enabled"],(x["style"]["backgroundEnabled"] if sys.argv[2].startswith("style-") else x["avoidVisualElements"]),x["style"]["backgroundColor"]] for x in v]))',dest,surface,artPane,avoidList?'tray-feature-bullets':avoidanceBlock],{encoding:'utf8'}))
     assert.equal(records.length,avoidSpine?2:1)
-    for(const item of records){assert(item[0]);assert.equal(item[1],true);assert.equal(item[2],true)}
-    record('Portable text avoidance flags verified',{records})
+    for(const item of records){assert(item[0]);assert.equal(item[1],true);assert.equal(item[2],true);if(textStyle)assert.equal(item[3],'#d90076')}
+    record(textStyle?'Portable text background styles verified':'Portable text avoidance flags verified',{records})
   }
   if(placement){
     const archive=JSON.parse(execFileSync('python',['-c',
