@@ -758,37 +758,23 @@ export function useCaseInsertTemplateEditor({
   }
 
   function handleTextBlockStyleChange(
-    paneId: CaseInsertTemplatePaneId,
-    textBlockId: string,
-    field: CaseInsertTextStyleField,
-    value: CaseInsertTextStyleValue,
+    paneId: CaseInsertTemplatePaneId, textBlockId: string, field: CaseInsertTextStyleField, value: CaseInsertTextStyleValue,
   ) {
-    updateTextBlock(
-      paneId,
-      textBlockId,
-      (textBlock) =>
-        updateCaseInsertTextBlockStyleField(textBlock, field, value),
-    )
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, state => updateCaseInsertTemplateTextBlock(
+      state, paneId, textBlockId, block => updateCaseInsertTextBlockStyleField(block, field, value),
+    ))
   }
 
-  function handleApplyTextBlockStylePreset(
-    paneId: CaseInsertTemplatePaneId,
-    textBlockId: string,
-    presetId: string,
-  ) {
-    updateTextBlock(
-      paneId,
-      textBlockId,
-      (textBlock) => applyCaseInsertTextBlockStylePreset(textBlock, presetId),
-    )
+  function handleApplyTextBlockStylePreset(paneId: CaseInsertTemplatePaneId, textBlockId: string, presetId: string) {
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, state => updateCaseInsertTemplateTextBlock(
+      state, paneId, textBlockId, block => applyCaseInsertTextBlockStylePreset(block, presetId),
+    ))
   }
 
-  function handleResetTextBlockStyle(
-    paneId: CaseInsertTemplatePaneId,
-    textBlockId: string,
-  ) {
+  function handleResetTextBlockStyle(paneId: CaseInsertTemplatePaneId, textBlockId: string) {
     asyncWork.invalidateAll()
-    updateTextBlock(paneId, textBlockId, resetCaseInsertTextBlockStyle)
+    editTemplateTextContent(paneId, 'textBlocks', textBlockId, state =>
+      updateCaseInsertTemplateTextBlock(state, paneId, textBlockId, resetCaseInsertTextBlockStyle))
   }
 
   function handleTextListEnabledChange(
@@ -883,13 +869,8 @@ export function useCaseInsertTemplateEditor({
     field: CaseInsertTextStyleField,
     value: CaseInsertTextStyleValue,
   ) {
-    applyTemplateTextListAction(
-      updateCaseInsertTemplateTextListStyleValue,
-      paneId,
-      textListId,
-      field,
-      value,
-    )
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
+      updateCaseInsertTemplateTextListStyleValue(state, paneId, textListId, field, value))
   }
 
   function handleApplyTextListStylePreset(
@@ -897,12 +878,8 @@ export function useCaseInsertTemplateEditor({
     textListId: string,
     presetId: string,
   ) {
-    applyTemplateTextListAction(
-      applyCaseInsertTemplateTextListStylePreset,
-      paneId,
-      textListId,
-      presetId,
-    )
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
+      applyCaseInsertTemplateTextListStylePreset(state, paneId, textListId, presetId))
   }
 
   function handleResetTextListStyle(
@@ -910,11 +887,8 @@ export function useCaseInsertTemplateEditor({
     textListId: string,
   ) {
     asyncWork.invalidateAll()
-    applyTemplateTextListAction(
-      resetCaseInsertTemplateTextListDefaultStyle,
-      paneId,
-      textListId,
-    )
+    editTemplateTextContent(paneId, 'textLists', textListId, state =>
+      resetCaseInsertTemplateTextListDefaultStyle(state, paneId, textListId))
   }
 
   return {

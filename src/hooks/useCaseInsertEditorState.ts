@@ -1,3 +1,4 @@
+import { createDefaultCaseInsertTextStyle, getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole } from '../caseInsert/textStyles.ts'
 import { useCallback, useContext, useMemo, useState, useSyncExternalStore, type SetStateAction } from 'react'
 import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
 import { createDefaultProjectJewelCaseState, DEFAULT_CASE_INSERT_PROJECT_TITLE } from '../caseInsert/defaults.ts'
@@ -17,7 +18,7 @@ type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'markSlots' | 'steamBan
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
-type LegacySpineSide = Omit<SpineSide, 'markSlots' | 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: Pick<CaseTextBlockPresentation, 'id' | 'label' | 'style'>; textBlocks: CaseTextBlockPresentation[] }
+type LegacySpineSide = Omit<SpineSide, 'markSlots' | 'steamBanner' | 'logoSlots' | 'title' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & { title: Pick<CaseTextBlockPresentation, 'id' | 'label'>; textBlocks: CaseTextBlockPresentation[] }
 type LegacyFields = Omit<ProjectJewelCaseState, 'export' | 'templates' | 'spine'> & {
   spine: Record<JewelCaseSpineSide, LegacySpineSide>
   templates: { cover: LegacySurface; tray: LegacySurface }
@@ -30,20 +31,22 @@ function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
-  const { id, label, style } = side.title
-  return { title: { id, label, style },
+  const { id, label } = side.title
+  return { title: { id, label },
     textBlocks: side.textBlocks.map(caseTextBlockPresentation) }
 }
 
 function withBlocks(layouts: CaseTextBlockPresentation[], blocks: CaseDocument['spine']['left']['textBlocks']): SpineSide['textBlocks'] {
   return layouts.map(layout => {
     const block = blocks.find(item => item.id === layout.id)
-    return block ? { ...layout, ...caseTextBlockContent(block) } : { ...layout, enabled: false, avoidVisualElements: false, value: '', source: 'manual' }
+    return block ? { ...layout, ...caseTextBlockContent(block), style: block.style }
+      : { ...layout, enabled: false, avoidVisualElements: false, value: '', source: 'manual',
+          style: createDefaultCaseInsertTextStyle(getCaseInsertTextBlockStyleRole(layout)) }
   })
 }
 
 function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']['left']): SpineSide {
-  return { ...side, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...spineTitlePlacement(document.title), ...caseTextBlockContent(document.title) }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
+  return { ...side, markSlots: [...document.markSlots], steamBanner: document.steamBanner, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork, additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots], title: { ...side.title, ...spineTitlePlacement(document.title), ...caseTextBlockContent(document.title), style: document.title.style }, textBlocks: withBlocks(side.textBlocks, document.textBlocks) }
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
@@ -51,8 +54,9 @@ function withTextContent(surface: LegacySurface, document: CaseDocument['templat
     additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots],
     textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
     const list = document.textLists.find(item => item.id === layout.id)
-    return list ? { ...layout, ...caseTextListContent(list), items: [...list.items] }
-      : { ...layout, enabled: false, avoidVisualElements: false, items: [], source: 'manual' }
+    return list ? { ...layout, ...caseTextListContent(list), style: list.style, items: [...list.items] }
+      : { ...layout, enabled: false, avoidVisualElements: false, items: [], source: 'manual',
+          style: createDefaultCaseInsertTextStyle(getCaseInsertTextListStyleRole(layout)) }
   }) }
 }
 

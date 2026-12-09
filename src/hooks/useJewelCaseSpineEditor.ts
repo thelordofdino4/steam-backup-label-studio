@@ -388,19 +388,22 @@ export function useJewelCaseSpineEditor({
     field: CaseInsertTextStyleField,
     value: CaseInsertTextStyleValue,
   ) {
-    applySpineTextAction(updateJewelCaseSpineTitleStyleValue, side, field, value)
+    editSpineText({ scope: 'spineTitle', side }, state =>
+      updateJewelCaseSpineTitleStyleValue(state, side, field, value))
   }
 
   function handleApplySpineTitleStylePreset(
     side: JewelCaseSpineSide,
     presetId: string,
   ) {
-    applySpineTextAction(applyJewelCaseSpineTitleStylePreset, side, presetId)
+    editSpineText({ scope: 'spineTitle', side }, state =>
+      applyJewelCaseSpineTitleStylePreset(state, side, presetId))
   }
 
   function handleResetSpineTitleStyle(side: JewelCaseSpineSide) {
     asyncWork.invalidateAll()
-    applySpineTextAction(resetJewelCaseSpineTitleDefaultStyle, side)
+    editSpineText({ scope: 'spineTitle', side }, state =>
+      resetJewelCaseSpineTitleDefaultStyle(state, side))
   }
 
   function handleSpineTextBlockStyleChange(
@@ -409,7 +412,8 @@ export function useJewelCaseSpineEditor({
     field: CaseInsertTextStyleField,
     value: CaseInsertTextStyleValue,
   ) {
-    applySpineTextAction(updateJewelCaseSpineTextBlockStyleValue, side, textBlockId, field, value)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      updateJewelCaseSpineTextBlockStyleValue(state, side, textBlockId, field, value))
   }
 
   function handleApplySpineTextBlockStylePreset(
@@ -417,7 +421,8 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
     presetId: string,
   ) {
-    applySpineTextAction(applyJewelCaseSpineTextBlockStylePreset, side, textBlockId, presetId)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      applyJewelCaseSpineTextBlockStylePreset(state, side, textBlockId, presetId))
   }
 
   function handleResetSpineTextBlockStyle(
@@ -425,7 +430,8 @@ export function useJewelCaseSpineEditor({
     textBlockId: string,
   ) {
     asyncWork.invalidateAll()
-    applySpineTextAction(resetJewelCaseSpineTextBlockDefaultStyle, side, textBlockId)
+    editSpineText({ scope: 'spineTextBlock', side, textBlockId }, state =>
+      resetJewelCaseSpineTextBlockDefaultStyle(state, side, textBlockId))
   }
 
   async function handleSpineImageSlotUpload(

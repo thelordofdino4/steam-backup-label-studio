@@ -1,3 +1,4 @@
+import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
 import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import {
   discBackgroundAssetsExactlyEqual, isDiscBackgroundAsset, legacyDiscBackgroundAsset,
@@ -661,12 +662,20 @@ export type CaseSpineTextEdit = { kind: 'mirror'; mirrored: boolean } |
   { kind: 'title-placement'; side: JewelCaseSpineSide; sides: Partial<Record<JewelCaseSpineSide, SpineTitlePlacement>> } |
   { kind: 'content'; target: SpineTextTarget; sides: Partial<Record<JewelCaseSpineSide, CaseTextBlockContent>> }
 
+function captureCaseTextStyle(previous: BlockRecord['style'], proposed: CaseTextBlockContent['style'], role: CaseInsertTextStyleRole) {
+  if (proposed === undefined || proposed === previous) return previous
+  const normalized = normalizeCaseInsertTextStyle(role, proposed)
+  if (!normalizedProjectValueMatches(proposed, normalized)) throw new TypeError('Invalid Case text style.')
+  return normalizedProjectValueMatches(previous, normalized) ? previous : sortedFrozen(normalized)
+}
+
 function replaceBlockContent(previous: BlockRecord, content: CaseTextBlockContent) {
-  const next = caseTextBlockContent({ ...content,
+  const style = captureCaseTextStyle(previous.style, content.style, getCaseInsertTextBlockStyleRole(previous))
+  const next = caseTextBlockContent({ ...content, style,
     avoidVisualElements: content.avoidVisualElements === undefined ? previous.avoidVisualElements : content.avoidVisualElements,
   })
   if (typeof next.value !== 'string' || !validTextSource(next)) throw new TypeError('Invalid Case text content.')
-  return normalizedProjectValueMatches(caseTextBlockContent(previous), next) ? previous : sortedFrozen({ ...withoutRichSource(previous), ...next })
+  return normalizedProjectValueMatches(caseTextBlockContent(previous), next) ? previous : sortedFrozen({ ...withoutRichSource(previous), ...next, style })
 }
 
 export function replaceCapturedCaseSpineText(project: NormalizedCaseInsertProject, edit: CaseSpineTextEdit) {
@@ -743,7 +752,8 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   const index = surface.textLists.findIndex(list => list.id === id)
   if (index < 0) throw new TypeError('Unknown Case text list.')
   const previous = surface.textLists[index]
-  const next = caseTextListContent({ ...content,
+  const style = captureCaseTextStyle(previous.style, content.style, getCaseInsertTextListStyleRole(previous))
+  const next = caseTextListContent({ ...content, style,
     avoidVisualElements: content.avoidVisualElements === undefined ? previous.avoidVisualElements : content.avoidVisualElements,
   })
   if (!Array.isArray(next.items) || !next.items.every(item => typeof item === 'string') ||
@@ -752,7 +762,7 @@ export function replaceCapturedCaseTextListContent(project: NormalizedCaseInsert
   }
   if (normalizedProjectValueMatches(caseTextListContent(previous), next)) return project
   const lists = [...surface.textLists]
-  lists[index] = sortedFrozen({ ...withoutRichSource(previous), ...next, items: Object.freeze([...next.items]) })
+  lists[index] = sortedFrozen({ ...withoutRichSource(previous), ...next, style, items: Object.freeze([...next.items]) })
   return replaceCapturedCaseTemplateSurface(project, pane, { ...surface, textLists: Object.freeze(lists) })
 }
 
