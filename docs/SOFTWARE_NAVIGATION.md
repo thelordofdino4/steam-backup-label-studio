@@ -537,3 +537,8 @@ To verify the related rating preset, create a fresh Cover and enable trim bounds
 Rating activation and the Top left preset both changed the correct output fields, but history was 1, 0, 1. Enabling a previously unset rating also writes the default classification to shared project metadata; the whole-project metadata update followed the mark edit and reset history. Commit the rating metadata and changed mark slots together, then update the existing metadata presentation from the accepted result. Verify both prior states and subsequent rating value edits.
 Rating activation and Top left placement now each add one revision and restore the exact guide, slot and metadata states on Undo. Extend the same control through a classification change to ESRB T and one further Undo.
 The Cover test also changed the classification to ESRB T in a fourth revision. Three Undos restored the prior rating value, placement and guide-only state with the same slot identity through the classification change.
+
+### Spine title orientation and earlier edits
+
+On New Case select Tray, enable trim bounds, open Spine and then Vertical Game Logo or Game Title. Choose the other Orientation on the linked left side, unlink the spines, then reverse only the right. Inspect rotations, mirror setting, guides and the complete Undo sequence.
+Both linked title rotations and the independent right rotation changed correctly. The guide survived, but history depths were 1, 0, 1, 0. Unlinking already commits to the document. The two orientation actions go through handleSpineTitleLayoutChange and the legacy presentation setter. Route the real placement writes to the current document and verify linked/unlinked restoration plus the physical rotated output.
