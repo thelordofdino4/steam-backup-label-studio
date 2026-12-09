@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -21,6 +21,7 @@ const titleCheckbox='[data-smoke-id="case-sidebar-text-block-'+blockPrefix+'"] i
 const titleEdit='[data-smoke-id="case-sidebar-edit-text-block-'+blockPrefix+'"]'
 const blockMarker='Portable '+blockPane+' title'
 const gameCase=surface==='game-fields'
+const discPalette=surface==='disc-palette'
 const widthCase=surface.startsWith('width-')
 const labelFor = id => 'Archive label ' + id
 const textStyle=surface.startsWith('style-')
@@ -76,6 +77,15 @@ if(gameCase){
   assert(title)
   Object.assign(title,{enabled:true,source:'metadata',value:project.metadata.title,avoidVisualElements:false})
   Object.assign(title.layout,{x:50,y:50,width:84,fontSizePt:21})
+}
+const paletteFields=[
+  ['gradientStart','gradient-start','#2b475e','#cf360c'],
+  ['gradientEnd','gradient-end','#1b2838','#4365ad'],
+  ['accent','accent','#2aabe1','#aed082'],
+]
+if(discPalette){
+  project.steamBackupLogo.placement='top'
+  project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,original])=>[field,original]))
 }
 if(!isCase)project.export={guideMode:'safeZone'}
 if(surface==='badge'){
@@ -374,6 +384,7 @@ try {
     return measured[2]
   }
   async function openControl(){
+    if(discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
     if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
     if(isCase){
@@ -547,6 +558,10 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if(discPalette){
+      for(const [,id,original,changed] of paletteFields)assert.equal(await prop(await one('#steam-banner-'+id),'value'),edited?changed:original)
+      record('Visible Disc banner palette verified',{edited});return
+    }
     if(gameCase){
       for(const [selector,,original,changed] of gameFields)assert.equal(await prop(await one(selector),'value'),edited?changed:original)
       assert.equal(await txt(await one('.selected-game-card h3')),selectedGame.title)
@@ -668,6 +683,17 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited){
+    if(discPalette){
+      if(edited){
+        for(const [,id,,value] of paletteFields){
+          const input=await one('#steam-banner-'+id)
+          assert.equal(await prop(input,'type'),'color')
+          policy();await cmd('POST',element(input,'value'),{text:value,value:[...value]})
+          assert.equal(await prop(input,'value'),value)
+        }
+      }else await click(await button('Reset banner colors'))
+      await verifySetting(edited);return
+    }
     if(gameCase){
       for(const [selector,,original,changed] of gameFields){
         const field=await one(selector)
@@ -999,7 +1025,12 @@ try {
   const saved=JSON.parse(execFileSync('python',['-c',
     'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"spine":dict(mirrored=p.get("caseInsert",{}).get("spine",{}).get("mirrored"),titles=[dict(value=t.get("value"),source=t.get("source")) for s in ["left","right"] for t in [p.get("caseInsert",{}).get("spine",{}).get(s,{}).get("title",{})]]),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
   if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
-  else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
+  else if(discPalette){
+    const banner=JSON.parse(execFileSync('python',['-c',
+      'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
+    assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,,value])=>[key,value]))])
+    record('Portable Disc banner palette and placement verified',{banner})
+  }else if(surface==='guides')assert.equal(saved.guides.safeZone,false)
   else if(surface==='badge')assert.equal(saved.number.mode,'badge')
   else if(isSpine)assert.deepEqual(saved.spine,{mirrored:false,titles:[{value:'Paired',source:'manual'},{value:'Right only',source:'manual'}]})
   else if(isBlock)assert.deepEqual(saved.titleBlock,{enabled:true,value:blockMarker,source:'manual'})

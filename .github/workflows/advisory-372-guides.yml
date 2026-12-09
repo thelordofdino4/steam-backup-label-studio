@@ -1,4 +1,4 @@
-name: Advisory native Case Steam selection
+name: Advisory native Disc banner palette
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: game-fields
-            source: ba57d5f0a637acb105510d504dea919d00f7819d
+          - surface: disc-palette
+            source: dc593b71f3bdb794c8e6803f75e0a90821c5bc92
     runs-on: windows-2022
     timeout-minutes: 42
     env:
