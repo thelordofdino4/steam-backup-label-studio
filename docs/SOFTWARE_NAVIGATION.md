@@ -526,3 +526,8 @@ The corrected Cover and linked spine fallback sequences each retained three Undo
 On Cover and linked spines, both actual custom uploads retained their active bounds. Moving the scale control left the committed banner unchanged. Save recorded the displayed scale once and export completed on each surface.
 The paired boundary fixture rejected its intended valid custom upload. Its hand-written provenance omitted the required sourceId field. Construct the provenance with the existing embedded-asset factory used by the production upload and repeat the unchanged partial, invalid, valid and stale checks.
 The normalized positive pair committed once and shared its custom image reference. Incomplete and malformed pairs left the prior session intact. Stale and whole-project attempts to overwrite the banners were rejected.
+
+### Case media mark history
+
+Create a new Case; select Cover, Tray or the Spine tab on Tray. Enable trim bounds and use the media mark checkbox in Game Info Logos on Cover and Tray, or the Optional Media Format Type role on Spine. Toggle the mark twice. Inspect the actual stored slot records for each surface and Undo independently back through both prior states.
+All three media controls changed the persisted slot records, including both linked spine sides. Each preserved the trim-guide value but erased its Undo, with depths 1, 0, 0. Target enable and the shared reconciliation queue both call the whole-Case setter. Migrate the checked mark collection writes, preserve target scope and explicit empty collections, then repeat all three oracles.

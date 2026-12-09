@@ -2354,3 +2354,46 @@ for (const surface of ['cover', 'spine']) {
     } finally { await page.close() }
   })
 }
+
+for (const surface of ['cover', 'tray', 'spine']) {
+  test('Case media mark history preserves the guide on ' + surface, { timeout: 75_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+      if (surface !== 'cover') {
+        await reveal(page, 'Template')
+        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+        if (surface === 'spine') await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+      }
+      await reveal(page, 'Export Options')
+      await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
+      await revealInspectorRole(page, surface === 'spine' ? 'Optional Media Format Type' : 'Game Info Logos')
+      const toggle = page.getByRole('checkbox', { name: 'Show media format mark', exact: true })
+      assert.equal(await toggle.count(), 1)
+      const read = () => page.evaluate(target => {
+        const { project, past } = window.readCaseSteamDiagnostic()
+        const state = project.caseInsert
+        const records = target === 'spine' ? [state.spine.left, state.spine.right] : [state.templates[target]]
+        return { past, guides: state.export.guideIds, slots: records.map(r => r.markSlots.map(s => ({ id: s.id, enabled: s.enabled }))) }
+      }, surface)
+      const before = await read()
+      const checked = await toggle.isChecked()
+      await toggle.setChecked(!checked)
+      await drain(page)
+      const changed = await read()
+      await toggle.setChecked(checked)
+      await drain(page)
+      const restored = await read()
+      assert.deepEqual(restored.guides, before.guides)
+      for (let i = 0; i < changed.slots.length; i++) assert.notDeepEqual(changed.slots[i], before.slots[i])
+      assert.notDeepEqual(restored.slots, changed.slots)
+      assert.deepEqual([before.past, changed.past, restored.past], [1, 2, 3])
+      for (const expected of [changed, before]) {
+        assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+        assert.deepEqual(await read(), expected)
+      }
+    } finally { await page.close() }
+  })
+}
