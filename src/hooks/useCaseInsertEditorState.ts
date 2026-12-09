@@ -13,7 +13,7 @@ import { normalizedProjectValueMatches, type NormalizedCaseInsertProject } from 
 import { useCaseArtworkDraft } from './useCaseArtworkDraft.ts'
 import type { EditCaseTemplateArtwork } from '../caseInsert/templateArtworkGroup.ts'
 
-type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'textLists' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & {
+type LegacySurface = Omit<ProjectCaseInsertSurfaceState, 'logoSlots' | 'textLists' | 'textBlocks' | 'artworkSlots' | 'additionalArtworkEnabled' | 'background' | 'titleArtwork'> & {
   textLists: CaseTextListPresentation[]; textBlocks: CaseTextBlockPresentation[]
 }
 type SpineSide = ProjectJewelCaseState['spine']['left']
@@ -26,8 +26,8 @@ type CaseDocument = NormalizedCaseInsertProject['caseInsert']
 const defaults = createDefaultProjectJewelCaseState(DEFAULT_CASE_INSERT_PROJECT_TITLE)
 
 function legacySurface(surface: ProjectCaseInsertSurfaceState): LegacySurface {
-  const { steamBanner, logoSlots, markSlots } = surface
-  return { steamBanner, logoSlots, markSlots, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
+  const { steamBanner, markSlots } = surface
+  return { steamBanner, markSlots, textLists: surface.textLists.map(caseTextListPresentation), textBlocks: surface.textBlocks.map(caseTextBlockPresentation) }
 }
 
 function legacySpineSide(side: SpineSide): LegacySpineSide {
@@ -48,7 +48,7 @@ function withSpineContent(side: LegacySpineSide, document: CaseDocument['spine']
 }
 
 function withTextContent(surface: LegacySurface, document: CaseDocument['templates']['tray']): ProjectCaseInsertSurfaceState {
-  return { ...surface, background: document.background, titleArtwork: document.titleArtwork,
+  return { ...surface, logoSlots: [...document.logoSlots], background: document.background, titleArtwork: document.titleArtwork,
     additionalArtworkEnabled: document.additionalArtworkEnabled, artworkSlots: [...document.artworkSlots],
     textBlocks: withBlocks(surface.textBlocks, document.textBlocks), textLists: surface.textLists.map(layout => {
     const list = document.textLists.find(item => item.id === layout.id)
@@ -98,7 +98,7 @@ export function useCaseInsertEditorState() {
     const surface = project.templates[draft.pane]
     return { ...project, templates: { ...project.templates, [draft.pane]: {
       ...surface, ...(draft.primary ? { [draft.primary]: draft.slot }
-        : { artworkSlots: surface.artworkSlots.map(slot => slot.id === draft.slot.id ? draft.slot : slot) }),
+        : { [draft.collection]: surface[draft.collection].map(slot => slot.id === draft.slot.id ? draft.slot : slot) }),
     } } }
   }, [fields, selected, draft])
   // Ordinary list content and guide edits leave the legacy capture callback stable.
@@ -118,14 +118,14 @@ export function useCaseInsertEditorState() {
     })
   }, [document])
 
-  const editTemplateArtwork: EditCaseTemplateArtwork = useCallback((pane, update, primary) => {
+  const editTemplateArtwork: EditCaseTemplateArtwork = useCallback((pane, update, target) => {
     if (artworkDraft.finish().status !== 'success') return false
     const current = session()
     if (!current || current.id !== id) return false
     const updated = update(readProjectJewelCase()).templates[pane]
     const basis = { sessionId: current.id, expectedRevision: current.revision, pane }
-    const result = primary
-      ? root.commitCasePrimaryArtwork({ ...basis, key: primary, slot: updated[primary] })
+    const result = target === 'logoSlots' ? root.commitCaseTemplateLogos({ ...basis, slots: updated.logoSlots })
+      : target ? root.commitCasePrimaryArtwork({ ...basis, key: target, slot: updated[target] })
       : root.commitCaseArtworkGroup({ ...basis, group: { additionalArtworkEnabled: updated.additionalArtworkEnabled, artworkSlots: updated.artworkSlots } })
     return result === 'committed' || result === 'no-op'
   }, [artworkDraft, id, readProjectJewelCase, root, session])

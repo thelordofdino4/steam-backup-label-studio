@@ -392,6 +392,7 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
       textOwnersMatch(a[side].textBlocks, b[side].textBlocks, caseTextBlockContent)))) return false
   return (['cover', 'tray'] as const).every(pane => {
     const before = previous.caseInsert.templates[pane], after = next.caseInsert.templates[pane]
+    if (!sameJsonValue(before.logoSlots as unknown as JsonValue, after.logoSlots as unknown as JsonValue)) return false
     if (!primaryArtworkOwnersMatch(before, after) || !artworkOwnersMatch(before, after)) return false
     if (!textOwnersMatch(before.textLists, after.textLists, caseTextListContent)) return false
     const left = before.textBlocks, right = after.textBlocks
@@ -485,21 +486,33 @@ function captureCaseArtworkGroup(before: CaseArtworkGroup, group: CaseArtworkGro
   if (typeof group.additionalArtworkEnabled !== 'boolean' || !Array.isArray(group.artworkSlots)) {
     throw new TypeError('Invalid Case artwork group.')
   }
-  const previous = new Map(before.artworkSlots.map(slot => [slot.id, slot]))
-  for (const slot of before.artworkSlots) {
+  const slots = captureCaseSlots(before.artworkSlots, group.artworkSlots, `${path}.artworkSlots`, capture)
+  if (slots === before.artworkSlots && group.additionalArtworkEnabled === before.additionalArtworkEnabled) return null
+  return { additionalArtworkEnabled: group.additionalArtworkEnabled, artworkSlots: slots }
+}
+
+function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonly CapturedCaseSlot[], path: string, capture: ProjectArtworkCapture) {
+  if (!Array.isArray(proposed)) throw new TypeError('Invalid Case artwork slots.')
+  const previous = new Map(before.map(slot => [slot.id, slot]))
+  for (const slot of before) {
     const reference = ProjectArtworkReference.forProperty(slot, 'imageDataUrl')
     if (reference) capture.retain(reference)
   }
   const seen = new Set<string>()
-  const slots = group.artworkSlots.map((slot, index) => {
+  const slots = proposed.map((slot, index) => {
     if (!slot || typeof slot.id !== 'string' || !slot.id || seen.has(slot.id)) throw new TypeError('Invalid Case artwork slot ID.')
     seen.add(slot.id)
     const existing = previous.get(slot.id)
-    return captureCaseSlot(slot, `${path}.artworkSlots[${index}]`, capture, existing)
+    return captureCaseSlot(slot, `${path}[${index}]`, capture, existing)
   })
-  const sameSlots = slots.length === before.artworkSlots.length && slots.every((slot, i) => slot === before.artworkSlots[i])
-  if (sameSlots && group.additionalArtworkEnabled === before.additionalArtworkEnabled) return null
-  return { additionalArtworkEnabled: group.additionalArtworkEnabled, artworkSlots: sameSlots ? before.artworkSlots : Object.freeze(slots) }
+  return slots.length === before.length && slots.every((slot, index) => slot === before[index]) ? before : Object.freeze(slots)
+}
+
+export function replaceCapturedTemplateLogoSlots(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId, proposed: readonly CapturedCaseSlot[]) {
+  if (!isCapturedCaseProject(project) || (pane !== 'cover' && pane !== 'tray')) throw new TypeError('Invalid Case logo pane.')
+  const before = project.caseInsert.templates[pane]
+  const slots = captureCaseSlots(before.logoSlots, proposed, `project.caseInsert.templates.${pane}.logoSlots`, new ProjectArtworkCapture())
+  return slots === before.logoSlots ? project : replaceCapturedCaseTemplateSurface(project, pane, { ...before, logoSlots: slots })
 }
 
 export function replaceCapturedCaseArtworkGroup(project: NormalizedCaseInsertProject, pane: CaseInsertTemplatePaneId, group: CaseArtworkGroup) {

@@ -52,6 +52,8 @@ export function CaseInsertLogoSlotControls({
   onEnabledChange,
   onUpload,
   onLayoutChange,
+  rangeGesture,
+  onApplyPosition,
   onResetLayout,
   onClearImage,
   children,
@@ -73,6 +75,8 @@ export function CaseInsertLogoSlotControls({
     field: keyof ProjectCaseInsertLayout,
     value: number,
   ) => void
+  rangeGesture?: (field: keyof ProjectCaseInsertLayout) => import('../editor/EditorRangeField').EditorRangePointerGesture
+  onApplyPosition?: (point: { x: number; y: number }) => void
   onResetLayout: () => void
   onClearImage: () => void
   children?: ReactNode
@@ -123,6 +127,7 @@ export function CaseInsertLogoSlotControls({
               {Number(layout[field.field]).toFixed(field.step < 1 ? 2 : 0)}
             </span>
           ),
+          pointerGesture: rangeGesture?.(field.field),
           onChange: (value) => onLayoutChange(field.field, value),
         }))}
         formatSize={formatLogoSize}
@@ -132,10 +137,10 @@ export function CaseInsertLogoSlotControls({
         handleApplyLogoCandidate={(candidate) =>
           onUseLogoCandidate(logoKey, candidate)}
         onUpload={onUpload}
-        onApplyAlignmentPreset={(preset) => {
+        onApplyAlignmentPreset={onApplyPosition ?? ((preset) => {
           onLayoutChange('x', preset.x)
           onLayoutChange('y', preset.y)
-        }}
+        })}
         onResetLayout={onResetLayout}
         onClearImage={onClearImage}
       />

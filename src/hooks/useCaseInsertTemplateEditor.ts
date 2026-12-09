@@ -136,6 +136,7 @@ export function useCaseInsertTemplateEditor({
     update: (state: ProjectJewelCaseState) => ProjectJewelCaseState,
   ) => {
     if (key === 'artworkSlots') return editTemplateArtwork(pane, update)
+    if (key === 'logoSlots') return editTemplateArtwork(pane, update, key)
     setProjectJewelCase(update)
   }, [editTemplateArtwork, setProjectJewelCase])
 
@@ -230,7 +231,7 @@ export function useCaseInsertTemplateEditor({
   } = useCaseInsertTemplateLogoEditor({
     uploadCaseArtwork,
     applyCaseArtworkSource,
-    setProjectJewelCase,
+    editLogos: (pane, update) => editTemplateArtwork(pane, update, 'logoSlots'),
     announceStatus,
   })
 
@@ -969,6 +970,8 @@ export function useCaseInsertTemplateEditor({
       artworkRangeGesture(pane, { primary: key }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     handlePrimaryImageSlotPositionChange: (pane: CaseInsertTemplatePaneId, key: CaseInsertPrimaryImageSlotKey, point: { x: number; y: number }) =>
       updatePrimaryImageSlot(pane, key, slot => updateCaseInsertImageSlotLayoutPosition(slot, point)),
+    getLogoLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
+      artworkRangeGesture(pane, { slotId: id, collection: 'logoSlots' }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     getArtworkLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
       artworkRangeGesture(pane, { slotId: id }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     getArtworkFrameGesture: (pane: CaseInsertTemplatePaneId, id: string, field: AdditionalArtworkFrameField) =>

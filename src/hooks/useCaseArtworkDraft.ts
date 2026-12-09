@@ -12,10 +12,10 @@ import type { CaseTemplateArtwork } from '../caseInsert/templateArtworkGroup.ts'
 type Slot = ProjectCaseInsertImageSlot
 type Pane = CaseInsertTemplatePaneId
 type Primary = import('../caseInsert/templateSurfaceTransitions.ts').CaseInsertPrimaryImageSlotKey
-export type CaseArtworkTarget = { primary: Primary } | { slotId: string }
+export type CaseArtworkTarget = { primary: Primary } | { slotId: string; collection?: 'artworkSlots' | 'logoSlots' }
 type SpineSlots = Partial<Record<JewelCaseSpineSide, Slot>>
 type Draft = { key: string; sessionId: string; revision: number } & (
-  { pane: Pane; primary?: Primary; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; slots: SpineSlots }
+  { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; slots: SpineSlots }
 )
 
 function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spine'], side: JewelCaseSpineSide, slots: SpineSlots) {
@@ -62,7 +62,9 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       const surface = session.project.caseInsert.templates[edit.pane]
       result = edit.primary
         ? root.commitCasePrimaryArtwork({ ...basis, pane: edit.pane, key: edit.primary, slot: edit.slot })
-        : root.commitCaseArtworkGroup({ ...basis, pane: edit.pane, group: { additionalArtworkEnabled: surface.additionalArtworkEnabled,
+        : edit.collection === 'logoSlots'
+          ? root.commitCaseTemplateLogos({ ...basis, pane: edit.pane, slots: surface.logoSlots.map(slot => slot.id === edit.slot.id ? edit.slot : slot) })
+          : root.commitCaseArtworkGroup({ ...basis, pane: edit.pane, group: { additionalArtworkEnabled: surface.additionalArtworkEnabled,
           artworkSlots: surface.artworkSlots.map(slot => slot.id === edit.slot.id ? edit.slot : slot) } })
     }
     if (result === 'committed' || result === 'no-op') {
@@ -79,9 +81,10 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       const session = current()
       const surface = session?.project.caseInsert.templates[pane]
       const primary = 'primary' in target ? target.primary : undefined
-      const slot = 'slotId' in target ? surface?.artworkSlots.find(slot => slot.id === target.slotId) : surface?.[target.primary]
-      if (!session || !slot?.enabled || (!primary && !surface?.additionalArtworkEnabled)) return false
-      draft = { key, sessionId: session.id, revision: session.revision, pane, primary, slot }
+      const collection = ('slotId' in target && target.collection) || 'artworkSlots'
+      const slot = 'slotId' in target ? surface?.[collection].find(slot => slot.id === target.slotId) : surface?.[target.primary]
+      if (!session || !slot?.enabled || (!primary && collection === 'artworkSlots' && !surface?.additionalArtworkEnabled)) return false
+      draft = { key, sessionId: session.id, revision: session.revision, pane, primary, collection, slot }
       return true
     },
     beginSpine(key: string, side: JewelCaseSpineSide, target: CaseArtworkTarget) {

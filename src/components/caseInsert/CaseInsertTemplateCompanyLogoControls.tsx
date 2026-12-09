@@ -45,6 +45,8 @@ export function CaseInsertTemplateCompanyLogoControls({
         paneId={paneId}
         logoKey="developer"
         slot={developerLogoSlot}
+        rangeGesture={developerLogoSlot ? field => actions.getLogoLayoutGesture(paneId, developerLogoSlot.id, field) : undefined}
+        onApplyPosition={developerLogoSlot ? point => actions.handleGroupedImageSlotPositionChange(paneId, 'logoSlots', developerLogoSlot.id, point) : undefined}
         uploadId={`${paneId}-developer-logo-upload`}
         fields={developerLogoSlot
           ? getTemplateGroupedImagePlacementFields(
@@ -100,6 +102,8 @@ export function CaseInsertTemplateCompanyLogoControls({
         paneId={paneId}
         logoKey="publisher"
         slot={publisherLogoSlot}
+        rangeGesture={publisherLogoSlot ? field => actions.getLogoLayoutGesture(paneId, publisherLogoSlot.id, field) : undefined}
+        onApplyPosition={publisherLogoSlot ? point => actions.handleGroupedImageSlotPositionChange(paneId, 'logoSlots', publisherLogoSlot.id, point) : undefined}
         uploadId={`${paneId}-publisher-logo-upload`}
         fields={publisherLogoSlot
           ? getTemplateGroupedImagePlacementFields(

@@ -1262,6 +1262,49 @@ test('Tray company logos preserve the guide Undo through a primary toggle and an
       await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
       assert.deepEqual(await read(), prior)
     }
+    for (const prior of [enabled, added]) {
+      assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('redo')), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+      assert.deepEqual(await read(), prior)
+    }
+    const getLogo = () => page.evaluate(() => {
+      const { project, revision, past } = window.readCaseSteamDiagnostic()
+      return { primary: project.caseInsert.templates.tray.logoSlots.find(s => s.label === 'Developer logo'), revision, past }
+    })
+    const alignedBefore = await getLogo()
+    await page.locator('#tray-developer-logo-upload-alignment-preset').selectOption({ label: 'Stacked right upper' })
+    const aligned = await getLogo()
+    assert.deepEqual([aligned.primary.layout.x, aligned.primary.layout.y], [80, 72])
+    assert.equal(aligned.past, alignedBefore.past + 1)
+    await page.locator('#tray-developer-logo-upload').setInputFiles({ name: 'developer.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+    await page.waitForFunction(expected => window.readCaseSteamDiagnostic().project.caseInsert.templates.tray.logoSlots
+      .some(slot => slot.label === 'Developer logo' && slot.imageDataUrl === expected), newer.dataUrl)
+    const loaded = await getLogo()
+    assert.equal(loaded.primary.imageDataUrl, newer.dataUrl)
+    assert.deepEqual(loaded.primary.imageSize.contentBounds, newer.bounds)
+    await reveal(page, 'Project File')
+    const slider = page.locator('input[type="range"]#tray-developer-logo-upload-scale')
+    await slider.scrollIntoViewIfNeeded()
+    const box = await slider.boundingBox()
+    assert.ok(box)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 4 })
+    const shown = Number(await slider.inputValue())
+    assert.notEqual(shown, loaded.primary.layout.scale)
+    assert.deepEqual(await getLogo(), loaded)
+    await page.evaluate(() => window.armDiscHistoryOutput('before'))
+    await page.getByRole('button', { name: 'Save Project', exact: true }).press('Enter')
+    await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.project)
+    await page.mouse.up()
+    await page.getByRole('button', { name: 'Export PNG', exact: true }).press('Enter')
+    await page.waitForFunction(() => !!window.readDiscHistoryOutput('before')?.png)
+    const saved = await page.evaluate(() => {
+      window.finishDiscHistoryOutput('before')
+      return window.readDiscHistoryOutput('before').project.project.caseInsert.templates.tray.logoSlots
+    })
+    assert.equal(saved.find(s => s.id === loaded.primary.id).layout.scale, shown)
+    assert.equal((await getLogo()).revision, loaded.revision + 1)
   } finally { await page.close() }
 })
 
