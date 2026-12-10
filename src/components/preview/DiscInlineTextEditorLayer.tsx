@@ -1,3 +1,4 @@
+import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import {
   DISC_TEXT_KEYS,
@@ -140,6 +141,7 @@ export type DiscInlineTextEditorLayerProps = {
     value?: number | string
   }
   onApplyDiscTextStylePreset: (key: DiscTextKey, presetId: string) => void
+  rangeGestures?: DiscTextRangeGestures
   onApplyDiscTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
   onResetDiscTextStyle: (key: DiscTextKey) => void
   onDiscTextLayoutChange: (
@@ -311,6 +313,7 @@ export function DiscInlineTextEditorLayer({
   onDiscTextRichTextKeyboardCommand,
   getDiscTextRichTextCommandState,
   onApplyDiscTextStylePreset,
+  rangeGestures,
   onApplyDiscTextLayoutPreset,
   onResetDiscTextStyle,
   onDiscTextLayoutChange,
@@ -391,6 +394,7 @@ export function DiscInlineTextEditorLayer({
             onDiscTextEnabledChange,
             onDiscTextStyleChange,
             onApplyDiscTextStylePreset,
+            rangeGestures,
             onApplyDiscTextLayoutPreset,
             onResetDiscTextStyle,
             onDiscTextLayoutChange,
@@ -607,6 +611,7 @@ export function DiscInlineTextEditorLayer({
           onDiscTextRichTextCommand,
           getDiscTextRichTextCommandState,
           onApplyDiscTextStylePreset,
+          rangeGestures,
           onApplyDiscTextLayoutPreset,
           onResetDiscTextStyle,
           onDiscTextLayoutChange,

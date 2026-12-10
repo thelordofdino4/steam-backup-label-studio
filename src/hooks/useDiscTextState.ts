@@ -1,3 +1,4 @@
+import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
 import { useContext, useMemo, useState } from 'react'
 import { unstable_batchedUpdates } from 'react-dom'
 import { applyDiscEditorDocumentEdit } from '../app/appDiscEditorDocumentCommand.ts'
@@ -179,6 +180,10 @@ export function useDiscTextState({
   }
   const { values: discTextValues, titleValue: discTextTitleValue, htmlSources: discTextHtmlSources, styles: discTextStyles } =
     selectContent(textField.value, renderedSession?.project.game.selectedSteamGame?.appId)
+  const { controller: appearanceDraft, value: visibleAppearance } = useDiscContinuousDraft<{
+    layout: DiscTextLayoutSettings
+    styles: DiscTextStyleSettings
+  }>('text')
   const numberArtwork = useDiscDocumentField('discNumberArtwork')
   const projectDiscNumberArtwork = useMemo(() => normalizeProjectDiscNumberArtwork(numberArtwork.value), [numberArtwork.value])
 
@@ -298,14 +303,15 @@ export function useDiscTextState({
   function didDiscTextPresetFitStyleChange(
     key: DiscTextKey,
     nextStyles: DiscTextStyleSettings,
+    currentStyles = discTextStyles,
   ) {
     return key === 'title' || key === 'copyright'
       ? !areDiscPresetFitStylesEquivalent(
-          discTextStyles[key],
+          currentStyles[key],
           nextStyles[key],
         )
       : !areDiscTextStylesMeasurementEquivalent(
-          discTextStyles[key],
+          currentStyles[key],
           nextStyles[key],
         )
   }
@@ -832,7 +838,7 @@ export function useDiscTextState({
   function commitTextAppearance(key: DiscTextKey, layout: DiscTextLayoutSettings, style?: DiscTextStyle) {
     if (finishOtherGesture && !finishOtherGesture()) return false
     return textField.edit((root, session) => {
-      if (session !== renderedSession || !root.canCommitDiscBackground()) return false
+      if (session.id !== renderedSession?.id || session.revision !== renderedSession.revision || !root.canCommitDiscBackground()) return false
       return applyDiscEditorDocumentEdit(root, { current: session, expectedGeneration: root.getStateSnapshot().generation },
         { kind: 'text-appearance', key, fittedLayout: layout[key], style }, unstable_batchedUpdates, accepted => {
           if (accepted.project.discText?.layout !== session.project.discText?.layout) setDiscTextLayout(layout)
@@ -852,7 +858,34 @@ export function useDiscTextState({
   }
 
   function handleDiscTextLayoutChange(key: DiscTextKey, field: DiscTextLayoutNumericField, value: number) {
-    setDiscTextLayout(current => clampTextLayoutChange(key, updateDiscTextLayoutField(current, key, field, value)))
+    commitTextAppearance(key, clampTextLayoutChange(key, updateDiscTextLayoutField(discTextLayout, key, field, value)))
+  }
+
+  function beginTextGesture(gesture: string, key: DiscTextKey, includesStyle: boolean) {
+    const before = { layout: discTextLayout, styles: discTextStyles }
+    return appearanceDraft.begin(gesture, before, fitted =>
+      commitTextAppearance(key, fitted.layout, includesStyle ? fitted.styles[key] : undefined))
+  }
+
+  function discTextLayoutRangeGesture(key: DiscTextKey, field: DiscTextLayoutNumericField) {
+    return {
+      begin: (gesture: string) => beginTextGesture(gesture, key, false),
+      update: (gesture: string, value: number) => appearanceDraft.update(gesture, current => ({
+        ...current, layout: clampTextLayoutChange(key, updateDiscTextLayoutField(current.layout, key, field, value)),
+      })),
+      finish: appearanceDraft.finish,
+      cancel: appearanceDraft.cancel,
+    }
+  }
+
+  function discTextStyleRangeGesture(key: DiscTextKey, field: DiscTextStyleField, fromDisplay?: (value: number) => number) {
+    return {
+      begin: (gesture: string) => beginTextGesture(gesture, key, true),
+      update: (gesture: string, value: number) => appearanceDraft.update(gesture, current =>
+        planStyleChange(key, field, fromDisplay ? fromDisplay(value) : value, current.layout, current.styles)),
+      finish: appearanceDraft.finish,
+      cancel: appearanceDraft.cancel,
+    }
   }
 
   function handleDiscTextAlignmentChange(key: DiscTextKey, align: DiscTextAlignment) {
@@ -898,9 +931,17 @@ export function useDiscTextState({
     field: DiscTextStyleField,
     value: DiscTextStyleValue,
   ) {
+    const next = planStyleChange(key, field, value, discTextLayout, discTextStyles)
+    commitTextAppearance(key, next.layout, next.styles[key])
+  }
+
+  function planStyleChange(
+    key: DiscTextKey, field: DiscTextStyleField, value: DiscTextStyleValue,
+    currentLayout: DiscTextLayoutSettings, currentStyles: DiscTextStyleSettings,
+  ) {
     const transition = updateDiscTextStyleFieldTransition({
-      currentLayout: discTextLayout,
-      currentStyles: discTextStyles,
+      currentLayout,
+      currentStyles,
       field,
       key,
       renderedContent: getCurrentDiscTextRenderedContent(key),
@@ -911,6 +952,7 @@ export function useDiscTextState({
     const presetFitStyleChanged = didDiscTextPresetFitStyleChange(
       key,
       transition.styles,
+      currentStyles,
     )
     const nextLayout = key === 'copyright' && presetFitStyleChanged
       ? {
@@ -919,7 +961,7 @@ export function useDiscTextState({
             content: getCurrentDiscTextRenderableContent('copyright'),
             layout: transition.layout.copyright,
             styles: transition.styles,
-          }) ?? discTextLayout.copyright,
+          }) ?? currentLayout.copyright,
         }
       : key === 'title' && presetFitStyleChanged
         ? {
@@ -928,11 +970,11 @@ export function useDiscTextState({
               content: getCurrentDiscTextRenderableContent('title'),
               layout: transition.layout.title,
               styles: transition.styles,
-            }) ?? discTextLayout.title,
+            }) ?? currentLayout.title,
           }
       : transition.layout
 
-    commitTextAppearance(key, nextLayout, transition.styles[key])
+    return { layout: nextLayout, styles: transition.styles }
   }
 
   function handleDiscTextRichTextCommand(
@@ -1201,6 +1243,16 @@ export function useDiscTextState({
     discTextHtmlSources,
     discTextLayout,
     discTextStyles,
+    visibleDiscTextLayout: visibleAppearance?.layout ?? discTextLayout,
+    visibleDiscTextStyles: visibleAppearance?.styles ?? discTextStyles,
+    discTextDrag: {
+      begin: (gesture: string, key: DiscTextKey) => beginTextGesture(gesture, key, false),
+      update: (gesture: string, derive: (layout: DiscTextLayoutSettings) => DiscTextLayoutSettings) =>
+        appearanceDraft.update(gesture, current => ({ ...current, layout: derive(current.layout) })),
+      finish: appearanceDraft.finish,
+      cancel: appearanceDraft.cancel,
+    },
+    discTextRangeGestures: { layout: discTextLayoutRangeGesture, style: discTextStyleRangeGesture },
     selectedDiscTextKey,
     setSelectedDiscTextKey,
     metadataBoundDiscTextValues,

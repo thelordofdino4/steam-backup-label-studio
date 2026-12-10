@@ -1,3 +1,4 @@
+import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { shouldRenderTitleArtwork } from '../../project/projectTitleArtwork'
 import { isDiscTextHtmlEnabled } from '../../discText/index'
 import { useDiscInteractionCommit } from '../../diagnostics/useDiscInteractionCommit.ts'
@@ -137,6 +138,7 @@ export type DiscPreviewProps = {
       value?: number | string
     }
     onApplyTextStylePreset: (key: DiscTextKey, presetId: string) => void
+    rangeGestures?: DiscTextRangeGestures
     onApplyTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
     onResetTextStyle: (key: DiscTextKey) => void
     onTextLayoutChange: (
@@ -465,6 +467,7 @@ export function DiscPreview({
         }
         getDiscTextRichTextCommandState={discText.getTextRichTextCommandState}
         onApplyDiscTextStylePreset={discText.onApplyTextStylePreset}
+        rangeGestures={discText.rangeGestures}
         onApplyDiscTextLayoutPreset={discText.onApplyTextLayoutPreset}
         onResetDiscTextStyle={discText.onResetTextStyle}
         onDiscTextLayoutChange={discText.onTextLayoutChange}

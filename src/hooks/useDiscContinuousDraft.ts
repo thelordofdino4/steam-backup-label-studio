@@ -11,7 +11,7 @@ type Draft<Value> = {
   submit: (value: Value) => boolean
 }
 
-function createArtworkDraft<Value>(runtime: ApplicationLifecycleRuntime | null) {
+function createDiscDraft<Value>(runtime: ApplicationLifecycleRuntime | null, owner: 'artwork' | 'text') {
   let draft: Draft<Value> | undefined
   const listeners = new Set<() => void>()
   function notify() { for (const listener of listeners) listener() }
@@ -46,8 +46,8 @@ function createArtworkDraft<Value>(runtime: ApplicationLifecycleRuntime | null) 
     finish(key?: string): ApplicationCaseInsertContinuousEditFinishResult {
       const active = live()
       if (active && (key === undefined || key === active.key) && !active.submit(active.value)) {
-        const message = 'The active Disc artwork edit could not be completed.'
-        return { status: 'failure', error: { code: 'disc.artwork-draft-not-committed', userMessage: message, recoverable: true },
+        const message = `The active Disc ${owner} edit could not be completed.`
+        return { status: 'failure', error: { code: `disc.${owner}-draft-not-committed`, userMessage: message, recoverable: true },
           feedback: { kind: 'error', message } }
       }
       cancel(key)
@@ -60,9 +60,9 @@ function createArtworkDraft<Value>(runtime: ApplicationLifecycleRuntime | null) 
   }
 }
 
-export function useDiscArtworkDraft<Value>() {
+export function useDiscContinuousDraft<Value>(owner: 'artwork' | 'text') {
   const runtime = useContext(ApplicationLifecycleRuntimeContext)
-  const controller = useMemo(() => createArtworkDraft<Value>(runtime), [runtime])
+  const controller = useMemo(() => createDiscDraft<Value>(runtime, owner), [runtime, owner])
   const value = useSyncExternalStore(controller.subscribe, controller.read, controller.read)
   useLayoutEffect(() => {
     if (!runtime) return
