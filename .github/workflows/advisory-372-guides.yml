@@ -1,4 +1,4 @@
-name: Advisory native Disc operating system marks
+name: Advisory native company logo ownership
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,12 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-platform-marks
-            source: be7d82ec4e914c20fa9d4dd3bbf1bc6eb995a88a
-          - surface: tray-marks
-            source: be7d82ec4e914c20fa9d4dd3bbf1bc6eb995a88a
-          - surface: disc-suggestions
-            source: be7d82ec4e914c20fa9d4dd3bbf1bc6eb995a88a
+          - surface: disc-developer-logos
+            source: 5e49b405e54539cd91cc01b114e2b80734d327e4
+          - surface: disc-publisher-logos
+            source: 5e49b405e54539cd91cc01b114e2b80734d327e4
+          - surface: tray-company
+            source: 5e49b405e54539cd91cc01b114e2b80734d327e4
     runs-on: windows-2022
     timeout-minutes: 42
     env:
