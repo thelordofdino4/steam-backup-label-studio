@@ -1,4 +1,4 @@
-name: Advisory native Disc printed visibility and bindings
+name: Advisory native Disc printed geometry
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-text-content
-            source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
+          - surface: disc-placement
+            source: af6df83b0eecf8fb5d7a159127778621382a5efb
+          - surface: disc-text-appearance
+            source: af6df83b0eecf8fb5d7a159127778621382a5efb
+          - surface: disc-text-gestures
+            source: af6df83b0eecf8fb5d7a159127778621382a5efb
     runs-on: windows-2022
     timeout-minutes: 42
     env:
