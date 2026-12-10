@@ -1,4 +1,4 @@
-name: Advisory native Disc game logo ownership
+name: Advisory native Disc printed text visibility
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-title-source
-            source: 9f91e5e07619442d2d08d4fd5e973bb17febd912
+          - surface: disc-text-visibility
+            source: 829ce40aced0a92ca38dfb43be37030e37570bd7
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -74,6 +74,7 @@ jobs:
         run: |
           Get-Content ../harness/.github/pilots/372/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+          Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
           node ../harness/.github/pilots/372/pilot.mjs
       - uses: actions/upload-artifact@v4
         if: always()
