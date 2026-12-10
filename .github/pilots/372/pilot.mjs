@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,6 +24,12 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
+const discContent = surface === 'disc-text-content'
+const contentFields = [
+  ['title','Game Title','Archive Title','Manual Archive Title'],
+  ['copyright','Legal Text','Archive Studio 2026','Manual curved legal text'],
+  ['customNote','Additional Text','Original note','Archive note'],
+]
 const printedText = surface === 'disc-text-visibility'
 const printedFields = [
   ['title','Game Title','title','Archive Title'],
@@ -110,6 +116,14 @@ if(discPalette){
   project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,,authored])=>[field,authored]))
 }
 if(!isCase)project.export={guideMode:'safeZone'}
+if (discContent) {
+  project.metadata.title = project.game.manualTitle = project.title = contentFields[0][2]
+  project.metadata.copyrightText = contentFields[1][2]
+  project.titleArtwork.layout.enabled = false
+  for (const [key] of contentFields) project.discText.settings[key] = true
+  project.discText.values.customNote = 'Original note'
+  project.discText.htmlSources = { customNote: '<b>Original</b> note' }
+}
 if (printedText) {
   for (const [key,, field, value] of printedFields) {
     project.metadata[field] = value
@@ -120,7 +134,7 @@ if (printedText) {
   project.titleArtwork.layout.enabled = false
 }
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -490,7 +504,13 @@ try {
     if (!await prop(await named(group), 'open')) await click(await named(group + '/summary'))
     return one('[data-smoke-id="disc-sidebar-text-' + key + '"] input[type="checkbox"]')
   }
+  async function openContent(key,role) {
+    await printedToggle(key,role)
+    await click(await named('//*[@data-smoke-id="disc-sidebar-text-'+key+'"]//button[normalize-space(.)="Edit in preview"]'))
+    return one('[data-smoke-id="inline-text-input"]')
+  }
   async function openControl(){
+    if (discContent) { await printedToggle('title','Game Title'); return }
     if (printedText) { await printedToggle(...printedFields[0].slice(0,2)); return }
     if (discTitle) {
       const role = '//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Title"]]]'
@@ -685,6 +705,14 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if (discContent) {
+      for (const [key,role,original,changed] of contentFields) {
+        const input=await openContent(key,role)
+        assert.equal(await prop(input,'value'),edited ? changed : original)
+        await click(await one('[data-smoke-id="inline-text-done"]'))
+      }
+      return
+    }
     if (printedText) {
       for (const [key,role] of printedFields) assert.equal(await prop(await printedToggle(key,role),'checked'), edited)
       return
@@ -885,6 +913,31 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discContent) {
+      const fields = edited ? contentFields : contentFields.toReversed()
+      for (const [key,role,original,changed] of fields) {
+        const input = await openContent(key,role)
+        assert.equal(await prop(input,'value'), edited ? original : changed)
+        if (key === 'customNote') {
+          await click(await one('[data-smoke-id="inline-text-tab-html"]'))
+          const source = await one('[data-smoke-id="inline-text-html-source"]')
+          const value = edited ? '<b>Archive</b> note' : '<b>Original</b> note'
+          policy(); await cmd('POST',element(source,'value'),{text:'\uE009a\uE000'+value})
+          assert.equal(await prop(source,'value'),value)
+        } else if (edited) {
+          policy(); await cmd('POST',element(input,'value'),{text:'\uE009a\uE000'+changed})
+          assert.equal(await prop(input,'value'),changed)
+        } else {
+          await click(await one('[data-smoke-id="inline-text-tab-utilities"]'))
+          await click(await one('[data-smoke-id="inline-text-use-metadata-source"]'))
+        }
+        await click(await one('[data-smoke-id="inline-text-done"]'))
+        const digest=await output((edited?'authored-':'restore-')+key)
+        if(edited){assert(!printedPixels.includes(digest));printedPixels.push(digest)}
+        else {printedPixels.pop();assert.equal(digest,printedPixels.at(-1))}
+      }
+      return
+    }
     if (printedText) {
       const fields = edited ? printedFields : printedFields.toReversed()
       for (const [key,role] of fields) {
@@ -1372,10 +1425,10 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
-  if (printedText) printedPixels.push(original)
+  if (discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
   if(primaryArt){
@@ -1423,6 +1476,21 @@ try {
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
+  }else if(discContent){
+    assert.equal(saved.guides.safeZone,true)
+    const archived = JSON.parse(execFileSync('python',['-c',
+      'import zipfile,json,sys; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps([p["metadata"],p["discText"]]))',dest],{encoding:'utf8'}))
+    const [metadata,text] = archived
+    assert.equal(metadata.title,contentFields[0][2])
+    assert.equal(metadata.copyrightText,contentFields[1][2])
+    assert.equal(text.valueSources.title,'manual')
+    assert.equal(text.valueSources.copyright,'manual')
+    assert.equal(text.titleValue,contentFields[0][3])
+    assert.equal(text.values.copyright,contentFields[1][3])
+    assert.equal(text.layout.copyright.mode,'curved')
+    assert.equal(text.values.customNote,contentFields[2][3])
+    assert.match(text.htmlSources.customNote,/<(b|strong)>Archive<\//)
+    record('Portable manual title, curved legal override, rich source and original metadata verified')
   }else if(printedText){
     assert.equal(saved.guides.safeZone,true)
     const archived = JSON.parse(execFileSync('python',['-c',

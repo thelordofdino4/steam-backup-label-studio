@@ -1,4 +1,4 @@
-name: Advisory native Disc printed text visibility
+name: Advisory native Disc authored text
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-text-visibility
-            source: 829ce40aced0a92ca38dfb43be37030e37570bd7
+          - surface: disc-text-content
+            source: cc2477a4924b20e04afb77747ffe2e952c386e91
     runs-on: windows-2022
     timeout-minutes: 42
     env:
