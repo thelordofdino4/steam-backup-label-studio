@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks','disc-media-mark'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,8 +24,10 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
-let ratingPositions
+let ratingPositions, ratingPreviewPositions
 const discTechnical = surface === 'disc-technical-marks'
+const discMedia = surface === 'disc-media-mark'
+let mediaScale, defaultMediaPixels
 let technicalId, technicalScale, singleTechnicalPixels
 const technicalLabel = 'Portable second Audio mark'
 const discSuggestions = surface === 'disc-suggestions'
@@ -167,7 +169,7 @@ if (printedText) {
 }
 if(discTechnical)project.technicalMarks={values:[],assets:{},additionalAssets:{}}
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -184,7 +186,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(discTechnical||discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discMedia||discTechnical||discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   const { older, newer } = makeDiscSteamPngFixtures(1,2)
   screenshotBytes=Buffer.from(newer.bytes)
@@ -562,11 +564,11 @@ try {
       await repeatGroup()
       return
     }
-    if(discTechnical||discRating||discRatingArt){
+    if(discMedia||discTechnical||discRating||discRatingArt){
       const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Info Logos"]]]'
       const id=await named(role)
       if(!await prop(id,'open'))await click(await named(role+'/summary'))
-      await primaryToggle(discTechnical ? 'Show technical marks' : 'Show rating badge');return
+      await primaryToggle(discTechnical ? 'Show technical marks' : discMedia ? 'Show media format mark' : 'Show rating badge');return
     }
     if(discGame||discSuggestions){await panel('Game');await panel('Additional metadata');return}
     if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
@@ -860,7 +862,33 @@ try {
     }
     return values
   }
+  async function readRatingPreviewPositions() {
+    const values = []
+    for (const label of ['Rating badge layer','Additional USK rating badge layer']) {
+      const layer = await one('.disc-rating-badge-layer[aria-label="' + label + '"]')
+      const style = await cmd('GET',element(layer,'attribute/style'))
+      for (const name of ['left','top']) {
+        const match = style.match(new RegExp('(?:^|;)\\s*' + name + ':\\s*([0-9.]+)%'))
+        assert(match, name + ' percent in ' + style)
+        values.push(Number(match[1]))
+      }
+    }
+    return values
+  }
   async function verifySetting(edited){
+    if (discMedia) {
+      assert.equal(await prop(await primaryToggle('Show media format mark'),'checked'), edited)
+      if (edited) {
+        assert.equal(await prop(await one('#media-mark-value'),'value'), 'dvdRom')
+        assert.equal(await prop(await one('#media-mark-source'),'value'), 'custom')
+        assert.equal(Number(await prop(await one('#media-mark-scale'),'value')), mediaScale)
+        await waitFor('decoded imported media mark', async () => {
+          const images = await all('.disc-media-mark-layer img')
+          return images.length === 1 && await prop(images[0],'naturalWidth') === 30 && await prop(images[0],'naturalHeight') === 19
+        })
+      }
+      return
+    }
     if (discTechnical) {
       assert.equal(await prop(await primaryToggle('Show technical marks'),'checked'),edited)
       if (edited) {
@@ -937,6 +965,7 @@ try {
         assert.equal(await prop(await one('#branding-usk-rating-value'),'value'),'16')
         assert.equal(Number(await prop(await one('#usk-rating-badge-scale'),'value')),scaledRating)
         assert.deepEqual(await readRatingPositions(), ratingPositions)
+        assert.deepEqual(await readRatingPreviewPositions(), ratingPreviewPositions)
         await waitFor('two rendered rating layers',async()=>(await all('.disc-rating-badge-layer')).length===2)
         await waitFor('loaded 30 by 19 primary rating',async()=>{
           for(const image of await all('.disc-rating-badge-layer img'))if(await prop(image,'naturalWidth')===30 && await prop(image,'naturalHeight')===19)return true
@@ -1100,6 +1129,37 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discMedia) {
+      if (edited) {
+        await click(await primaryToggle('Show media format mark'))
+        await click(await one('#media-mark-value option[value="dvdRom"]'))
+        const light = await output('dvd-rom-light')
+        await click(await one('#media-mark-theme option[value="dark"]'))
+        assert.notEqual(await output('dvd-rom-dark'),light)
+        await click(await one('#media-mark-source option[value="custom"]'))
+        const file = await one('#media-mark-upload')
+        policy(); await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await waitFor('custom media mark image', async () => {
+          const images = await all('.disc-media-mark-layer img')
+          return images.length === 1 && await prop(images[0],'naturalWidth') === 30
+        })
+        defaultMediaPixels = await output('custom-default')
+        const slider = await one('#media-mark-scale')
+        const initial = Number(await prop(slider,'value'))
+        policy(); await cmd('POST',element(slider,'value'),{text:'\uE010',value:['\uE010']})
+        mediaScale = Number(await prop(slider,'value'))
+        assert(mediaScale > initial)
+      } else {
+        await click(await button('Reset media mark layout'))
+        assert.equal(await output('reset-custom-media'),defaultMediaPixels)
+        await click(await button('Clear custom mark'))
+        await click(await one('#media-mark-value option[value="dataDisc"]'))
+        await click(await one('#media-mark-theme option[value="light"]'))
+        await click(await primaryToggle('Show media format mark'))
+      }
+      await verifySetting(edited)
+      return
+    }
     if (discTechnical) {
       const group=()=>primaryToggle('Show technical marks')
       if (edited) {
@@ -1342,6 +1402,7 @@ try {
         policy();await cmd('POST',element(range,'value'),{text:'\uE010',value:['\uE010']})
         scaledRating=Number(await prop(range,'value'));assert(scaledRating>start)
         ratingPositions = await readRatingPositions()
+        ratingPreviewPositions = await readRatingPreviewPositions()
         assert(ratingPositions[0] < 45 && ratingPositions[1] < 45 && ratingPositions[2] > 55 && ratingPositions[3] < 45, JSON.stringify(ratingPositions))
       }else{
         await click(await button('Reset USK badge layout'));assert.equal(await output('reset-usk'),uskDefaultPixels)
@@ -1734,8 +1795,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   if (discGestures || discAppearance || discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
@@ -1862,6 +1923,13 @@ try {
     assert.deepEqual([current.width,current.height,current.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     assert.deepEqual([remembered.width,remembered.height,remembered.contentBounds],[24,14,{x:3,y:2,width:10,height:5}])
     record('Verified portable custom Disc game logo and remembered Steam image', { archive })
+  }else if(discMedia){
+    assert.equal(saved.guides.safeZone,true)
+    const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("project.json"))["mediaMark"]; print(json.dumps([m["value"],m["source"],m["theme"],m["layout"]["enabled"],m["layout"]["scale"],m["customImageSize"],sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist())]))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.deepEqual(archive.slice(0,5),['dvdRom','custom','dark',true,mediaScale])
+    assert.deepEqual([archive[5].width,archive[5].height,archive[5].contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    assert.equal(archive[6],1)
+    record('Saved Disc media format, custom asset, alpha bounds and scale verified',{archive})
   }else if(discTechnical){
     assert.equal(saved.guides.safeZone,true)
     const archive=JSON.parse(execFileSync('python',['-c',
@@ -1894,7 +1962,7 @@ try {
     assert.deepEqual(archive.primary,['PEGI','12','custom',true]);assert.deepEqual(archive.usk,['16',true,scaledRating]);assert.equal(archive.copies,1)
     assert.deepEqual([archive.size.width,archive.size.height,archive.size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     const positions = JSON.parse(execFileSync('python',['-c','import json,sys,zipfile; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["ratingBadge"]; print(json.dumps([layout[k] for layout in [b["layout"],b["uskBadge"]["layout"]] for k in ("x","y")]))', dest],{encoding:'utf8'}))
-    assert(positions.every((value, i) => Math.abs(value - ratingPositions[i]) <= 0.051), JSON.stringify({positions,ratingPositions}))
+    assert(positions.every((value, i) => Math.abs(value - ratingPreviewPositions[i]) < 0.0001), JSON.stringify({positions,ratingPreviewPositions}))
     record('Portable custom rating artwork and supplemental USK choice and scale verified',{archive})
   }else if(discRating){
     assert.equal(saved.guides.safeZone,true)
