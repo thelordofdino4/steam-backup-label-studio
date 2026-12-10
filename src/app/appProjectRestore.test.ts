@@ -117,7 +117,7 @@ function createRecordingDependencies() {
       setProjectPlatformMarks: record('setProjectPlatformMarks'),
       setProjectTechnicalMarks: record('setProjectTechnicalMarks'),
       restoreDiscTemplateState: record('restoreDiscTemplateState'),
-      restoreDiscTextState: record('restoreDiscTextState'),
+      setDiscTextLayout: record('setDiscTextLayout'),
     },
     transientEditor: {
       clearPreviewSelections: recordVoid('clearPreviewSelections'),
@@ -168,7 +168,7 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'clearDiscArtworkSelection',
     'clearDiscLocalScreenshotResults',
     'restoreDiscTemplateState',
-    'restoreDiscTextState',
+    'setDiscTextLayout',
     'restoreActiveDiscPresetState',
     'setActiveWorkspace',
     'setHomeStatusMessage',

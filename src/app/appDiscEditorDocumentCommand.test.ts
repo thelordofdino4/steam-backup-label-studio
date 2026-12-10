@@ -223,7 +223,7 @@ test('printed visibility rejects unrelated fitted geometry and preserves pinned 
   assert.equal(read().project.discText?.layout, preset.project.discText?.layout)
   assert.equal(read().project.background, preset.project.background)
   assert.equal(snapshot().discHistory?.past.at(-1), preset.project)
-  assert.equal(acknowledge(), 'committed')
+  assert.equal(acknowledge(), 'no-op')
   assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
   assert.equal(root.stepDiscDocumentHistory({ ...basis(), direction: 'undo' }), 'committed')
@@ -329,6 +329,8 @@ test('the Disc content view normalizes legacy sources and reuses unaffected text
   const initial = select(base)
   assert.match(initial.htmlSources.customNote!, /<(strong|b)>Archive<\//)
   const fitted = select({ ...base, layout: {} })
+  assert.equal(fitted.settings, initial.settings)
+  assert.equal(fitted.valueSources, initial.valueSources)
   assert.equal(fitted.values, initial.values)
   assert.equal(fitted.htmlSources, initial.htmlSources)
   const renamed = select({ ...base, titleValue: 'Second edition' })
@@ -360,3 +362,17 @@ for (const field of ['settings', 'valueSources'] as const) {
     assert.equal(read(), accepted)
   })
 }
+
+test('sparse Disc bindings infer legacy manual content and preserve explicit choices', () => {
+  const select = createDiscTextContentSelector()
+  const p = createBlankDiscSavedProject()
+  const metadata = { ...p.metadata!, developer: 'Game Studio' }
+  const text = { settings: { developer: true }, valueSources: { title: 'manual' as const }, values: { developer: 'Old studio' } }
+  const first = select(text, undefined, metadata)
+  assert.equal(first.settings.developer, true)
+  assert.equal(first.valueSources.developer, 'manual')
+  assert.equal(first.valueSources.title, 'manual')
+  const matched = select(text, undefined, { ...metadata, developer: 'Old studio' })
+  assert.equal(matched.valueSources.developer, 'metadata')
+  assert.equal(matched.settings, first.settings)
+})

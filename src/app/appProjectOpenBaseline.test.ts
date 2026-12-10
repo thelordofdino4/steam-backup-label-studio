@@ -74,7 +74,7 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
         set('selectedDiscTemplateId')(value.selectedDiscTemplateId)
         set('customDiscTemplate')(value.customDiscTemplate ?? value.selectedDiscTemplate)
       },
-      restoreDiscTextState: (value) => { Object.assign(disc, value) },
+      setDiscTextLayout: set('discTextLayout'),
     },
     transientEditor: {
       clearPreviewSelections: () => {},
