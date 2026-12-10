@@ -1,4 +1,4 @@
-name: Advisory native Disc rating and legal suggestions
+name: Advisory native Disc printed visibility and bindings
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - surface: disc-text-visibility
+            source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
+          - surface: disc-text-content
+            source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
           - surface: disc-suggestions
-            source: 5a21456d8e17cffa7204063af963d997027ace42
+            source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
     runs-on: windows-2022
     timeout-minutes: 42
     env:
