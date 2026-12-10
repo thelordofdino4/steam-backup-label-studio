@@ -3229,3 +3229,13 @@ Future changes to this SDD should remain evidence-based:
 ### Native termination ownership checkpoint (#360)
 
 Close Window/Quit reuse the lifecycle guard, Save owner, revision authorization and busy scopes. A captured handoff lease blocks the existing async request owner before retirement notifications, then finishes pending Case edits through a narrow optional port before final authorization. Main does not install the separate Case coordinator. The native bridge distinguishes proven no-authority rejection from an uncertain acknowledgement; unknown outcomes remain paused rather than admit edits that a delayed close could discard. Once-only awaitable cleanup preserves disposal ordering. See NATIVE_TERMINATION_ACCEPTANCE.md for the bounded source scope and outstanding primary/native gates.
+
+### Committed editor state and revision boundaries (#372)
+
+An active Disc or Case session owns its persisted document. Editors select the accepted field and commit a typed edit against the current session and revision. A held range or preview drag keeps its own temporary value. Release or an output command accepts that value once; cancellation discards it. Save pins the accepted document, and PNG export selects from that same revision. New and Open build and validate the destination before replacing the active session.
+
+Disc Guided progress is the document's optional editor field. The mounted workflow selects it on New, Open, preset application, import and history. The resolved preset attachment, picker selection, inactive custom template dimensions and uncommitted input remain local to the editor. A post-commit render acknowledgment validates the session, exact document and generation before releasing commands that need the new view.
+
+Case panels edit their surface's accepted slots. The Disc-style branding choices used to place an image into a Case slot are source choices. Treat the slot's materialized source, geometry and visibility as authoritative once placed. Case and Disc export read their own accepted document.
+
+The full and partial legacy synchronization entry points remain compatibility boundaries for the legacy projection and in-flight lifecycle regression fixtures. The mounted production editor has no ordinary writer to either entry point. They reject conflicting echoes of migrated owners. Remove these adapters with their legacy fixture callers when the remaining compatibility scenarios can run directly through typed commands, preserving reentrancy, pinned-output and older-file regression coverage. The old rating-layout basis is limited to those callers and can be removed with them.

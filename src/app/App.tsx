@@ -1,3 +1,4 @@
+import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
 import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
 import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
@@ -136,12 +137,9 @@ import { useTechnicalMarks } from '../hooks/useTechnicalMarks'
 import { useTitleArtwork } from '../hooks/useTitleArtwork'
 import { useWebArtworkDiscovery } from '../hooks/useWebArtworkDiscovery'
 import {
-  INITIAL_DISC_GUIDED_WORKFLOW_STATE,
   completeDiscGuidedSlot,
-  type DiscGuidedWorkflowState,
 } from '../guidedPresets/discGuidedWorkflow'
 import {
-  completeDiscGuidedRatingBadgeAction,
   isDiscGuidedRatingBadgeOwnerSatisfied,
   getSatisfiedDiscGuidedSlotIdsForMetadataAction,
 } from '../guidedPresets/discGuidedCompletion'
@@ -251,7 +249,6 @@ import {
 import {
   prepareSteamDiscVisualDefaultImport,
 } from './appSteamDiscVisualImport'
-import { createDiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 import {
   stageAppProjectOpen,
 } from './appProjectLoad'
@@ -310,15 +307,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 } = {}) {
   const [activeWorkspace, setActiveWorkspace] = useState<EditorWorkspace>('home')
   const [homeStatusMessage, setHomeStatusMessage] = useState<string | null>(null)
-  const [discGuidedWorkflow, setDiscGuidedWorkflow] =
-    useState<DiscGuidedWorkflowState>(INITIAL_DISC_GUIDED_WORKFLOW_STATE)
-  const completeActiveDiscGuidedSlot = useCallback((
-    slotId: Parameters<typeof completeDiscGuidedSlot>[1],
-  ) => {
-    setDiscGuidedWorkflow((currentWorkflow) =>
-      completeDiscGuidedSlot(currentWorkflow, slotId).state,
-    )
-  }, [])
+  const editorField = useDiscDocumentField('editor')
+  const renderedDisc = editorField.readSession()
+  const discGuidedWorkflow = useMemo(() => restoreSavedDiscGuidedWorkflow(editorField.value), [editorField.value])
   const { projectStatus, statusToasts, announceStatus } = useStatusToasts()
   const replacementPrompt = useProjectReplacementPrompt()
   const applicationModalActive = useApplicationModalPresence()
@@ -474,7 +465,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       if (next.outcome !== 'completed') return null
       const guidedLayout = createSavedDiscGuidedLayout(next.state)
       if (!guidedLayout) return null
-      return { guidedLayout, mirror: () => setDiscGuidedWorkflow(next.state) }
+      return { guidedLayout }
     },
   })
   const {
@@ -620,7 +611,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedDiscTemplate,
     steamLogoPlacement,
     finishOtherGesture: () => finishBackgroundDrag().status === 'success',
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
     applyActivePresetTitlePlacement: (input) => {
       const result = applyActiveDiscPresetToTitleTextState({
         presetState: activeDiscPreset.getActivePresetState(),
@@ -693,7 +683,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     announceStatus,
     applyActivePresetPlacement: applyActiveLogoPresetPlacement,
     finishOtherGesture: () => finishBackgroundDrag().status === 'success',
-    afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
   })
   const ratingField = useDiscDocumentField('ratingBadge')
   const {
@@ -727,7 +716,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       ? badge => finishBackgroundDrag().status === 'success' && commitDiscPrimaryRating(projectMetadata, badge, false)
       : undefined,
     applyActivePresetPlacement: applyActiveRatingBadgePresetPlacement,
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
     projectMediaMark, visibleMediaMark, mediaRangeGesture, mediaDrag, resetCaseMediaSource,
@@ -743,7 +731,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     announceStatus,
     applyActivePresetPlacement: applyActiveMediaMarkPresetPlacement,
     finishOtherGesture: () => finishBackgroundDrag().status === 'success',
-    afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
   })
   const {
     projectPlatformMarks, visiblePlatformMarks, platformDrag, platformRangeGesture, handlePlatformMarkGroupVisibility, resetCasePlatformSources,
@@ -759,7 +746,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedSteamGame,
     announceStatus,
     finishOtherGesture: () => finishBackgroundDrag().status === 'success',
-    afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
     applyActivePresetPlacement: (platformMarks) => {
       const result = applyActiveDiscPresetToPlatformMarkState({
         presetState: activeDiscPreset.getActivePresetState(),
@@ -805,7 +791,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     announceStatus,
     applyActivePresetPlacement: applyActiveTitleArtworkPresetPlacement,
     finishOtherGesture: () => finishBackgroundDrag().status === 'success',
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
     visibleAdditionalArtwork, artworkRangeGesture, artworkDrag,
@@ -1005,7 +990,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const discGuidedPlaceholderPreview = useDiscGuidedPlaceholderPreview({
     state: discGuidedSlotState,
     workflow: discGuidedWorkflow,
-    updateWorkflow: setDiscGuidedWorkflow,
     activePresetState: activeDiscPreset.activePresetState,
     resetProgress: () => handleDiscGuidedDocumentEdit({ kind: 'reset-guided-progress' }),
     editSlot: (action, slotId) => handleDiscGuidedDocumentEdit({ kind: 'edit-guided-slot', action, slotId }),
@@ -1023,9 +1007,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function handleDiscTemplateDocumentEdit(next: DiscTemplateState, projectTemplate: () => void) {
     if (finishBackgroundDrag().status !== 'success') return false
-    const captured = captureLegacyDiscProject()
-    if (!captured) return false
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
     if (!basis) return false
     const rendered = getDiscDocumentRenderedOwners()
     const { fields, template } = planDiscTemplateDocumentEdit(next, rendered, planDiscTextLayoutClamp)
@@ -1033,8 +1015,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     void savedTemplate
     const workflow = discGuidedWorkflow
     const guided = workflow.activeLayout ? prepareDiscHistoryGuidedAttachment({
-      workflow, current: basis.current.project, target: basis.current.project,
-      plan: mirrorOwners, renderProjection: captured, rendered, template,
+      workflow, target: basis.current.project,
+      plan: mirrorOwners, template,
     }) : null
     if (workflow.activeLayout && !guided) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'template', fields },
@@ -1047,16 +1029,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' }>) {
     if (finishBackgroundDrag().status !== 'success') return
-    const captured = captureLegacyDiscProject()
-    if (!captured) return
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
     if (!basis) return
-    applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, operation,
-      unstable_batchedUpdates, (accepted) => {
-        if (accepted.revision !== basis.current.revision) {
-          setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
-        }
-      })
+    applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, operation, unstable_batchedUpdates)
   }
 
   function getGeometryGuardrailState() {
@@ -1141,7 +1116,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         imageSize: background.imageSize, imageDataUrl: readDiscBackgroundAsset(background.asset),
       } },
     }, { kind: 'preset', fields, guidedLayout: createSavedDiscGuidedLayout(guided) }, mirror => {
-      if (mirror.guided) setDiscGuidedWorkflow(guided)
       if (!mirror.currentInteraction) return
       if (preparedBackground) invalidateBackgroundWorkAfterPreset()
       activeDiscPreset.recordPresetApplication(
@@ -1205,11 +1179,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
     editCaseMetadata({ ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue })
     setCaseRatingSource(finalRatingBadge)
-    completeDiscGuidedRatingBadgeAction(
-      completeActiveDiscGuidedSlot,
-      nextState.metadata,
-      finalRatingBadge,
-    )
 
   }
 
@@ -1219,9 +1188,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       changeBannerVisibility(placement)
       return
     }
-    const captured = captureLegacyDiscProject()
-    if (!captured) return
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
+    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
     if (!basis || basis.current.project.steamBackupLogo.placement !== steamLogoPlacement) return
     const artwork = planTitleArtworkLayoutForPlacement(placement)
     const layout = planDiscTextForSteamLogoPlacement(placement)
@@ -1252,10 +1219,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         session.id !== rendered?.id || session.revision !== rendered.revision ||
         !normalizedProjectValueMatches(session.project.metadata, projectMetadata) ||
         !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
-    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, edit, unstable_batchedUpdates, accepted => {
-      if (accepted.revision === session.revision) return
-      if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
-    })
+    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, edit, unstable_batchedUpdates)
   }
 
   function handleDisplayedMetadataFieldsChange(fields: Partial<Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>>) {
@@ -1291,10 +1255,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, {
       kind: 'game-text-field', field, value, completeSlot,
       ...(key && layout[key] !== discTextLayout[key] && { textLayout: layout[key] }),
-    }, unstable_batchedUpdates, accepted => {
-      if (accepted.revision === basis.current.revision) return
-      if (completeSlot) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
-    })
+    }, unstable_batchedUpdates)
   }
 
   function commitDiscMetadataSuggestions(rating: RatingBoardCandidate | null, legal: LegalTextCandidate | null) {
@@ -1311,7 +1272,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
       plan.edit, unstable_batchedUpdates, accepted => {
         if (accepted.revision === session.revision) return
-        if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
         activeDiscPreset.restoreActivePresetState(plan.presetState)
       })
   }
@@ -1496,7 +1456,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     activeDiscPreset.clearActivePreset()
 
     resetDiscTemplateState()
-    setDiscGuidedWorkflow(INITIAL_DISC_GUIDED_WORKFLOW_STATE)
     invalidateSteamBannerImport()
     clearSelectedArtwork()
     resetProjectLogoAssets(defaultDiscTemplate)
@@ -1630,11 +1589,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
       return () => {
         if (activeWorkspace === 'disc' && preparedDiscVisualImport) {
-          const captured = captureLegacyDiscProject()
-          if (!captured) return 'declined' as const
           // The async hook has just admitted the session/content revision. A
           // same-content Save As can change generation while the PNG decodes.
-          const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
+          const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
           if (!basis || basis.current.id !== request.sessionId ||
               basis.current.revision !== request.contentRevision || importedState.importedGame.appId !== appId) return 'declined' as const
           const plan = planDiscSteamDocumentImport(preparedDiscVisualImport, {
@@ -1648,7 +1605,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           }, unstable_batchedUpdates, accepted => {
             changed = accepted.revision !== basis.current.revision
             if (changed) {
-                    setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
               activeDiscPreset.restoreActivePresetState(plan.presetState)
             }
             loadImportedSteamMetadataCandidates(importedState.importedGame)
@@ -1702,16 +1658,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   const [selectExportDiscContent] = useState(createDiscTextContentSelector)
-  const captureLegacyDiscProject = useCallback(
-    () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
-      discGuidedWorkflow,
-    }) : null,
-    [
-      activeWorkspace,
-      discGuidedWorkflow,
-    ],
-  )
-
   async function handleSaveProject() {
     await dispatchApplicationCommand('project.save')
   }
@@ -1748,7 +1694,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           },
         },
         discProject: {
-          restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
           restoreDiscTemplateState,
         },
         transientEditor: {
@@ -1815,11 +1760,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             physicalTarget: activeCaseInsertTemplatePane === 'cover'
               ? 'case-cover-sheet'
               : 'case-tray-card',
-            captureInvocation: () => ({
+            captureInvocation: session => ({
               ...createCaseInsertPngExportInput({
-                caseInsert: readProjectJewelCase(),
+                caseInsert: caseInsertDocumentView(session.project.caseInsert),
                 activeTemplatePane: activeCaseInsertTemplatePane,
-                projectMetadata,
+                projectMetadata: normalizeProjectMetadata(session.project.metadata, session.project.game.manualTitle, session.project.game.selectedSteamGame?.appId),
                 projectLogoAssets,
                 projectRatingBadge,
                 projectMediaMark,
@@ -1971,15 +1916,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (!session || session.id !== renderedSessionId || session.kind !== activeWorkspace) return
 
     if (activeWorkspace === 'disc') {
-      const captured = captureLegacyDiscProject()
-      if (!captured) return
+      if (!renderedDisc || renderedDisc.id !== session.id || renderedDisc.project !== session.project) return
       if (lifecycle.discHistoryProjectionPending) {
-        applicationLifecycleRoot.acknowledgeDiscHistoryProjection({
-          sessionId: session.id, expectedGeneration: lifecycle.generation, projection: captured,
+        applicationLifecycleRoot.acknowledgeDiscDocumentRender({
+          sessionId: renderedDisc.id, expectedGeneration: lifecycle.generation, project: renderedDisc.project,
         })
         return
       }
-      applicationLifecycleRoot.synchronizeDiscLegacyProject({ sessionId: session.id, legacy: captured })
     } else if (lifecycle.caseSteamProjectionPending) {
       if (caseDocument) applicationLifecycleRoot.acknowledgeCaseSteamProjection({
         sessionId: session.id, expectedGeneration: lifecycle.generation, document: caseDocument,
@@ -2000,7 +1943,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     activeCaseInsertNavigationSurface,
     activeWorkspace,
     applicationLifecycleRoot,
-    captureLegacyDiscProject,
+    renderedDisc,
     caseSteamProjectionPending,
     caseDocument,
     historyProjectionPending,
@@ -2014,16 +1957,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       batch: unstable_batchedUpdates,
       setTemplate: restoreDiscTemplateState,
       prepareGuidedAttachment(workflow, target, plan, current) {
-        const projection = captureLegacyDiscProject()
-        if (!projection || !normalizedProjectValueMatches(documentTemplate, current.template)) return null
+        if (renderedDisc?.project !== current) return null
         const template = plan.template ? readDiscHistoryTemplate(plan.template) : selectedDiscTemplate
         if (!template) return null
         const prepared = prepareDiscHistoryGuidedAttachment({
-          workflow, target, plan, current, template,
-          renderProjection: projection, rendered: getDiscDocumentRenderedOwners(),
+          workflow, target, plan, template,
         })
         return prepared ? () => {
-          setDiscGuidedWorkflow(prepared.workflow)
           activeDiscPreset.restoreActivePresetState(prepared.attachment)
         } : null
       },

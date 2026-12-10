@@ -119,6 +119,7 @@ const lifecycleRuntime = createApplicationLifecycleRuntime({
         add(scopes, { revision: session.revision, activeScopes })
       }
     })
+    window.discLegacyCaptureCount ??= 0
     let legacyWrites = 0
     window.readDiscLegacyWrites = () => legacyWrites
     return Object.freeze({ ...root,

@@ -367,12 +367,7 @@ test('completion architecture has no reactive, DOM, preset-definition, or App sl
   assert.doesNotMatch(completionSource, /centerXPercent|centerYPercent|coordinates?/i)
   assert.doesNotMatch(presetSources, /completedSlotIds|completeDiscGuidedSlot/)
   assert.doesNotMatch(appSource, /DISC_GUIDED_COMPLETION_SLOT_IDS|disc:guided:/)
-  assert.equal(
-    (appSource.match(
-      /onDiscGuidedSlotCompleted:\s*completeActiveDiscGuidedSlot/g,
-    ) ?? []).length,
-    3,
-  )
+  assert.doesNotMatch(appSource, /setDiscGuidedWorkflow|onDiscGuidedSlotCompleted:/)
   const documentSource = readFileSync('src/lifecycle/canonicalProject.ts','utf8')
   assert.match(documentSource, /completeCapturedDiscSlot\(editor, media\s*\? DISC_GUIDED_COMPLETION_SLOT_IDS\.mediaFormatMark : DISC_GUIDED_COMPLETION_SLOT_IDS\.operatingSystemMarks\)/)
   assert.match(documentSource, /completeCapturedDiscSlot\(editor, role === 'developer'\s*\? DISC_GUIDED_COMPLETION_SLOT_IDS\.developerLogo : DISC_GUIDED_COMPLETION_SLOT_IDS\.publisherLogo\)/)
@@ -380,7 +375,7 @@ test('completion architecture has no reactive, DOM, preset-definition, or App sl
   assert.match(ownerSources, /prepareGuidedCompletion\?\.\(\s*DISC_GUIDED_COMPLETION_SLOT_IDS\.backgroundImage, session\)/)
   assert.match(appSource, /getSatisfiedDiscGuidedSlotIdsForMetadataAction\(\{ \.\.\.discGuidedSlotState, metadata \}, \[field\]\)/)
   assert.match(appSource, /kind: 'game-text-field', field, value, completeSlot/)
-  assert.match(appSource, /completeDiscGuidedRatingBadgeAction\(/)
+  assert.match(appSource, /kind: 'primary-rating',[\s\S]*?completeSlot/)
   assert.doesNotMatch(
     ownerSources,
     /setDiscGuidedWorkflow|completedSlotIds|omittedSlotIds/,

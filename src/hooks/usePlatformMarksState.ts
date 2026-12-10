@@ -43,11 +43,11 @@ export function usePlatformMarksState({
   selectedSteamGame,
   announceStatus,
   applyActivePresetPlacement = (platformMarks) => platformMarks,
-  afterGuidedChange, finishOtherGesture,
+  finishOtherGesture,
 }: UsePlatformMarksStateOptions) {
   const asyncWork = useProjectAsyncWork()
   const owner = useDiscBrandingMark('platformMarks', selectedDiscTemplate, readCommittedPlatformMarks, createDefaultProjectPlatformMarks,
-    (marks, completeSlot) => ({ kind: 'platform-marks', marks, completeSlot }), { afterGuidedChange, finishOtherGesture })
+    (marks, completeSlot) => ({ kind: 'platform-marks', marks, completeSlot }), { finishOtherGesture })
   const { current: projectPlatformMarks, gesture: draft } = owner
   function markCurrentProjectPlatformMarksManual(marks: ProjectPlatformMarks) {
     return markProjectPlatformMarksManual(marks, selectedSteamGame?.appId ?? null)

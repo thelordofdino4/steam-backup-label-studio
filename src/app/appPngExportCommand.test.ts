@@ -354,7 +354,7 @@ test('Disc PNG pins the accepted snapshot after finish and never recaptures duri
   assert.equal(root.getLifecycleState().activeSession?.revision, initial!.revision + 2)
 })
 
-test('Case export captures its original zero-argument adapter once', async () => {
+test('Case export captures the admitted document and revision once', async () => {
   let captures = 0
   const root = createApplicationLifecycleCompositionRoot({
     initialState: createNewProjectSession({ sessionId: 'case-export', project: createBlankJewelCaseSavedProject(),
@@ -362,8 +362,10 @@ test('Case export captures its original zero-argument adapter once', async () =>
     exportPng: createApplicationPngExportCommandOwner(() => dependenciesFor({
       kind: 'caseInsert',
       physicalTarget: 'case-cover-sheet',
-      captureInvocation(...args: unknown[]) {
-        assert.deepEqual(args, [])
+      captureInvocation(session) {
+        assert.equal(session, root.getLifecycleState().activeSession)
+        assert.equal(session.id, 'case-export')
+        assert.equal(session.revision, 0)
         captures++
         return {
           activeTemplatePane: 'cover',

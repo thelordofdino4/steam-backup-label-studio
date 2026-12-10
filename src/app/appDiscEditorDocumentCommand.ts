@@ -1,20 +1,14 @@
 import type { ApplicationLifecycleCompositionRoot as Root } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { normalizedProjectValueMatches, discTextProjectionMatches } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
-import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 
-/** Do not plan from a stale editor render or accidentally adopt an unrelated
- * editor mutation as part of a template edit. Ignore the capture timestamp. */
-export function readDiscEditorDocumentBasis(root: Root, rendered: DiscLegacyProjectProjection, renderedTemplate: DiscProjectSession['project']['template'] | undefined) {
-  if (!root.canCommitDiscBackground()) return null
+/** A path-only Save As may advance the generation while preserving the exact rendered content. */
+export function readDiscEditorDocumentBasis(root: Root, rendered: DiscProjectSession | null) {
+  if (!rendered || !root.canCommitDiscBackground()) return null
   const snapshot = root.getStateSnapshot()
   const current = snapshot.state.activeSession
-  if (current?.kind !== 'disc' || !normalizedProjectValueMatches(renderedTemplate, current.project.template)) return null
-  const keys = new Set([...Object.keys(rendered), 'editor'])
-  const synchronized = [...keys].every(key => key === 'background' || key === 'savedAt' ||
-    (key === 'discText' ? discTextProjectionMatches(rendered.discText, current.project.discText) :
-      normalizedProjectValueMatches(Reflect.get(rendered, key), Reflect.get(current.project, key))))
-  return synchronized ? { current, expectedGeneration: snapshot.generation } : null
+  if (current?.kind !== 'disc' || current.id !== rendered.id || current.revision !== rendered.revision ||
+      current.project !== rendered.project) return null
+  return { current, expectedGeneration: snapshot.generation }
 }
 
 type Edit = Parameters<Root['commitDiscEditorDocumentEdit']>[0]

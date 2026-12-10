@@ -735,3 +735,13 @@ All 70 async import tests passed in isolation on the fixed checkout, including t
 From Home create a Disc and open Layout Presets. Apply Classic top title, switch the uncommitted picker choice, then undo and redo the preset while checking its Guided placeholders, geometry and slot identities. In the mounted app count calls to the older project synchronization entry points through this complete sequence. The editor should render the accepted head throughout.
 
 The mounted Classic preset test preserved the expected placeholder geometry and slot identities, but observed four legacy synchronization calls from New through Undo/Redo. The Disc layout effect still writes a Guided projection after the accepted revision is rendered. Select the committed editor field, keep fitted preset attachments and inactive template drafts transient, and acknowledge rendering against the exact accepted head. Repeat the same preset, history and Save/Open paths.
+
+The mounted Classic preset now completes New, Apply, Undo, Redo and geometry checks with zero legacy synchronization calls. The real mounted Steam image import, selected PEGI/USK preset and repeated studio logo history also pass. Older Open/restore and source-structure tests still expected the removed Guided setter. Read the current document in their fixture and assert that stale document identity and generation cannot acknowledge a Guided render.
+
+The older mounted Disc guide test required at least one legacy capture at startup. After removing the production import, its capture counter was absent even for a new Case. Initialize the fixture counter at zero regardless of module loading and require zero through the same guide, Save/PNG and history sequences. The direct acknowledgment test now performs a real Guided omission; the previous setup already had the preset it attempted to reapply.
+
+The Case PNG adapter still read an active Case view independently of the revision admitted by the export command. Pass that exact Case session to the adapter and select its stored metadata and artwork slots together. Verify paired tray guides, stored text and branding through real Save/PNG and fresh native Open.
+
+The Case export unit test explicitly required its former zero-argument adapter. Verify instead that the command passes the exact active Case session and revision once. Preserve the existing canceled-dialog result and single-capture assertion.
+
+All 87 focused document/Guided/Open/PNG command tests passed, as did the complete mounted Classic history, Disc guide Save/PNG/history and Case Tray guide Save/PNG/history sequences. The initial full suite had retained the old zero-argument Case export assertion; it now confirms the accepted Case head reaches output once.

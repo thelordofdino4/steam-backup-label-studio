@@ -1848,7 +1848,7 @@ test('Disc export guide checkbox commits directly and Save and PNG follow Undo a
     const start = await page.evaluate(() => ({
       history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount,
     }))
-    assert.ok(Number.isInteger(start.captures) && start.captures > 0)
+    assert.equal(start.captures, 0)
     await guide.check()
     await drain(page)
     const appliedHistory = await page.evaluate(() => window.readDiscHistoryDiagnostic())

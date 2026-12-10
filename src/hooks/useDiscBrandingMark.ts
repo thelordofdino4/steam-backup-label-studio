@@ -6,7 +6,6 @@ import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
 import { useDiscDocumentField } from './useDiscDocumentField.ts'
 
 export type DiscMarkCommitEffects = {
-  afterGuidedChange(editor: DiscProjectSession['project']['editor']): void
   finishOtherGesture(): boolean
 }
 
@@ -47,7 +46,6 @@ export function useDiscBrandingMark<Key extends 'mediaMark' | 'platformMarks' | 
       const after = field.readSession()
       if ((result !== 'no-op' && result !== 'committed') || !after || after.id !== session.id ||
           after.revision !== session.revision + Number(result === 'committed')) return
-      if (after.project.editor !== session.project.editor) effects.afterGuidedChange(after.project.editor)
       return select(after.project[key], template)
     })
   }

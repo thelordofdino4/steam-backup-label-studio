@@ -43,12 +43,12 @@ export function useProjectLogoAssets({
   selectedDiscTemplate,
   announceStatus,
   applyActivePresetPlacement = (logoAssets) => logoAssets,
-  finishOtherGesture, afterGuidedChange,
+  finishOtherGesture,
 }: UseProjectLogoAssetsOptions) {
   const asyncWork = useProjectAsyncWork()
   const owner = useDiscBrandingMark<'logoAssets', ProjectLogoAssets, LogoAssetKey>(
     'logoAssets', selectedDiscTemplate, readCommittedLogoAssets, createDefaultProjectLogoAssets,
-    (logos, completeRole) => ({ kind: 'company-logos', logos, completeRole }), { finishOtherGesture, afterGuidedChange },
+    (logos, completeRole) => ({ kind: 'company-logos', logos, completeRole }), { finishOtherGesture },
   )
   const { current: projectLogoAssets, read, commit, gesture } = owner
 
