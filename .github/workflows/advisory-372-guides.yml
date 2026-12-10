@@ -1,4 +1,4 @@
-name: Advisory native Disc printed geometry
+name: Advisory native Disc Game and metadata
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,12 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-placement
-            source: af6df83b0eecf8fb5d7a159127778621382a5efb
-          - surface: disc-text-appearance
-            source: af6df83b0eecf8fb5d7a159127778621382a5efb
-          - surface: disc-text-gestures
-            source: af6df83b0eecf8fb5d7a159127778621382a5efb
+          - surface: disc-game
+            source: 1fc10a36c3a70a20fa309f69e631a101e1d47bda
+          - surface: disc-suggestions
+            source: 1fc10a36c3a70a20fa309f69e631a101e1d47bda
+          - surface: disc-rating
+            source: 1fc10a36c3a70a20fa309f69e631a101e1d47bda
     runs-on: windows-2022
     timeout-minutes: 42
     env:
