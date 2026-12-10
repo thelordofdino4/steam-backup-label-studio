@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,6 +24,7 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
+const discTitle = surface === 'disc-title-source'
 const discRepeatLayout = surface === 'disc-repeat-layout'
 const discRepeat = discRepeatLayout || surface === 'disc-repeat-artwork'
 let repeatGeometry
@@ -101,7 +102,7 @@ if(discPalette){
 }
 if(!isCase)project.export={guideMode:'safeZone'}
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -118,9 +119,16 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
-  screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
+  const { older, newer } = makeDiscSteamPngFixtures(1,2)
+  screenshotBytes=Buffer.from(newer.bytes)
+  if (discTitle) {
+    const originalLogo = { steamArtworkAssetId: 'synthetic-steam-title', sourceLabel: 'Synthetic Steam logo',
+      imageDataUrl: older.dataUrl, imageSize: { width: older.width, height: older.height, contentBounds: older.bounds } }
+    project.titleArtwork = { ...originalLogo, source: 'steam', defaultSteamLogo: originalLogo,
+      layout: { enabled: true, x: 50, y: 25, scale: 1 } }
+  }
   screenshotPath=join(folder,'disposable-screenshot.png')
   writeFileSync(screenshotPath,screenshotBytes,{flag:'wx'})
   if(isCase)assert.equal(project.caseInsert.templates[artPane].artworkSlots.length,0)
@@ -460,6 +468,12 @@ try {
     return one('input[id^="additional-artwork-label-"]')
   }
   async function openControl(){
+    if (discTitle) {
+      const role = '//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Title"]]]'
+      if (!await prop(await named(role), 'open')) await click(await named(role + '/summary'))
+      await primaryToggle('Show game logo')
+      return
+    }
     if (discRepeat) {
       const group = '//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Additional Artwork"]]]'
       if (!await prop(await named(group), 'open')) await click(await named(group + '/summary'))
@@ -647,6 +661,16 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if (discTitle) {
+      assert.equal(await prop(await primaryToggle('Show game logo'), 'checked'), true)
+      await waitFor('decoded game logo in the Disc preview', async () => {
+        const images = await all('img[alt="Game title artwork"]')
+        return images.length === 1 && await prop(images[0], 'naturalWidth') === (edited ? 30 : 24) &&
+          await prop(images[0], 'naturalHeight') === (edited ? 19 : 14)
+      })
+      record('Verified visible Disc game logo dimensions', { custom: edited })
+      return
+    }
     if (discRepeat) {
       assert.equal(await prop(await repeatGroup(), 'checked'), edited)
       if (edited) {
@@ -833,6 +857,22 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discTitle) {
+      if (edited) {
+        const file = await one('#title-artwork-upload')
+        policy(); await cmd('POST', element(file,'value'), { text: screenshotPath })
+      } else {
+        await click(await primaryToggle('Show game logo'))
+        await waitFor('hidden game logo', async () => (await all('img[alt="Game title artwork"]')).length === 0)
+        assert.notEqual(await output('hidden-custom'), expectedPixels)
+        await click(await primaryToggle('Show game logo'))
+        await verifySetting(true)
+        assert.equal(await output('shown-custom'), expectedPixels)
+        await click(await button('Restore Steam default game logo'))
+      }
+      await verifySetting(edited)
+      return
+    }
     if (discRepeat) {
       if (edited) {
         await click(await repeatGroup())
@@ -1270,8 +1310,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -1320,6 +1360,15 @@ try {
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
+  }else if(discTitle){
+    assert.equal(saved.guides.safeZone, true)
+    const archive = JSON.parse(execFileSync('python', ['-c',
+      'import json,zipfile,sys,hashlib; z=zipfile.ZipFile(sys.argv[1]); t=json.loads(z.read("project.json"))["titleArtwork"]; d=t["defaultSteamLogo"]; print(json.dumps([t["source"],t["layout"]["enabled"],t["imageSize"],d["steamArtworkAssetId"],d["imageSize"],sum(hashlib.sha256(z.read(k)).hexdigest()==sys.argv[2] for k in z.namelist())]))', dest, sha(screenshotBytes)], {encoding:'utf8'}))
+    const [source, enabled, current, defaultId, remembered, copies] = archive
+    assert.deepEqual([source,enabled,defaultId,copies], ['custom',true,'synthetic-steam-title',1])
+    assert.deepEqual([current.width,current.height,current.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    assert.deepEqual([remembered.width,remembered.height,remembered.contentBounds],[24,14,{x:3,y:2,width:10,height:5}])
+    record('Verified portable custom Disc game logo and remembered Steam image', { archive })
   }else if(discRepeat){
     assert.equal(saved.guides.safeZone,true)
     const archive = JSON.parse(execFileSync('python',['-c',
