@@ -1149,7 +1149,7 @@ try {
           await click(await one('[data-smoke-id="inline-text-tab-html"]'))
           const source = await one('[data-smoke-id="inline-text-html-source"]')
           const value = edited ? '<b>Archive</b> note' : '<b>Original</b> note'
-          assert.equal(await prop(source,'value'),edited ? '<b>Original</b> note' : '<b>Archive</b> note')
+          assert.equal(await prop(source,'value'),edited ? '<p><strong>Original</strong> note</p>' : '<p><strong>Archive</strong> note</p>')
           await click(source)
           const active = () => cmd('GET','/element/active')
           assert.equal((await active())[elementId],await one('[data-smoke-id="inline-text-html-source"]'))
