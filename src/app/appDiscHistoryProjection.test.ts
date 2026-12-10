@@ -6,7 +6,6 @@ import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechni
 import { createSavedDiscGuidedLayout } from '../project/projectGuidedWorkflow.ts'
 import { createDefaultProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
 import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
-import type { ProjectLogoAssets } from '../project/projectTypes.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { prepareDiscHistoryProjection, stepProjectedDiscHistory } from './appDiscHistoryProjection.ts'
 

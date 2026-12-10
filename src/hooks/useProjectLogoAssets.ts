@@ -116,6 +116,7 @@ export function useProjectLogoAssets({
       event,
       lane: `image:logo:${logoKey}:${additionalLogoId ?? "primary"}`,
       selectSize: state => getLogoAssetSize(state, logoKey, additionalLogoId),
+      acceptedSize: result => result && getLogoAssetSize(result, logoKey, additionalLogoId),
       invalidFileMessage: 'Choose an image file for the logo asset.',
       successMessage: file => `Using ${file.name} as the ${additionalLogoId ? `additional ${logoKey}` : logoKey} logo.`,
       apply: (importedImage, file) => {

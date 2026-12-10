@@ -52,7 +52,7 @@ function Owner() {
   rating:useRatingBadgeState({...options,projectMetadata:createDefaultProjectMetadata()}),
   platform:usePlatformMarksState({...options,selectedSteamGame:null,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error('Unexpected Guided state')}}),
   technical:useTechnicalMarks(options),
-  logo:useProjectLogoAssets(options),
+  logo:useProjectLogoAssets({...options,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error("Unexpected Guided state")}}),
   title:useTitleArtwork({...options,steamLogoPlacement:'top'}),
   banner:useSteamBannerState(options),
   additional:useAdditionalArtwork(options),

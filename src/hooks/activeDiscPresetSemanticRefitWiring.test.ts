@@ -354,7 +354,7 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
   )
   assert.match(
     getFunctionSource(logoAssetsSource, 'applySemanticPrimaryLogoChange'),
-    /applyActivePresetPlacement\([\s\S]*?\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?logoAssets\.(?:developerLogoLayout|publisherLogoLayout),[\s\S]*?projectLogoAssetsRef\.current\.(?:developerLogoLayout|publisherLogoLayout)/,
+    /applyActivePresetPlacement\([\s\S]*?\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?logoAssets\.(?:developerLogoLayout|publisherLogoLayout),[\s\S]*?read\(\)\.(?:developerLogoLayout|publisherLogoLayout)/,
   )
 })
 
@@ -398,13 +398,13 @@ test('supplemental USK and additional logos never enter primary-owner fitting', 
   const logoImport = getFunctionSource(logoAssetsSource, 'applyLogoAssetImport')
   assert.match(
     logoImport,
-    /if \(additionalLogoId\) \{[\s\S]*?commitProjectLogoAssets\(nextLogoAssets\)[\s\S]*?return nextLogoAssets[\s\S]*?\}[\s\S]*?applySemanticPrimaryLogoChange\(/,
+    /if \(additionalLogoId\) \{[\s\S]*?return commit\(nextLogoAssets\)[\s\S]*?\}[\s\S]*?applySemanticPrimaryLogoChange\(/,
   )
 
   const logoClear = getFunctionSource(logoAssetsSource, 'handleClearLogoAsset')
   assert.match(
     logoClear,
-    /if \(additionalLogoId\) \{[\s\S]*?commitProjectLogoAssets\(clampedLogoAssets\)[\s\S]*?\} else \{[\s\S]*?applySemanticPrimaryLogoChange\(/,
+    /if \(additionalLogoId\) \{[\s\S]*?commit\(clampedLogoAssets\)[\s\S]*?\} else \{[\s\S]*?applySemanticPrimaryLogoChange\(/,
   )
 
   for (const additionalHandler of [
@@ -432,9 +432,9 @@ test('supplemental USK and additional logos never enter primary-owner fitting', 
 test('ref-sync effects cannot feed active-preset fitting loops', () => {
   assert.doesNotMatch(titleArtworkSource, /useEffect\(|useState\(/)
   assert.doesNotMatch(mediaMarkSource, /useEffect\(/)
+  assert.doesNotMatch(logoAssetsSource, /useEffect\(|useState\(/)
   const refSyncEffects = [
     getRefSyncEffectSource(ratingBadgeSource, 'caseRatingSource'),
-    getRefSyncEffectSource(logoAssetsSource, 'projectLogoAssets'),
   ]
 
   for (const effectSource of refSyncEffects) {

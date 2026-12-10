@@ -721,3 +721,7 @@ The primary editor now restores the guide and all four company-logo edits throug
 Both primary and repeated custom studio logos now retain their transparent content bounds, previous guide and full edit history. All six focused mounted cases passed, including preview cancellation, the last release point, held-scale Save, and the independent Case Tray logo.
 
 A navigation ownership test expected the old shorthand logo prop. The company panel now receives the document-selected preview (including the in-progress pointer draft). Check that binding and keep the existing role, primary and repeated control assertions.
+
+The broad run found stale preset and compatibility tests still expecting a logo ref or submitting new logos through the legacy path. Verify the existing semantic fit, reentrancy and retained sibling behavior against the document reads and the remaining Guided adapter. The upload diagnostic also compared pre-capture image dimensions by reference: compare its receipt to the accepted image dimensions and check success, replacement and failure in the isolated import harness.
+
+The 133 affected tests passed together, including newest/stale logo imports, stored-image success reporting, preset fit and reentrant compatibility checks. All 59 targeted document, history, Open, restore and Guided tests also passed.
