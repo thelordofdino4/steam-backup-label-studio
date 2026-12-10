@@ -66,7 +66,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     discProject: {
       restoreDiscGuidedWorkflow: set('discGuidedWorkflow'),
       setProjectLogoAssets: set('projectLogoAssets'),
-      setProjectTitleArtwork: set('projectTitleArtwork'),
       setProjectRatingBadge: set('projectRatingBadge'),
       setProjectMediaMark: set('projectMediaMark'),
       setProjectPlatformMarks: set('projectPlatformMarks'),
@@ -139,8 +138,8 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     assert.equal(session?.kind, 'disc')
     if (session?.kind !== 'disc') throw new Error('Missing Disc session')
-    const { background, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output } = materializeDiscProject(session.project)
-    return { ...projection.project, background, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output }
+    const { background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output } = materializeDiscProject(session.project)
+    return { ...projection.project, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output }
   }
   return {
     root, options, disc, writes, snapshot,

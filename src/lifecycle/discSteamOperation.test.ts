@@ -123,11 +123,12 @@ test('admitted Steam import after Save As records one revision and restores exac
   assert.equal(selectIsActiveProjectDirty(root.getLifecycleState()), true)
   const undo = prepareDiscHistoryProjection(imported, savedSession.project)
   const redo = prepareDiscHistoryProjection(savedSession, imported.project)
-  assert.ok(undo?.game && undo.titleArtwork && undo.metadata && undo.discTextValues && undo.guidedWorkflow)
+  assert.ok(undo?.game && undo.metadata && undo.discTextValues && undo.guidedWorkflow)
   assert.equal(undo.game.selectedSteamGame, null)
   assert.equal(undo.discTextValues.appId, '')
   assert.equal(redo?.game?.selectedSteamGame?.appId, 2)
-  assert.equal(redo?.titleArtwork?.defaultSteamLogo?.imageDataUrl, newer.dataUrl)
+  assert.equal(undo.titleArtwork, undefined)
+  assert.equal(redo?.titleArtwork, undefined)
   acknowledge()
   const staleGame = { ...portable.game, selectedSteamGame: null }
   const { background: ignoredBackground, ...acceptedLegacy } = portable
@@ -143,6 +144,7 @@ test('admitted Steam import after Save As records one revision and restores exac
   acknowledge()
   assert.equal(root.stepDiscDocumentHistory({ ...fresh(), direction: 'redo' }), 'committed')
   assert.equal(current().project, imported.project)
+  assert.equal(current().project.titleArtwork?.defaultSteamLogo?.imageDataUrl, newer.dataUrl)
   assert.equal(current().currentPath, path)
   assert.equal(selectIsActiveProjectDirty(root.getLifecycleState()), true)
   assert.equal(work.commit(late, () => assert.fail('retired work cannot commit after redo')), false)

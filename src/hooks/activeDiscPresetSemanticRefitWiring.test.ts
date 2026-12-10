@@ -214,14 +214,8 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
       `${handler} must flow through content-aware preset fitting.`,
     )
   }
-  const steamTitleImport = getFunctionSource(
-    titleArtworkSource,
-    'applySteamTitleArtworkImport',
-  )
-  assert.match(
-    steamTitleImport,
-    /placementRefitRequired[\s\S]*?applySemanticTitleArtworkChange\([\s\S]*?: titleArtworkImport\.titleArtwork[\s\S]*?commitProjectTitleArtwork\(fittedTitleArtwork\)/,
-  )
+  const steamTitlePlan = readFileSync('src/app/appDiscSteamDocumentPlan.ts', 'utf8')
+  assert.match(steamTitlePlan, /placementRefitRequired[\s\S]*?applyActiveDiscPresetToTitleArtworkState\([\s\S]*?preserveDiscPointOwnerPlacement\(/)
 
   assert.match(
     getFunctionSource(discTextSource, 'handleDiscTextToggle'),
@@ -270,12 +264,11 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
 test('point-owner semantic changes refit while layout/reset handlers stay manual', () => {
   assert.match(
     getFunctionSource(titleArtworkSource, 'applySemanticTitleArtworkChange'),
-    /applyActivePresetPlacement\(titleArtwork\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?titleArtwork\.layout,[\s\S]*?projectTitleArtworkRef\.current\.layout/,
+    /applyActivePresetPlacement\(titleArtwork\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?titleArtwork\.layout,[\s\S]*?currentArtwork\(\)\.layout/,
   )
   for (const handler of [
     'handleRestoreTitleArtworkDefault',
     'handleTitleArtworkUpload',
-    'applySteamTitleArtworkImport',
   ]) {
     assert.match(
       getFunctionSource(titleArtworkSource, handler),
@@ -292,7 +285,6 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
   )
 
   for (const handler of [
-    'resetProjectTitleArtwork',
     'planTitleArtworkLayoutForPlacement',
     'handleResetTitleArtworkLayout',
   ]) {
@@ -434,8 +426,8 @@ test('supplemental USK and additional logos never enter primary-owner fitting', 
 })
 
 test('ref-sync effects cannot feed active-preset fitting loops', () => {
+  assert.doesNotMatch(titleArtworkSource, /useEffect\(|useState\(/)
   const refSyncEffects = [
-    getRefSyncEffectSource(titleArtworkSource, 'projectTitleArtwork'),
     getRefSyncEffectSource(ratingBadgeSource, 'projectRatingBadge'),
     getRefSyncEffectSource(mediaMarkSource, 'projectMediaMark'),
     getRefSyncEffectSource(logoAssetsSource, 'projectLogoAssets'),

@@ -786,9 +786,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   })
   const {
     projectTitleArtwork, visibleTitleArtwork, titleArtworkRangeGesture, titleArtworkDrag,
-    setProjectTitleArtwork,
-    resetProjectTitleArtwork,
-    planTitleArtworkLayoutForPlacement, acceptTitleArtworkPlacement,
+    invalidateTitleArtworkImport,
+    planTitleArtworkLayoutForPlacement,
     handleTitleArtworkLayoutChange,
     handleResetTitleArtworkLayout,
     handleRestoreTitleArtworkDefault,
@@ -799,20 +798,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     steamLogoPlacement,
     announceStatus,
     applyActivePresetPlacement: applyActiveTitleArtworkPresetPlacement,
-    commitLayoutReset: handleDiscTitleArtworkLayoutReset,
-    commitArtwork(before, edit, accept) {
-      if (finishBackgroundDrag().status !== 'success') return false
-      const snapshot = applicationLifecycleRoot.getStateSnapshot()
-      const session = snapshot.state.activeSession
-      const rendered = applicationCommandSnapshot.lifecycle.activeSession
-      if (session?.kind !== 'disc' || session.id !== rendered?.id || session.revision !== rendered.revision ||
-          !normalizedProjectValueMatches(before, session.project.titleArtwork)) return false
-      return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
-        { kind: 'title-artwork', ...edit }, unstable_batchedUpdates, accepted => {
-          accept()
-          if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
-        })
-    },
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
@@ -1056,7 +1042,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       unstable_batchedUpdates, (accepted) => {
         projectTemplate()
         if (accepted.revision === basis.current.revision) return
-        setProjectTitleArtwork(fields.titleArtwork)
         setProjectLogoAssets(fields.logoAssets)
         setProjectRatingBadge(fields.ratingBadge)
         setProjectMediaMark(fields.mediaMark)
@@ -1077,20 +1062,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       unstable_batchedUpdates, (accepted) => {
         if (accepted.revision !== basis.current.revision) {
           setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
-        }
-      })
-  }
-
-  function handleDiscTitleArtworkLayoutReset(layout: typeof projectTitleArtwork.layout) {
-    if (finishBackgroundDrag().status !== 'success') return false
-    const captured = captureLegacyDiscProject()
-    if (!captured) return false
-    const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, captured, documentTemplate)
-    if (!basis) return false
-    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'reset-title-artwork-layout', layout },
-      unstable_batchedUpdates, accepted => {
-        if (accepted.revision !== basis.current.revision) {
-          setProjectTitleArtwork({ ...projectTitleArtwork, layout })
         }
       })
   }
@@ -1180,7 +1151,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       const owners = plan.owners
       for (const owner of result.dispatchedOwners) {
         switch (owner) {
-          case 'titleArtwork': if (mirror.presetField('titleArtwork')) setProjectTitleArtwork(owners.titleArtwork); break
           case 'logoAssets': if (mirror.presetField('logoAssets')) setProjectLogoAssets(owners.logoAssets); break
           case 'ratingBadge':
             if (fields.ratingBadge && (mirror.primaryRatingLayout || mirror.supplementalRatingLayout)) {
@@ -1298,7 +1268,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, {
       kind: 'flip-banner', placement, artworkLayout: artwork.layout, discTextLayout: layout,
     }, unstable_batchedUpdates, () => {
-      acceptTitleArtworkPlacement(artwork)
+      invalidateTitleArtworkImport()
       setDiscTextLayout(layout)
     })
   }
@@ -1635,7 +1605,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     setManualGameTitle(blank?.game.manualTitle ?? 'Untitled Steam Backup Label')
     setProjectMetadata(blank?.metadata ?? createDefaultProjectMetadata())
     resetProjectLogoAssets(defaultDiscTemplate)
-    resetProjectTitleArtwork(defaultDiscTemplate, 'top')
+    invalidateTitleArtworkImport()
     invalidateAdditionalArtworkImport()
     resetProjectRatingBadge(defaultDiscTemplate)
     resetProjectMediaMark(defaultDiscTemplate)
@@ -1786,7 +1756,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             if (changed) {
               setManualGameTitle(importedState.manualGameTitle)
               setProjectMetadata(nextProjectMetadata)
-              setProjectTitleArtwork(plan.titleArtwork)
               if (plan.platformMarks) setProjectPlatformMarks(plan.platformMarks)
               if (plan.badge) setProjectRatingBadge(plan.badge)
               setDiscTextSettings({ ...discTextSettings, copyright: plan.copyrightEnabled })
@@ -1860,7 +1829,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       selectedSteamGame: discSteamGame,
       projectMetadata: discMetadata,
       projectLogoAssets,
-      projectTitleArtwork,
       projectRatingBadge,
       projectMediaMark,
       projectPlatformMarks,
@@ -1890,7 +1858,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectPlatformMarks,
       projectRatingBadge,
       projectTechnicalMarks,
-      projectTitleArtwork,
       discSteamGame,
     ],
   )
@@ -1937,7 +1904,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
           setProjectLogoAssets,
-          setProjectTitleArtwork,
           setProjectRatingBadge,
           setProjectMediaMark,
           setProjectPlatformMarks,
@@ -2224,7 +2190,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       setRatingBadge: setProjectRatingBadge,
       setMediaMark: setProjectMediaMark,
       setPlatformMarks: setProjectPlatformMarks,
-      setTitleArtwork: setProjectTitleArtwork,
       setLogoAssets: setProjectLogoAssets,
       setTechnicalMarks: setProjectTechnicalMarks,
       setDiscTextSettings,

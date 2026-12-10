@@ -88,10 +88,10 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
   'steamBannerLockupLayout' | 'steamBannerUseTextFallback'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
 
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
-  'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
-export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo'>
+  'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
+export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' | 'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo'>
 
-type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
+type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
 
 function saveDiscBanner({
   steamLogoPlacement,
@@ -122,14 +122,13 @@ function saveDiscBanner({
 
 function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams): DiscLegacyProjectProjection
 function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned: DocumentProjectionFields): Omit<SavedDiscProject, 'background'>
-function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned?: DocumentProjectionFields): DiscLegacyProjectProjection & Partial<Pick<SavedDiscProject, 'template' | 'export' | 'additionalArtwork' | 'discNumberArtwork' | 'steamBackupLogo'>> {
+function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owned?: DocumentProjectionFields): DiscLegacyProjectProjection & Partial<Pick<SavedDiscProject, 'template' | 'export' | 'titleArtwork' | 'additionalArtwork' | 'discNumberArtwork' | 'steamBackupLogo'>> {
   const {
     discGuidedWorkflow,
     manualGameTitle,
     selectedSteamGame,
     projectMetadata,
     projectLogoAssets,
-    projectTitleArtwork,
     projectRatingBadge,
     projectMediaMark,
     projectPlatformMarks,
@@ -155,7 +154,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     },
     metadata: projectMetadata,
     logoAssets: projectLogoAssets,
-    titleArtwork: projectTitleArtwork,
+    ...(owned && { titleArtwork: owned.projectTitleArtwork }),
     ...(owned && { discNumberArtwork: owned.projectDiscNumberArtwork }),
     ...(owned && { additionalArtwork: owned.projectAdditionalArtwork }),
     ratingBadge: projectRatingBadge,
