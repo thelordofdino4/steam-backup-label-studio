@@ -205,7 +205,7 @@ test('Disc rating source and supplemental edits retain the original artwork hand
   assert.equal(after.project.ratingBadge?.uskBadge, badge.uskBadge)
   assert.equal(after.project.metadata, before.project.metadata)
   assert.equal(after.project.background, before.project.background)
-  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'clear' } }), 'unavailable')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'clear' } }), 'stale')
   assert.equal(root.getLifecycleState().activeSession, after)
 })
 

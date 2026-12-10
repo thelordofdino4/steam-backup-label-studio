@@ -155,7 +155,8 @@ type UseDiscPreviewPointerDragOptions = {
   logoAssets: StateBinding<ProjectLogoAssets>
   titleArtwork: ArtworkDragBinding<ProjectTitleArtwork>
   additionalArtwork: ArtworkDragBinding<ProjectAdditionalArtwork>
-  ratingBadge: StateBinding<ProjectRatingBadge> & {
+  ratingBadge: Omit<ArtworkDragBinding<ProjectRatingBadge>, 'begin'> & {
+    begin(key: string, badgeKey: RatingBadgeElementKey): boolean
     projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   }
   mediaMark: StateBinding<ProjectMediaMark>
@@ -330,10 +331,11 @@ export function useDiscPreviewPointerDrag({
     },
   })
 
-  const ratingBadgePointerDrag = useDiscPreviewPercentDrag<RatingBadgeDragState>(
-    discPreviewRef,
-    (dragState, draggedPoint) => {
-      ratingBadge.setValue((currentBadge) => {
+  const ratingBadgePointerDrag = usePercentPointerDrag<RatingBadgeDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(dragState, draggedPoint) {
+      ratingBadge.update(artworkPointerKey(dragState.pointerId), currentBadge => {
         const nextBadge = updateRatingBadgeElementLayoutPosition(
           currentBadge,
           dragState.badgeKey,
@@ -367,7 +369,12 @@ export function useDiscPreviewPointerDrag({
         )
       })
     },
-  )
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) ratingBadge.finish(key)
+      else ratingBadge.cancel(key)
+    },
+  })
 
   const mediaMarkPointerDrag = useDiscPreviewPercentDrag<MediaMarkDragState>(
     discPreviewRef,
@@ -538,6 +545,7 @@ export function useDiscPreviewPointerDrag({
 
   const handleRatingBadgePointerDown = useCallback(
     (event: PointerEvent<Element>, badgeKey: RatingBadgeElementKey = 'primary') => {
+      if (event.button !== 0 || !event.isPrimary || !ratingBadge.begin(artworkPointerKey(event.pointerId), badgeKey)) return
       const layout = getRatingBadgeElementLayout(ratingBadge.value, badgeKey)
 
       ratingBadgePointerDrag.beginPointerDrag(
@@ -552,7 +560,7 @@ export function useDiscPreviewPointerDrag({
         ),
       )
     },
-    [ratingBadge.value, ratingBadgePointerDrag],
+    [ratingBadge, ratingBadgePointerDrag],
   )
 
   const handleMediaMarkPointerDown = useCallback(

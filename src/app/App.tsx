@@ -1,3 +1,4 @@
+import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
 import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
@@ -162,7 +163,6 @@ import {
 import {
   planDiscSupplementalUskEdit,
 } from './appSupplementalUskRatingCandidate'
-import { captureDiscRatingLayoutBasis, type DiscRatingLayoutSyncBasis } from '../lifecycle/discRatingLayoutSync'
 import {
   ACTIVE_DISC_PRESET_LEGAL_FIT_IMPOSSIBLE_MESSAGE,
   applyActiveDiscPresetToLegalTextState,
@@ -691,13 +691,15 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applyActivePresetPlacement: applyActiveLogoPresetPlacement,
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
+  const ratingField = useDiscDocumentField('ratingBadge')
   const {
-    projectRatingBadge,
-    setProjectRatingBadge,
+    projectRatingBadge, visibleRatingBadge, ratingRangeGesture, ratingDrag,
+    setCaseRatingSource,
     resetProjectRatingBadge,
     handleRatingBadgeUpload,
     handleRatingBadgeSourceChange,
     handleRatingBadgeLayoutChange,
+    handleRatingBadgeLayoutPreset,
     handleSupplementalUskRatingBadgeEnabledChange,
     handleSupplementalUskRatingBadgeValueChange,
     handleSupplementalUskRatingBadgeLayoutChange,
@@ -705,11 +707,15 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleResetRatingBadgeLayout,
     handleResetSupplementalUskRatingBadgeLayout,
   } = useRatingBadgeState({
+    document: activeWorkspace === 'disc' ? {
+      badge: readCommittedRatingBadge(ratingField.value, selectedDiscTemplate, projectMetadata),
+      read: ratingField.readField,
+    } : undefined,
     selectedDiscTemplate,
     projectMetadata,
     announceStatus,
     commitAppearance: activeWorkspace === 'disc'
-      ? (badge, change, completeSlot) => finishBackgroundDrag().status === 'success' && commitDiscRatingEdit(badge, {
+      ? (badge, change, completeSlot) => finishBackgroundDrag().status === 'success' && commitDiscRatingEdit({
           kind: 'rating-appearance', change, layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
         })
       : undefined,
@@ -927,8 +933,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     additionalArtwork: { value: visibleAdditionalArtwork, ...artworkDrag },
     ratingBadge: {
       projectMetadata,
-      value: projectRatingBadge,
-      setValue: setProjectRatingBadge,
+      value: visibleRatingBadge,
+      ...ratingDrag,
     },
     mediaMark: {
       value: projectMediaMark,
@@ -1038,7 +1044,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         projectTemplate()
         if (accepted.revision === basis.current.revision) return
         setProjectLogoAssets(fields.logoAssets)
-        setProjectRatingBadge(fields.ratingBadge)
         setProjectMediaMark(fields.mediaMark)
         setProjectPlatformMarks(fields.platformMarks)
         if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
@@ -1145,18 +1150,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       for (const owner of result.dispatchedOwners) {
         switch (owner) {
           case 'logoAssets': if (mirror.presetField('logoAssets')) setProjectLogoAssets(owners.logoAssets); break
-          case 'ratingBadge':
-            if (fields.ratingBadge && (mirror.primaryRatingLayout || mirror.supplementalRatingLayout)) {
-              const { layout, uskLayout } = fields.ratingBadge
-              setProjectRatingBadge(current => ({
-                ...current,
-                layout: mirror.primaryRatingLayout ? { ...current.layout, ...layout } : current.layout,
-                uskBadge: mirror.supplementalRatingLayout
-                  ? { ...current.uskBadge, layout: { ...current.uskBadge.layout, ...uskLayout } }
-                  : current.uskBadge,
-              }))
-            }
-            break
           case 'mediaMark': if (mirror.presetField('mediaMark')) setProjectMediaMark(owners.mediaMark); break
           case 'platformMarks': if (mirror.presetField('platformMarks')) setProjectPlatformMarks(owners.platformMarks); break
         }
@@ -1224,7 +1217,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       return
     }
     editCaseMetadata({ ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue })
-    setProjectRatingBadge(finalRatingBadge)
+    setCaseRatingSource(finalRatingBadge)
     completeDiscGuidedRatingBadgeAction(
       completeActiveDiscGuidedSlot,
       nextState.metadata,
@@ -1258,14 +1251,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function commitDiscPrimaryRating(metadata: ProjectMetadata, badge: ProjectRatingBadge, completeSlot = isDiscGuidedRatingBadgeOwnerSatisfied(metadata, badge)) {
-    return commitDiscRatingEdit(badge, {
+    return commitDiscRatingEdit({
       kind: 'primary-rating', system: metadata.ratingSystem, value: metadata.ratingValue,
       layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
     })
   }
 
-  function commitDiscRatingEdit(badge: ProjectRatingBadge,
-    edit: Extract<DiscEditorDocumentOperation, { kind: 'primary-rating' | 'rating-appearance' }>) {
+  function commitDiscRatingEdit(edit: Extract<DiscEditorDocumentOperation, { kind: 'primary-rating' | 'rating-appearance' }>) {
     const snapshot = applicationLifecycleRoot.getStateSnapshot()
     const session = snapshot.state.activeSession
     const rendered = applicationCommandSnapshot.lifecycle.activeSession
@@ -1275,7 +1267,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, edit, unstable_batchedUpdates, accepted => {
       if (accepted.revision === session.revision) return
-      setProjectRatingBadge(badge)
       if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
     })
   }
@@ -1333,7 +1324,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
       plan.edit, unstable_batchedUpdates, accepted => {
         if (accepted.revision === session.revision) return
-        if (plan.badge) setProjectRatingBadge(plan.badge)
         if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
         activeDiscPreset.restoreActivePresetState(plan.presetState)
       })
@@ -1461,15 +1451,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       const badge = current.project.ratingBadge
       if (!badge) return
       accepted = (result === 'committed' ? basis.generation + 1 : basis.generation) === now.generation
-      setProjectRatingBadge(local => ({
-        ...local,
-        layout: applySuggestion ? badge.layout : local.layout,
-        uskBadge: {
-          ...local.uskBadge,
-          layout: applySuggestion ? badge.uskBadge.layout : local.uskBadge.layout,
-          ratingValue: badge.uskBadge.ratingValue,
-        },
-      }))
       if (accepted && planned.placementApplication) {
         activeDiscPreset.recordTargetedPresetApplication(planned.placementApplication)
       }
@@ -1681,8 +1662,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             changed = accepted.revision !== basis.current.revision
             if (changed) {
               if (plan.platformMarks) setProjectPlatformMarks(plan.platformMarks)
-              if (plan.badge) setProjectRatingBadge(plan.badge)
-              setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
+                    setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
               activeDiscPreset.restoreActivePresetState(plan.presetState)
             }
             loadImportedSteamMetadataCandidates(importedState.importedGame)
@@ -1718,7 +1698,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             expectedGeneration: basis.expectedGeneration, proposed: plan.project,
           }, unstable_batchedUpdates, changed => {
             acceptedChange = changed
-            if (changed) setProjectRatingBadge(plan.ratingBadge)
+            if (changed) setCaseRatingSource(plan.ratingBadge)
             loadImportedSteamMetadataCandidates(importedState.importedGame)
             clearSteamSearchResults()
           })
@@ -1740,7 +1720,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
       discGuidedWorkflow,
       projectLogoAssets,
-      projectRatingBadge,
       projectMediaMark,
       projectPlatformMarks,
     }) : null,
@@ -1750,7 +1729,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectLogoAssets,
       projectMediaMark,
       projectPlatformMarks,
-      projectRatingBadge,
     ],
   )
 
@@ -1792,7 +1770,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
           setProjectLogoAssets,
-          setProjectRatingBadge,
           setProjectMediaMark,
           setProjectPlatformMarks,
           restoreDiscTemplateState,
@@ -1898,7 +1875,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                   discTextSettings: content.settings,
                   discTextLayout: readCommittedDiscTextLayout(session.project.discText?.layout,
                     session.project.steamBackupLogo.placement, template.selectedDiscTemplate),
-                  projectRatingBadge,
+                  projectRatingBadge: readCommittedRatingBadge(session.project.ratingBadge, template.selectedDiscTemplate, metadata),
                 }),
                 selectedSteamGame: game.selectedSteamGame,
                 manualGameTitle: game.manualTitle,
@@ -2010,7 +1987,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applicationLifecycleRoot.getStateSnapshot().discHistoryProjectionPending === true
   const caseSteamProjectionPending =
     applicationLifecycleRoot.getStateSnapshot().caseSteamProjectionPending === true
-  const discRatingProjectionBasis = useRef<{ sessionId: string; basis: DiscRatingLayoutSyncBasis } | null>(null)
   useLayoutEffect(() => {
     if (activeWorkspace === 'home') return
     const lifecycle = applicationLifecycleRoot.getStateSnapshot()
@@ -2021,26 +1997,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       const captured = captureLegacyDiscProject()
       if (!captured) return
       if (lifecycle.discHistoryProjectionPending) {
-        const outcome = applicationLifecycleRoot.acknowledgeDiscHistoryProjection({
+        applicationLifecycleRoot.acknowledgeDiscHistoryProjection({
           sessionId: session.id, expectedGeneration: lifecycle.generation, projection: captured,
         })
-        if (outcome === 'committed') {
-          discRatingProjectionBasis.current = {
-            sessionId: session.id, basis: captureDiscRatingLayoutBasis(captured.ratingBadge ?? projectRatingBadge),
-          }
-        }
         return
       }
-      const previous = discRatingProjectionBasis.current
-      const outcome = applicationLifecycleRoot.synchronizeDiscLegacyProject({
-        sessionId: session.id, legacy: captured,
-        ...(previous?.sessionId === session.id ? { ratingBasis: previous.basis } : {}),
-      })
-      if (outcome === 'synchronized' || outcome === 'no-op') {
-        discRatingProjectionBasis.current = {
-          sessionId: session.id, basis: captureDiscRatingLayoutBasis(captured.ratingBadge ?? projectRatingBadge),
-        }
-      }
+      applicationLifecycleRoot.synchronizeDiscLegacyProject({ sessionId: session.id, legacy: captured })
     } else if (lifecycle.caseSteamProjectionPending) {
       if (caseDocument) applicationLifecycleRoot.acknowledgeCaseSteamProjection({
         sessionId: session.id, expectedGeneration: lifecycle.generation, document: caseDocument,
@@ -2065,7 +2027,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     caseSteamProjectionPending,
     caseDocument,
     historyProjectionPending,
-    projectRatingBadge,
     renderedSessionId,
   ])
 
@@ -2075,7 +2036,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
       setTemplate: restoreDiscTemplateState,
-      setRatingBadge: setProjectRatingBadge,
       setMediaMark: setProjectMediaMark,
       setPlatformMarks: setProjectPlatformMarks,
       setLogoAssets: setProjectLogoAssets,
@@ -2102,7 +2062,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         if (!target.metadata) return
         const metadata = target.metadata
         const enabled = shouldEnableCaseHistoryRating(target)
-        setProjectRatingBadge(current => updateRatingBadgeEnabledState(metadata, current, enabled).ratingBadge)
+        setCaseRatingSource(current => updateRatingBadgeEnabledState(metadata, current, enabled).ratingBadge)
       })
   }))
 
@@ -2235,7 +2195,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     steamBannerColors,
     projectLogoAssets,
     projectMetadata,
-    projectRatingBadge,
+    projectRatingBadge: visibleRatingBadge,
+    ratingRangeGesture,
     projectMediaMark,
     projectPlatformMarks,
     projectTechnicalMarks: visibleTechnicalMarks,
@@ -2264,6 +2225,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleRatingBadgeSourceChange,
     handleRatingBadgeEnabledChange,
     handleRatingBadgeLayoutChange,
+    handleRatingBadgeLayoutPreset,
     handleSupplementalUskRatingBadgeEnabledChange,
     handleSupplementalUskRatingBadgeValueChange: handleDiscSupplementalUskValueChange,
     handleSupplementalUskRatingBadgeLayoutChange,
@@ -2564,7 +2526,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         }}
         metadata={projectMetadata}
         marks={{
-          ratingBadge: projectRatingBadge,
+          ratingBadge: visibleRatingBadge,
           mediaMark: projectMediaMark,
           platformMarks: projectPlatformMarks,
           technicalMarks: visibleTechnicalMarks,

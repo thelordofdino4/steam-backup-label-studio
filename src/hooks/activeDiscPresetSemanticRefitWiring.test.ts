@@ -280,7 +280,7 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
   }
   assert.match(
     getFunctionSource(ratingBadgeSource, 'fitSemanticRatingBadge'),
-    /applyActivePresetPlacement\([\s\S]*?\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?ratingBadge\.layout,[\s\S]*?projectRatingBadgeRef\.current\.layout/,
+    /applyActivePresetPlacement\([\s\S]*?\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?ratingBadge\.layout,[\s\S]*?readBadge\(\)\.layout/,
   )
   assert.match(
     getFunctionSource(titleArtworkSource, 'handleTitleArtworkLayoutChange'),
@@ -432,7 +432,7 @@ test('supplemental USK and additional logos never enter primary-owner fitting', 
 test('ref-sync effects cannot feed active-preset fitting loops', () => {
   assert.doesNotMatch(titleArtworkSource, /useEffect\(|useState\(/)
   const refSyncEffects = [
-    getRefSyncEffectSource(ratingBadgeSource, 'projectRatingBadge'),
+    getRefSyncEffectSource(ratingBadgeSource, 'caseRatingSource'),
     getRefSyncEffectSource(mediaMarkSource, 'projectMediaMark'),
     getRefSyncEffectSource(logoAssetsSource, 'projectLogoAssets'),
   ]
@@ -504,7 +504,7 @@ test('App passes targeted fitters into every semantic owner hook', () => {
   )
   assert.match(
     getFunctionSource(appSource, 'applyDiscSupplementalUskAction'),
-    /planDiscSupplementalUskEdit\([\s\S]*?kind: 'apply-suggestion'[\s\S]*?getActivePresetState\(\)[\s\S]*?kind: 'choose-value'[\s\S]*?commitDiscSupplementalUsk\([\s\S]*?setProjectRatingBadge\([\s\S]*?recordTargetedPresetApplication\(planned\.placementApplication\)/,
+    /planDiscSupplementalUskEdit\([\s\S]*?kind: 'apply-suggestion'[\s\S]*?getActivePresetState\(\)[\s\S]*?kind: 'choose-value'[\s\S]*?commitDiscSupplementalUsk\([\s\S]*?current\.project\.ratingBadge[\s\S]*?recordTargetedPresetApplication\(planned\.placementApplication\)/,
   )
   assert.match(appSource, /handleSupplementalUskRatingBadgeValueChange: handleDiscSupplementalUskValueChange/)
   assert.doesNotMatch(

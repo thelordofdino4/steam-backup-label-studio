@@ -162,7 +162,9 @@ export function RatingBadgeSetupControls({
 export function RatingBadgeControls({
   projectRatingBadge,
   selectedDiscTemplate,
+  ratingRangeGesture,
   handleRatingBadgeLayoutChange,
+  handleRatingBadgeLayoutPreset,
   handleSupplementalUskRatingBadgeLayoutChange,
   handleResetRatingBadgeLayout,
   handleResetSupplementalUskRatingBadgeLayout,
@@ -172,11 +174,13 @@ export function RatingBadgeControls({
   | 'projectMetadata'
   | 'projectRatingBadge'
   | 'selectedDiscTemplate'
+  | 'ratingRangeGesture'
   | 'handleProjectMetadataChange'
   | 'handleProjectMetadataFieldsChange'
   | 'handleRatingBadgeUpload'
   | 'handleRatingBadgeSourceChange'
   | 'handleRatingBadgeEnabledChange'
+  | 'handleRatingBadgeLayoutPreset'
   | 'handleRatingBadgeLayoutChange'
   | 'handleSupplementalUskRatingBadgeEnabledChange'
   | 'handleSupplementalUskRatingBadgeValueChange'
@@ -210,22 +214,6 @@ export function RatingBadgeControls({
     nominalMax: 2,
   })
 
-  const applyRatingBadgePreset = (presetId: string) => {
-    const preset = RATING_BADGE_LAYOUT_PRESETS.find((candidate) => candidate.id === presetId)
-    if (!preset) return
-    handleRatingBadgeLayoutChange('x', preset.x)
-    handleRatingBadgeLayoutChange('y', preset.y)
-    handleRatingBadgeLayoutChange('scale', preset.scale)
-  }
-
-  const applySupplementalUskBadgePreset = (presetId: string) => {
-    const preset = RATING_BADGE_LAYOUT_PRESETS.find((candidate) => candidate.id === presetId)
-    if (!preset) return
-    handleSupplementalUskRatingBadgeLayoutChange('x', preset.x)
-    handleSupplementalUskRatingBadgeLayoutChange('y', preset.y)
-    handleSupplementalUskRatingBadgeLayoutChange('scale', preset.scale)
-  }
-
   return (
     <RatingBadgeSetupControls
       {...props}
@@ -234,7 +222,7 @@ export function RatingBadgeControls({
         <>
           <label className="field-label spacing-top" htmlFor="usk-rating-badge-layout-preset">USK layout preset</label>
           <select id="usk-rating-badge-layout-preset" defaultValue="" onChange={(event) => {
-            applySupplementalUskBadgePreset(event.target.value)
+            handleRatingBadgeLayoutPreset('usk', event.target.value)
             event.currentTarget.value = ''
           }}>
             <option value="">Choose preset...</option>
@@ -243,6 +231,7 @@ export function RatingBadgeControls({
 
           <EditorStackedRangeField
             id="usk-rating-badge-scale"
+            pointerGesture={ratingRangeGesture?.('usk', 'scale')}
             label="USK scale"
             min={0.25}
             max={2}
@@ -255,6 +244,7 @@ export function RatingBadgeControls({
           />
           <EditorStackedRangeField
             id="usk-rating-badge-x"
+            pointerGesture={ratingRangeGesture?.('usk', 'x')}
             label="USK X position"
             min={supplementalUskSliderRanges.x.min}
             max={supplementalUskSliderRanges.x.max}
@@ -267,6 +257,7 @@ export function RatingBadgeControls({
           />
           <EditorStackedRangeField
             id="usk-rating-badge-y"
+            pointerGesture={ratingRangeGesture?.('usk', 'y')}
             label="USK Y position"
             min={supplementalUskSliderRanges.y.min}
             max={supplementalUskSliderRanges.y.max}
@@ -283,7 +274,7 @@ export function RatingBadgeControls({
     >
       <label className="field-label spacing-top" htmlFor="rating-badge-layout-preset">Layout preset</label>
       <select id="rating-badge-layout-preset" defaultValue="" onChange={(event) => {
-        applyRatingBadgePreset(event.target.value)
+        handleRatingBadgeLayoutPreset('primary', event.target.value)
         event.currentTarget.value = ''
       }}>
         <option value="">Choose preset...</option>
@@ -292,6 +283,7 @@ export function RatingBadgeControls({
 
       <EditorStackedRangeField
         id="rating-badge-scale"
+        pointerGesture={ratingRangeGesture?.('primary', 'scale')}
         label="Scale"
         min={ratingBadgeScaleControlRange.min}
         max={ratingBadgeScaleControlRange.max}
@@ -302,6 +294,7 @@ export function RatingBadgeControls({
       />
       <EditorStackedRangeField
         id="rating-badge-x"
+        pointerGesture={ratingRangeGesture?.('primary', 'x')}
         label="X position"
         min={sliderRanges.x.min}
         max={sliderRanges.x.max}
@@ -312,6 +305,7 @@ export function RatingBadgeControls({
       />
       <EditorStackedRangeField
         id="rating-badge-y"
+        pointerGesture={ratingRangeGesture?.('primary', 'y')}
         label="Y position"
         min={sliderRanges.y.min}
         max={sliderRanges.y.max}

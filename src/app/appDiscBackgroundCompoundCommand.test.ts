@@ -128,19 +128,22 @@ test('preset nested text patch rejects content replacement without a publication
 
 test('preset applies both rating layouts without replaying the old rendered rating or image', () => {
   const { root, read, edit, project } = setup()
-  const { background, ...legacy } = project
+  const { background } = project
   assert.equal(background.scale, read().project.background.scale)
   const oldBadge = project.ratingBadge!
   const currentBadge = {
     ...oldBadge,
+    layout: { ...oldBadge.layout, enabled: true },
     source: 'custom' as const,
     customImageDataUrl: 'data:image/png;base64,AAAA',
     customImageSize: { width: 60, height: 100 },
     uskBadge: { ...oldBadge.uskBadge, ratingValue: '16' },
   }
-  assert.equal(root.synchronizeDiscLegacyProject({
-    sessionId: 'disc', legacy: { ...legacy, ratingBadge: currentBadge },
-  }), 'synchronized')
+  assert.equal(root.commitDiscEditorDocumentEdit({
+    sessionId: 'disc', expectedGeneration: root.getStateSnapshot().generation, kind: 'rating-appearance',
+    change: { kind: 'upload', url: currentBadge.customImageDataUrl, size: currentBadge.customImageSize },
+    layout: currentBadge.layout, uskLayout: oldBadge.uskBadge.layout, completeSlot: false,
+  }), 'committed')
   assert.equal(root.commitDiscSupplementalUsk({
     sessionId: 'disc', expectedGeneration: root.getStateSnapshot().generation, ratingValue: '16',
   }), 'committed')
@@ -211,7 +214,7 @@ test('newer primary rating geometry reentry does not disable the independent USK
 
 test('placement-only preset preserves accepted visibility even from an already old rendered basis', () => {
   const { root, read, edit, project } = setup()
-  const { background, ...legacy } = project
+  const { background } = project
   const oldBadge = project.ratingBadge!
   const currentBadge = {
     ...oldBadge,
@@ -225,9 +228,11 @@ test('placement-only preset preserves accepted visibility even from an already o
     },
   }
   assert.equal(background.scale, read().project.background.scale)
-  assert.equal(root.synchronizeDiscLegacyProject({
-    sessionId: 'disc', legacy: { ...legacy, ratingBadge: currentBadge },
-  }), 'synchronized')
+  assert.equal(root.commitDiscEditorDocumentEdit({
+    sessionId: 'disc', expectedGeneration: root.getStateSnapshot().generation, kind: 'rating-appearance',
+    change: { kind: 'upload', url: currentBadge.customImageDataUrl, size: currentBadge.customImageSize },
+    layout: currentBadge.layout, uskLayout: oldBadge.uskBadge.layout, completeSlot: false,
+  }), 'committed')
   assert.equal(root.commitDiscSupplementalUsk({
     sessionId: 'disc', expectedGeneration: root.getStateSnapshot().generation, ratingValue: '16',
     placement: { layout: currentBadge.layout, uskLayout: currentBadge.uskBadge.layout },

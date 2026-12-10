@@ -340,6 +340,11 @@ function normalizeSupplementalUskRatingBadge(
   }
 }
 
+export function readCommittedRatingBadge(badge: ProjectRatingBadge | undefined, template: DiscTemplate,
+  metadata?: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'> | null) {
+  return badge?.layout && badge.uskBadge?.layout ? badge : normalizeProjectRatingBadge(badge, template, metadata)
+}
+
 export function normalizeProjectRatingBadge(
   ratingBadge: Partial<ProjectRatingBadge> | undefined,
   selectedDiscTemplate?: DiscTemplate,

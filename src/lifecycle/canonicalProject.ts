@@ -1055,7 +1055,8 @@ export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
   current: CommittedDiscProject,
 ): CommittedDiscProject {
-  if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.technicalMarks, current.technicalMarks) || !normalizedProjectValueMatches(project.template, current.template) ||
+  if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.technicalMarks, current.technicalMarks) ||
+      !normalizedProjectValueMatches(project.ratingBadge, current.ratingBadge) || !normalizedProjectValueMatches(project.template, current.template) ||
       !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }
