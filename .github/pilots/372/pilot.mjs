@@ -24,6 +24,7 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
+let ratingPositions
 const discTechnical = surface === 'disc-technical-marks'
 let technicalId, technicalScale, singleTechnicalPixels
 const technicalLabel = 'Portable second Audio mark'
@@ -67,7 +68,7 @@ function prepareStyle(record){
 const placement=surface==='spine-placement'
 const isSpine=surface==='spine-content'
 const rating=surface==='cover-rating'
-const marks=surface.endsWith('-marks')
+const marks=['cover-marks','tray-marks','spine-marks'].includes(surface)
 const spineMarks=surface==='spine-marks'
 const spineBanner=surface==='spine-banner'
 const banner=spineBanner||surface==='cover-banner'
@@ -89,6 +90,7 @@ const exe = resolve('src-tauri/target/release/app.exe')
 const folder = join(process.env.RUNNER_TEMP, 'guides372-'+surface)
 mkdirSync(folder)
 const kind=isCase?'case':'disc'
+if (surface.startsWith('disc-')) assert.equal(kind, 'disc', 'Disc scenarios require the Disc fixture')
 const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
@@ -851,6 +853,13 @@ try {
     await click(await one('#game-metadata-rating-system option[value="none"]'))
     await checkSuggestionControls(false,false)
   }
+  async function readRatingPositions() {
+    const values = []
+    for (const prefix of ['rating-badge','usk-rating-badge']) {
+      for (const axis of ['x','y']) values.push(Number(await prop(await one('#' + prefix + '-' + axis), 'value')))
+    }
+    return values
+  }
   async function verifySetting(edited){
     if (discTechnical) {
       assert.equal(await prop(await primaryToggle('Show technical marks'),'checked'),edited)
@@ -927,6 +936,7 @@ try {
         assert.equal(await prop(await primaryToggle('Show additional USK badge'),'checked'),true)
         assert.equal(await prop(await one('#branding-usk-rating-value'),'value'),'16')
         assert.equal(Number(await prop(await one('#usk-rating-badge-scale'),'value')),scaledRating)
+        assert.deepEqual(await readRatingPositions(), ratingPositions)
         await waitFor('two rendered rating layers',async()=>(await all('.disc-rating-badge-layer')).length===2)
         await waitFor('loaded 30 by 19 primary rating',async()=>{
           for(const image of await all('.disc-rating-badge-layer img'))if(await prop(image,'naturalWidth')===30 && await prop(image,'naturalHeight')===19)return true
@@ -1320,11 +1330,19 @@ try {
         assert.equal(await output('retained-custom-built-in'),builtin)
         await click(await one('#rating-badge-source option[value="custom"]'))
         assert.equal(await output('retained-custom'),customRatingPixels)
+        await click(await one('#rating-badge-layout-preset option[value="top-left"]'))
+        const placed = await output('placed-primary')
+        assert.notEqual(placed, customRatingPixels)
+        customRatingPixels = placed
         await click(await additional());await click(await one('#branding-usk-rating-value option[value="16"]'))
         uskDefaultPixels=await output('custom-and-usk-default');assert.notEqual(uskDefaultPixels,customRatingPixels)
+        await click(await one('#usk-rating-badge-layout-preset option[value="top-right"]'))
+        assert.notEqual(await output('placed-usk'), uskDefaultPixels)
         const range=await one('#usk-rating-badge-scale'),start=Number(await prop(range,'value'))
         policy();await cmd('POST',element(range,'value'),{text:'\uE010',value:['\uE010']})
         scaledRating=Number(await prop(range,'value'));assert(scaledRating>start)
+        ratingPositions = await readRatingPositions()
+        assert(ratingPositions[0] < 45 && ratingPositions[1] < 45 && ratingPositions[2] > 55 && ratingPositions[3] < 45, JSON.stringify(ratingPositions))
       }else{
         await click(await button('Reset USK badge layout'));assert.equal(await output('reset-usk'),uskDefaultPixels)
         await click(await additional());assert.equal(await output('hidden-usk'),customRatingPixels)
@@ -1875,6 +1893,8 @@ try {
     const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); b=p["ratingBadge"]; u=b["uskBadge"]; print(json.dumps(dict(primary=[p["metadata"]["ratingSystem"],p["metadata"]["ratingValue"],b["source"],b["layout"]["enabled"]],size=b["customImageSize"],usk=[u["ratingValue"],u["layout"]["enabled"],u["layout"]["scale"]],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
     assert.deepEqual(archive.primary,['PEGI','12','custom',true]);assert.deepEqual(archive.usk,['16',true,scaledRating]);assert.equal(archive.copies,1)
     assert.deepEqual([archive.size.width,archive.size.height,archive.size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    const positions = JSON.parse(execFileSync('python',['-c','import json,sys,zipfile; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["ratingBadge"]; print(json.dumps([layout[k] for layout in [b["layout"],b["uskBadge"]["layout"]] for k in ("x","y")]))', dest],{encoding:'utf8'}))
+    assert(positions.every((value, i) => Math.abs(value - ratingPositions[i]) <= 0.051), JSON.stringify({positions,ratingPositions}))
     record('Portable custom rating artwork and supplemental USK choice and scale verified',{archive})
   }else if(discRating){
     assert.equal(saved.guides.safeZone,true)

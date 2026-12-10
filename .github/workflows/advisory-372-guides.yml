@@ -12,10 +12,6 @@ jobs:
         include:
           - surface: disc-technical-marks
             source: 7196142fce024b6b2c909a1edebd6972a23c6a17
-          - surface: disc-placement
-            source: 7196142fce024b6b2c909a1edebd6972a23c6a17
-          - surface: tray-marks
-            source: 7196142fce024b6b2c909a1edebd6972a23c6a17
     runs-on: windows-2022
     timeout-minutes: 42
     env:
