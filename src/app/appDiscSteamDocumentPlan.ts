@@ -1,3 +1,5 @@
+import type { DiscMetadataSuggestionsEdit } from '../lifecycle/canonicalProject.ts'
+import type { LegalTextCandidate, RatingBoardCandidate } from '../steam/steamMetadataCandidates.ts'
 import { getDiscTextContent, isCurvedCopyrightDiscTextLayout, updateDiscTextMode,
   type DiscTextKey, type DiscTextHtmlSources, type DiscTextLayoutSettings, type DiscTextSettings,
   type SteamLogoPlacement } from '../discText/index.ts'
@@ -14,7 +16,7 @@ import { preserveDiscPlatformMarkPlacements, preserveDiscPointOwnerPlacement } f
 import type { ActiveDiscPresetState } from '../presets/discPresetTargetedApplication.ts'
 import type { ProjectMetadata, ProjectPlatformMarks, ProjectRatingBadge, ProjectTitleArtwork } from '../project/projectTypes.ts'
 import type { DiscTemplate } from '../types/template.ts'
-import type { SteamImportMetadataPlan } from './appSteamImportPlan.ts'
+import { createSteamMetadataCandidateFields, type SteamImportMetadataPlan } from './appSteamImportPlan.ts'
 import { shouldApplySteamPlatformMarksEligibilityChange, type PreparedSteamDiscVisualImport } from './appSteamDiscVisualImport.ts'
 import { applyActiveDiscPresetToTitleArtworkState, applyActiveDiscPresetToRatingBadgeState,
   isActiveDiscPresetPointFitImpossible } from './appActiveDiscPresetPointOwners.ts'
@@ -36,6 +38,55 @@ type RenderedOwners = DiscTextMetadataState & Readonly<{
 
 const placementKeys = ['title', 'appId', 'developer', 'publisher', 'copyright'] as const
 type ResolvedPresetUpdate = Parameters<typeof getNextActiveDiscPresetStateForTargetedApplication>[0]['application']
+
+function planSuggestedRatingBadge(currentBadge: ProjectRatingBadge, previousMetadata: ProjectMetadata,
+  metadata: ProjectMetadata, enabled: boolean, selectedDiscTemplate: DiscTemplate, presetState: ActiveDiscPresetState | null) {
+  let badge = clampProjectRatingBadgeToSafeZone({
+    ...currentBadge, layout: { ...currentBadge.layout, enabled },
+  }, selectedDiscTemplate, enabled ? metadata : previousMetadata)
+  if (enabled) {
+    const fit = applyActiveDiscPresetToRatingBadgeState({ presetState, selectedDiscTemplate, ratingBadge: badge, metadata })
+    presetState = getNextActiveDiscPresetStateForTargetedApplication({ currentPresetState: presetState, application: fit.application })
+    badge = isActiveDiscPresetPointFitImpossible(fit.application, 'rating.primary')
+      ? { ...badge, layout: preserveDiscPointOwnerPlacement(badge.layout, currentBadge.layout) }
+      : fit.ratingBadge
+  }
+  return { badge, presetState }
+}
+
+export function planDiscMetadataSuggestions(
+  current: Omit<RenderedOwners, 'titleArtwork' | 'platformMarks'>,
+  rating: RatingBoardCandidate | null, legal: LegalTextCandidate | null,
+  selectedDiscTemplate: DiscTemplate, steamLogoPlacement: SteamLogoPlacement, presetState: ActiveDiscPresetState | null,
+) {
+  const metadata = { ...current.metadata, ...createSteamMetadataCandidateFields({ ratingCandidate: rating, legalCandidate: legal }) }
+  const ratingPlan = rating && planSuggestedRatingBadge(current.ratingBadge, current.metadata, metadata,
+    rating.applyKind !== 'none' && rating.ratingSystem !== 'none', selectedDiscTemplate, presetState)
+  if (ratingPlan) presetState = ratingPlan.presetState
+  let legalEdit: DiscMetadataSuggestionsEdit['legal']
+  if (legal) {
+    const curved = updateDiscTextMode(current.discTextLayout, 'copyright', 'curved', steamLogoPlacement, selectedDiscTemplate).copyright
+    const content = getDiscTextRenderableContent({ key: 'copyright', fallbackText: legal.text, htmlSources: current.discTextHtmlSources })
+    const fit = applyActiveDiscPresetToLegalTextState({ presetState, selectedDiscTemplate, legalText: {
+      key: 'copyright', enabled: true, content, layout: curved, style: current.discTextStyles.copyright, template: selectedDiscTemplate,
+    } })
+    presetState = getNextActiveDiscPresetStateForTargetedApplication({ currentPresetState: presetState, application: fit.application })
+    const completeSlot = isDiscGuidedTextOwnerSatisfied({ metadata, discText: {
+      settings: { ...current.discTextSettings, copyright: true }, values: current.discTextValues,
+      valueSources: { ...current.discTextValueSources, copyright: 'metadata' },
+      titleValue: current.discTextTitleValue, htmlSources: current.discTextHtmlSources,
+    } }, 'copyright')
+    legalEdit = { text: legal.text, layout: isActiveDiscPresetLegalFitImpossible(fit.application) ? curved : fit.legalText.layout, completeSlot }
+  }
+  const badge = ratingPlan?.badge
+  const edit: DiscMetadataSuggestionsEdit = {
+    kind: 'metadata-suggestions',
+    ...(badge && { rating: { system: metadata.ratingSystem, value: metadata.ratingValue,
+      layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot: isDiscGuidedRatingBadgeOwnerSatisfied(metadata, badge) } }),
+    ...(legalEdit && { legal: legalEdit }),
+  }
+  return { edit, metadata, badge, presetState }
+}
 
 /** Project the existing import policies without touching editor refs. The
  * result is a closed operation input, not a second editable project. */
@@ -111,16 +162,9 @@ export function planDiscSteamDocumentImport(
   if (metadataPlan.autoRatingCandidate || metadataPlan.shouldResetGameScopedRating) {
     const enabled = !!metadataPlan.autoRatingCandidate &&
       metadataPlan.autoRatingCandidate.applyKind !== 'none' && metadata.ratingSystem !== 'none'
-    badge = clampProjectRatingBadgeToSafeZone({
-      ...current.ratingBadge, layout: { ...current.ratingBadge.layout, enabled },
-    }, selectedDiscTemplate, enabled ? metadata : current.metadata)
-    if (enabled) {
-      const fit = applyActiveDiscPresetToRatingBadgeState({ presetState, selectedDiscTemplate, ratingBadge: badge, metadata })
-      record(fit.application)
-      badge = isActiveDiscPresetPointFitImpossible(fit.application, 'rating.primary')
-        ? { ...badge, layout: preserveDiscPointOwnerPlacement(badge.layout, current.ratingBadge.layout) }
-        : fit.ratingBadge
-    }
+    const suggestion = planSuggestedRatingBadge(current.ratingBadge, current.metadata, metadata, enabled, selectedDiscTemplate, presetState)
+    badge = suggestion.badge
+    presetState = suggestion.presetState
   }
 
   const guidedText = { metadata, discText: {

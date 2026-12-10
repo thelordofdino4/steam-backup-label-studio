@@ -303,9 +303,10 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
 
   assert.match(getFunctionSource(ratingBadgeSource, 'applySemanticRatingBadgeChange'), /fitSemanticRatingBadge\(badge, metadata\)/)
   assert.match(getFunctionSource(ratingBadgeSource, 'applyRatingAppearance'), /change\.kind === 'usk-layout' \? badge : fitSemanticRatingBadge\(badge\)/)
-  for (const handler of ['setRatingBadgeEnabled', 'setRatingBadgeEnabledForAppliedCandidate']) {
-    assert.match(getFunctionSource(ratingBadgeSource, handler), /applySemanticRatingBadgeChange\(/)
-  }
+  assert.match(getFunctionSource(ratingBadgeSource, 'setRatingBadgeEnabled'), /applySemanticRatingBadgeChange\(/)
+  const suggestions = readFileSync(new URL('../app/appDiscSteamDocumentPlan.ts', import.meta.url), 'utf8')
+  assert.match(getFunctionSource(suggestions, 'planDiscMetadataSuggestions'), /planSuggestedRatingBadge\(current\.ratingBadge/)
+  assert.match(getFunctionSource(suggestions, 'planSuggestedRatingBadge'), /if \(enabled\)[\s\S]*?applyActiveDiscPresetToRatingBadgeState\(/)
   for (const handler of ['handleRatingBadgeUpload', 'handleRatingBadgeSourceChange', 'handleClearRatingBadgeImage']) {
     assert.match(getFunctionSource(ratingBadgeSource, handler), /applyRatingAppearance\(/)
   }

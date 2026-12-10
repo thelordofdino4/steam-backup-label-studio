@@ -6,7 +6,6 @@ import { useDiscDocumentField } from './useDiscDocumentField.ts'
 import { InteractionPerformanceContext } from '../diagnostics/InteractionPerformanceContext.ts'
 import { observeInteraction } from '../diagnostics/interactionPerformanceObserver.ts'
 import {
-  completeDiscGuidedSlotWhenSatisfied,
   DISC_GUIDED_COMPLETION_SLOT_IDS,
   ignoreDiscGuidedSlotCompletion,
   isDiscGuidedTextOwnerSatisfied,
@@ -203,42 +202,6 @@ export function useDiscTextState({
     metadataBoundDiscTextValues,
     resolvedDiscTextTitle,
   } = resolveDiscTextForMetadata(projectMetadata)
-
-  function completeDiscGuidedTextIfSatisfied(
-    key: DiscTextKey,
-    nextState: Partial<{
-      metadata: ProjectMetadata
-      settings: DiscTextSettings
-      values: DiscTextValues
-      valueSources: DiscTextValueSources
-      titleValue: string
-      htmlSources: DiscTextHtmlSources
-    }> = {},
-  ) {
-    if (key !== 'title' && key !== 'copyright') {
-      return
-    }
-
-    completeDiscGuidedSlotWhenSatisfied(
-      onDiscGuidedSlotCompleted,
-      key === 'title'
-        ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle
-        : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText,
-      isDiscGuidedTextOwnerSatisfied(
-        {
-          metadata: nextState.metadata ?? projectMetadata,
-          discText: {
-            settings: nextState.settings ?? discTextSettings,
-            values: nextState.values ?? discTextValues,
-            valueSources: nextState.valueSources ?? discTextValueSources,
-            titleValue: nextState.titleValue ?? discTextTitleValue,
-            htmlSources: nextState.htmlSources ?? discTextHtmlSources,
-          },
-        },
-        key,
-      ),
-    )
-  }
 
   function getCurrentDiscTextContent(key: DiscTextKey) {
     return getDiscTextContent(key, metadataBoundDiscTextValues, resolvedDiscTextTitle)
@@ -1183,57 +1146,6 @@ export function useDiscTextState({
     }))
   }
 
-  function enableCurvedCopyrightDiscText(copyrightText?: string) {
-    const curvedLayout = updateDiscTextMode(
-      discTextLayout,
-      'copyright',
-      'curved',
-      steamLogoPlacement,
-      selectedDiscTemplate,
-    )
-    const finalCopyrightLayout = applyActivePresetCopyrightLayout({
-      enabled: true,
-      content: getCurrentDiscTextRenderableContent(
-        'copyright',
-        copyrightText ?? getCurrentDiscTextContent('copyright'),
-      ),
-      layout: curvedLayout.copyright,
-    }) ?? curvedLayout.copyright
-
-    setDiscTextValueSources((currentSources) => ({
-      ...currentSources,
-      copyright: 'metadata',
-    }))
-    setDiscTextSettings((currentSettings) =>
-      updateDiscTextSetting(currentSettings, 'copyright', true),
-    )
-    setDiscTextLayout((currentLayout) => ({
-      ...currentLayout,
-      copyright: finalCopyrightLayout,
-    }))
-    completeDiscGuidedTextIfSatisfied('copyright', {
-      metadata: copyrightText === undefined
-        ? projectMetadata
-        : {
-            ...projectMetadata,
-            copyrightText,
-          },
-      settings: updateDiscTextSetting(
-        discTextSettings,
-        'copyright',
-        true,
-      ),
-      valueSources: {
-        ...discTextValueSources,
-        copyright: 'metadata',
-      },
-    })
-  }
-
-  function setCopyrightDiscTextEnabled(enabled: boolean) {
-    handleDiscTextToggle('copyright', enabled)
-  }
-
   return {
     projectDiscNumberArtwork,
     discTextSettings,
@@ -1291,7 +1203,5 @@ export function useDiscTextState({
     handleApplyDiscTextLayoutPreset,
     handleDiscNumberArtworkModeChange,
     handleDiscNumberArtworkBadgeSetChange,
-    enableCurvedCopyrightDiscText,
-    setCopyrightDiscTextEnabled,
   }
 }

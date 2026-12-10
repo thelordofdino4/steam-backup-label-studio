@@ -1,3 +1,4 @@
+import { createDefaultDiscTextLayout } from '../discText/index.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
@@ -129,6 +130,50 @@ test('a primary rating transaction preserves custom pixels, the additional USK c
   assert.equal(accepted.discText, before.project.discText)
   assert.equal(accepted.background, before.project.background)
   assert.equal(projectPinnedDiscSave(pinned).ratingBadge?.layout.enabled, false)
+})
+
+test('combined suggestions reject partial and stale writes and retain manual legal content', () => {
+  const project = createBlankDiscSavedProject()
+  const text = project.discText!
+  text.values = { ...text.values, copyright: 'Earlier manual notice' }
+  text.valueSources = { ...text.valueSources, copyright: 'manual' }
+  text.htmlSources = { copyright: '<b>Earlier manual notice</b>' }
+  const root = createApplicationLifecycleCompositionRoot({
+    initialState: createLoadedProjectSession({ sessionId: 'suggestions', project,
+      currentPath: 'suggestions.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const initial = root.getLifecycleState().activeSession
+  assert.ok(initial?.kind === 'disc')
+  const pin = pinDiscSaveRevision(initial)
+  const badge = initial.project.ratingBadge!
+  const layout = createDefaultDiscTextLayout('top').copyright
+  const edit = { sessionId: initial.id, expectedGeneration: root.getStateSnapshot().generation,
+    kind: 'metadata-suggestions' as const,
+    rating: { system: 'ESRB' as const, value: 'M', layout: { ...badge.layout, enabled: true },
+      uskLayout: badge.uskBadge.layout, completeSlot: false },
+    legal: { text: 'New notice', layout: { ...layout, mode: 'curved' as const }, completeSlot: false },
+  }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, expectedGeneration: edit.expectedGeneration - 1 }), 'stale')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, legal: { ...edit.legal, text: '' } }), 'invalid')
+  assert.equal(root.getLifecycleState().activeSession, initial)
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
+  const after = root.getLifecycleState().activeSession
+  assert.ok(after?.kind === 'disc')
+  assert.equal(after.revision, initial.revision + 1)
+  assert.equal(after.project.metadata?.ratingValue, 'M')
+  assert.equal(after.project.metadata?.copyrightText, 'New notice')
+  assert.equal(after.project.discText?.valueSources?.copyright, 'metadata')
+  assert.equal(after.project.discText?.settings?.copyright, true)
+  assert.equal(after.project.discText?.values, initial.project.discText?.values)
+  assert.equal(after.project.discText?.htmlSources, initial.project.discText?.htmlSources)
+  assert.equal(after.project.ratingBadge?.uskBadge, badge.uskBadge)
+  assert.equal(projectPinnedDiscSave(pin).discText?.valueSources?.copyright, 'manual')
+  const { background, ...projection } = projectPinnedDiscSave(pinDiscSaveRevision(after))
+  assert.ok(background)
+  assert.equal(root.acknowledgeDiscHistoryProjection({ sessionId: after.id,
+    expectedGeneration: root.getStateSnapshot().generation, projection }), 'committed')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, expectedGeneration: root.getStateSnapshot().generation }), 'no-op')
+  assert.equal(root.getLifecycleState().activeSession, after)
 })
 
 test('Disc rating source and supplemental edits retain the original artwork handle and reject invalid companions', () => {

@@ -28,7 +28,6 @@ import type {
   ProjectRatingBadge,
   RatingBadgeSource,
 } from '../project/projectTypes'
-import type { RatingBoardCandidate } from '../steam/steamMetadataCandidates'
 import type { DiscTemplate } from '../types/template'
 import { preserveDiscPointOwnerPlacement } from '../presets/discPresetOwnerPlacement.ts'
 
@@ -154,34 +153,6 @@ export function useRatingBadgeState({
     if (enabled) completeRatingBadgeIfSatisfied(finalBadge)
   }
 
-  function setRatingBadgeEnabledForAppliedCandidate(candidate: RatingBoardCandidate) {
-    const enabled = candidate.applyKind !== 'none' && candidate.ratingSystem !== 'none'
-    const candidateMetadata = enabled
-      ? {
-          ratingSystem: candidate.ratingSystem,
-          ratingValue: candidate.ratingValue,
-        }
-      : projectMetadata
-
-    const currentBadge = projectRatingBadgeRef.current
-    const nextBadge = clampProjectRatingBadgeToSafeZone(
-      {
-        ...currentBadge,
-        layout: {
-          ...currentBadge.layout,
-          enabled,
-        },
-      },
-      selectedDiscTemplate,
-      candidateMetadata,
-    )
-    const finalBadge = enabled
-      ? applySemanticRatingBadgeChange(nextBadge, candidateMetadata)
-      : nextBadge
-    if (!enabled) commitProjectRatingBadge(nextBadge)
-    if (enabled) completeRatingBadgeIfSatisfied(finalBadge, candidateMetadata)
-  }
-
   const imageImport = useDiscImageImport(projectRatingBadge, asyncWork, 'image.disc-rating-badge-import', announceStatus)
 
   async function handleRatingBadgeUpload(
@@ -296,7 +267,6 @@ export function useRatingBadgeState({
     clampProjectRatingBadgeToTemplate,
     resetProjectRatingBadge,
     setRatingBadgeEnabled,
-    setRatingBadgeEnabledForAppliedCandidate,
     handleRatingBadgeUpload,
     handleRatingBadgeSourceChange,
     handleRatingBadgeLayoutChange,

@@ -7,7 +7,7 @@ import {
   applyCaseSteamDocumentImport, readCaseSteamDocumentBasis, stepProjectedCaseHistory, shouldEnableCaseHistoryRating,
 } from './appCaseSteamDocumentCommand.ts'
 import { planCaseSteamDocumentImport } from './appCaseSteamDocumentPlan.ts'
-import { planDiscSteamDocumentImport } from './appDiscSteamDocumentPlan.ts'
+import { planDiscMetadataSuggestions, planDiscSteamDocumentImport } from './appDiscSteamDocumentPlan.ts'
 import { createDiscTextContentSelector } from '../discText/committedContent.ts'
 import { readDiscEditorDocumentBasis, applyDiscEditorDocumentEdit, type DiscEditorDocumentOperation } from './appDiscEditorDocumentCommand.ts'
 import { planDiscTemplateDocumentEdit } from './appDiscTemplateDocumentPlan.ts'
@@ -619,7 +619,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleApplyDiscTextLayoutPreset,
     handleDiscNumberArtworkModeChange,
     handleDiscNumberArtworkBadgeSetChange,
-    enableCurvedCopyrightDiscText,
   } = useDiscTextEditor({
     projectMetadata,
     selectedDiscTemplate,
@@ -703,7 +702,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectRatingBadge,
     setProjectRatingBadge,
     resetProjectRatingBadge,
-    setRatingBadgeEnabledForAppliedCandidate,
     handleRatingBadgeUpload,
     handleRatingBadgeSourceChange,
     handleRatingBadgeLayoutChange,
@@ -1388,6 +1386,32 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     })
   }
 
+  function commitDiscMetadataSuggestions(rating: RatingBoardCandidate | null, legal: LegalTextCandidate | null) {
+    if (finishBackgroundDrag().status !== 'success') return false
+    const snapshot = applicationLifecycleRoot.getStateSnapshot()
+    const session = snapshot.state.activeSession
+    const rendered = applicationCommandSnapshot.lifecycle.activeSession
+    if (!applicationLifecycleRoot.canCommitDiscBackground() || session?.kind !== 'disc' ||
+        session.id !== rendered?.id || session.revision !== rendered.revision ||
+        !normalizedProjectValueMatches(session.project.metadata, projectMetadata) ||
+        !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
+    const plan = planDiscMetadataSuggestions(getDiscDocumentRenderedOwners(), rating, legal,
+      selectedDiscTemplate, steamLogoPlacement, activeDiscPreset.getActivePresetState())
+    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
+      plan.edit, unstable_batchedUpdates, accepted => {
+        if (accepted.revision === session.revision) return
+        setProjectMetadata(plan.metadata)
+        if (plan.badge) setProjectRatingBadge(plan.badge)
+        if (plan.edit.legal) {
+          setDiscTextSettings({ ...discTextSettings, copyright: true })
+          setDiscTextValueSources({ ...discTextValueSources, copyright: 'metadata' })
+          setDiscTextLayout({ ...discTextLayout, copyright: plan.edit.legal.layout })
+        }
+        if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
+        activeDiscPreset.restoreActivePresetState(plan.presetState)
+      })
+  }
+
   function applyRatingCandidateToProject(
     candidate: RatingBoardCandidate,
     options: SteamMetadataApplyOptions = {},
@@ -1418,12 +1442,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       return
     }
 
-    handleProjectMetadataFieldsChange({
-      ratingSystem: candidate.ratingSystem,
-      ratingValue: candidate.ratingValue,
-    })
     if (applyDiscVisualDefaults) {
-      setRatingBadgeEnabledForAppliedCandidate(candidate)
+      if (!commitDiscMetadataSuggestions(candidate, null)) return
+    } else {
+      handleProjectMetadataFieldsChange({ ratingSystem: candidate.ratingSystem, ratingValue: candidate.ratingValue })
     }
 
     if (options.announce ?? true) announceStatus(
@@ -1431,28 +1453,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         ? `Using no rating badge value from ${candidate.boardLabel} candidate.`
         : `Applied ${candidate.boardLabel} ${candidate.displayRating} to rating metadata.`,
     )
-  }
-
-  function applyLegalCandidateToProject(
-    candidate: LegalTextCandidate,
-    options: SteamMetadataApplyOptions = {},
-  ) {
-    const applyDiscVisualDefaults = options.applyDiscVisualDefaults ?? true
-
-    handleProjectMetadataFieldsChange({
-      copyrightText: candidate.text,
-    })
-    if (applyDiscVisualDefaults) {
-      enableCurvedCopyrightDiscText(candidate.text)
-    }
-
-    if (options.announce ?? true) {
-      announceStatus(
-        applyDiscVisualDefaults
-          ? 'Applied suggested legal text and enabled curved copyright text.'
-          : 'Applied suggested legal text to metadata.',
-      )
-    }
   }
 
   function announceAutoAppliedMetadataCandidates(
@@ -1483,13 +1483,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMetadata,
     })
 
-    if (Object.keys(metadataFields).length > 0) {
+    if (applyDiscVisualDefaults && (ratingCandidate || legalCandidate)) {
+      if (!commitDiscMetadataSuggestions(ratingCandidate, legalCandidate)) return
+    } else if (Object.keys(metadataFields).length > 0) {
       handleProjectMetadataFieldsChange(metadataFields)
-    }
-
-    if (applyDiscVisualDefaults) {
-      if (ratingCandidate) setRatingBadgeEnabledForAppliedCandidate(ratingCandidate)
-      if (legalCandidate) enableCurvedCopyrightDiscText(legalCandidate.text)
     }
 
     announceAutoAppliedMetadataCandidates(ratingCandidate, legalCandidate, {
@@ -1569,7 +1566,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function handleApplyLegalCandidate(candidate: LegalTextCandidate) {
-    applyLegalCandidateToProject(candidate)
+    if (commitDiscMetadataSuggestions(null, candidate)) {
+      announceStatus('Applied suggested legal text and enabled curved copyright text.')
+    }
   }
 
   function handleApplyCaseInsertLegalCandidate(candidate: LegalTextCandidate) {
