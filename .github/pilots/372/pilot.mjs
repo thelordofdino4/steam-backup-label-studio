@@ -105,7 +105,7 @@ const folder = join(process.env.RUNNER_TEMP, 'guides372-'+requestedSurface)
 mkdirSync(folder)
 const kind=isCase?'case':'disc'
 if (surface.startsWith('disc-')) assert.equal(kind, 'disc', 'Disc scenarios require the Disc fixture')
-const fixture = join(folder, kind+'-'+fixtureSize+'-legacy.json')
+const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
 const project=createPerformanceFixture(kind+'-'+fixtureSize).project
