@@ -1000,6 +1000,48 @@ for (const target of ['placement', 'frame']) {
   })
 }
 
+test('Disc custom game logo edits retain earlier Undo, active pixels and the hidden source', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await revealInspectorRole(page, 'Game Title')
+    await reveal(page, 'Project File')
+    const visible = page.getByLabel('Show game logo', { exact: true })
+    await visible.check()
+    const state = () => page.evaluate(() => ({
+      ...window.readDiscHistoryDiagnostic(), artwork: window.readDiscHistoryProject().titleArtwork,
+    }))
+    const start = await state()
+    await page.locator('#title-artwork-upload').setInputFiles({
+      name: 'custom-title.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await page.waitForFunction(url => window.readDiscHistoryProject().titleArtwork?.imageDataUrl === url, newer.dataUrl)
+    const uploaded = await state()
+    const edited = await captureProjectAndPng(page, 'applied')
+    await visible.uncheck()
+    const hidden = await state()
+    const off = await captureProjectAndPng(page, 'before')
+    assert.deepEqual(uploaded.artwork.imageSize.contentBounds, newer.bounds)
+    assert.equal(hidden.artwork.imageDataUrl, newer.dataUrl)
+    assert.notEqual(edited.png.pixels, off.png.pixels)
+    assert.deepEqual([uploaded.past, hidden.past], [start.past + 1, start.past + 2])
+    assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+    await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+    assert.equal(await visible.isChecked(), true)
+    const restored = await captureProjectAndPng(page, 'redo')
+    assert.deepEqual(restored.project, edited.project)
+    assert.equal(restored.png.pixels, edited.png.pixels)
+    assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+    await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+    assert.deepEqual((await state()).artwork, start.artwork)
+    assert.equal(await guide.isChecked(), true)
+  } finally { await page.close() }
+})
+
 test('Disc repeated artwork upload started before Save As is adopted by the same content revision', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
