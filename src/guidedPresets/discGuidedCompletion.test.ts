@@ -377,7 +377,8 @@ test('completion architecture has no reactive, DOM, preset-definition, or App sl
   // App still has no slot-specific applicability policy.
   assert.match(appSource, /prepareGuidedCompletion\(slotId, session\)/)
   assert.match(ownerSources, /prepareGuidedCompletion\?\.\(\s*DISC_GUIDED_COMPLETION_SLOT_IDS\.backgroundImage, session\)/)
-  assert.match(appSource, /completeDiscGuidedSlotsForMetadataAction\(/)
+  assert.match(appSource, /getSatisfiedDiscGuidedSlotIdsForMetadataAction\(\{ \.\.\.discGuidedSlotState, metadata \}, \[field\]\)/)
+  assert.match(appSource, /kind: 'game-text-field', field, value, completeSlot/)
   assert.match(appSource, /completeDiscGuidedRatingBadgeAction\(/)
   assert.doesNotMatch(
     ownerSources,
