@@ -6,7 +6,6 @@ import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { commitProjectAsyncValue, type ProjectAsyncRequest } from '../lifecycle/projectAsyncWork.ts'
 import {
   searchSteamStore,
-  type SteamImportedGame,
   type SteamSearchResult,
 } from '../steam/steamApi'
 import {
@@ -28,8 +27,6 @@ export function useSteamImport({
 }: UseSteamImportOptions) {
   const [gameSearchQuery, setGameSearchQuery] = useState('')
   const [steamSearchResults, setSteamSearchResults] = useState<SteamSearchResult[]>([])
-  const [selectedSteamGame, setSelectedSteamGame] =
-    useState<SteamImportedGame | null>(null)
   const [isSteamSearchLoading, setIsSteamSearchLoading] = useState(false)
   const asyncWork = useProjectAsyncWork()
   const diagnostics = useApplicationDiagnostics()
@@ -44,7 +41,6 @@ export function useSteamImport({
     searchGeneration.current += 1
     setGameSearchQuery('')
     setSteamSearchResults([])
-    setSelectedSteamGame(null)
     setIsSteamSearchLoading(false)
     asyncWork.invalidate('steam-game')
     setPendingImport(null)
@@ -133,8 +129,6 @@ export function useSteamImport({
     gameSearchQuery,
     setGameSearchQuery,
     steamSearchResults,
-    selectedSteamGame,
-    setSelectedSteamGame,
     isSteamSearchLoading,
     isSteamImportLoading,
     resetSteamImportState,

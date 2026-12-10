@@ -129,6 +129,13 @@ test('admitted Steam import after Save As records one revision and restores exac
   assert.equal(redo?.game?.selectedSteamGame?.appId, 2)
   assert.equal(redo?.titleArtwork?.defaultSteamLogo?.imageDataUrl, newer.dataUrl)
   acknowledge()
+  const staleGame = { ...portable.game, selectedSteamGame: null }
+  const { background: ignoredBackground, ...acceptedLegacy } = portable
+  void ignoredBackground
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: session.id, legacy: { ...acceptedLegacy, game: staleGame } }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: session.id, kind: 'disc', project: { ...portable, game: staleGame } }), 'invalid')
+  assert.equal(current().project, imported.project)
+  assert.equal(root.getStateSnapshot().discHistory?.past.length, 1)
   assert.equal(root.stepDiscDocumentHistory({ ...fresh(), direction: 'undo' }), 'committed')
   assert.equal(current().project, savedSession.project)
   assert.equal(current().currentPath, path)

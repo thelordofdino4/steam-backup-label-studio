@@ -509,9 +509,15 @@ export function createApplicationLifecycleCompositionRoot(
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
   const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template'])
+  function discSteamSelectionMatches(game: unknown, session: DiscProjectSession) {
+    if (!game || typeof game !== 'object') return false
+    const entry = Object.getOwnPropertyDescriptor(game, 'selectedSteamGame')
+    return !!entry && 'value' in entry &&
+      normalizedProjectValueMatches(entry.value, session.project.game.selectedSteamGame)
+  }
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
-    if (!fields || !discSettingsMatch(fields, session.project, true) ||
+    if (!fields || !discSettingsMatch(fields, session.project, true) || !discSteamSelectionMatches(fields.game, session) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
     delete fields.template
     for (const key of discSettingKeys) delete fields[key]
@@ -605,7 +611,7 @@ export function createApplicationLifecycleCompositionRoot(
       if (getNormalizedProjectKind(project) !== input.kind) return 'wrong-kind'
       // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
-        !savedDiscBackgroundMatches(project.background, session.project.background) ||
+        !savedDiscBackgroundMatches(project.background, session.project.background) || !discSteamSelectionMatches(project.game, session) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && input.expectedRevision !== undefined && input.expectedRevision !== session.revision) return 'stale-session'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||

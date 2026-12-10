@@ -44,7 +44,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
   commonProject: Readonly<{
     setManualGameTitle: ValueSetter<RestoredProjectState['manualGameTitle']>
     setProjectMetadata: ValueSetter<RestoredProjectState['projectMetadata']>
-    setSelectedSteamGame: ValueSetter<RestoredProjectState['selectedSteamGame']>
   }>
   discProject: Readonly<{
     restoreDiscGuidedWorkflow:
@@ -149,7 +148,6 @@ function applyDiscCandidate(
   dependencies.discProject.setProjectTechnicalMarks(
     restored.projectTechnicalMarks,
   )
-  dependencies.commonProject.setSelectedSteamGame(restored.selectedSteamGame)
   dependencies.transientEditor.clearDiscArtworkSelection()
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)
@@ -177,7 +175,6 @@ function applyCaseInsertCandidate(
     RestoredCaseInsertProjectState
 
   dependencies.transientEditor.clearPreviewSelections()
-  dependencies.commonProject.setSelectedSteamGame(null)
   dependencies.shell.restoreCaseInsertRoute(
     restored.activeCaseInsertTemplatePane,
     candidate.editorRoute.surface,
