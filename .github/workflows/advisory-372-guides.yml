@@ -1,4 +1,4 @@
-name: Advisory native Disc authored text
+name: Advisory native Disc text appearance
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-text-content
-            source: d3eec4f513bff118b4fc0b6994d50e7fc6d3bf4b
+          - surface: disc-text-appearance
+            source: 488ee7b89c06ae9c0ffc77151ca13ce256c59f6a
     runs-on: windows-2022
     timeout-minutes: 42
     env:
