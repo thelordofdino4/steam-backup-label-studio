@@ -266,3 +266,17 @@ test('turning off legacy formatted text preserves other Markdown and makes its m
   assert.deepEqual(next.discText?.markdownSources, { copyright: '*Studio*' })
   assert.equal(session.project.discText?.markdownSources?.title, '**Legacy title**')
 })
+
+test('a stale compatibility capture cannot replace authored Disc content or clear earlier Undo', () => {
+  const { root, read, preset, basis, legacy, acknowledge, snapshot } = setup()
+  const previous = legacy()
+  const edit = { kind: 'text-content' as const, key: 'customNote' as const,
+    value: 'Archive note', html: '<b>Archive</b> note', completeSlot: false }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'committed')
+  assert.ok(['no-op','committed'].includes(acknowledge()))
+  const authored = read()
+  const result = root.synchronizeDiscLegacyProject({ sessionId: authored.id, legacy: previous })
+  assert.deepEqual([result, read().project.discText?.values?.customNote, snapshot().discHistory?.past.at(-1) === preset.project],
+    ['invalid', 'Archive note', true])
+  assert.equal(read(), authored)
+})
