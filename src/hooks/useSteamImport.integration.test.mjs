@@ -102,10 +102,9 @@ window.searchHarness = {
     await act(async () => {
       const session = runtime.root.getLifecycleState().activeSession
       if (session?.kind !== 'disc') throw new Error('Expected the Disc fixture to be active')
-      const legacy = { ...session.project, title: 'Edited while pending' }
-      delete legacy.background
-      const outcome = runtime.root.synchronizeDiscLegacyProject({ sessionId: session.id, legacy })
-      if (outcome !== 'synchronized') throw new Error('Fixture edit failed to advance the Disc revision: ' + outcome)
+      const outcome = runtime.root.commitDiscEditorDocumentEdit({ sessionId: session.id, expectedGeneration: runtime.root.getStateSnapshot().generation,
+        kind: 'game-text-field', field: 'title', value: 'Edited while pending', completeSlot: false })
+      if (outcome !== 'committed') throw new Error('Fixture edit failed to advance the Disc revision: ' + outcome)
     })
   },
   async importGame(fail) {
