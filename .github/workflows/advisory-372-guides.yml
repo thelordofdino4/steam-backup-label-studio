@@ -14,8 +14,6 @@ jobs:
             source: 5e49b405e54539cd91cc01b114e2b80734d327e4
           - surface: disc-publisher-logos
             source: 5e49b405e54539cd91cc01b114e2b80734d327e4
-          - surface: tray-company
-            source: 5e49b405e54539cd91cc01b114e2b80734d327e4
     runs-on: windows-2022
     timeout-minutes: 42
     env:

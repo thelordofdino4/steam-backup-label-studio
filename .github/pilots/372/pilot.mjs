@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks','disc-media-mark','disc-platform-marks','disc-developer-logos','disc-publisher-logos'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks','disc-media-mark','disc-platform-marks','disc-developer-logos','disc-publisher-logos','disc-guided'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -27,6 +27,9 @@ const discRatingArt=surface==='disc-rating-art'
 let ratingPositions, ratingPreviewPositions
 const discTechnical = surface === 'disc-technical-marks'
 const discMedia = surface === 'disc-media-mark'
+const discGuided = surface === 'disc-guided'
+let guidedPositions, guidedPixels
+const publisherSlot = 'disc:guided:publisher-logo:primary'
 const discCompany = surface === 'disc-developer-logos' || surface === 'disc-publisher-logos'
 const logoRole = surface === 'disc-publisher-logos' ? 'publisher' : 'developer'
 const studioLabel = 'Portable second studio'
@@ -173,11 +176,12 @@ if (printedText) {
   project.title = project.game.manualTitle = project.metadata.title
   project.titleArtwork.layout.enabled = false
 }
-if(discCompany)delete project.logoAssets
+if(discCompany || discGuided)delete project.logoAssets
+if(discGuided)delete project.editor
 if(discPlatform)project.platformMarks={values:[],assets:{}}
 if(discTechnical)project.technicalMarks={values:[],assets:{},additionalAssets:{}}
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discGuided||discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -558,6 +562,7 @@ try {
     return one('#technical-mark-label-'+id)
   }
   async function openControl(){
+    if (discGuided) { await panel('Layout Presets'); return }
     if (discContent || discAppearance || discGestures) { await printedToggle('title','Game Title'); return }
     if (printedText) { await printedToggle(...printedFields[0].slice(0,2)); return }
     if (discTitle) {
@@ -575,7 +580,6 @@ try {
     if (discCompany) {
       const role = '//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Company Logos"]]]'
       if (!await prop(await named(role), 'open')) await click(await named(role + '/summary'))
-      await panel('Developer / publisher logos')
       await primaryToggle('Show '+logoRole+' logo')
       return
     }
@@ -903,7 +907,19 @@ try {
     }
     return count
   }
+  async function guidedGeometry() {
+    const items=await cmd('POST','/execute/sync',{script:'return Array.from(document.querySelectorAll("g[data-guided-slot-id] > foreignObject"), node=>[node.parentElement.getAttribute("data-guided-slot-id"), ...["x","y","width","height","transform"].map(k=>node.getAttribute(k))]).sort((a,b)=>a[0].localeCompare(b[0]))',args:[]})
+    for (const [,x,y,w,h] of items) assert([x,y,w,h].every(v=>v!==null&&Number.isFinite(Number(v)))&&Number(w)>0&&Number(h)>0)
+    return items
+  }
   async function verifySetting(edited){
+    if (discGuided) {
+      if (!edited) { assert.deepEqual(await guidedGeometry(),[]); return }
+      assert.deepEqual(await guidedGeometry(),guidedPositions.filter(item=>item[0]!==publisherSlot))
+      const buttons=await all('button[data-guided-progress-kind="removed"][data-guided-progress-slot-id="'+publisherSlot+'"]')
+      assert.equal(buttons.length,1)
+      return
+    }
     if (discCompany) {
       assert.equal(await prop(await primaryToggle('Show '+logoRole+' logo'),'checked'),edited)
       if (edited) {
@@ -1181,6 +1197,25 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discGuided) {
+      if (edited) {
+        await click(await one('[data-smoke-id="disc-layout-preset-select"] option[value="classic-top-title"]'))
+        await click(await button('Apply preset'))
+        await one('button[data-guided-slot-id="'+publisherSlot+'"]')
+        guidedPositions=await guidedGeometry()
+        assert.ok(guidedPositions.some(item=>item[0]===publisherSlot))
+        guidedPixels=await output('before-guided-omission')
+        await click(await one('button[data-guided-slot-id="'+publisherSlot+'"]'))
+        await click(await one('[role="menuitem"][aria-label="Remove Publisher Logo from layout"]'))
+        await verifySetting(true)
+      } else {
+        await click(await one('button[data-guided-progress-kind="removed"][data-guided-progress-slot-id="'+publisherSlot+'"]'))
+        await one('button[data-guided-slot-id="'+publisherSlot+'"]')
+        assert.deepEqual(await guidedGeometry(),guidedPositions)
+        assert.equal(expectedPixels,guidedPixels)
+      }
+      return
+    }
     if (discCompany) {
       if (edited) {
         await click(await primaryToggle('Show '+logoRole+' logo'))
@@ -1200,7 +1235,7 @@ try {
         assert(studioScale>initial)
       } else {
         await studioCard()
-        await click(await button('Delete additional '+logoRole+' logo'))
+        await click(await one('button[aria-label="Delete additional '+logoRole+' logo"]'))
         assert.equal(await studioImageCount(),1)
         assert.notEqual(await output('removed-repeat'),expectedPixels)
         await click(await primaryToggle('Show '+logoRole+' logo'))
@@ -1900,13 +1935,13 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discGuided||discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discGuided||discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   if (discGestures || discAppearance || discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
   if (discAppearance) await readAppearanceLayout('before Save')
-  const edited=await output('edited');assert.notEqual(edited,original)
+  const edited=await output('edited');if(discGuided)assert.equal(edited,guidedPixels);else assert.notEqual(edited,original)
   if(primaryArt){
     await click(await primaryToggle('Show game logo'))
     assert.notEqual(await output('logo-hidden'),edited)
@@ -2028,6 +2063,12 @@ try {
     assert.deepEqual([current.width,current.height,current.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     assert.deepEqual([remembered.width,remembered.height,remembered.contentBounds],[24,14,{x:3,y:2,width:10,height:5}])
     record('Verified portable custom Disc game logo and remembered Steam image', { archive })
+  }else if(discGuided){
+    assert.equal(saved.guides.safeZone,true)
+    const layout=JSON.parse(execFileSync('python',['-c','import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps(p["editor"]["guidedLayout"]))',dest],{encoding:'utf8'}))
+    assert.equal(layout.id,'disc:guided-layout:classic-top-title');assert.equal(layout.version,1)
+    assert.deepEqual(layout.omittedSlotIds,[publisherSlot]);assert(!layout.completedSlotIds.includes(publisherSlot))
+    record('Saved Guided preset identity, version, omission and Safe zone guide',{layout,positions:guidedPositions})
   }else if(discCompany){
     assert.equal(saved.guides.safeZone,true)
     const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); g=json.loads(z.read("project.json"))["logoAssets"]; r=sys.argv[2]; a=g["additional"+r.title()+"Logos"]; print(json.dumps([g[r+"LogoLayout"],g[r+"LogoSource"],g[r+"LogoSize"],[(v["id"],v["label"],v["layout"],v["imageSource"],v["imageSize"]) for v in a],sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[3] for f in z.namelist())]))',dest,logoRole,sha(screenshotBytes)],{encoding:'utf8'}))
@@ -2255,7 +2296,7 @@ try {
   if (discAppearance) await readAppearanceLayout('after Open')
   assert.equal(await output('reopened'),edited)
   await changeSetting(false, edited)
-  assert.equal(await output('restored'),original)
+  assert.equal(await output('restored'),discGuided?guidedPixels:original)
   if (discTitle) {
     const selector='.disc-title-artwork-layer .disc-title-artwork'
     const layer=await one(selector)
