@@ -1,4 +1,4 @@
-name: Advisory native Guided and six-fixture acceptance
+name: Advisory native Case Cover and Tray round trip
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,14 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-guided
-            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
-          - surface: disc-benchmark-small
-            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
-          - surface: disc-benchmark-normal
-            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
-          - surface: disc-benchmark-large
-            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
           - surface: case-benchmark-small
             source: 5e0c717713a058c2618abb7608ed521ac9ba552e
           - surface: case-benchmark-normal

@@ -1946,9 +1946,11 @@ try {
     else await click(await one('#disc-number-artwork-mode option[value="'+(edited?'badge':'text')+'"]'))
     await verifySetting(edited)
   }
+  let originalCoverPixels
   if (benchmark?.[1] === 'case') {
     await one('[data-smoke-id="case-preview-cover"]')
     assert.equal(artPane, 'tray')
+    originalCoverPixels = await output('cover-from-legacy')
   }
   await openControl();await verifySetting(false)
   if(discGuided||discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
@@ -2283,7 +2285,17 @@ try {
     assert.deepEqual(values,['Portable Archive','Portable Archive','Portable Archive','First edition','Archive Studio',selectedGame])
     record('Portable Game fields verified',{kind,values})
   }
-  if (benchmark?.[1] === 'case') assert.equal(saved.savedPane, 'tray')
+  if (benchmark?.[1] === 'case') {
+    assert.equal(saved.savedPane, 'tray')
+    const source = project.caseInsert.templates.cover.background.imageDataUrl
+    assert.equal(project.caseInsert.templates.cover.titleArtwork.imageDataUrl,source)
+    const bmp = Buffer.from(source.split(',')[1], 'base64')
+    const count = Number(execFileSync('python',['-c',
+      'import hashlib,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]);print(sum(hashlib.sha256(z.read(n)).hexdigest()==sys.argv[2] for n in z.namelist()))',
+      dest,sha(bmp)],{encoding:'utf8'}))
+    assert.equal(count, 1)
+    record('Saved one exact BMP shared by Cover art and title', {bytes:bmp.length, copies:count})
+  }
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
@@ -2321,6 +2333,14 @@ try {
   assert.equal(await output('reopened'),edited)
   await changeSetting(false, edited)
   assert.equal(await output('restored'),discGuided?guidedPixels:original)
+  if (benchmark?.[1] === 'case') {
+    await panel('Template')
+    await click(await one('[data-smoke-id="case-template-pane-select"] option[value="cover"]'))
+    await one('[data-smoke-id="case-preview-cover"]')
+    const freshCoverPixels = await output('cover-from-reopened-package')
+    assert.equal(freshCoverPixels, originalCoverPixels)
+    record('Restored image-heavy Cover pixels after portable Open', {size:fixtureSize,digest:freshCoverPixels})
+  }
   if (discTitle) {
     const selector='.disc-title-artwork-layer .disc-title-artwork'
     const layer=await one(selector)
