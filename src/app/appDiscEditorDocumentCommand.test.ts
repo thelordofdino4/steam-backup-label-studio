@@ -443,3 +443,27 @@ test('technical edits preserve pinned artwork, reject stale projections and requ
   assert.equal(read().project.background, before.project.background)
   assert.equal(snapshot().discHistory?.past.at(-1), first.project)
 })
+
+
+for (const route of ['full', 'partial']) {
+  test('a stale ' + route + ' Disc rating echo cannot clear an accepted custom image or prior Undo', () => {
+    const { root, read, basis, acknowledge, snapshot } = setup()
+    const before = read()
+    const old = materializeDiscProject(before.project)
+    const badge = old.ratingBadge!
+    const url = 'data:image/png;base64,AA=='
+    assert.equal(root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'rating-appearance',
+      change: { kind: 'upload', url, size: { width: 2, height: 3 } },
+      layout: { ...badge.layout, enabled: true }, uskLayout: badge.uskBadge.layout, completeSlot: false }), 'committed')
+    acknowledge()
+    const accepted = read()
+    assert.equal(accepted.project.ratingBadge?.customImageDataUrl, url)
+    const { background, ...legacy } = old
+    assert.ok(background)
+    const result = route === 'full' ? root.synchronizeCurrentProject({ sessionId: before.id, kind: 'disc', project: old }) :
+      root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy })
+    assert.equal(result, 'invalid')
+    assert.equal(read(), accepted)
+    assert.equal(snapshot().discHistory?.past.at(-1), before.project)
+  })
+}

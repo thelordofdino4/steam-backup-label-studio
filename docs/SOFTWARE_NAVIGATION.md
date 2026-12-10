@@ -663,3 +663,7 @@ The first extended-history URL reached the regular app and had no history diagno
 All six technical-mark checkpoints, exact Undo/Redo package contents and restored pixels passed on the extended-history route. Also check custom Audio artwork with transparent margins: upload through the visible card, drag its preview and Scale control, save/export while held, cancel a second drag, and Undo to the starting pixels.
 
 The mounted custom Audio upload, preview drag and held Scale checks passed. The release point reached the saved layout, the held change reached Save and export exactly once, cancellation preserved pixels and Undo restored the previous output.
+
+Disc rating owner check: accept a custom primary rating image after another edit and replay both full and partial pre-upload captures. Verify the primary source, supplemental value and layouts, Undo, pinned PNG and real Game Info Logos controls. For live placement use the primary and additional USK controls with a selected rating, a custom raster and Safe zone enabled.
+
+Both pre-upload rating replays returned synchronized and could replace the accepted custom image. The layout-only three-way compatibility check protects placement and USK age while still accepting stale source data. Read the primary and supplemental badge from the accepted session; make explicit rating commands own all changes, and reject stale badge echoes without disturbing sibling revisions or history.
