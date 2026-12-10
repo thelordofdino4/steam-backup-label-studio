@@ -1,4 +1,5 @@
 import type { DeepReadonly } from '../types/deepReadonly.ts'
+import { isCompleteMediaMark } from '../project/projectMediaMark.ts'
 import { isCompleteTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { CUSTOM_TITLE_ARTWORK_SOURCE_LABEL } from '../project/projectTitleArtwork.ts'
 import { normalizeDiscTextStyle, type DiscTextStyle } from '../discText/styles.ts'
@@ -6,7 +7,7 @@ import { DEFAULT_DISC_TEXT_SETTINGS } from '../discText/constants.ts'
 import type { DiscTextKey, DiscTextLayout } from '../discText/types.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
-import { DISC_GUIDED_COMPLETION_SLOT_IDS } from '../guidedPresets/discGuidedCompletion.ts'
+import { DISC_GUIDED_COMPLETION_SLOT_IDS, isDiscGuidedMediaMarkOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
 import { completeDiscGuidedSlot } from '../guidedPresets/discGuidedWorkflow.ts'
 import { readDiscPointLayout, readDiscTextLayoutPatch } from './discLayoutFootprint.ts'
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
@@ -33,7 +34,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
+  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectMediaMark, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -1056,7 +1057,7 @@ export function preserveCapturedDiscOwners(
   current: CommittedDiscProject,
 ): CommittedDiscProject {
   if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.technicalMarks, current.technicalMarks) ||
-      !normalizedProjectValueMatches(project.ratingBadge, current.ratingBadge) || !normalizedProjectValueMatches(project.template, current.template) ||
+      !normalizedProjectValueMatches(project.mediaMark, current.mediaMark) || !normalizedProjectValueMatches(project.ratingBadge, current.ratingBadge) || !normalizedProjectValueMatches(project.template, current.template) ||
       !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }
@@ -1154,6 +1155,19 @@ export function replaceCapturedDiscAdditionalArtwork(project: CommittedDiscProje
     new ProjectArtworkCapture(), captureDiscArtworkElement)
   if ((!before && !group.enabled && !elements.length) || (before?.elements === elements && before.enabled === group.enabled)) return project
   const next = sortedFrozen({ ...project, additionalArtwork: sortedFrozen({ ...before, enabled: group.enabled, elements }) })
+  discRemainders.set(next, {})
+  return next
+}
+
+export function replaceCapturedDiscMediaMark(project: CommittedDiscProject, mark: ProjectMediaMark, completeSlot: boolean) {
+  const before = project.mediaMark
+  const value = toJsonValue(mark, 'project.mediaMark', false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
+  if (value === OMIT_VALUE || !isJsonObject(value) || !isCompleteMediaMark(value) || typeof completeSlot !== 'boolean' ||
+      (completeSlot && !isDiscGuidedMediaMarkOwnerSatisfied(value))) throw new TypeError('Invalid Disc media mark.')
+  const editor = completeSlot ? completeCapturedDiscSlot(project.editor, DISC_GUIDED_COMPLETION_SLOT_IDS.mediaFormatMark) : project.editor
+  const mediaMark = before && sameJsonValue(value, before as unknown as JsonValue) ? before : deepFreezeJson(value) as unknown as ProjectMediaMark
+  if (mediaMark === before && editor === project.editor) return project
+  const next = sortedFrozen({ ...project, mediaMark, ...(editor && { editor }) })
   discRemainders.set(next, {})
   return next
 }

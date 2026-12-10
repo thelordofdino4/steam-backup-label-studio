@@ -1,3 +1,4 @@
+import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
 import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
 import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
@@ -19,14 +20,13 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscGuidedWorkflowState } from '../guidedPresets/discGuidedWorkflow.ts'
 import type {
   BackgroundImageSize, ProjectAdditionalLogoAsset, ProjectLogoAssets, ProjectLogoAssetsInput,
-  ProjectMediaMark, ProjectMetadata, ProjectPlatformMarks,
+  ProjectMetadata, ProjectPlatformMarks,
   ProjectTitleArtwork,
 } from '../project/projectTypes.ts'
 
 type DiscHistoryProjection = Readonly<{
   /** Background already renders directly from the accepted lifecycle snapshot. */
   template?: RestorableDiscTemplateState
-  mediaMark?: ProjectMediaMark
   platformMarks?: ProjectPlatformMarks
   titleArtwork?: ProjectTitleArtwork
   logoAssets?: ProjectLogoAssets
@@ -83,14 +83,7 @@ export function prepareDiscHistoryProjection(
         break
       }
       case 'ratingBadge': break
-      case 'mediaMark': {
-        const mark = target.mediaMark
-        if (!mark?.layout) return null
-        plan.mediaMark = {
-          ...mark, layout: { ...mark.layout }, customImageSize: cloneImageSize(mark.customImageSize),
-        }
-        break
-      }
+      case 'mediaMark': break
       case 'platformMarks': {
         const marks = target.platformMarks
         if (!marks || !Array.isArray(marks.values) || !marks.assets ||
@@ -204,7 +197,7 @@ export function prepareDiscHistoryGuidedAttachment({
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
   const verifiedRenderKeys = [
-    'logoAssets', 'mediaMark', 'platformMarks',
+    'logoAssets', 'platformMarks',
   ] as const
   if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
   if (!discTextProjectionMatches(renderProjection.discText, current.discText)) return null
@@ -215,7 +208,7 @@ export function prepareDiscHistoryGuidedAttachment({
       ...rendered,
       titleArtwork: plan.titleArtwork ?? normalizeProjectTitleArtwork(target.titleArtwork, template, target.steamBackupLogo.placement),
       ratingBadge: readCommittedRatingBadge(target.ratingBadge, template, target.metadata),
-      mediaMark: plan.mediaMark ?? rendered.mediaMark,
+      mediaMark: readCommittedMediaMark(target.mediaMark, template),
       platformMarks: plan.platformMarks ?? rendered.platformMarks,
       logoAssets: plan.logoAssets ?? rendered.logoAssets,
       discTextSettings: content.settings,
@@ -249,7 +242,6 @@ export function stepProjectedDiscHistory(
   editor: Readonly<{
     batch(apply: () => void): void
     setTemplate?(value: RestorableDiscTemplateState): void
-    setMediaMark(value: ProjectMediaMark): void
     setPlatformMarks(value: ProjectPlatformMarks): void
     setLogoAssets(value: ProjectLogoAssets): void
     /** Prepare both persisted slots and their runtime attachment from target. */
@@ -281,7 +273,6 @@ export function stepProjectedDiscHistory(
         session.revision !== current.revision + 1 || session.project !== target ||
         !accepted.discHistoryProjectionPending) return
     if (plan.template) editor.setTemplate?.(plan.template)
-    if (plan.mediaMark) editor.setMediaMark(plan.mediaMark)
     if (plan.platformMarks) editor.setPlatformMarks(plan.platformMarks)
     if (plan.logoAssets) editor.setLogoAssets(plan.logoAssets)
     applyGuided?.()

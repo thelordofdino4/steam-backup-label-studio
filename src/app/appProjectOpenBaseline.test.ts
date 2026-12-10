@@ -62,7 +62,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     discProject: {
       restoreDiscGuidedWorkflow: set('discGuidedWorkflow'),
       setProjectLogoAssets: set('projectLogoAssets'),
-      setProjectMediaMark: set('projectMediaMark'),
       setProjectPlatformMarks: set('projectPlatformMarks'),
       restoreDiscTemplateState(value) {
         set('selectedDiscTemplateId')(value.selectedDiscTemplateId)
@@ -131,8 +130,8 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     assert.equal(session?.kind, 'disc')
     if (session?.kind !== 'disc') throw new Error('Missing Disc session')
-    const { title, game, metadata, ratingBadge, technicalMarks, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, discText, export: output } = materializeDiscProject(session.project)
-    return { ...projection.project, title, game, metadata, ratingBadge, technicalMarks, discText: { ...discText, ...projection.project.discText }, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output }
+    const { title, game, metadata, mediaMark, ratingBadge, technicalMarks, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, discText, export: output } = materializeDiscProject(session.project)
+    return { ...projection.project, title, game, metadata, mediaMark, ratingBadge, technicalMarks, discText: { ...discText, ...projection.project.discText }, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output }
   }
   return {
     root, options, writes, snapshot,

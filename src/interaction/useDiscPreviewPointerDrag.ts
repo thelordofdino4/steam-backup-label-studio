@@ -159,7 +159,7 @@ type UseDiscPreviewPointerDragOptions = {
     begin(key: string, badgeKey: RatingBadgeElementKey): boolean
     projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   }
-  mediaMark: StateBinding<ProjectMediaMark>
+  mediaMark: ArtworkDragBinding<ProjectMediaMark>
   platformMarks: StateBinding<ProjectPlatformMarks>
   technicalMarks: ArtworkDragBinding<ProjectTechnicalMarks>
 }
@@ -376,19 +376,21 @@ export function useDiscPreviewPointerDrag({
     },
   })
 
-  const mediaMarkPointerDrag = useDiscPreviewPercentDrag<MediaMarkDragState>(
-    discPreviewRef,
-    (_dragState, draggedPoint) => {
-      mediaMark.setValue((currentMark) => {
-        const nextMark = updateMediaMarkLayoutPosition(currentMark, draggedPoint)
-
-        return {
-          ...nextMark,
-          layout: clampMediaMarkLayoutToSafeZone(nextMark, selectedDiscTemplate),
-        }
+  const mediaMarkPointerDrag = usePercentPointerDrag<MediaMarkDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(drag, point) {
+      mediaMark.update(artworkPointerKey(drag.pointerId), current => {
+        const next = updateMediaMarkLayoutPosition(current, point)
+        return { ...next, layout: clampMediaMarkLayoutToSafeZone(next, selectedDiscTemplate) }
       })
     },
-  )
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) mediaMark.finish(key)
+      else mediaMark.cancel(key)
+    },
+  })
 
   const platformMarkPointerDrag = useDiscPreviewPercentDrag<PlatformMarkDragState>(
     discPreviewRef,
@@ -565,6 +567,7 @@ export function useDiscPreviewPointerDrag({
 
   const handleMediaMarkPointerDown = useCallback(
     (event: PointerEvent<Element>) => {
+      if (event.button !== 0 || !event.isPrimary || !mediaMark.begin(artworkPointerKey(event.pointerId))) return
       mediaMarkPointerDrag.beginPointerDrag(
         event,
         createPercentDragState(
@@ -576,7 +579,7 @@ export function useDiscPreviewPointerDrag({
         ),
       )
     },
-    [mediaMarkPointerDrag, mediaMark.value.layout.x, mediaMark.value.layout.y],
+    [mediaMark, mediaMarkPointerDrag],
   )
 
   const handlePlatformMarkPointerDown = useCallback(

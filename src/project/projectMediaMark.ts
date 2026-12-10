@@ -200,6 +200,22 @@ function normalizeMediaMarkLayout(
   }
 }
 
+export function isCompleteMediaMark(value: unknown): value is ProjectMediaMark {
+  if (!value || typeof value !== 'object') return false
+  const mark = value as Partial<ProjectMediaMark>
+  const layout = mark.layout
+  const size = mark.customImageSize
+  return isMediaMarkValue(mark.value) && isMediaMarkTheme(mark.theme) &&
+    (mark.source === 'placeholder' || mark.source === 'custom') &&
+    (mark.customImageDataUrl === null || typeof mark.customImageDataUrl === 'string') &&
+    !!layout && typeof layout.enabled === 'boolean' && [layout.x, layout.y, layout.scale].every(Number.isFinite) &&
+    (size === null || (!!size && Number.isFinite(size.width) && Number.isFinite(size.height)))
+}
+
+export function readCommittedMediaMark(mark: ProjectMediaMark | undefined, template: DiscTemplate) {
+  return isCompleteMediaMark(mark) ? mark : normalizeProjectMediaMark(mark, template)
+}
+
 export function normalizeProjectMediaMark(
   mediaMark: Partial<ProjectMediaMark> | undefined,
   selectedDiscTemplate?: DiscTemplate,

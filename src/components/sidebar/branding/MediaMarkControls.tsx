@@ -103,7 +103,7 @@ export function MediaMarkSetupControls({
 
 export function MediaMarkControls({
   projectMediaMark,
-  selectedDiscTemplate,
+  selectedDiscTemplate, mediaRangeGesture,
   handleMediaMarkLayoutChange,
   handleResetMediaMarkLayout,
   ...props
@@ -111,6 +111,7 @@ export function MediaMarkControls({
   BrandingPanelProps,
   | 'projectMediaMark'
   | 'selectedDiscTemplate'
+  | 'mediaRangeGesture'
   | 'handleMediaMarkUpload'
   | 'handleMediaMarkValueChange'
   | 'handleMediaMarkSourceChange'
@@ -140,6 +141,7 @@ export function MediaMarkControls({
     >
       <EditorStackedRangeField
         id="media-mark-scale"
+        pointerGesture={mediaRangeGesture?.('scale')}
         label="Scale"
         min={mediaMarkScaleControlRange.min}
         max={mediaMarkScaleControlRange.max}
@@ -150,6 +152,7 @@ export function MediaMarkControls({
       />
       <EditorStackedRangeField
         id="media-mark-x"
+        pointerGesture={mediaRangeGesture?.('x')}
         label="X position"
         min={sliderRanges.x.min}
         max={sliderRanges.x.max}
@@ -160,6 +163,7 @@ export function MediaMarkControls({
       />
       <EditorStackedRangeField
         id="media-mark-y"
+        pointerGesture={mediaRangeGesture?.('y')}
         label="Y position"
         min={sliderRanges.y.min}
         max={sliderRanges.y.max}
