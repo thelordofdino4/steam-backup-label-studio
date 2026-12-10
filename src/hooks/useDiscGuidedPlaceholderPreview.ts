@@ -1,5 +1,3 @@
-import { useCallback } from 'react'
-
 import {
   getCurrentDiscGuidedLayoutDefinition,
   getDiscGuidedLayoutIdForRolePreset,
@@ -28,10 +26,6 @@ import {
 } from '../guidedPresets/discGuidedWorkflow.ts'
 
 const NO_SUGGESTIONS = Object.freeze([]) as readonly DiscGuidedSlotSuggestion[]
-
-type DiscGuidedWorkflowUpdater = (
-  update: (current: DiscGuidedWorkflowState) => DiscGuidedWorkflowState,
-) => void
 
 export function getNextDiscGuidedWorkflowForPresetApplication({
   currentWorkflow,
@@ -65,32 +59,16 @@ export function getNextDiscGuidedWorkflowForPresetApplication({
 export function useDiscGuidedPlaceholderPreview({
   state,
   workflow,
-  updateWorkflow,
   activePresetState,
   resetProgress,
   editSlot,
 }: {
   state: DiscGuidedSlotState
   workflow: DiscGuidedWorkflowState
-  updateWorkflow: DiscGuidedWorkflowUpdater
   activePresetState: ActiveDiscPresetState | null
   resetProgress(): void
   editSlot(action: 'omit' | 'include' | 'show-again', slotId: DiscGuidedSlotId): void
 }) {
-  const recordPresetApplication = useCallback((
-    presetId: string,
-    applied: boolean,
-  ) => {
-    updateWorkflow((currentWorkflow) =>
-      getNextDiscGuidedWorkflowForPresetApplication({
-        currentWorkflow,
-        presetId,
-        applied,
-        ownerState: state,
-      }),
-    )
-  }, [state, updateWorkflow])
-
   const omitSlot = (slotId: DiscGuidedSlotId) => editSlot('omit', slotId)
   const includeSlot = (slotId: DiscGuidedSlotId) => editSlot('include', slotId)
   const showSlotAgain = (slotId: DiscGuidedSlotId) => editSlot('show-again', slotId)
@@ -110,7 +88,6 @@ export function useDiscGuidedPlaceholderPreview({
   return {
     activeLayoutId,
     placeholders,
-    recordPresetApplication,
     omitSlot,
     progressItems,
     includeSlot,

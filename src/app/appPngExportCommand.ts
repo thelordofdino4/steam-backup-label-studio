@@ -8,7 +8,7 @@ import type {
   ApplicationPngExportCommandOwner,
   ApplicationPngExportCapabilityContext,
 } from '../lifecycle/applicationPngExportCommand.ts'
-import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
+import type { CaseInsertProjectSession, DiscProjectSession } from '../lifecycle/projectSession.ts'
 import { hasBusyScopeConflict } from '../lifecycle/commandBusyScopes.ts'
 import type {
   ApplicationLifecycleCommandContext,
@@ -41,7 +41,7 @@ export type ApplicationDiscPngExportAdapter = Readonly<{
 export type ApplicationCasePngExportAdapter = Readonly<{
       kind: 'caseInsert'
       physicalTarget: 'case-cover-sheet' | 'case-tray-card'
-      captureInvocation(): CaseExportInvocation
+      captureInvocation(session: CaseInsertProjectSession): CaseExportInvocation
     }>
 
 export type ApplicationPngExportAdapter =
@@ -170,14 +170,15 @@ export function createApplicationPngExportCommandOwner(
       }
 
       try {
+        const session = current.state.activeSession
         if (adapter.kind === 'disc') {
-          const session = current.state.activeSession
           if (session?.kind !== 'disc') {
             return pngExportFailure('snapshot')
           }
           return runDiscPngExport({ ...adapter.captureInvocation(session), operation })
         }
-        return runCaseInsertPngExport({ ...adapter.captureInvocation(), operation })
+        if (session?.kind !== 'caseInsert') return pngExportFailure('snapshot')
+        return runCaseInsertPngExport({ ...adapter.captureInvocation(session), operation })
       } catch {
         return pngExportFailure('snapshot')
       }

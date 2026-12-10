@@ -750,6 +750,8 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
     assert.deepEqual(redone.ratingLayout, applied.ratingLayout)
     assert.deepEqual(await geometry(), appliedGeometry)
     assert.equal(await preset.inputValue(), 'centered-logo-archive')
+    assert.equal(await page.evaluate(() => window.readDiscLegacyWrites()), 0,
+      'Guided preset and history render from committed revisions')
   } finally { await page.close() }
 })
 
@@ -1846,7 +1848,7 @@ test('Disc export guide checkbox commits directly and Save and PNG follow Undo a
     const start = await page.evaluate(() => ({
       history: window.readDiscHistoryDiagnostic(), captures: window.discLegacyCaptureCount,
     }))
-    assert.ok(Number.isInteger(start.captures) && start.captures > 0)
+    assert.equal(start.captures, 0)
     await guide.check()
     await drain(page)
     const appliedHistory = await page.evaluate(() => window.readDiscHistoryDiagnostic())
@@ -3462,6 +3464,7 @@ test('Case tray guide pair commits as one edit and survives Save, PNG and histor
     const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
     assert.equal(await trim.isChecked(), false)
     const before = await captureProjectAndPng(page, 'before')
+    assert.equal(before.project.project.editor?.activeCaseInsertTemplatePane, 'tray', 'the saved package must reopen on the selected Tray Card')
     const read = () => page.evaluate(() => ({ history: window.readCaseSteamDiagnostic(), captures: window.discLegacyCaptureCount }))
     const start = await read()
     await trim.check()

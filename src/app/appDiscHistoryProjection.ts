@@ -1,3 +1,4 @@
+import type { planDiscTemplateDocumentEdit } from './appDiscTemplateDocumentPlan.ts'
 import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
 import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
 import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
@@ -8,13 +9,12 @@ import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { discTemplates, type RestorableDiscTemplateState } from '../templates/discTemplateStateModel.ts'
 import type { DiscTemplate } from '../types/template.ts'
-import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 import {
-  reconstructActiveDiscPresetState, type RegisteredDiscPresetApplicationState,
+  reconstructActiveDiscPresetState,
 } from './appRegisteredDiscPresetApplication.ts'
 import type { ActiveDiscPresetState } from '../presets/discPresetTargetedApplication.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { isCommittedDiscProject, discTextProjectionMatches, normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
+import { isCommittedDiscProject, normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
@@ -114,33 +114,26 @@ export function readDiscHistoryTemplate(
     discTemplates[template.selectedDiscTemplateId]
 }
 
-/** Rebuild the fitted Guided attachment from accepted owner values, not Open.
- * Unchanged needed owners may come from the mounted editor only if its captured
- * projection still matches the source revision. A blank destination clears the
- * attachment; missing exact registry resolution rejects the step in preflight. */
+/** Restore transient preset fitting from the destination document, including
+ * clamped fields when previewing a template change before accepting it. */
 export function prepareDiscHistoryGuidedAttachment({
-  workflow, current, target, plan, renderProjection, rendered, template,
+  workflow, target, plan, template,
 }: Readonly<{
   workflow: DiscGuidedWorkflowState
-  current: DiscProjectSession['project']
   target: DiscProjectSession['project']
-  plan: DiscHistoryProjection
-  renderProjection: DiscLegacyProjectProjection
-  rendered: Omit<RegisteredDiscPresetApplicationState, 'background'>
+  plan: DiscHistoryProjection & Partial<Omit<ReturnType<typeof planDiscTemplateDocumentEdit>['fields'], 'template'>>
   template: DiscTemplate
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
-  if (!discTextProjectionMatches(renderProjection.discText, current.discText)) return null
   const content = createDiscTextContentSelector()(target.discText, target.game.selectedSteamGame?.appId, target.metadata)
   const attachment = reconstructActiveDiscPresetState({
     workflow, selectedDiscTemplate: template,
     currentState: {
-      ...rendered,
       titleArtwork: plan.titleArtwork ?? normalizeProjectTitleArtwork(target.titleArtwork, template, target.steamBackupLogo.placement),
-      ratingBadge: readCommittedRatingBadge(target.ratingBadge, template, target.metadata),
-      mediaMark: readCommittedMediaMark(target.mediaMark, template),
-      platformMarks: readCommittedPlatformMarks(target.platformMarks, template),
-      logoAssets: readCommittedLogoAssets(target.logoAssets, template),
+      ratingBadge: plan.ratingBadge ?? readCommittedRatingBadge(target.ratingBadge, template, target.metadata),
+      mediaMark: plan.mediaMark ?? readCommittedMediaMark(target.mediaMark, template),
+      platformMarks: plan.platformMarks ?? readCommittedPlatformMarks(target.platformMarks, template),
+      logoAssets: plan.logoAssets ?? readCommittedLogoAssets(target.logoAssets, template),
       discTextSettings: content.settings,
       discTextLayout: plan.discTextLayout ?? readCommittedDiscTextLayout(target.discText?.layout, target.steamBackupLogo.placement, template),
       discTextStyles: content.styles,
@@ -148,8 +141,8 @@ export function prepareDiscHistoryGuidedAttachment({
       discTextHtmlSources: content.htmlSources,
       discTextValues: content.values,
       discTextValueSources: content.valueSources,
-      metadata: target.metadata ?? rendered.metadata,
-      technicalMarks: readCommittedTechnicalMarks(target.technicalMarks, template),
+      metadata: target.metadata ?? createDefaultProjectMetadata(),
+      technicalMarks: plan.technicalMarks ?? readCommittedTechnicalMarks(target.technicalMarks, template),
       background: {
         enabled: target.background.enabled ?? true,
         imageDataUrl: readDiscBackgroundAsset(target.background.asset),

@@ -1,3 +1,4 @@
+import { restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -60,7 +61,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
       restoreCaseInsertRoute: (pane) => { caseInsert.activeCaseInsertTemplatePane = pane },
     },
     discProject: {
-      restoreDiscGuidedWorkflow: set('discGuidedWorkflow'),
       restoreDiscTemplateState(value) {
         set('selectedDiscTemplateId')(value.selectedDiscTemplateId)
         set('customDiscTemplate')(value.customDiscTemplate ?? value.selectedDiscTemplate)
@@ -113,7 +113,7 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     return createLegacyProjectForWorkspace({
       activeWorkspace: workspace,
-      discProject: disc as CreateProjectSnapshotParams,
+      discProject: { ...disc, discGuidedWorkflow: restoreSavedDiscGuidedWorkflow(session?.kind === 'disc' ? session.project.editor : undefined) } as CreateProjectSnapshotParams,
       caseInsertProject: { ...caseInsert, ...(session?.kind === 'caseInsert' && {
         caseInsert: caseInsertDocumentView(session.project.caseInsert),
         manualGameTitle: session.project.game.manualTitle,

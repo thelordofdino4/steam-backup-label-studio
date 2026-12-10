@@ -48,11 +48,11 @@ export function useMediaMarkState({
   selectedDiscTemplate,
   announceStatus,
   applyActivePresetPlacement = (mediaMark) => mediaMark,
-  afterGuidedChange, finishOtherGesture,
+  finishOtherGesture,
 }: UseMediaMarkStateOptions) {
   const asyncWork = useProjectAsyncWork()
   const owner = useDiscBrandingMark('mediaMark', selectedDiscTemplate, readCommittedMediaMark, createDefaultProjectMediaMark,
-    (mark, completeSlot) => ({ kind: 'media-mark', mark, completeSlot }), { afterGuidedChange, finishOtherGesture })
+    (mark, completeSlot) => ({ kind: 'media-mark', mark, completeSlot }), { finishOtherGesture })
   const { current: projectMediaMark, read: readMark, commit, gesture: draft } = owner
   function mediaRangeGesture(field: MediaMarkLayoutField) {
     return {

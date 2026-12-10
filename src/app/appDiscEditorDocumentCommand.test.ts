@@ -71,11 +71,10 @@ test('template commits existing owner clamps in one recorded revision; exact und
   }, layout => layout)
   assert.notDeepEqual(fields.titleArtwork.layout, original.layout)
   assert.equal(fields.titleArtwork.imageDataUrl, original.imageDataUrl)
-  const { template: renderedTemplate, ...unmigrated } = project
-  assert.equal(readDiscEditorDocumentBasis(root, unmigrated, fields.template), null)
-  const capturedBasis = readDiscEditorDocumentBasis(root, unmigrated, renderedTemplate)
+  assert.equal(readDiscEditorDocumentBasis(root, { ...preset, revision: preset.revision - 1 }), null)
+  const capturedBasis = readDiscEditorDocumentBasis(root, preset)
   assert.ok(capturedBasis)
-  assert.equal(readDiscEditorDocumentBasis(root, { ...unmigrated, title: 'unrelated editor change' }, renderedTemplate), null)
+  assert.equal(readDiscEditorDocumentBasis(root, { ...preset, project: { ...preset.project, title: 'unrelated editor change' } }), null)
   const pinned = pinDiscSaveRevision(preset)
   let mirror = 0
   assert.equal(applyDiscEditorDocumentEdit(root, capturedBasis, { kind: 'template', fields },
@@ -552,4 +551,19 @@ test('Disc company logos retain the pinned repeat and alpha image when renamed o
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy }), 'invalid')
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'disc', project: old }), 'invalid')
   assert.equal(snapshot().discHistory?.past.at(-1), firstHead.project)
+})
+
+test('only the rendered active document can acknowledge a pending Guided change', () => {
+  const { root, read, basis, snapshot } = setup()
+  const before = read()
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'edit-guided-slot',
+    slotId: 'disc:guided:game-title:primary', action: 'omit' }), 'committed')
+  const current = read()
+  assert.equal(snapshot().discHistoryProjectionPending, true)
+  assert.equal(root.acknowledgeDiscDocumentRender({ ...basis(), project: before.project }), 'stale')
+  assert.equal(root.acknowledgeDiscDocumentRender({ ...basis(), expectedGeneration: basis().expectedGeneration - 1, project: current.project }), 'stale')
+  assert.equal(snapshot().discHistoryProjectionPending, true)
+  assert.equal(root.acknowledgeDiscDocumentRender({ ...basis(), project: current.project }), 'committed')
+  assert.equal(read().project, current.project)
+  assert.equal(root.acknowledgeDiscDocumentRender({ ...basis(), project: current.project }), 'no-op')
 })

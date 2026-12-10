@@ -267,11 +267,12 @@ test('focused hooks compose persisted workflow with transient resolved geometry'
   }
 })
 
-test('App owns one workflow value without implementing lifecycle transitions', () => {
+test('App selects the committed workflow and exposes its editor actions', () => {
   const source = readFileSync(new URL('../app/App.tsx', import.meta.url), 'utf8')
 
   assert.match(source, /workflow: discGuidedWorkflow/)
-  assert.match(source, /updateWorkflow: setDiscGuidedWorkflow/)
+  assert.match(source, /restoreSavedDiscGuidedWorkflow\(editorField\.value\)/)
+  assert.doesNotMatch(source, /setDiscGuidedWorkflow/)
   assert.match(source, /activePresetState: activeDiscPreset\.activePresetState/)
   assert.match(source, /onOmitGuidedSlot: discGuidedPlaceholderPreview\.omitSlot/)
   assert.match(source, /guidedProgress=\{discGuidedPlaceholderPreview\.progressItems\}/)

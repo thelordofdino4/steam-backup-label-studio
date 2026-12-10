@@ -729,3 +729,27 @@ The 133 affected tests passed together, including newest/stale logo imports, sto
 The final broad run passed the company and Case cases. Its title revision-change check lost its browser execution context to navigation while reading the diagnostic; it did not report a wrong image. Source/build activity overlapped that run. Repeat the complete async import suite with the checkout held fixed and verify title replacement and stale feedback.
 
 All 70 async import tests passed in isolation on the fixed checkout, including the title revision-change case. The production build, lint, cycle and documentation checks passed.
+
+### Disc Guided workflow and document render acknowledgment (#372)
+
+From Home create a Disc and open Layout Presets. Apply Classic top title, switch the uncommitted picker choice, then undo and redo the preset while checking its Guided placeholders, geometry and slot identities. In the mounted app count calls to the older project synchronization entry points through this complete sequence. The editor should render the accepted head throughout.
+
+The mounted Classic preset test preserved the expected placeholder geometry and slot identities, but observed four legacy synchronization calls from New through Undo/Redo. The Disc layout effect still writes a Guided projection after the accepted revision is rendered. Select the committed editor field, keep fitted preset attachments and inactive template drafts transient, and acknowledge rendering against the exact accepted head. Repeat the same preset, history and Save/Open paths.
+
+The mounted Classic preset now completes New, Apply, Undo, Redo and geometry checks with zero legacy synchronization calls. The real mounted Steam image import, selected PEGI/USK preset and repeated studio logo history also pass. Older Open/restore and source-structure tests still expected the removed Guided setter. Read the current document in their fixture and assert that stale document identity and generation cannot acknowledge a Guided render.
+
+The older mounted Disc guide test required at least one legacy capture at startup. After removing the production import, its capture counter was absent even for a new Case. Initialize the fixture counter at zero regardless of module loading and require zero through the same guide, Save/PNG and history sequences. The direct acknowledgment test now performs a real Guided omission; the previous setup already had the preset it attempted to reapply.
+
+The Case PNG adapter still read an active Case view independently of the revision admitted by the export command. Pass that exact Case session to the adapter and select its stored metadata and artwork slots together. Verify paired tray guides, stored text and branding through real Save/PNG and fresh native Open.
+
+The Case export unit test explicitly required its former zero-argument adapter. Verify instead that the command passes the exact active Case session and revision once. Preserve the existing canceled-dialog result and single-capture assertion.
+
+All 87 focused document/Guided/Open/PNG command tests passed, as did the complete mounted Classic history, Disc guide Save/PNG/history and Case Tray guide Save/PNG/history sequences. The initial full suite had retained the old zero-argument Case export assertion; it now confirms the accepted Case head reaches output once.
+
+### Saved Case pane (#372)
+
+Open a new Case, change Template from Cover Sheet to Tray Card and save. The project file specification says the saved coarse pane should restore Tray Card on fresh Open. Navigation itself must leave history and dirty state unchanged. Check the saved package editor field before enabling the Tray trim guide; compare the same saved field through guide Undo/Redo.
+
+The mounted Tray Card route failed at the first Save: the stored editor.activeCaseInsertTemplatePane was cover after selecting Tray Card. The committed session route is separate from document edits, but Case Save copied the pane last present in the opened project. Project the admitted route to the portable Cover Sheet or Tray Card hint at the save boundary, before the dialog or asynchronous write. Verify the same route, a concurrent navigation during Save, and a fresh native Open before switching panes.
+
+The mounted Tray guide test passed with the saved Tray hint, one history step, matching Save and PNG through Undo/Redo. All 21 Save command tests passed, including Front, Back and Spine, later navigation during the write, and a clean unchanged document revision. The full mounted and hosted standalone checks exercise separate runtime boundaries.

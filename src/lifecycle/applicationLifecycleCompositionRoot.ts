@@ -294,6 +294,11 @@ export interface ApplicationLifecycleCompositionRoot {
     edit: DiscBackgroundEdit,
     companion: DiscBackgroundCompoundCompanion,
   ): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
+  acknowledgeDiscDocumentRender(input: Readonly<{
+    sessionId: ProjectSessionId
+    project: DiscProjectSession['project']
+    expectedGeneration: number
+  }>): 'stale' | 'invalid' | 'no-op' | 'committed'
   acknowledgeDiscHistoryProjection(input: Readonly<{
     sessionId: ProjectSessionId
     expectedGeneration: number
@@ -1007,6 +1012,15 @@ export function createApplicationLifecycleCompositionRoot(
       } catch {
         return 'invalid'
       }
+    },
+    acknowledgeDiscDocumentRender({ sessionId, project, expectedGeneration }: Parameters<ApplicationLifecycleCompositionRoot['acknowledgeDiscDocumentRender']>[0]) {
+      if (disposed) return 'invalid'
+      const snapshot = stateStore.getSnapshot()
+      const current = snapshot.state.activeSession
+      if (current?.kind !== 'disc' || snapshot.state.visibleWorkspace !== 'disc' || current.id !== sessionId ||
+          current.project !== project || snapshot.generation !== expectedGeneration) return 'stale'
+      if (!snapshot.discHistoryProjectionPending) return 'no-op'
+      return stateStore.acknowledgeDocumentProjection(expectedGeneration, 'disc').status
     },
     acknowledgeDiscHistoryProjection,
     synchronizeDiscLegacyProject,

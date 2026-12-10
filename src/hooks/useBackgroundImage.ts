@@ -55,7 +55,7 @@ type UseBackgroundImageOptions = {
   prepareGuidedCompletion?: (
     slotId: Parameters<DiscGuidedSlotCompletionHandler>[0],
     session: DiscProjectSession,
-  ) => { guidedLayout: SavedDiscGuidedLayoutState; mirror(): void } | null
+  ) => { guidedLayout: SavedDiscGuidedLayoutState } | null
 }
 
 const emptyBackground = Object.freeze({
@@ -207,7 +207,6 @@ export function useBackgroundImage({
       commitPreparedDiscBackgroundCompound(root, {
         sessionId: session.id, expectedRevision: session.revision, operation,
       }, { kind: 'guided', guidedLayout: guided.guidedLayout }, scope => {
-        if (scope.guided) guided.mirror()
         if (scope.currentInteraction) accepted?.()
       })
       return

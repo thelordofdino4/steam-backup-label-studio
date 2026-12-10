@@ -1334,15 +1334,13 @@ test('guided workflow persistence stays isolated from renderers and export input
   }
 })
 
-test('App keeps guided persistence wiring to state pass-through and reset', () => {
+test('App reads Guided persistence from the active document on New and Open', () => {
   const source = readFileSync('src/app/App.tsx', 'utf8')
 
   assert.match(source, /discGuidedWorkflow,/)
-  assert.match(source, /restoreDiscGuidedWorkflow: setDiscGuidedWorkflow/)
-  assert.match(
-    source,
-    /setDiscGuidedWorkflow\(INITIAL_DISC_GUIDED_WORKFLOW_STATE\)/,
-  )
+  assert.match(source, /useDiscDocumentField\('editor'\)/)
+  assert.match(source, /restoreSavedDiscGuidedWorkflow\(editorField\.value\)/)
+  assert.doesNotMatch(source, /setDiscGuidedWorkflow/)
   assert.doesNotMatch(
     source,
     /omitDiscGuidedSlot|restoreDiscGuidedSlot|normalizeDiscGuidedWorkflowState/,
