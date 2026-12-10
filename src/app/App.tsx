@@ -1,3 +1,4 @@
+import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
 import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
 import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
 import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
@@ -677,7 +678,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   })
   const {
     projectLogoAssets,
-    setProjectLogoAssets,
+    visibleLogoAssets, logoDrag, logoRangeGesture, handleLogoAssetAlignment,
     applyLogoAssetImport,
     resetProjectLogoAssets,
     handleLogoAssetUpload,
@@ -691,7 +692,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedDiscTemplate,
     announceStatus,
     applyActivePresetPlacement: applyActiveLogoPresetPlacement,
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
+    afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
   })
   const ratingField = useDiscDocumentField('ratingBadge')
   const {
@@ -834,11 +836,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   } = useLogoAssetDiscovery({
     selectedSteamGame,
     projectMetadata,
-    selectedDiscTemplate,
-    setProjectLogoAssets,
     applyLogoAssetImport,
     announceStatus,
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
     steamMetadataAssistance,
@@ -926,8 +925,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       ...discTextDrag,
     },
     logoAssets: {
-      value: projectLogoAssets,
-      setValue: setProjectLogoAssets,
+      value: visibleLogoAssets, ...logoDrag,
     },
     titleArtwork: { value: visibleTitleArtwork, ...titleArtworkDrag },
     additionalArtwork: { value: visibleAdditionalArtwork, ...artworkDrag },
@@ -1043,7 +1041,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       unstable_batchedUpdates, (accepted) => {
         projectTemplate()
         if (accepted.revision === basis.current.revision) return
-        setProjectLogoAssets(fields.logoAssets)
         if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
       })
   }
@@ -1144,12 +1141,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         imageSize: background.imageSize, imageDataUrl: readDiscBackgroundAsset(background.asset),
       } },
     }, { kind: 'preset', fields, guidedLayout: createSavedDiscGuidedLayout(guided) }, mirror => {
-      const owners = plan.owners
-      for (const owner of result.dispatchedOwners) {
-        switch (owner) {
-          case 'logoAssets': if (mirror.presetField('logoAssets')) setProjectLogoAssets(owners.logoAssets); break
-        }
-      }
       if (mirror.guided) setDiscGuidedWorkflow(guided)
       if (!mirror.currentInteraction) return
       if (preparedBackground) invalidateBackgroundWorkAfterPreset()
@@ -1714,12 +1705,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const captureLegacyDiscProject = useCallback(
     () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
       discGuidedWorkflow,
-      projectLogoAssets,
     }) : null,
     [
       activeWorkspace,
       discGuidedWorkflow,
-      projectLogoAssets,
     ],
   )
 
@@ -1760,7 +1749,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         },
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
-          setProjectLogoAssets,
           restoreDiscTemplateState,
         },
         transientEditor: {
@@ -1870,7 +1858,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 manualGameTitle: game.manualTitle,
                 steamLogoPlacement: session.project.steamBackupLogo.placement,
                 ...readDiscBannerAppearance(session.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL),
-                projectLogoAssets,
+                projectLogoAssets: readCommittedLogoAssets(session.project.logoAssets, template.selectedDiscTemplate),
                 projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
                 projectMetadata: metadata,
                 projectMediaMark: readCommittedMediaMark(session.project.mediaMark, template.selectedDiscTemplate),
@@ -2025,7 +2013,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
       setTemplate: restoreDiscTemplateState,
-      setLogoAssets: setProjectLogoAssets,
       prepareGuidedAttachment(workflow, target, plan, current) {
         const projection = captureLegacyDiscProject()
         if (!projection || !normalizedProjectValueMatches(documentTemplate, current.template)) return null
@@ -2180,7 +2167,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     steamBannerUseTextFallback,
     steamBannerFallbackText,
     steamBannerColors,
-    projectLogoAssets,
+    projectLogoAssets: visibleLogoAssets, logoRangeGesture, handleLogoAssetAlignment,
     projectMetadata,
     projectRatingBadge: visibleRatingBadge,
     ratingRangeGesture, mediaRangeGesture,
@@ -2507,7 +2494,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           fallbackText: steamBannerFallbackText,
         }}
         artwork={{
-          logoAssets: projectLogoAssets,
+          logoAssets: visibleLogoAssets,
           titleArtwork: visibleTitleArtwork,
           additionalArtwork: visibleAdditionalArtwork,
         }}

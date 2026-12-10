@@ -11,11 +11,11 @@ export type DiscMarkCommitEffects = {
 }
 
 /** The Disc preview may hold a draft. Case retains source choices for placement into its own slots. */
-export function useDiscBrandingMark<Key extends 'mediaMark' | 'platformMarks', Value>(
+export function useDiscBrandingMark<Key extends 'mediaMark' | 'platformMarks' | 'logoAssets', Value, Completion extends true | 'developer' | 'publisher' = true>(
   key: Key, template: DiscTemplate,
   select: (raw: DiscProjectSession['project'][Key], template: DiscTemplate) => Value,
   createDefault: (template: DiscTemplate) => Value,
-  operation: (value: Value, completeSlot: boolean) => DiscBrandingMarkEdit,
+  operation: (value: Value, completeSlot: Completion | false) => DiscBrandingMarkEdit,
   effects: DiscMarkCommitEffects,
 ) {
   const field = useDiscDocumentField(key)
@@ -33,7 +33,7 @@ export function useDiscBrandingMark<Key extends 'mediaMark' | 'platformMarks', V
     caseSourceRef.current = value
     setCaseSource(() => value)
   }
-  function commit(value: Value, completeSlot = false) {
+  function commit(value: Value, completeSlot: Completion | false = false) {
     if (!disc) {
       caseSourceRef.current = value
       setCaseSource(() => value)

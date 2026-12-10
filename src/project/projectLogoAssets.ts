@@ -1,3 +1,4 @@
+import type { DeepReadonly } from '../lifecycle/canonicalProject.ts'
 import {
   getDefaultAdditionalLogoAssetLayoutForTemplate,
   getDefaultLogoAssetLayoutForTemplate,
@@ -693,6 +694,46 @@ function normalizeAdditionalLogoAssets(
 
     return normalizedLogoAsset ? [normalizedLogoAsset] : []
   })
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function isImageSize(value: unknown): value is BackgroundImageSize | null {
+  return value === null || (typeof value === 'object' &&
+    Number.isFinite(Reflect.get(value, 'width')) && Number.isFinite(Reflect.get(value, 'height')))
+}
+
+function isPositioned(layout: { x: number; y: number; scale: number; enabled: boolean } | undefined) {
+  return !!layout && typeof layout.enabled === 'boolean' &&
+    [layout.x, layout.y, layout.scale].every(Number.isFinite)
+}
+
+function isCompleteAdditionalLogo(asset: Partial<ProjectAdditionalLogoAsset> | undefined): asset is ProjectAdditionalLogoAsset {
+  return !!asset && typeof asset.id === 'string' && typeof asset.label === 'string' &&
+    isNullableString(asset.imageDataUrl) && isImageSize(asset.imageSize) && isPositioned(asset.layout)
+}
+
+function isCompleteLogoList(items: unknown): boolean {
+  return Array.isArray(items) && items.every(isCompleteAdditionalLogo) &&
+    items.every(item => item.id.length > 0) && new Set(items.map(item => item.id)).size === items.length
+}
+
+export function isCompleteLogoAssets(input: unknown): input is ProjectLogoAssets {
+  if (!input || typeof input !== 'object') return false
+  const assets = input as Partial<ProjectLogoAssets>
+  return isNullableString(assets.developerLogoDataUrl) && isNullableString(assets.publisherLogoDataUrl) &&
+    assets.developerLogoSource !== undefined && assets.publisherLogoSource !== undefined &&
+    isImageSize(assets.developerLogoSize) && isImageSize(assets.publisherLogoSize) &&
+    isPositioned(assets.developerLogoLayout) && isPositioned(assets.publisherLogoLayout) &&
+    isCompleteLogoList(assets.additionalDeveloperLogos) &&
+    isCompleteLogoList(assets.additionalPublisherLogos)
+}
+
+export function readCommittedLogoAssets(input: DeepReadonly<ProjectLogoAssetsInput> | undefined, template: DiscTemplate) {
+  if (isCompleteLogoAssets(input)) return input
+  return normalizeProjectLogoAssets(structuredClone(input) as ProjectLogoAssetsInput | undefined, template)
 }
 
 export function normalizeProjectLogoAssets(

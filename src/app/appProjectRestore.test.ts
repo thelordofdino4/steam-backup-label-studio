@@ -107,7 +107,6 @@ function createRecordingDependencies() {
     },
     discProject: {
       restoreDiscGuidedWorkflow: record('restoreDiscGuidedWorkflow'),
-      setProjectLogoAssets: record('setProjectLogoAssets'),
       restoreDiscTemplateState: record('restoreDiscTemplateState'),
     },
     transientEditor: {
@@ -149,7 +148,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
   assert.deepEqual(recording.calls.map(({ name }) => name), [
     'clearPreviewSelections',
     'restoreDiscGuidedWorkflow',
-    'setProjectLogoAssets',
     'clearDiscArtworkSelection',
     'clearDiscLocalScreenshotResults',
     'restoreDiscTemplateState',

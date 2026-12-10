@@ -371,12 +371,11 @@ test('completion architecture has no reactive, DOM, preset-definition, or App sl
     (appSource.match(
       /onDiscGuidedSlotCompleted:\s*completeActiveDiscGuidedSlot/g,
     ) ?? []).length,
-    5,
+    3,
   )
   const documentSource = readFileSync('src/lifecycle/canonicalProject.ts','utf8')
-  assert.match(documentSource, /DISC_GUIDED_COMPLETION_SLOT_IDS\.mediaFormatMark : DISC_GUIDED_COMPLETION_SLOT_IDS\.operatingSystemMarks[\s\S]*?completeCapturedDiscSlot\(project\.editor, slot\)/)
-  // Media, platform marks and Background include completion in their document commits;
-  // App still has no slot-specific applicability policy.
+  assert.match(documentSource, /completeCapturedDiscSlot\(editor, media\s*\? DISC_GUIDED_COMPLETION_SLOT_IDS\.mediaFormatMark : DISC_GUIDED_COMPLETION_SLOT_IDS\.operatingSystemMarks\)/)
+  assert.match(documentSource, /completeCapturedDiscSlot\(editor, role === 'developer'\s*\? DISC_GUIDED_COMPLETION_SLOT_IDS\.developerLogo : DISC_GUIDED_COMPLETION_SLOT_IDS\.publisherLogo\)/)
   assert.match(appSource, /prepareGuidedCompletion\(slotId, session\)/)
   assert.match(ownerSources, /prepareGuidedCompletion\?\.\(\s*DISC_GUIDED_COMPLETION_SLOT_IDS\.backgroundImage, session\)/)
   assert.match(appSource, /getSatisfiedDiscGuidedSlotIdsForMetadataAction\(\{ \.\.\.discGuidedSlotState, metadata \}, \[field\]\)/)

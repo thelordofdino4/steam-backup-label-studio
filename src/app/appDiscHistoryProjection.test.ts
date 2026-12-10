@@ -241,13 +241,12 @@ test('logo/technical owners and exact Guided slots restore together; missing att
     operation: { kind: 'visibility', enabled: false, scale: 1.25, offset: { x: 0, y: 1 } },
   }, { kind: 'preset', fields: { logoAssets, technicalMarks }, guidedLayout }), 'committed')
   const edited = read()
-  let mirrorLogo: ProjectLogoAssets | undefined
   let mirrorGuided: ReturnType<typeof createSavedDiscGuidedLayout> | undefined
   let batchDepth = 0
   const editor = {
     ...noMediaOrPlatformWrites,
     batch(apply: () => void) { batchDepth++; apply(); batchDepth-- },
-    setLogoAssets(value: ProjectLogoAssets) { assert.equal(batchDepth, 1); mirrorLogo = value },
+    setLogoAssets() { assert.fail("Logo controls must select the accepted history head") },
   }
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'unavailable')
   assert.equal(read(), edited)
@@ -260,18 +259,18 @@ test('logo/technical owners and exact Guided slots restore together; missing att
     return () => { assert.equal(batchDepth, 1); mirrorGuided = restored }
   } }
   assert.equal(stepProjectedDiscHistory(root, 'undo', preparedEditor), 'committed')
-  assert.deepEqual(mirrorLogo, before.project.logoAssets)
+  assert.equal(read().project.logoAssets, before.project.logoAssets)
   assert.equal(read().project.technicalMarks, before.project.technicalMarks)
   assert.equal(mirrorGuided, null)
   const { background, editor: omittedEditor, ...legacy } = edited.project
   void background
   assert.equal(omittedEditor?.guidedLayout?.id, guidedLayout.id)
   assert.equal(root.acknowledgeDiscHistoryProjection({ ...basis(),
-    projection: { ...legacy, logoAssets: mirrorLogo, technicalMarks: read().project.technicalMarks } as DiscLegacyProjectProjection,
+    projection: { ...legacy, logoAssets: read().project.logoAssets, technicalMarks: read().project.technicalMarks } as DiscLegacyProjectProjection,
   }), 'committed')
   assert.equal(stepProjectedDiscHistory(root, 'redo', preparedEditor), 'committed')
   assert.equal(read().project, edited.project)
-  assert.deepEqual(mirrorLogo, logoAssets)
+  assert.deepEqual(read().project.logoAssets, logoAssets)
   assert.deepEqual(read().project.technicalMarks, technicalMarks)
   assert.deepEqual(mirrorGuided, guidedLayout)
 })

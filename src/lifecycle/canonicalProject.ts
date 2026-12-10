@@ -1,3 +1,4 @@
+import { isCompleteLogoAssets } from '../project/projectLogoAssets.ts'
 import type { DeepReadonly } from '../types/deepReadonly.ts'
 import { isCompletePlatformMarks } from '../project/projectPlatformMarks.ts'
 import { isCompleteMediaMark } from '../project/projectMediaMark.ts'
@@ -8,7 +9,7 @@ import { DEFAULT_DISC_TEXT_SETTINGS } from '../discText/constants.ts'
 import type { DiscTextKey, DiscTextLayout } from '../discText/types.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
-import { DISC_GUIDED_COMPLETION_SLOT_IDS, isDiscGuidedPlatformMarksOwnerSatisfied, isDiscGuidedMediaMarkOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
+import { DISC_GUIDED_COMPLETION_SLOT_IDS, isDiscGuidedPrimaryLogoOwnerSatisfied, isDiscGuidedPlatformMarksOwnerSatisfied, isDiscGuidedMediaMarkOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
 import { completeDiscGuidedSlot } from '../guidedPresets/discGuidedWorkflow.ts'
 import { readDiscPointLayout, readDiscTextLayoutPatch } from './discLayoutFootprint.ts'
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
@@ -35,7 +36,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectMediaMark, ProjectPlatformMarks, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
+  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectLogoAssets, ProjectMediaMark, ProjectPlatformMarks, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -1162,18 +1163,30 @@ export function replaceCapturedDiscAdditionalArtwork(project: CommittedDiscProje
 
 export type DiscBrandingMarkEdit =
   | Readonly<{ kind: 'media-mark'; mark: ProjectMediaMark; completeSlot: boolean }>
+  | Readonly<{ kind: 'company-logos'; logos: ProjectLogoAssets; completeRole: false | 'developer' | 'publisher' }>
   | Readonly<{ kind: 'platform-marks'; marks: ProjectPlatformMarks; completeSlot: boolean }>
 
 export function replaceCapturedDiscBrandingMark(project: CommittedDiscProject, edit: DiscBrandingMarkEdit) {
-  const media = edit.kind === 'media-mark'
-  const key = media ? 'mediaMark' : 'platformMarks'
+  const key = edit.kind === 'media-mark' ? 'mediaMark' : edit.kind === 'platform-marks' ? 'platformMarks' : 'logoAssets'
   const before = project[key]
-  const value = toJsonValue(media ? edit.mark : edit.marks, 'project.' + key, false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
-  if (value === OMIT_VALUE || !isJsonObject(value) || typeof edit.completeSlot !== 'boolean') throw new TypeError('Invalid Disc mark.')
-  if (media ? !isCompleteMediaMark(value) || (edit.completeSlot && !isDiscGuidedMediaMarkOwnerSatisfied(value)) :
-    !isCompletePlatformMarks(value) || (edit.completeSlot && !isDiscGuidedPlatformMarksOwnerSatisfied(value))) throw new TypeError('Invalid Disc mark content.')
-  const slot = media ? DISC_GUIDED_COMPLETION_SLOT_IDS.mediaFormatMark : DISC_GUIDED_COMPLETION_SLOT_IDS.operatingSystemMarks
-  const editor = edit.completeSlot ? completeCapturedDiscSlot(project.editor, slot) : project.editor
+  const input = edit.kind === 'media-mark' ? edit.mark : edit.kind === 'platform-marks' ? edit.marks : edit.logos
+  const value = toJsonValue(input, 'project.' + key, false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
+  if (value === OMIT_VALUE || !isJsonObject(value)) throw new TypeError('Invalid Disc mark.')
+  let editor = project.editor
+  if (edit.kind === 'company-logos') {
+    const role = edit.completeRole
+    if (!isCompleteLogoAssets(value) || (role !== false &&
+      ((role !== 'developer' && role !== 'publisher') || !isDiscGuidedPrimaryLogoOwnerSatisfied(value, role)))) throw new TypeError('Invalid Disc company logos.')
+    if (role) editor = completeCapturedDiscSlot(editor, role === 'developer'
+      ? DISC_GUIDED_COMPLETION_SLOT_IDS.developerLogo : DISC_GUIDED_COMPLETION_SLOT_IDS.publisherLogo)
+  } else {
+    const media = edit.kind === 'media-mark'
+    if (typeof edit.completeSlot !== 'boolean' || (media
+      ? !isCompleteMediaMark(value) || (edit.completeSlot && !isDiscGuidedMediaMarkOwnerSatisfied(value))
+      : !isCompletePlatformMarks(value) || (edit.completeSlot && !isDiscGuidedPlatformMarksOwnerSatisfied(value)))) throw new TypeError('Invalid Disc mark content.')
+    if (edit.completeSlot) editor = completeCapturedDiscSlot(editor, media
+      ? DISC_GUIDED_COMPLETION_SLOT_IDS.mediaFormatMark : DISC_GUIDED_COMPLETION_SLOT_IDS.operatingSystemMarks)
+  }
   const mark = before && sameJsonValue(value, before as unknown as JsonValue) ? before : deepFreezeJson(value)
   if (mark === before && editor === project.editor) return project
   const next = sortedFrozen({ ...project, [key]: mark, ...(editor && { editor }) })

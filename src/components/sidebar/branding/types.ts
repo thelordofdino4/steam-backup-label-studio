@@ -72,6 +72,8 @@ export type BrandingPanelProps = {
     candidate: RemoteLogoCandidate,
     additionalLogoId?: string,
   ) => void | Promise<void>
+  logoRangeGesture?: (role: LogoKey, field: 'x' | 'y' | 'scale', id?: string) => EditorRangePointerGesture
+  handleLogoAssetAlignment?: (role: LogoKey, point: { x: number; y: number }, id?: string) => void
   handleLogoAssetLayoutChange: (
     logoKey: LogoKey,
     field: keyof LogoAssetLayout,

@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type PointerEvent, type RefObject, type SetStateAction } from 'react'
+import { useCallback, type PointerEvent, type RefObject } from 'react'
 import {
   isCurvedCopyrightDiscTextLayout,
   updateDraggedDiscTextLayoutPosition,
@@ -9,7 +9,6 @@ import {
   createElementPercentDragState,
   createPercentDragState,
   createPixelDragState,
-  type DragPoint,
   type PercentDragState,
   type PixelDragState,
 } from './dragGeometry'
@@ -123,10 +122,6 @@ type ArtworkDragBinding<Value> = {
   cancel(key: string): void
 }
 
-type StateBinding<TValue> = {
-  value: TValue
-  setValue: Dispatch<SetStateAction<TValue>>
-}
 
 type UseDiscPreviewPointerDragOptions = {
   preview: {
@@ -152,7 +147,7 @@ type UseDiscPreviewPointerDragOptions = {
     finish(gesture: string): unknown
     cancel(gesture: string): void
   }
-  logoAssets: StateBinding<ProjectLogoAssets>
+  logoAssets: ArtworkDragBinding<ProjectLogoAssets>
   titleArtwork: ArtworkDragBinding<ProjectTitleArtwork>
   additionalArtwork: ArtworkDragBinding<ProjectAdditionalArtwork>
   ratingBadge: Omit<ArtworkDragBinding<ProjectRatingBadge>, 'begin'> & {
@@ -162,17 +157,6 @@ type UseDiscPreviewPointerDragOptions = {
   mediaMark: ArtworkDragBinding<ProjectMediaMark>
   platformMarks: ArtworkDragBinding<ProjectPlatformMarks>
   technicalMarks: ArtworkDragBinding<ProjectTechnicalMarks>
-}
-
-function useDiscPreviewPercentDrag<TDragState extends PercentDragState>(
-  discPreviewRef: RefObject<HTMLDivElement | null>,
-  onDraggedPoint: (dragState: TDragState, draggedPoint: DragPoint) => void,
-) {
-  return usePercentPointerDrag<TDragState>({
-    stopPropagation: true,
-    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
-    onDraggedPoint,
-  })
 }
 
 const artworkPointerKey = (pointerId: number) => `disc-artwork:${pointerId}`
@@ -260,39 +244,23 @@ export function useDiscPreviewPointerDrag({
     },
   })
 
-  const logoAssetPointerDrag = useDiscPreviewPercentDrag<LogoDragState>(
-    discPreviewRef,
-    (dragState, draggedPoint) => {
-      logoAssets.setValue((currentLogoAssets) => {
-        const nextLogoAssets = updateLogoAssetLayoutPosition(
-          currentLogoAssets,
-          dragState.logoKey,
-          draggedPoint,
-          dragState.additionalLogoId,
-        )
-        const nextLayout = clampLogoAssetLayoutToSafeZone(
-          getLogoAssetLayout(
-            nextLogoAssets,
-            dragState.logoKey,
-            dragState.additionalLogoId,
-          ),
-          selectedDiscTemplate,
-          getLogoAssetSize(
-            nextLogoAssets,
-            dragState.logoKey,
-            dragState.additionalLogoId,
-          ),
-        )
-
-        return setLogoAssetLayout(
-          nextLogoAssets,
-          dragState.logoKey,
-          nextLayout,
-          dragState.additionalLogoId,
-        )
+  const logoAssetPointerDrag = usePercentPointerDrag<LogoDragState>({
+    applyReleasePoint: true, stopPropagation: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(drag, point) {
+      logoAssets.update(artworkPointerKey(drag.pointerId), before => {
+        const next = updateLogoAssetLayoutPosition(before, drag.logoKey, point, drag.additionalLogoId)
+        const layout = clampLogoAssetLayoutToSafeZone(getLogoAssetLayout(next, drag.logoKey, drag.additionalLogoId),
+          selectedDiscTemplate, getLogoAssetSize(next, drag.logoKey, drag.additionalLogoId))
+        return setLogoAssetLayout(next, drag.logoKey, layout, drag.additionalLogoId)
       })
     },
-  )
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) logoAssets.finish(key)
+      else logoAssets.cancel(key)
+    },
+  })
 
   const titleArtworkPointerDrag = usePercentPointerDrag<TitleArtworkDragState>({
     applyReleasePoint: true,
@@ -484,6 +452,7 @@ export function useDiscPreviewPointerDrag({
       logoKey: LogoAssetKey,
       additionalLogoId?: string,
     ) => {
+      if (event.button !== 0 || !event.isPrimary || !logoAssets.begin(artworkPointerKey(event.pointerId))) return
       const layout = getLogoAssetLayout(logoAssets.value, logoKey, additionalLogoId)
 
       logoAssetPointerDrag.beginPointerDrag(
@@ -498,7 +467,7 @@ export function useDiscPreviewPointerDrag({
         ),
       )
     },
-    [logoAssetPointerDrag, logoAssets.value],
+    [logoAssetPointerDrag, logoAssets],
   )
 
   const handleTitleArtworkPointerDown = useCallback(

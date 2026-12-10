@@ -841,11 +841,13 @@ test('Disc custom rating upload started before Save As is adopted by the same co
 })
 
 const gestureSlots = {
+  company: ['logoAssets'], repeatLogo: ['logoAssets', 'additionalDeveloperLogos', 0],
   technical: ['technicalMarks', 'assets', 'audio'], title: ['titleArtwork'],
   platform: ['platformMarks', 'assets', 'pc'], media: ['mediaMark'], rating: ['ratingBadge'], usk: ['ratingBadge', 'uskBadge'],
   additional: ['additionalArtwork', 'elements', 0],
 }
 function gestureRange(target, axis) {
+  if (target === 'company' || target === 'repeatLogo') return '#' + (target === 'company' ? 'developer-logo-' : 'developer-additional-logo-1-') + axis
   if (target === 'rating' || target === 'usk') return '#' + (target === 'usk' ? 'usk-' : '') + 'rating-badge-' + axis
   if (target === 'platform') return '#platform-mark-' + axis + '-pc'
   if (target === 'technical') return '#technical-mark-' + axis + '-audio'
@@ -859,6 +861,26 @@ async function readGestureState(page, path) {
 }
 
 async function openDiscArtworkGestureTarget(page, kind) {
+  if (kind === 'company' || kind === 'repeatLogo') {
+    await revealInspectorRole(page, 'Company Logos')
+    await requireInspectorSection(page, 'Developer / publisher logos')
+    await page.getByLabel('Show developer logo', { exact: true }).check()
+    const card = page.locator('.logo-asset-card').filter({ has: page.locator('#developer-logo-upload') })
+    const repeated = kind === 'repeatLogo'
+    if (repeated) {
+      await card.getByRole('button', { name: 'Add additional logo', exact: true }).click()
+      const details = page.locator('#developer-additional-logo-1-label').locator('xpath=ancestor::details[1]')
+      if (!await details.evaluate(node => node.open)) await details.locator(':scope > summary').click()
+    }
+    await card.locator(repeated ? '#developer-additional-logo-1' : '#developer-logo-upload').setInputFiles({
+      name: 'studio.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await page.waitForFunction(({ repeated, url }) => {
+      const logos = window.readDiscHistoryProject().logoAssets
+      return (repeated ? logos.additionalDeveloperLogos[0].imageDataUrl : logos.developerLogoDataUrl) === url
+    }, { repeated, url: newer.dataUrl })
+    return card
+  }
   if (kind === 'platform') {
     await revealInspectorRole(page, 'Game Info Logos')
     await requireInspectorSection(page, 'Operating system marks')
@@ -1093,7 +1115,7 @@ for (const target of ['rating', 'usk']) {
   })
 }
 
-for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media', 'platform']) {
+for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media', 'platform', 'company', 'repeatLogo']) {
   test('a Disc ' + kind + ' artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -1106,10 +1128,11 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media'
       const before = await captureProjectAndPng(page, 'before')
       const read = async () => {
         const { revision, past, slot } = await readGestureState(page, gestureSlots[kind])
-        return { revision, past, layout: slot.layout }
+        return { revision, past, layout: slot.developerLogoLayout ?? slot.layout }
       }
       const initial = await read()
       const image = page.locator({
+        company: '.disc-logo-asset.disc-canonical-visual-bounds-image', repeatLogo: '.disc-logo-asset:not(.disc-canonical-visual-bounds-image)',
         platform: '.disc-platform-mark-layer', media: '.disc-media-mark-layer', technical: '.disc-technical-mark-layer', title: '.disc-title-artwork',
         rating: '[aria-label="Rating badge layer"]', usk: '[aria-label="Additional USK rating badge layer"]',
         additional: '.disc-additional-artwork-layer .disc-additional-artwork',
@@ -1159,7 +1182,8 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media'
       const edited = await captureProjectAndPng(page, 'applied')
       assert.notEqual(edited.png.pixels, before.png.pixels)
       const saved = edited.project.project
-      assert.deepEqual(gestureSlots[kind].reduce((value, key) => value[key], saved).layout, released.layout)
+      const stored = gestureSlots[kind].reduce((value, key) => value[key], saved)
+      assert.deepEqual(stored.developerLogoLayout ?? stored.layout, released.layout)
       const second = await hold()
       const cancelBox = await image.boundingBox()
       assert.ok(cancelBox && Math.abs(cancelBox[second.axis] - second.box[second.axis]) >= 0.5)
@@ -1176,7 +1200,7 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media'
   })
 }
 
-for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk', 'media', 'platform']) {
+for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk', 'media', 'platform', 'company', 'repeatLogo']) {
   test('held Disc artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -1189,7 +1213,7 @@ for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk
       await reveal(page, 'Project File')
       const slotPath = gestureSlots[target] ?? gestureSlots.additional
       const slider = card.locator(gestureRange(target, target === 'frame' ? 'frame-width' : 'scale'))
-      const value = slot => target === 'frame' ? slot.frame.width : slot.layout.scale
+      const value = slot => target === 'frame' ? slot.frame.width : (slot.developerLogoLayout ?? slot.layout).scale
       const read = async () => {
         const state = await readGestureState(page, slotPath)
         return { revision: state.revision, past: state.past, value: value(state.slot) }
@@ -1223,7 +1247,7 @@ for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk
       const stored = slotPath.reduce((value, key) => value[key], saved)
       assert.equal(value(stored), live)
       const size = target === 'rating' || target === 'usk' ? saved.ratingBadge.customImageSize :
-        target === 'technical' || target === 'media' || target === 'platform' ? stored.customImageSize : stored.imageSize
+        target === 'technical' || target === 'media' || target === 'platform' ? stored.customImageSize : stored.developerLogoSize ?? stored.imageSize
       assert.deepEqual(size.contentBounds, newer.bounds)
       assert.notEqual(applied.png.pixels, baseline.png.pixels)
       const committed = await read()

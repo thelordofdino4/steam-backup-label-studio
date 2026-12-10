@@ -713,3 +713,11 @@ From Home choose a new Disc, enable Safe zone guide, expand Company Logos and De
 The first mounted run reached both Save and PNG checkpoints and stopped in the test reader. The package transport receipt wraps project content under its project key beside its asset table. Read the nested package field before evaluating history and repeat the same controls.
 
 The corrected reader verified the additional label, transparent image bounds and changed PNG. After all four logo edits the editor had zero Undo entries instead of five including the earlier guide. The logo hook still writes its mounted group and the whole-project synchronization installs it. Move primary and repeat edits into the Disc transaction owner, keep geometry drafts until release and export the pinned revision. Recheck the same controls and the separate Case sources.
+
+On the first document-owned candidate, the four edits and prior guide were present. Undo moved to the correct head but its projection acknowledgment timed out. The compatibility merge still dropped the logo group as a legacy write before comparing it with the accepted head. Keep the group in the authoritative document and only verify old callers that echo it. Repeat Undo/Redo, then hold and cancel the primary and repeat logo preview drags and scale sliders.
+
+The primary editor now restores the guide and all four company-logo edits through Undo and Redo. The older Open-baseline test still constructed its comparison object from the retired logo setter. Read this field from the accepted opened document alongside the other owned branding fields, then compare the same full fixtures and file contents.
+
+Both primary and repeated custom studio logos now retain their transparent content bounds, previous guide and full edit history. All six focused mounted cases passed, including preview cancellation, the last release point, held-scale Save, and the independent Case Tray logo.
+
+A navigation ownership test expected the old shorthand logo prop. The company panel now receives the document-selected preview (including the in-progress pointer draft). Check that binding and keep the existing role, primary and repeated control assertions.
