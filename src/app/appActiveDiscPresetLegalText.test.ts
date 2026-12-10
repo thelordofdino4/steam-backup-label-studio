@@ -283,8 +283,8 @@ test('late Legal integration uses targeted planning and no effects or broad pres
     /function handleDiscTextStyleChange[\s\S]*?didDiscTextPresetFitStyleChange/,
   )
   assert.match(
-    hookSource,
-    /function enableCurvedCopyrightDiscText[\s\S]*?applyActivePresetCopyrightLayout/,
+    readFileSync(new URL('./appDiscSteamDocumentPlan.ts', import.meta.url), 'utf8'),
+    /function planDiscMetadataSuggestions[\s\S]*?updateDiscTextMode\(current\.discTextLayout, 'copyright', 'curved'[\s\S]*?applyActiveDiscPresetToLegalTextState\(/,
   )
 
   const appSource = readFileSync(

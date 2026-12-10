@@ -1441,6 +1441,28 @@ export function replaceCapturedDiscGameTextField(project: CommittedDiscProject, 
   return next
 }
 
+export type DiscMetadataSuggestionsEdit = Readonly<{
+  kind: 'metadata-suggestions'
+  rating?: Omit<DiscPrimaryRatingEdit, 'kind'>
+  legal?: Readonly<{ text: string; layout: DiscTextLayout; completeSlot: boolean }>
+}>
+
+/** Accept the selected candidates together. Manual text and rich sources remain available. */
+export function replaceCapturedDiscMetadataSuggestions(project: CommittedDiscProject, edit: DiscMetadataSuggestionsEdit) {
+  if (!edit.legal && !edit.rating) throw new TypeError('Empty Disc suggestion.')
+  let next = edit.rating ? replaceCapturedDiscRating(project, { ...edit.rating, kind: 'primary-rating' }) : project
+  if (!edit.legal) return next
+  const { text, layout, completeSlot } = edit.legal
+  if (typeof text !== 'string' || !text.trim() || layout?.mode !== 'curved') throw new TypeError('Invalid legal suggestion.')
+  next = replaceCapturedDiscGameTextField(next, { kind: 'game-text-field', field: 'copyrightText', value: text, completeSlot: false })
+  next = replaceCapturedDiscPrintedText(next, { kind: 'text-visibility', key: 'copyright', enabled: true, fittedLayout: layout, completeSlot })
+  if (next.discText?.valueSources?.copyright === 'metadata') return next
+  const valueSources = sortedFrozen({ ...next.discText?.valueSources, copyright: 'metadata' as const })
+  const result = sortedFrozen({ ...next, discText: sortedFrozen({ ...next.discText, valueSources }) })
+  discRemainders.set(result, {})
+  return result
+}
+
 export type DiscSettingEdit =
   | Readonly<{ kind: 'export-guide'; guide: ExportGuideKey; checked: boolean }>
   | DiscBannerEdit

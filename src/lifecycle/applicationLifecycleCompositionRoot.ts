@@ -79,6 +79,7 @@ import {
   replaceCapturedDiscAdditionalArtwork, type DiscAdditionalArtworkEdit,
   discArtworkKeys, discArtworkMatches, replaceCapturedDiscTitleArtwork, type DiscTitleArtworkEdit,
   rejoinAuthoredDiscText, discTextContentNeedsProjection,
+  replaceCapturedDiscMetadataSuggestions, type DiscMetadataSuggestionsEdit,
   replaceCapturedDiscPrintedText, type DiscTextContentEdit, type DiscTextVisibilityEdit, type DiscTextAppearanceEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
   discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
@@ -191,7 +192,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
-   DiscTextAppearanceEdit | DiscTextContentEdit | DiscTextVisibilityEdit | DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit |
+   DiscMetadataSuggestionsEdit | DiscTextAppearanceEdit | DiscTextContentEdit | DiscTextVisibilityEdit | DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -772,6 +773,11 @@ export function createApplicationLifecycleCompositionRoot(
           const project = replaceCapturedDiscAdditionalArtwork(session.project, edit.group)
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction').status
+        }
+        if (edit.kind === 'metadata-suggestions') {
+          const project = replaceCapturedDiscMetadataSuggestions(session.project, edit)
+          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
+            'record-disc-transaction-with-projection').status
         }
         if (edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' || edit.kind === 'game-text-field' || edit.kind === 'primary-rating' || edit.kind === 'rating-appearance') {
           const project = edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' ? replaceCapturedDiscPrintedText(session.project, edit) :

@@ -1682,6 +1682,62 @@ test('Disc HTML source and the plain custom note both survive a history round tr
   } finally { await page.close() }
 })
 
+for (const action of ['Apply to legal text','Use ESRB M','Find rating/legal candidates']) {
+  test('Disc rating and legal suggestions retain earlier history for ' + action, { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.route('**/*', request => request.request().url().startsWith(origin + '/') ||
+        /^(blob|data):/.test(request.request().url()) ? request.continue() : request.abort())
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await reveal(page, 'Game')
+      await reveal(page, 'Additional metadata')
+      await start(page, incomingAppId)
+      await rejectLogo(page, incomingAppId)
+      await page.waitForFunction(id => window.readDiscSteamReceipt().revisions.some(entry => entry.game.appId === id), incomingAppId)
+      await drain(page)
+      const appliesLegal = action !== 'Use ESRB M'
+      const appliesRating = action !== 'Apply to legal text'
+      if (appliesLegal) {
+        await page.locator('#game-metadata-copyright').fill('')
+        await revealInspectorRole(page, 'Legal Text')
+        await page.locator('[data-smoke-id="disc-sidebar-mode-copyright"]').selectOption('straight')
+        await page.locator('[data-smoke-id="disc-sidebar-text-copyright"] input[type="checkbox"]').uncheck()
+      }
+      if (appliesRating) await page.locator('#game-metadata-rating-system').selectOption('none')
+      await reveal(page, 'Export Options')
+      const guide = page.getByLabel('Safe zone guide', { exact: true })
+      await guide.check()
+      await reveal(page, 'Project File')
+      const baseline = await captureProjectAndPng(page, 'before')
+      const before = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+      assert.ok(before.past > 0)
+      await page.getByRole('button', { name: action, exact: true }).click()
+      await page.waitForFunction(([rating,copyright,legal]) => {
+        const p = window.readDiscHistoryProject()
+        return (!rating || p.metadata.ratingSystem === 'ESRB' && p.ratingBadge.layout.enabled) &&
+          (!copyright || p.metadata.copyrightText === legal && p.discText.settings.copyright && p.discText.layout.copyright.mode === 'curved')
+      }, [appliesRating,appliesLegal,legal])
+      const changed = await captureProjectAndPng(page, 'applied')
+      const project = changed.project.project
+      if (appliesRating) assert.equal(project.metadata.ratingValue, 'M')
+      if (appliesLegal) assert.equal(project.discText.valueSources.copyright, 'metadata')
+      assert.notEqual(changed.png.pixels, baseline.png.pixels)
+      const after = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+      assert.equal(after.revision, before.revision + 1)
+      assert.equal(after.past, Math.min(4,before.past + 1))
+      for (const [direction,expected] of [['undo',baseline],['redo',changed]]) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        assert.equal(await guide.isChecked(), true)
+        const output = await captureProjectAndPng(page, direction)
+        assert.deepEqual(output.project, expected.project)
+        assert.equal(output.png.pixels, expected.png.pixels)
+      }
+    } finally { await page.close() }
+  })
+}
+
 for (const [key,role,field,label] of [['title','Game Title','x','X'], ['copyright','Legal Text','arcDegrees','Arc'], ['title','Game Title','backgroundOpacity','Opacity'], ['title','Game Title','x','Move handle'], ['copyright','Legal Text','x','Move handle']]) {
   test('held Disc text gesture preserves history and reaches Save and PNG once for ' + key + ' ' + label, { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
