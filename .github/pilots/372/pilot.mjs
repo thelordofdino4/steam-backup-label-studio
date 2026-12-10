@@ -721,6 +721,21 @@ try {
     await operation()
     await click(await one('[data-smoke-id="inline-text-done"]'))
   }
+  async function readAppearanceLayout(stage) {
+    const records = {}
+    for (const [key,role] of [['title','Game Title'], ['copyright','Legal Text']]) {
+      await openContent(key,role)
+      await click(await one('[data-smoke-id="inline-text-tab-utilities"]'))
+      const fields = {}
+      for (const label of ['x','y','wrap-width']) {
+        const target = await one('[data-smoke-id="inline-text-value-'+label+'"]')
+        fields[label] = await prop(target,'value')
+      }
+      records[key] = fields
+      await click(await one('[data-smoke-id="inline-text-done"]'))
+    }
+    record('Displayed text layout '+stage,records)
+  }
   async function choice(control,value) {
     const select = '[data-smoke-id="inline-text-select-'+control+'"]'
     await click(await one(select+' option[value="'+value+'"]'))
@@ -1491,6 +1506,7 @@ try {
   const original=await output('original')
   if (discAppearance || discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
+  if (discAppearance) await readAppearanceLayout('before Save')
   const edited=await output('edited');assert.notEqual(edited,original)
   if(primaryArt){
     await click(await primaryToggle('Show game logo'))
@@ -1553,6 +1569,8 @@ try {
     assert.equal(text.styles.title.fontFamily,'trebuchet')
     assert.equal(text.styles.title.color,'#f8fafc')
     assert.equal(text.styles.title.backgroundEnabled,true)
+    record('Archived text geometry',{title:text.layout.title,copyright:text.layout.copyright})
+    writeFileSync(join(evidence,'saved-appearance.json'),JSON.stringify({metadata,text},null,2))
     record('Portable multiline title, straight legal mode, lower layout and Metallic silver verified')
   }else if(discContent){
     assert.equal(saved.guides.safeZone,true)
@@ -1777,6 +1795,7 @@ try {
     await click(await one('[data-smoke-id="inline-text-done"]'))
     record('Reopened manual title in the active pane',{pane:blockPane,value:blockMarker})
   }
+  if (discAppearance) await readAppearanceLayout('after Open')
   assert.equal(await output('reopened'),edited)
   await changeSetting(false, edited)
   assert.equal(await output('restored'),original)
