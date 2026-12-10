@@ -1,4 +1,4 @@
-name: Advisory native Disc rating artwork and USK
+name: Advisory native Disc Steam selection
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-rating-art
-            source: bd36734a1bd0d8172daf9b2f6258713128b4debd
+          - surface: disc-game
+            source: bec65753eb4939105355e64f6870a58073d8db39
     runs-on: windows-2022
     timeout-minutes: 42
     env:

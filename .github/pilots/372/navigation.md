@@ -70,3 +70,5 @@ The Windows pilot reached built-in PEGI and exported its pixels, then WebDriver 
 Verify the identical corrected PNG fixture against df5a47a5. The sole change since a82a2f51 updates the preset wiring test to check both semantic fitting paths and manual geometry.
 
 Disc repeated artwork uses a disposable blank collection and the Additional Artwork inspector. Enable the group, add one element, expand the generated card, edit its label and upload the padded PNG through its file control. Check stable ID, dimensions, visible preview, portable asset and RGBA before and after native Open. Hide/show then delete the slot and verify the corresponding PNGs.
+
+From exact #486 Home, open the disposable Disc with the synthetic Steam selection through the native Open dialog. Check its card title and App ID, edit the three bound Game fields, enable the independent guide, save the package, reopen and compare decoded output. The mounted import tests separately check selection changes through Undo and Redo.
