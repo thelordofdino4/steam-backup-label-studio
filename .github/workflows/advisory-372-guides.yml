@@ -1,4 +1,4 @@
-name: Advisory native company logo ownership
+name: Advisory native Guided and six-fixture acceptance
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,10 +10,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-developer-logos
-            source: 5e49b405e54539cd91cc01b114e2b80734d327e4
-          - surface: disc-publisher-logos
-            source: 5e49b405e54539cd91cc01b114e2b80734d327e4
+          - surface: disc-guided
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
+          - surface: disc-benchmark-small
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
+          - surface: disc-benchmark-normal
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
+          - surface: disc-benchmark-large
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
+          - surface: case-benchmark-small
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
+          - surface: case-benchmark-normal
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
+          - surface: case-benchmark-large
+            source: 5e0c717713a058c2618abb7608ed521ac9ba552e
     runs-on: windows-2022
     timeout-minutes: 42
     env:

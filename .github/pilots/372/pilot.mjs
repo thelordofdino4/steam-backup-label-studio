@@ -363,7 +363,7 @@ async function panel(name) {
   if (!await prop(id,'open')) await click(await named(xpath + '/summary'))
   assert.equal(await prop(id,'open'),true)
 }
-let mainHwnd, appPid, winDriver, winSession
+let mainHwnd, appPid, winDriver, winSession, sampler
 const native = (operation, ...args) => {
   policy()
   return JSON.parse(execFileSync(process.env.WINDOW_PROBE,[exe,operation,...(mainHwnd?[mainHwnd]:[]),...args],
@@ -482,6 +482,14 @@ try {
   await shot('01-home')
 
   await prepareWindowsKeys();assert(winSession)
+  if (benchmark) {
+    sampler = spawn('powershell.exe', ['-NoProfile', '-File', resolve('../harness/.github/pilots/372/sample-process-group.ps1'),
+      '-AppProcessId', String(appPid), '-Executable', exe, '-Evidence', evidence], { windowsHide:true, stdio:'inherit' })
+    await waitFor('attributed app and WebView sample', () => {
+      if (sampler.exitCode !== null) throw new Error('Standalone sampler exited before its first sample')
+      return existsSync(join(evidence, 'sampling-ready'))
+    })
+  }
   await click(await one('[data-smoke-id="home-load-project"]'))
   await dialogIs(['Open']);policy();nativeHelper()
   await one(isCase?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]')
@@ -1938,6 +1946,10 @@ try {
     else await click(await one('#disc-number-artwork-mode option[value="'+(edited?'badge':'text')+'"]'))
     await verifySetting(edited)
   }
+  if (benchmark?.[1] === 'case') {
+    await one('[data-smoke-id="case-preview-cover"]')
+    assert.equal(artPane, 'tray')
+  }
   await openControl();await verifySetting(false)
   if(discGuided||discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
   if(discGuided||discCompany||discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
@@ -1967,7 +1979,7 @@ try {
   await win('POST',target+'/value',{value:['\uE007']});await inApp()
   await waitFor('portable package',()=>existsSync(dest)&&readFileSync(dest).length>0)
   const saved=JSON.parse(execFileSync('python',['-c',
-    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"spine":dict(mirrored=p.get("caseInsert",{}).get("spine",{}).get("mirrored"),titles=[dict(value=t.get("value"),source=t.get("source")) for s in ["left","right"] for t in [p.get("caseInsert",{}).get("spine",{}).get(s,{}).get("title",{})]]),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
+    'import zipfile,json,sys; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps({"savedPane":p.get("editor",{}).get("activeCaseInsertTemplatePane"),"variant":p.get("template",{}).get("variant"),"diameter":(p.get("template",{}).get("customDimensions") or {}).get("outerDiameterMm"),"guides":p.get("export",{}).get("guides"),"number":p.get("discNumberArtwork"),"caseGuideIds":p.get("caseInsert",{}).get("export",{}).get("guideIds"),"spine":dict(mirrored=p.get("caseInsert",{}).get("spine",{}).get("mirrored"),titles=[dict(value=t.get("value"),source=t.get("source")) for s in ["left","right"] for t in [p.get("caseInsert",{}).get("spine",{}).get(s,{}).get("title",{})]]),"titleBlock":next((dict(enabled=b["enabled"],value=b["value"],source=b["source"]) for b in p.get("caseInsert",{}).get("templates",{}).get(sys.argv[2],{}).get("textBlocks",[]) if b["id"]==sys.argv[2]+"-title-text"),None),"list":next((dict(enabled=l["enabled"],items=l["items"]) for l in p.get("caseInsert",{}).get("templates",{}).get("tray",{}).get("textLists",[]) if l["id"]=="tray-feature-bullets"),None)}))',dest,blockPane],{encoding:'utf8'}))
   if(isTemplate){assert.equal(saved.variant,'custom');assert.equal(saved.diameter,125.5)}
   else if(discPlacement){
     const archive=JSON.parse(execFileSync('python',['-c',
@@ -2271,6 +2283,7 @@ try {
     assert.deepEqual(values,['Portable Archive','Portable Archive','Portable Archive','First edition','Archive Studio',selectedGame])
     record('Portable Game fields verified',{kind,values})
   }
+  if (benchmark?.[1] === 'case') assert.equal(saved.savedPane, 'tray')
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
@@ -2283,7 +2296,14 @@ try {
   const entered=await dialogIs(['Open'])
   assert.equal(entered.dialogHex,openDialog.dialogHex);assert.equal(entered.fileName,dest)
   policy();await win('POST',fileName+'/value',{value:['\uE007']});await inApp()
-  await one(isCase?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]');await openControl();await verifySetting(true)
+  await one(isCase?'[data-smoke-id="case-preview-cover"], [data-smoke-id="case-preview-tray"]':'[data-smoke-id="disc-preview"]')
+  if (benchmark?.[1] === 'case') {
+    await one('[data-smoke-id="case-preview-tray"]')
+    await panel('Template')
+    assert.equal(await prop(await one('[data-smoke-id="case-template-pane-select"]'), 'value'), 'tray')
+    record('Fresh Open restored the saved Tray Card before navigation', { savedPane: saved.savedPane })
+  }
+  await openControl();await verifySetting(true)
   if(isList){
     assert.equal(await readGuide(),true)
     await click(await one('[data-smoke-id="case-sidebar-edit-text-list-tray-tray-feature-bullets"]'))
@@ -2327,12 +2347,28 @@ try {
   assert.equal(sha(readFileSync(dest)),packageHash)
   record('Reopened selection and restored pixels verified',{surface})
   assert.equal(sha(readFileSync(fixture)),hash)
+  if (sampler) {
+    writeFileSync(join(evidence, 'finish-sampling'), 'complete', { flag:'wx' })
+    await waitFor('completed read-only sampling', () => sampler.exitCode !== null)
+    assert.equal(sampler.exitCode, 0)
+    const result = JSON.parse(readFileSync(join(evidence, 'process-group.json'), 'utf8').replace(/^\uFEFF/, ''))
+    assert(result.complete >= 2)
+    const rows = result.samples
+    assert(rows.every(r => r.privateBytes > 0 && r.processes > 1))
+    record('Standalone sampled private bytes', {
+      samples: result.complete, missingGroup: result.noWebViewGroup,
+      peakPrivateBytes: Math.max(...rows.map(r => r.privateBytes)),
+      maxSweepStartGapMs: Math.max(...rows.slice(1).map((r,i) => r.startMs - rows[i].startMs)),
+      minProcesses: Math.min(...rows.map(r => r.processes)), maxProcesses: Math.max(...rows.map(r => r.processes)),
+    })
+  }
   record('Completed',{surface,fixtureUnchanged:true})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})
   if(session){try{await shot('stopped');record('Observed WebView text',{text:(await visibleText()).slice(0,4800)})}catch{}}
   throw error
 } finally {
+  if (sampler && sampler.exitCode === null) sampler.kill()
   if(winDriver)winDriver.kill()
   if(session){try{await cmd('DELETE','')}catch{}}
   driver.kill()
