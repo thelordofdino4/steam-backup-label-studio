@@ -46,7 +46,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     setProjectTechnicalMarks:
       ValueSetter<RestoredProjectState['projectTechnicalMarks']>
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
-    setDiscTextLayout: ValueSetter<RestoredProjectState['discTextLayout']>
   }>
   transientEditor: Readonly<{
     clearPreviewSelections: () => void
@@ -132,7 +131,6 @@ function applyDiscCandidate(
   dependencies.transientEditor.clearDiscArtworkSelection()
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)
-  dependencies.discProject.setDiscTextLayout(restored.discTextLayout)
   dependencies.transientEditor.restoreActiveDiscPresetState(
     candidate.activeDiscPresetState as ActiveDiscPresetState | null,
   )

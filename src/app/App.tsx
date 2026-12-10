@@ -8,7 +8,7 @@ import {
 } from './appCaseSteamDocumentCommand.ts'
 import { planCaseSteamDocumentImport } from './appCaseSteamDocumentPlan.ts'
 import { planDiscMetadataSuggestions, planDiscSteamDocumentImport } from './appDiscSteamDocumentPlan.ts'
-import { createDiscTextContentSelector } from '../discText/committedContent.ts'
+import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
 import { readDiscEditorDocumentBasis, applyDiscEditorDocumentEdit, type DiscEditorDocumentOperation } from './appDiscEditorDocumentCommand.ts'
 import { planDiscTemplateDocumentEdit } from './appDiscTemplateDocumentPlan.ts'
 import { readSavedDiscTemplate, getDiscTemplateExportPreviewFallbackSize, type DiscTemplateState } from '../templates/discTemplateStateModel.ts'
@@ -137,7 +137,6 @@ import {
 import {
   completeDiscGuidedRatingBadgeAction,
   isDiscGuidedRatingBadgeOwnerSatisfied,
-  completeDiscGuidedSlotsForMetadataAction,
   getSatisfiedDiscGuidedSlotIdsForMetadataAction,
 } from '../guidedPresets/discGuidedCompletion'
 import type { DiscGuidedSlotState } from '../guidedPresets/discGuidedSlots'
@@ -588,12 +587,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     metadataBoundDiscTextValues,
     resolvedDiscTextTitle,
     getCurrentDiscTextContent,
-    setDiscTextLayout,
-    resetDiscTextState,
     planDiscTextLayoutClamp,
     planDiscTextForSteamLogoPlacement,
     planDiscMetadataTextLayouts,
-    clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
     handleDiscTextContentChange,
@@ -869,7 +865,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     editCaseMarks,
     selectedDiscTemplate,
     brandingSources: caseInsertBrandingSources,
-    handleProjectMetadataFieldsChange,
+    handleProjectMetadataFieldsChange: editCaseMetadata,
     handleRatingBadgeUpload,
     handleRatingBadgeSourceChange,
     handleRatingBadgeEnabledChange,
@@ -1048,7 +1044,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         setProjectMediaMark(fields.mediaMark)
         setProjectPlatformMarks(fields.platformMarks)
         setProjectTechnicalMarks(fields.technicalMarks)
-        setDiscTextLayout(fields.discTextLayout)
         if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
       })
   }
@@ -1168,9 +1163,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           case 'mediaMark': if (mirror.presetField('mediaMark')) setProjectMediaMark(owners.mediaMark); break
           case 'platformMarks': if (mirror.presetField('platformMarks')) setProjectPlatformMarks(owners.platformMarks); break
           case 'technicalMarks': if (mirror.presetField('technicalMarks')) setProjectTechnicalMarks(owners.technicalMarks); break
-          case 'discText':
-            if (mirror.discTextLayout) setDiscTextLayout(owners.discTextLayout)
-            break
         }
       }
       if (mirror.guided) setDiscGuidedWorkflow(guided)
@@ -1235,7 +1227,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       commitDiscPrimaryRating(nextState.metadata, finalRatingBadge)
       return
     }
-    handleProjectMetadataFieldsChange({ ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue })
+    editCaseMetadata({ ratingSystem: nextState.metadata.ratingSystem, ratingValue: nextState.metadata.ratingValue })
     setProjectRatingBadge(finalRatingBadge)
     completeDiscGuidedRatingBadgeAction(
       completeActiveDiscGuidedSlot,
@@ -1243,12 +1235,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       finalRatingBadge,
     )
 
-    if (enabled) {
-      clampMetadataBoundDiscTextLayoutsForProjectMetadataFields(
-        ['ratingSystem', 'ratingValue'],
-        nextState.metadata,
-      )
-    }
   }
 
   function handleSteamLogoPlacementChange(placement: SteamLogoPlacement) {
@@ -1267,7 +1253,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       kind: 'flip-banner', placement, artworkLayout: artwork.layout, discTextLayout: layout,
     }, unstable_batchedUpdates, () => {
       invalidateTitleArtworkImport()
-      setDiscTextLayout(layout)
     })
   }
 
@@ -1300,61 +1285,23 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     })
   }
 
-  function handleDisplayedMetadataFieldsChange(fields: Partial<ProjectMetadata>) {
-    const keys = Object.keys(fields)
-    if (activeWorkspace === 'disc' && keys.length && keys.every(key => key === 'ratingSystem' || key === 'ratingValue')) {
-      if (finishBackgroundDrag().status !== 'success') return
-      const metadata = { ...projectMetadata, ...fields }
-      commitDiscPrimaryRating(metadata, planRatingBadgeForMetadata(metadata))
-      return
-    }
-    handleProjectMetadataFieldsChange(fields)
-  }
-
-  function handleProjectMetadataFieldsChange(fields: Partial<ProjectMetadata>) {
+  function handleDisplayedMetadataFieldsChange(fields: Partial<Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>>) {
     if (activeWorkspace === 'caseInsert') {
       editCaseMetadata(fields)
       return
     }
-    const nextProjectMetadata = {
-      ...projectMetadata,
-      ...fields,
-    }
-    const affectedMetadataFields = Object.keys(fields) as Array<keyof ProjectMetadata>
-
-    if (activeWorkspace === 'disc') {
-      completeDiscGuidedSlotsForMetadataAction(
-        completeActiveDiscGuidedSlot,
-        {
-          ...discGuidedSlotState,
-          metadata: nextProjectMetadata,
-        },
-        affectedMetadataFields,
-      )
-    }
-
-    setProjectMetadata(nextProjectMetadata)
-
-    if (typeof fields.title === 'string') {
-      setManualGameTitle(fields.title)
-    }
-
-    clampMetadataBoundDiscTextLayoutsForProjectMetadataFields(
-      affectedMetadataFields,
-      nextProjectMetadata,
-    )
-
-    if (
-      affectedMetadataFields.includes('ratingSystem') ||
-      affectedMetadataFields.includes('ratingValue')
-    ) {
-      setProjectRatingBadge(planRatingBadgeForMetadata(nextProjectMetadata))
-    }
+    if (finishBackgroundDrag().status !== 'success') return
+    const metadata = { ...projectMetadata, ...fields }
+    commitDiscPrimaryRating(metadata, planRatingBadgeForMetadata(metadata))
   }
 
   function handleProjectMetadataChange(field: keyof ProjectMetadata, value: string) {
-    if (activeWorkspace !== 'disc' || field === 'ratingSystem' || field === 'ratingValue') {
-      handleDisplayedMetadataFieldsChange({ [field]: value } as Partial<ProjectMetadata>)
+    if (activeWorkspace === 'caseInsert') {
+      editCaseMetadata({ [field]: value })
+      return
+    }
+    if (field === 'ratingSystem' || field === 'ratingValue') {
+      handleDisplayedMetadataFieldsChange({ [field]: value })
       return
     }
     if (finishBackgroundDrag().status !== 'success') return
@@ -1375,7 +1322,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       if (accepted.revision === basis.current.revision) return
       setProjectMetadata(metadata)
       if (field === 'title') setManualGameTitle(value)
-      if (layout !== discTextLayout) setDiscTextLayout(layout)
       if (completeSlot) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
     })
   }
@@ -1396,9 +1342,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         if (accepted.revision === session.revision) return
         setProjectMetadata(plan.metadata)
         if (plan.badge) setProjectRatingBadge(plan.badge)
-        if (plan.edit.legal) {
-          setDiscTextLayout({ ...discTextLayout, copyright: plan.edit.legal.layout })
-        }
         if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
         activeDiscPreset.restoreActivePresetState(plan.presetState)
       })
@@ -1437,7 +1380,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (applyDiscVisualDefaults) {
       if (!commitDiscMetadataSuggestions(candidate, null)) return
     } else {
-      handleProjectMetadataFieldsChange({ ratingSystem: candidate.ratingSystem, ratingValue: candidate.ratingValue })
+      editCaseMetadata({ ratingSystem: candidate.ratingSystem, ratingValue: candidate.ratingValue })
     }
 
     if (options.announce ?? true) announceStatus(
@@ -1478,7 +1421,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (applyDiscVisualDefaults && (ratingCandidate || legalCandidate)) {
       if (!commitDiscMetadataSuggestions(ratingCandidate, legalCandidate)) return
     } else if (Object.keys(metadataFields).length > 0) {
-      handleProjectMetadataFieldsChange(metadataFields)
+      editCaseMetadata(metadataFields)
     }
 
     announceAutoAppliedMetadataCandidates(ratingCandidate, legalCandidate, {
@@ -1608,7 +1551,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetProjectMediaMark(defaultDiscTemplate)
     resetProjectPlatformMarks()
     resetProjectTechnicalMarks()
-    resetDiscTextState(defaultDiscTemplate, 'top')
     resetSteamImportState()
     resetLocalSteamScreenshotSearch()
   }
@@ -1755,7 +1697,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               setProjectMetadata(nextProjectMetadata)
               if (plan.platformMarks) setProjectPlatformMarks(plan.platformMarks)
               if (plan.badge) setProjectRatingBadge(plan.badge)
-              setDiscTextLayout({ ...discTextLayout, ...plan.layout })
               setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
               activeDiscPreset.restoreActivePresetState(plan.presetState)
             }
@@ -1821,12 +1762,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMediaMark,
       projectPlatformMarks,
       projectTechnicalMarks,
-      discTextLayout,
     }) : null,
     [
       activeWorkspace,
       discGuidedWorkflow,
-      discTextLayout,
       discManualTitle,
       projectLogoAssets,
       projectMediaMark,
@@ -1885,7 +1824,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setProjectPlatformMarks,
           setProjectTechnicalMarks,
           restoreDiscTemplateState,
-          setDiscTextLayout,
         },
         transientEditor: {
           clearPreviewSelections: () => {
@@ -1982,7 +1920,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 selectedDiscTemplateId: template.selectedDiscTemplateId,
                 selectedDiscTemplate: template.selectedDiscTemplate,
                 ...captureDiscBackgroundExportInput(session.project.background),
-                ...captureDiscPngLayout(session.project, { discTextSettings: content.settings, discTextLayout, projectRatingBadge }),
+                ...captureDiscPngLayout(session.project, {
+                  discTextSettings: content.settings,
+                  discTextLayout: readCommittedDiscTextLayout(session.project.discText?.layout,
+                    session.project.steamBackupLogo.placement, template.selectedDiscTemplate),
+                  projectRatingBadge,
+                }),
                 selectedSteamGame,
                 manualGameTitle,
                 steamLogoPlacement: session.project.steamBackupLogo.placement,
@@ -2167,7 +2110,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       setPlatformMarks: setProjectPlatformMarks,
       setLogoAssets: setProjectLogoAssets,
       setTechnicalMarks: setProjectTechnicalMarks,
-      setDiscTextLayout,
       prepareGuidedAttachment(workflow, target, plan, current) {
         const projection = captureLegacyDiscProject()
         if (!projection || !normalizedProjectValueMatches(documentTemplate, current.template)) return null

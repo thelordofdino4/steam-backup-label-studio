@@ -12,7 +12,7 @@ import {
   type DiscGuidedSlotCompletionHandler,
 } from '../guidedPresets/discGuidedCompletion.ts'
 import { applyDiscTextLayoutPreset, getDiscTextLayoutPresetsForKey } from '../layout/presets.ts'
-import { createDiscTextContentSelector } from '../discText/committedContent.ts'
+import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
 import type { DiscTemplate } from '../types/template'
 import {
   clampStraightDiscTextLayoutToSafeZone,
@@ -35,7 +35,6 @@ import {
 } from '../discText/discNumberArtwork'
 import {
   DISC_TEXT_KEYS,
-  createDefaultDiscTextLayout,
   getDiscTextContent,
   getDiscTextHtmlSource,
   resetDiscTextLayout,
@@ -149,13 +148,12 @@ export function useDiscTextState({
   finishOtherGesture,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseDiscTextStateOptions) {
-  const [discTextLayout, setDiscTextLayout] = useState<DiscTextLayoutSettings>(() =>
-    createDefaultDiscTextLayout(steamLogoPlacement, selectedDiscTemplate),
-  )
   const [selectedDiscTextKey, setSelectedDiscTextKey] =
     useState<DiscTextKey | null>(null)
   const interactionObserver = useContext(InteractionPerformanceContext)
   const textField = useDiscDocumentField('discText')
+  const discTextLayout = useMemo(() => readCommittedDiscTextLayout(textField.value?.layout, steamLogoPlacement, selectedDiscTemplate),
+    [textField.value?.layout, steamLogoPlacement, selectedDiscTemplate])
   const renderedSession = textField.readSession()
   const selectContent = useMemo(createDiscTextContentSelector, [])
   const readContent = () => {
@@ -286,22 +284,11 @@ export function useDiscTextState({
     }, {} as DiscTextLayoutSettings)
   }
 
-  function resetDiscTextState(
-    template: DiscTemplate = selectedDiscTemplate,
-    placement: SteamLogoPlacement = steamLogoPlacement,
-  ) {
-    setDiscTextLayout(createDefaultDiscTextLayout(placement, template))
-  }
-
   function planDiscTextLayoutClamp(currentLayout: DiscTextLayoutSettings, template: DiscTemplate) {
     const nextLayout = clampDiscTextLayoutSettingsForCurrentContent(currentLayout, template)
     const didChange = DISC_TEXT_KEYS.some((key) =>
       nextLayout[key].x !== currentLayout[key].x || nextLayout[key].y !== currentLayout[key].y)
     return didChange ? nextLayout : currentLayout
-  }
-
-  function clampDiscTextLayoutToTemplate(template: DiscTemplate) {
-    setDiscTextLayout(currentLayout => planDiscTextLayoutClamp(currentLayout, template))
   }
 
   function planDiscTextForSteamLogoPlacement(placement: SteamLogoPlacement) {
@@ -341,7 +328,6 @@ export function useDiscTextState({
         kind: 'text-visibility', key, enabled: checked, completeSlot,
         ...(fitted !== discTextLayout[key] && { fittedLayout: fitted }),
       }, unstable_batchedUpdates, () => {
-        if (fitted !== discTextLayout[key]) setDiscTextLayout({ ...discTextLayout, [key]: fitted })
         if (completeSlot) onDiscGuidedSlotCompleted(key === 'title'
           ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText)
       })
@@ -482,16 +468,6 @@ export function useDiscTextState({
     return { layout, nextResolution }
   }
 
-  function clampMetadataBoundDiscTextLayoutsForProjectMetadataFields(
-    fields: Array<keyof ProjectMetadata>,
-    metadata: ProjectMetadata,
-    input: DiscTextResolutionInput = {},
-  ) {
-    const { layout, nextResolution } = planDiscMetadataTextLayouts(fields, metadata, input)
-    if (layout !== discTextLayout) setDiscTextLayout(layout)
-    return nextResolution
-  }
-
   function getDiscTextInputUpdateRenderedContent(
     key: DiscTextKey,
     inputUpdate: DiscTextInputUpdate,
@@ -532,8 +508,7 @@ export function useDiscTextState({
         source: isMetadataBoundDiscTextKey(key) ? inputUpdate.sources[key] : undefined,
         html: htmlSources[key] ?? null, completeSlot,
         ...(layout !== discTextLayout[key] && { fittedLayout: layout }),
-      }, unstable_batchedUpdates, accepted => {
-        if (session.project.discText?.layout !== accepted.project.discText?.layout) setDiscTextLayout({ ...discTextLayout, [key]: layout })
+      }, unstable_batchedUpdates, () => {
         if (completeSlot) onDiscGuidedSlotCompleted(key === 'title'
           ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText)
       })
@@ -774,9 +749,7 @@ export function useDiscTextState({
     return textField.edit((root, session) => {
       if (session.id !== renderedSession?.id || session.revision !== renderedSession.revision || !root.canCommitDiscBackground()) return false
       return applyDiscEditorDocumentEdit(root, { current: session, expectedGeneration: root.getStateSnapshot().generation },
-        { kind: 'text-appearance', key, fittedLayout: layout[key], style }, unstable_batchedUpdates, accepted => {
-          if (accepted.project.discText?.layout !== session.project.discText?.layout) setDiscTextLayout(layout)
-        })
+        { kind: 'text-appearance', key, fittedLayout: layout[key], style }, unstable_batchedUpdates)
     }) ?? false
   }
 
@@ -1142,13 +1115,9 @@ export function useDiscTextState({
     resolvedDiscTextTitle,
     getCurrentDiscTextContent,
     getCurrentDiscTextRenderedContent,
-    setDiscTextLayout,
-    resetDiscTextState,
-    clampDiscTextLayoutToTemplate,
     planDiscTextLayoutClamp,
     planDiscTextForSteamLogoPlacement,
     planDiscMetadataTextLayouts,
-    clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
     handleDiscTextContentChange,
