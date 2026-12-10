@@ -725,3 +725,7 @@ A navigation ownership test expected the old shorthand logo prop. The company pa
 The broad run found stale preset and compatibility tests still expecting a logo ref or submitting new logos through the legacy path. Verify the existing semantic fit, reentrancy and retained sibling behavior against the document reads and the remaining Guided adapter. The upload diagnostic also compared pre-capture image dimensions by reference: compare its receipt to the accepted image dimensions and check success, replacement and failure in the isolated import harness.
 
 The 133 affected tests passed together, including newest/stale logo imports, stored-image success reporting, preset fit and reentrant compatibility checks. All 59 targeted document, history, Open, restore and Guided tests also passed.
+
+The final broad run passed the company and Case cases. Its title revision-change check lost its browser execution context to navigation while reading the diagnostic; it did not report a wrong image. Source/build activity overlapped that run. Repeat the complete async import suite with the checkout held fixed and verify title replacement and stale feedback.
+
+All 70 async import tests passed in isolation on the fixed checkout, including the title revision-change case. The production build, lint, cycle and documentation checks passed.
