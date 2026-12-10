@@ -1682,6 +1682,66 @@ test('Disc HTML source and the plain custom note both survive a history round tr
   } finally { await page.close() }
 })
 
+for (const control of ['alignment','legal mode','layout preset','style preset']) {
+  test('Disc printed text appearance preserves earlier history for ' + control, { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      const legal = control === 'legal mode'
+      const key = legal ? 'copyright' : 'title'
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await reveal(page, 'Game')
+      await reveal(page, 'Additional metadata')
+      await page.locator(legal ? '#game-metadata-copyright' : '#game-title').fill('Archive label')
+      await reveal(page, 'Export Options')
+      const guide = page.getByLabel('Safe zone guide', { exact: true })
+      await guide.check()
+      await revealInspectorRole(page, legal ? 'Legal Text' : 'Game Title')
+      const row = page.locator('[data-smoke-id="disc-sidebar-text-' + key + '"]')
+      await row.getByRole('checkbox').check()
+      if (control === 'alignment') {
+        await row.getByRole('button', { name: 'Edit in preview' }).click()
+        await page.locator('[data-smoke-id="inline-text-input"]').fill('Archive label\nB')
+        await page.locator('[data-smoke-id="inline-text-done"]').click()
+      }
+      await reveal(page, 'Project File')
+      const original = await captureProjectAndPng(page, 'before')
+      const previous = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+      const initial = original.project.project.discText
+      if (legal) {
+        await page.locator('[data-smoke-id="disc-sidebar-mode-copyright"]').selectOption(
+          initial.layout.copyright.mode === 'curved' ? 'straight' : 'curved')
+      } else {
+        await row.getByRole('button', { name: 'Edit in preview' }).click()
+        const tab = control === 'alignment' ? 'text' : 'presets'
+        await page.locator('[data-smoke-id="inline-text-tab-' + tab + '"]').click()
+        const select = control === 'alignment' ? 'align' : control.replace(' ', '-')
+        const choice = control === 'alignment' ? 'right' : control === 'layout preset' ? 'title-bottom' : 'metallic'
+        await page.locator('[data-smoke-id="inline-text-select-' + select + '"]').selectOption(choice)
+        await page.locator('[data-smoke-id="inline-text-done"]').click()
+      }
+      const edited = await captureProjectAndPng(page, 'applied')
+      const changed = edited.project.project.discText
+      if (legal) assert.notEqual(changed.layout[key].mode, initial.layout[key].mode)
+      if (control === 'alignment') assert.equal(changed.layout[key].align, 'right')
+      if (control === 'layout preset') assert.notEqual(changed.layout[key].y, initial.layout[key].y)
+      if (control === 'style preset') assert.notDeepEqual(changed.styles[key], initial.styles[key])
+      assert.notEqual(edited.png.pixels, original.png.pixels)
+      const history = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+      assert.equal(history.revision, previous.revision + 1)
+      assert.equal(history.past, Math.min(4, previous.past + 1))
+      for (const [direction,expected] of [['undo',original],['redo',edited]]) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        assert.equal(await guide.isChecked(), true)
+        const result = await captureProjectAndPng(page, direction)
+        assert.deepEqual(result.project, expected.project)
+        assert.equal(result.png.pixels, expected.png.pixels)
+      }
+    } finally { await page.close() }
+  })
+}
+
 test('Disc number badge mode changes the document and rendered output through history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
