@@ -975,6 +975,13 @@ export function savedDiscBackgroundMatches(
 
 export const discSettingKeys = ['export', 'discNumberArtwork', 'steamBackupLogo'] as const
 
+export const discGameFields = ['title', 'game', 'metadata'] as const
+
+export function discGameFieldsMatch(echo: object, current: CommittedDiscProject, partial = false) {
+  return discGameFields.every(key => (partial && !Object.hasOwn(echo, key)) ||
+    normalizedProjectValueMatches(Reflect.get(echo, key), current[key]))
+}
+
 export function discSettingsMatch(echo: object, owned: CommittedDiscProject, partial = false) {
   const banner = Object.getOwnPropertyDescriptor(echo, 'steamBackupLogo')
   if (!banner && !partial) return false
@@ -1050,7 +1057,7 @@ export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
   current: CommittedDiscProject,
 ): CommittedDiscProject {
-  if (!discSettingsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template) ||
+  if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template) ||
       !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }

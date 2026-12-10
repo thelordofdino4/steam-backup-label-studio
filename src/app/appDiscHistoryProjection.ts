@@ -13,7 +13,6 @@ import { isCommittedDiscProject, discTextProjectionMatches, normalizedProjectVal
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
-import type { SteamImportedGame } from '../steam/steamApi.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import type { DiscGuidedWorkflowState } from '../guidedPresets/discGuidedWorkflow.ts'
 import type {
@@ -24,8 +23,6 @@ import type {
 
 type DiscHistoryProjection = Readonly<{
   /** Background already renders directly from the accepted lifecycle snapshot. */
-  game?: { manualTitle: string; selectedSteamGame: SteamImportedGame | null }
-  metadata?: ProjectMetadata
   template?: RestorableDiscTemplateState
   ratingBadge?: ProjectRatingBadge
   mediaMark?: ProjectMediaMark
@@ -64,7 +61,6 @@ export function prepareDiscHistoryProjection(
           !normalizedProjectValueMatches(game, { manualTitle: game.manualTitle, selectedSteamGame: game.selectedSteamGame }) ||
           (game.selectedSteamGame !== null && (typeof game.selectedSteamGame?.title !== 'string' ||
             !Number.isSafeInteger(game.selectedSteamGame.appId) || game.selectedSteamGame.appId < 1))) return null
-        plan.game = structuredClone(game) as DiscHistoryProjection['game']
         break
       }
       case 'metadata': {
@@ -72,7 +68,6 @@ export function prepareDiscHistoryProjection(
         const keys = Object.keys(createDefaultProjectMetadata()) as (keyof ProjectMetadata)[]
         if (!metadata || !keys.every(key => typeof metadata[key] === 'string') ||
           !['none', 'ESRB', 'PEGI', 'USK', 'custom'].includes(metadata.ratingSystem)) return null
-        plan.metadata = { ...metadata }
         break
       }
       case 'template': {
@@ -146,7 +141,7 @@ export function prepareDiscHistoryProjection(
         return null
     }
   }
-  const guidedMayNeedRefit = plan.template || plan.game || plan.metadata ||
+  const guidedMayNeedRefit = plan.template || current.project.game !== target.game || current.project.metadata !== target.metadata ||
     current.project.discText?.valueSources !== target.discText?.valueSources || current.project.discText?.settings !== target.discText?.settings ||
     current.project.discText?.layout !== target.discText?.layout ||
     current.project.discText?.values !== target.discText?.values || current.project.discText?.titleValue !== target.discText?.titleValue ||
@@ -236,7 +231,7 @@ export function prepareDiscHistoryGuidedAttachment({
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
   const verifiedRenderKeys = [
-    'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
+    'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks',
   ] as const
   if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
   if (!discTextProjectionMatches(renderProjection.discText, current.discText)) return null
@@ -257,7 +252,7 @@ export function prepareDiscHistoryGuidedAttachment({
       discTextHtmlSources: content.htmlSources,
       discTextValues: content.values,
       discTextValueSources: content.valueSources,
-      metadata: plan.metadata ?? rendered.metadata,
+      metadata: target.metadata ?? rendered.metadata,
       background: {
         enabled: target.background.enabled ?? true,
         imageDataUrl: readDiscBackgroundAsset(target.background.asset),
@@ -279,8 +274,6 @@ export function stepProjectedDiscHistory(
   direction: 'undo' | 'redo',
   editor: Readonly<{
     batch(apply: () => void): void
-    setGame?(value: NonNullable<DiscHistoryProjection['game']>): void
-    setMetadata?(value: ProjectMetadata): void
     setTemplate?(value: RestorableDiscTemplateState): void
     setRatingBadge(value: ProjectRatingBadge): void
     setMediaMark(value: ProjectMediaMark): void
@@ -303,8 +296,7 @@ export function stepProjectedDiscHistory(
   if (history.sessionId !== current.id || history.current !== current.project ||
       !isCommittedDiscProject(target)) return 'stale'
   const plan = prepareDiscHistoryProjection(current, target)
-  if (!plan || (plan.template && !editor.setTemplate) ||
-      (plan.game && !editor.setGame) || (plan.metadata && !editor.setMetadata)) return 'unavailable'
+  if (!plan || (plan.template && !editor.setTemplate)) return 'unavailable'
   const applyGuided = plan.guidedWorkflow ? editor.prepareGuidedAttachment?.(plan.guidedWorkflow, target, plan, current.project) : undefined
   if (plan.guidedWorkflow && !applyGuided) return 'unavailable'
   let result: ReturnType<ApplicationLifecycleCompositionRoot['stepDiscDocumentHistory']> | undefined
@@ -316,8 +308,6 @@ export function stepProjectedDiscHistory(
     if (session?.kind !== 'disc' || session.id !== current.id ||
         session.revision !== current.revision + 1 || session.project !== target ||
         !accepted.discHistoryProjectionPending) return
-    if (plan.game) editor.setGame?.(plan.game)
-    if (plan.metadata) editor.setMetadata?.(plan.metadata)
     if (plan.template) editor.setTemplate?.(plan.template)
     if (plan.ratingBadge) editor.setRatingBadge(plan.ratingBadge)
     if (plan.mediaMark) editor.setMediaMark(plan.mediaMark)

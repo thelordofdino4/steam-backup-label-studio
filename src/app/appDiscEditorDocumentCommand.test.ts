@@ -201,7 +201,7 @@ test('Game text edits reject cross-field layout and guided writes and stale work
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, field: 'releaseDate', textLayout: before.project.discText!.layout!.title as DiscTextLayoutSettings['title'] }), 'invalid')
   assert.equal(read(), before)
   assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
-  assert.equal(acknowledge(), 'committed')
+  assert.equal(acknowledge(), 'no-op')
   assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
   assert.equal(read().project.metadata?.developer, 'Archive')

@@ -1,3 +1,4 @@
+import { withPendingEditorChange } from './pendingProjectEditFixture.ts'
 import { materializeDiscProject } from './canonicalProject.ts'
 import { createLifecyclePerformanceObserver } from './lifecyclePerformanceObserver.ts'
 import assert from 'node:assert/strict'
@@ -655,7 +656,7 @@ test('opt-in observer retains command cancellation and sync outcomes without pri
   const project = materializeDiscProject(disc.project)
   assert.equal(root.synchronizeCurrentProject({ sessionId: 'private-session', kind: 'disc', project }), 'no-op')
   assert.equal(root.synchronizeCurrentProject({ sessionId: 'wrong', kind: 'disc', project }), 'stale-session')
-  assert.equal(root.synchronizeCurrentProject({ sessionId: 'private-session', kind: 'disc', project: { ...project, title: 'private title', game: { manualTitle: 'private title', selectedSteamGame: null } } }), 'synchronized')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: 'private-session', kind: 'disc', project: withPendingEditorChange(project, 'private fixture message') }), 'synchronized')
   await root.dispatch('project.open')
   await root.dispatch('private unknown command')
   const samples = observer.snapshot().samples

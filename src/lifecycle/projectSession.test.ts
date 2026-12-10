@@ -1,3 +1,4 @@
+import { pendingEditorValue, withPendingEditorChange } from './pendingProjectEditFixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCaseInsertProjectSnapshot } from '../project/caseInsertProjectAdapters.ts'
@@ -321,9 +322,9 @@ test('complete Disc and Case synchronization preserves identity and rejects stal
   const changedDisc = synchronizeActiveProjectContent(loadedDisc, {
     sessionId: 'sync-disc',
     kind: 'disc',
-    project: createDiscProject('Edited Disc'),
+    project: withPendingEditorChange(createDiscProject('Baseline Disc'), 'Edited Disc'),
   })
-  assert.equal(changedDisc.activeSession?.project.title, 'Edited Disc')
+  assert.equal(pendingEditorValue(changedDisc.activeSession!.project), 'Edited Disc')
   assert.equal(changedDisc.activeSession?.revision, 1)
   assert.equal(changedDisc.activeSession?.id, 'sync-disc')
   assert.equal(changedDisc.activeSession?.currentPath, 'disc.sbls')

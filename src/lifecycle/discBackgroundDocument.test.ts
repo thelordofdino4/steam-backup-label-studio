@@ -67,7 +67,7 @@ test('closed legacy writer cannot erase a newer background; legitimate other edi
   const { background, ...legacy } = project
   assert.ok(background.imageDataUrl)
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: 'fixture',
-    legacy: { ...legacy, title: 'Other edit' } }), 'synchronized')
+    legacy: { ...legacy, mediaMark: { ...project.mediaMark!, theme: 'dark' } } }), 'synchronized')
   assert.equal(read().project.background, after.project.background)
   assert.equal(read().project.background.enabled, false)
   assert.equal(readDiscBackgroundAsset(read().project.background.asset), background.imageDataUrl)
@@ -196,9 +196,9 @@ test('reentrant sibling validation cannot overwrite a revision accepted during p
       const legacy = { ...project }
       Reflect.deleteProperty(legacy, 'background')
       assert.equal(root.synchronizeDiscLegacyProject({ sessionId: original.id, legacy: {
-        ...legacy, title: 'outer stale title', game: injectDuringCapture(project.game),
+        ...legacy, mediaMark: injectDuringCapture({ ...project.mediaMark!, theme: 'dark' as const }),
       } }), 'stale-session')
-      assert.equal(read().project.title, original.project.title)
+      assert.equal(read().project.mediaMark, original.project.mediaMark)
     } else {
       assert.equal(root.commitDiscBackgroundCompound({ sessionId: original.id, expectedRevision: 0,
         operation: { kind: 'visibility', enabled: false, scale: 1, offset: { x: 0, y: 0 } } },

@@ -23,6 +23,7 @@ import { buildSteamMetadataCandidatesFromImportedGame } from '../steam/steamMeta
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -180,7 +181,7 @@ import {
   preserveDiscPointOwnerPlacement,
   type DiscBackgroundPresetOwnerState,
 } from '../presets/discPresetOwnerPlacement'
-import { createDefaultProjectMetadata } from '../project/projectMetadata'
+import { DEFAULT_DISC_PROJECT_TITLE, normalizeProjectMetadata } from '../project/projectMetadata'
 import {
   DEFAULT_CASE_INSERT_PROJECT_TITLE,
   createBlankJewelCaseSavedProject,
@@ -201,8 +202,6 @@ import type {
   ProjectMetadata,
   ProjectRatingBadge,
   ProjectTitleArtwork,
-  SavedDiscProject,
-  SavedProject,
 } from '../project/projectTypes'
 import { readProjectFile } from '../tauri/fileSystem'
 import { writePngFile } from '../tauri/pngFile.ts'
@@ -354,7 +353,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     exportGuides,
     handleExportGuideToggle,
   } = useDiscExportGuides()
-  const [discManualTitle, setManualGameTitle] = useState('Untitled Steam Backup Label')
+  const discManualTitle = discGame?.manualTitle ?? DEFAULT_DISC_PROJECT_TITLE
+  const { value: acceptedDiscMetadata } = useDiscDocumentField('metadata')
   const { projectJewelCase, caseDocument, editCaseMetadata, readProjectJewelCase, editCaseMarks, artworkDraft, editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText, editSpineTitlePlacement, setSpineMirrored, handleCaseInsertExportGuideToggle } = useCaseInsertEditorState()
   const [activeCaseInsertTemplatePane, setActiveCaseInsertTemplatePane] =
     useState<CaseInsertTemplatePaneId>('cover')
@@ -374,9 +374,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     editSpineArtwork, artworkDraft, editSpineText, editSpineTitlePlacement, setSpineMirrored, projectJewelCase,
     announceStatus,
   })
-  const [discMetadata, setProjectMetadata] = useState<ProjectMetadata>(() =>
-    createDefaultProjectMetadata(),
-  )
+  const discMetadata = useMemo(() => normalizeProjectMetadata(acceptedDiscMetadata, discManualTitle, discSteamGame?.appId),
+    [acceptedDiscMetadata, discManualTitle, discSteamGame?.appId])
   const manualGameTitle = activeWorkspace === 'caseInsert' ? caseDocument?.game.manualTitle ?? DEFAULT_CASE_INSERT_PROJECT_TITLE : discManualTitle
   const projectMetadata = activeWorkspace === 'caseInsert' && caseDocument?.metadata ? caseDocument.metadata : discMetadata
   const {
@@ -709,7 +708,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectMetadata,
     announceStatus,
     commitAppearance: activeWorkspace === 'disc'
-      ? (badge, change, completeSlot) => finishBackgroundDrag().status === 'success' && commitDiscRatingEdit(projectMetadata, badge, {
+      ? (badge, change, completeSlot) => finishBackgroundDrag().status === 'success' && commitDiscRatingEdit(badge, {
           kind: 'rating-appearance', change, layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
         })
       : undefined,
@@ -1262,13 +1261,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function commitDiscPrimaryRating(metadata: ProjectMetadata, badge: ProjectRatingBadge, completeSlot = isDiscGuidedRatingBadgeOwnerSatisfied(metadata, badge)) {
-    return commitDiscRatingEdit(metadata, badge, {
+    return commitDiscRatingEdit(badge, {
       kind: 'primary-rating', system: metadata.ratingSystem, value: metadata.ratingValue,
       layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
     })
   }
 
-  function commitDiscRatingEdit(metadata: ProjectMetadata, badge: ProjectRatingBadge,
+  function commitDiscRatingEdit(badge: ProjectRatingBadge,
     edit: Extract<DiscEditorDocumentOperation, { kind: 'primary-rating' | 'rating-appearance' }>) {
     const snapshot = applicationLifecycleRoot.getStateSnapshot()
     const session = snapshot.state.activeSession
@@ -1279,7 +1278,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, edit, unstable_batchedUpdates, accepted => {
       if (accepted.revision === session.revision) return
-      setProjectMetadata(metadata)
       setProjectRatingBadge(badge)
       if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
     })
@@ -1320,8 +1318,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       ...(key && layout[key] !== discTextLayout[key] && { textLayout: layout[key] }),
     }, unstable_batchedUpdates, accepted => {
       if (accepted.revision === basis.current.revision) return
-      setProjectMetadata(metadata)
-      if (field === 'title') setManualGameTitle(value)
       if (completeSlot) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
     })
   }
@@ -1340,7 +1336,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
       plan.edit, unstable_batchedUpdates, accepted => {
         if (accepted.revision === session.revision) return
-        setProjectMetadata(plan.metadata)
         if (plan.badge) setProjectRatingBadge(plan.badge)
         if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
         activeDiscPreset.restoreActivePresetState(plan.presetState)
@@ -1530,10 +1525,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
   }
 
-  function resetDiscProjectState(preparedProject?: SavedProject) {
-    const blank = preparedProject?.template.type === 'disc'
-      ? preparedProject as SavedDiscProject
-      : null
+  function resetDiscProjectState() {
     cancelPreviewPointerDrag()
     cancelCaseInsertPreviewPointerDrag()
     activeDiscPreset.clearActivePreset()
@@ -1542,8 +1534,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     setDiscGuidedWorkflow(INITIAL_DISC_GUIDED_WORKFLOW_STATE)
     invalidateSteamBannerImport()
     clearSelectedArtwork()
-    setManualGameTitle(blank?.game.manualTitle ?? 'Untitled Steam Backup Label')
-    setProjectMetadata(blank?.metadata ?? createDefaultProjectMetadata())
     resetProjectLogoAssets(defaultDiscTemplate)
     invalidateTitleArtworkImport()
     invalidateAdditionalArtworkImport()
@@ -1693,8 +1683,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           }, unstable_batchedUpdates, accepted => {
             changed = accepted.revision !== basis.current.revision
             if (changed) {
-              setManualGameTitle(importedState.manualGameTitle)
-              setProjectMetadata(nextProjectMetadata)
               if (plan.platformMarks) setProjectPlatformMarks(plan.platformMarks)
               if (plan.badge) setProjectRatingBadge(plan.badge)
               setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
@@ -1754,9 +1742,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const captureLegacyDiscProject = useCallback(
     () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
       discGuidedWorkflow,
-      manualGameTitle: discManualTitle,
-      selectedSteamGame: discSteamGame,
-      projectMetadata: discMetadata,
       projectLogoAssets,
       projectRatingBadge,
       projectMediaMark,
@@ -1766,14 +1751,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     [
       activeWorkspace,
       discGuidedWorkflow,
-      discManualTitle,
       projectLogoAssets,
       projectMediaMark,
-      discMetadata,
       projectPlatformMarks,
       projectRatingBadge,
       projectTechnicalMarks,
-      discSteamGame,
     ],
   )
 
@@ -1811,10 +1793,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             setActiveCaseInsertTemplatePane(pane)
             setActiveCaseInsertNavigationSurface(surface)
           },
-        },
-        commonProject: {
-          setManualGameTitle,
-          setProjectMetadata,
         },
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
@@ -1914,6 +1892,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           physicalTarget: 'disc-label',
           captureInvocation: session => {
             const template = readSavedDiscTemplate(session.project.template)
+            const game = session.project.game
+            const metadata = normalizeProjectMetadata(session.project.metadata, session.project.title, game.selectedSteamGame?.appId)
             const content = selectExportDiscContent(session.project.discText, session.project.game.selectedSteamGame?.appId, session.project.metadata)
             return {
               ...createDiscPngExportInput({
@@ -1926,18 +1906,18 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                     session.project.steamBackupLogo.placement, template.selectedDiscTemplate),
                   projectRatingBadge,
                 }),
-                selectedSteamGame,
-                manualGameTitle,
+                selectedSteamGame: game.selectedSteamGame,
+                manualGameTitle: game.manualTitle,
                 steamLogoPlacement: session.project.steamBackupLogo.placement,
                 ...readDiscBannerAppearance(session.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL),
                 projectLogoAssets,
                 projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
-                projectMetadata,
+                projectMetadata: metadata,
                 projectMediaMark,
                 projectPlatformMarks,
                 projectTechnicalMarks,
                 exportGuides: readDiscExportGuides(session.project.export),
-                resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, projectMetadata, content.valueSources),
+                resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, metadata, content.valueSources),
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
                 projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
                 discTextValues: content.values,
@@ -2100,10 +2080,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   useLayoutEffect(() => connectDiscHistoryDiagnostic?.(direction =>
     stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
-      setGame: ({ manualTitle }) => {
-        setManualGameTitle(manualTitle)
-      },
-      setMetadata: setProjectMetadata,
       setTemplate: restoreDiscTemplateState,
       setRatingBadge: setProjectRatingBadge,
       setMediaMark: setProjectMediaMark,

@@ -82,7 +82,7 @@ import {
   replaceCapturedDiscMetadataSuggestions, type DiscMetadataSuggestionsEdit,
   replaceCapturedDiscPrintedText, type DiscTextContentEdit, type DiscTextVisibilityEdit, type DiscTextAppearanceEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
-  discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
+  discGameFields, discGameFieldsMatch, discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
 
 const UNIMPLEMENTED_TERMINATION = Object.freeze({
@@ -506,27 +506,21 @@ export function createApplicationLifecycleCompositionRoot(
   // Closed #372 compatibility write footprint. Unknown valid persisted fields
   // inherited from the active snapshot are not a legacy UI write target.
   const discLegacyKeys = new Set([
-    'schemaVersion', 'projectType', 'editor', 'title', 'savedAt', 'game',
-    'metadata', 'logoAssets',
+    'schemaVersion', 'projectType', 'editor', 'savedAt', 'logoAssets',
     'ratingBadge', 'mediaMark', 'platformMarks',
     'technicalMarks',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template', 'discText', ...discArtworkKeys])
-  function discSteamSelectionMatches(game: unknown, session: DiscProjectSession) {
-    if (!game || typeof game !== 'object') return false
-    const entry = Object.getOwnPropertyDescriptor(game, 'selectedSteamGame')
-    return !!entry && 'value' in entry &&
-      normalizedProjectValueMatches(entry.value, session.project.game.selectedSteamGame)
-  }
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'template', 'discText', ...discArtworkKeys])
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
-    if (!fields || !discSettingsMatch(fields, session.project, true) || !discSteamSelectionMatches(fields.game, session) ||
+    if (!fields || !discSettingsMatch(fields, session.project, true) || !discGameFieldsMatch(fields, session.project, true) ||
         !discArtworkMatches(fields, session.project, true) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
     if (!discTextProjectionMatches(fields.discText, session.project.discText)) return null
     delete fields.discText
+    for (const key of discGameFields) delete fields[key]
     for (const key of discArtworkKeys) delete fields[key]
     delete fields.template
     for (const key of discSettingKeys) delete fields[key]
@@ -620,7 +614,7 @@ export function createApplicationLifecycleCompositionRoot(
       if (getNormalizedProjectKind(project) !== input.kind) return 'wrong-kind'
       // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
-        !savedDiscBackgroundMatches(project.background, session.project.background) || !discSteamSelectionMatches(project.game, session) ||
+        !savedDiscBackgroundMatches(project.background, session.project.background) || !discGameFieldsMatch(project, session.project) ||
         !discArtworkMatches(project, session.project) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'disc' && isCapturedSavedDiscProject(project)) {
@@ -783,7 +777,7 @@ export function createApplicationLifecycleCompositionRoot(
           const project = edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' ? replaceCapturedDiscPrintedText(session.project, edit) :
             edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
             replaceCapturedDiscRating(session.project, edit)
-          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance' || edit.kind === 'text-visibility') && session.project.editor === project.editor
+          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance' || edit.kind === 'text-visibility' || edit.kind === 'game-text-field') && session.project.editor === project.editor
             ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }

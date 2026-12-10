@@ -30,10 +30,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
       >['surface'],
     ) => void
   }>
-  commonProject: Readonly<{
-    setManualGameTitle: ValueSetter<RestoredProjectState['manualGameTitle']>
-    setProjectMetadata: ValueSetter<RestoredProjectState['projectMetadata']>
-  }>
   discProject: Readonly<{
     restoreDiscGuidedWorkflow:
       ValueSetter<RestoredProjectState['discGuidedWorkflow']>
@@ -119,8 +115,6 @@ function applyDiscCandidate(
   dependencies.discProject.restoreDiscGuidedWorkflow(
     restored.discGuidedWorkflow,
   )
-  dependencies.commonProject.setManualGameTitle(restored.manualGameTitle)
-  dependencies.commonProject.setProjectMetadata(restored.projectMetadata)
   dependencies.discProject.setProjectLogoAssets(restored.projectLogoAssets)
   dependencies.discProject.setProjectRatingBadge(restored.projectRatingBadge)
   dependencies.discProject.setProjectMediaMark(restored.projectMediaMark)

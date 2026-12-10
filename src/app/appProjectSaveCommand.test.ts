@@ -1,3 +1,4 @@
+import { pendingEditorValue, withPendingEditorChange } from '../lifecycle/pendingProjectEditFixture.ts'
 import { createApplicationCommandDiagnostics } from '../diagnostics/applicationCommandDiagnostics.ts'
 import { DiscBackgroundRaster, readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { captureNormalizedProjectSnapshot } from '../lifecycle/canonicalProject.ts'
@@ -533,7 +534,7 @@ test('an edit made while snapshot R writes remains current and dirty', async () 
     resolveWrite = resolve
   })
   const writtenR = discProject('Revision R')
-  const latestR1 = discProject('Revision R+1', '2026-07-29T00:01:00.000Z')
+  const latestR1 = withPendingEditorChange(writtenR, 'Revision R+1')
   const harness = createHarness({
     state: stateFor(writtenR, 'sbls-package-v1', 'direct.sbls'),
     write: async () => {
@@ -552,8 +553,9 @@ test('an edit made while snapshot R writes remains current and dirty', async () 
   await first
 
   const session = harness.root.getLifecycleState().activeSession!
-  assert.equal(session.project.title, 'Revision R+1')
+  assert.equal(pendingEditorValue(session.project), 'Revision R+1')
   assert.equal(session.cleanBaseline?.exactSnapshot.title, 'Revision R')
+  assert.equal(pendingEditorValue(session.cleanBaseline!.exactSnapshot), pendingEditorValue(writtenR))
   assert.equal(session.revision, 1)
   assert.equal(selectIsActiveProjectDirty(harness.root.getLifecycleState()), true)
 })
