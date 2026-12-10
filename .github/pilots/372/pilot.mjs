@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,6 +24,9 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
+const discTechnical = surface === 'disc-technical-marks'
+let technicalId, technicalScale, singleTechnicalPixels
+const technicalLabel = 'Portable second Audio mark'
 const discSuggestions = surface === 'disc-suggestions'
 const legalNotice = 'Copyright 2026 Archive Fixture Studio. All rights reserved.'
 const manualNotice = 'Manual archive notice'
@@ -160,8 +163,9 @@ if (printedText) {
   project.title = project.game.manualTitle = project.metadata.title
   project.titleArtwork.layout.enabled = false
 }
+if(discTechnical)project.technicalMarks={values:[],assets:{},additionalAssets:{}}
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -178,7 +182,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discTechnical||discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   const { older, newer } = makeDiscSteamPngFixtures(1,2)
   screenshotBytes=Buffer.from(newer.bytes)
@@ -536,6 +540,11 @@ try {
     await click(await named('//*[@data-smoke-id="disc-sidebar-text-'+key+'"]//button[normalize-space(.)="Edit in preview"]'))
     return one('[data-smoke-id="inline-text-input"]')
   }
+  async function technicalCard(id) {
+    const card = '//input[@id="technical-mark-label-' + id + '"]/ancestor::details[1]'
+    if (!await prop(await named(card), 'open')) await click(await named(card+'/summary'))
+    return one('#technical-mark-label-'+id)
+  }
   async function openControl(){
     if (discContent || discAppearance || discGestures) { await printedToggle('title','Game Title'); return }
     if (printedText) { await printedToggle(...printedFields[0].slice(0,2)); return }
@@ -551,11 +560,11 @@ try {
       await repeatGroup()
       return
     }
-    if(discRating||discRatingArt){
+    if(discTechnical||discRating||discRatingArt){
       const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Info Logos"]]]'
       const id=await named(role)
       if(!await prop(id,'open'))await click(await named(role+'/summary'))
-      await primaryToggle('Show rating badge');return
+      await primaryToggle(discTechnical ? 'Show technical marks' : 'Show rating badge');return
     }
     if(discGame||discSuggestions){await panel('Game');await panel('Additional metadata');return}
     if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
@@ -843,6 +852,17 @@ try {
     await checkSuggestionControls(false,false)
   }
   async function verifySetting(edited){
+    if (discTechnical) {
+      assert.equal(await prop(await primaryToggle('Show technical marks'),'checked'),edited)
+      if (edited) {
+        assert.equal(await prop(await technicalCard(technicalId),'value'),technicalLabel)
+        assert.equal(Number(await prop(await one('#technical-mark-scale-'+technicalId),'value')),technicalScale)
+        await waitFor('decoded imported technical mark',async()=>{
+          for(const img of await all('.disc-technical-mark-layer img')) if(await prop(img,'naturalWidth')===30 && await prop(img,'naturalHeight')===19) return true
+        })
+      }
+      return
+    }
     if (discSuggestions) { await checkSuggestionControls(edited,edited); return }
     if (discGestures) {
       const values = await gestureValues()
@@ -1070,6 +1090,45 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discTechnical) {
+      const group=()=>primaryToggle('Show technical marks')
+      if (edited) {
+        await click(await group())
+        await technicalCard('audio')
+        singleTechnicalPixels=await output('primary-audio')
+        assert.notEqual(singleTechnicalPixels,original)
+        await click(await button('Add another audio technical mark'))
+        const second=await one('input[id^="technical-mark-label-technical-"]')
+        technicalId=(await prop(second,'id')).slice('technical-mark-label-'.length)
+        const field=await technicalCard(technicalId)
+        policy();await cmd('POST',element(field,'value'),{text:'\uE009a\uE000'+technicalLabel})
+        await click(await one('#technical-mark-source-'+technicalId+' option[value="custom"]'))
+        const file=await one('#technical-mark-upload-'+technicalId)
+        policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
+        const slider=await one('#technical-mark-scale-'+technicalId)
+        const before=Number(await prop(slider,'value'))
+        policy();await cmd('POST',element(slider,'value'),{text:'\uE010',value:['\uE010']})
+        technicalScale=Number(await prop(slider,'value'))
+        assert(technicalScale>before)
+        await verifySetting(true)
+      } else {
+        await click(await group())
+        await verifySetting(false)
+        assert.equal(await output('both-hidden'),original)
+        await click(await group())
+        assert.equal(await output('primary-restored'),singleTechnicalPixels)
+        const card='//button[@aria-label="Delete audio technical mark 2"]/ancestor::details[1]'
+        if(!await prop(await named(card),'open')) await click(await named(card+'/summary'))
+        await click(await primaryToggle('Show audio technical mark 2'))
+        await verifySetting(true)
+        assert.equal(await output('both-restored'),expectedPixels)
+        await click(await one('button[aria-label="Delete audio technical mark 2"]'))
+        assert.equal(await output('repeat-deleted'),singleTechnicalPixels)
+        await click(await group())
+        await verifySetting(false)
+      }
+      return
+    }
     if (discSuggestions) {
       if (!edited) { await clearSuggestions(); return }
       await click(await button('Find rating/legal candidates'))
@@ -1657,8 +1716,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   if (discGestures || discAppearance || discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
@@ -1785,6 +1844,14 @@ try {
     assert.deepEqual([current.width,current.height,current.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     assert.deepEqual([remembered.width,remembered.height,remembered.contentBounds],[24,14,{x:3,y:2,width:10,height:5}])
     record('Verified portable custom Disc game logo and remembered Steam image', { archive })
+  }else if(discTechnical){
+    assert.equal(saved.guides.safeZone,true)
+    const archive=JSON.parse(execFileSync('python',['-c',
+      'import json,zipfile,sys,hashlib; z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("project.json"))["technicalMarks"]; a=m["additionalAssets"]["audio"][0]; print(json.dumps([m["values"],len(m["additionalAssets"]["audio"]),m["assets"]["audio"]["layout"]["enabled"],a["id"],a["label"],a["source"],a["layout"],a["customImageSize"],sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist())]))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.deepEqual(archive.slice(0,6),[['audio'],1,true,technicalId,technicalLabel,'custom'])
+    assert.equal(archive[6].enabled,true);assert.equal(archive[6].scale,technicalScale)
+    assert.deepEqual([archive[7].width,archive[7].height,archive[7].contentBounds,archive[8]],[30,19,{x:7,y:4,width:14,height:8},1])
+    record('Verified portable repeated technical mark, active bounds and one embedded image')
   }else if(discRepeat){
     assert.equal(saved.guides.safeZone,true)
     const archive = JSON.parse(execFileSync('python',['-c',

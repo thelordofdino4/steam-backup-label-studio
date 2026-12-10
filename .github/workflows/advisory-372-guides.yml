@@ -11,11 +11,11 @@ jobs:
       matrix:
         include:
           - surface: disc-game
-            source: 1fc10a36c3a70a20fa309f69e631a101e1d47bda
+            source: a460d60ac9b9ba945c57575142bea1383cfa3ec6
           - surface: disc-suggestions
-            source: 1fc10a36c3a70a20fa309f69e631a101e1d47bda
+            source: a460d60ac9b9ba945c57575142bea1383cfa3ec6
           - surface: disc-rating
-            source: 1fc10a36c3a70a20fa309f69e631a101e1d47bda
+            source: a460d60ac9b9ba945c57575142bea1383cfa3ec6
     runs-on: windows-2022
     timeout-minutes: 42
     env:
