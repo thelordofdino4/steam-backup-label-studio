@@ -1,4 +1,4 @@
-name: Advisory native Disc technical marks
+name: Advisory native Disc rating and preset placement
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-technical-marks
-            source: 7196142fce024b6b2c909a1edebd6972a23c6a17
+          - surface: disc-rating-art
+            source: bdb49e5bb00ec5921105eee3ea2328dc4d14924f
+          - surface: disc-rating
+            source: bdb49e5bb00ec5921105eee3ea2328dc4d14924f
+          - surface: cover-rating
+            source: bdb49e5bb00ec5921105eee3ea2328dc4d14924f
     runs-on: windows-2022
     timeout-minutes: 42
     env:
