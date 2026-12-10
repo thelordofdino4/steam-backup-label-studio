@@ -1,3 +1,5 @@
+import { materializeDiscProject } from '../lifecycle/canonicalProject.ts'
+import { pendingEditorValue, withPendingEditorChange } from '../lifecycle/pendingProjectEditFixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createBrandingSources } from '../caseInsert/brandingMarkTargetSourcesFixtures.ts'
@@ -175,6 +177,12 @@ function harness(initialState: ApplicationLifecycleState, targetKind: EditorProj
   })
   return {
     root, events, decisions, observedStates, writes, options,
+    finishPendingEdit(value: string) {
+      const session = root.getLifecycleState().activeSession!
+      const current = session.kind === 'disc' ? materializeDiscProject(session.project) : session.project as SavedProject
+      return root.synchronizeCurrentProject({ sessionId: session.id, expectedRevision: session.revision,
+        kind: session.kind, project: withPendingEditorChange(current, value) })
+    },
     createdSessions: () => createdSessions,
     mutationEvents: () => events.filter((event) => /^(reset-|apply-|workspace-|clear-home)/.test(event)),
     dispose() { unsubscribe(); runtime.dispose() },
@@ -320,9 +328,7 @@ for (const sourceKind of kinds) {
       let promptCount = 0
       h.options.onPrompt = () => {
         if (++promptCount !== 1) return
-        assert.equal(h.root.synchronizeCurrentProject({
-          sessionId: 'source', expectedRevision: h.root.getLifecycleState().activeSession!.revision, kind: sourceKind, project: project(sourceKind, 'Newer edit'),
-        }), 'synchronized')
+        assert.equal(h.finishPendingEdit('Newer edit'), 'synchronized')
       }
       const baseline = h.root.getLifecycleState().activeSession!.cleanBaseline
       const result = await h.root.dispatch(command)
@@ -333,7 +339,7 @@ for (const sourceKind of kinds) {
       assert.deepEqual(h.mutationEvents(), [])
       const state = h.root.getLifecycleState()
       assert.equal(state.visibleWorkspace, 'home')
-      assert.equal(state.activeSession!.project.title, 'Newer edit')
+      assert.equal(pendingEditorValue(state.activeSession!.project), 'Newer edit')
       assert.deepEqual(state.activeSession!.cleanBaseline, baseline)
       assert.equal(selectIsActiveProjectDirty(state), true)
       h.dispose()
@@ -342,9 +348,7 @@ for (const sourceKind of kinds) {
       const h = harness(sourceState(sourceKind, 'home'), sourceKind)
       h.decisions.push('save', 'cancel')
       h.options.onWrite = () => {
-        assert.equal(h.root.synchronizeCurrentProject({
-          sessionId: 'source', expectedRevision: h.root.getLifecycleState().activeSession!.revision, kind: sourceKind, project: project(sourceKind, 'Newer edit during write'),
-        }), 'synchronized')
+        assert.equal(h.finishPendingEdit('Newer edit during write'), 'synchronized')
       }
       const result = await h.root.dispatch(command)
       assert.equal(result.disposition, 'executed')
@@ -355,7 +359,7 @@ for (const sourceKind of kinds) {
       assert.deepEqual(h.mutationEvents(), [])
       const session = h.root.getLifecycleState().activeSession!
       assert.equal(session.id, 'source')
-      assert.equal(session.project.title, 'Newer edit during write')
+      assert.equal(pendingEditorValue(session.project), 'Newer edit during write')
       assert.equal(session.cleanBaseline!.exactSnapshot.title, 'Current unsaved project')
       assert.equal(selectIsActiveProjectDirty(h.root.getLifecycleState()), true)
       h.dispose()

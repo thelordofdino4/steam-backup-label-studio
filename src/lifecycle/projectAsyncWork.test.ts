@@ -9,7 +9,7 @@ import {
   createLoadedProjectSession,
   returnProjectSessionHome,
   resumeProjectSession,
-  synchronizeActiveProjectContent,
+  replaceActiveProjectContent,
   adoptSavedProjectBaseline,
 } from './projectSession.ts'
 
@@ -81,9 +81,7 @@ for (const transition of ['new', 'open', 'edit', 'home', 'home-and-resume'] as c
       if (transition === 'open') return createLoadedProjectSession({
         sessionId: 'B', project, currentPath: 'C:\\test.sbls', persistenceFormat: 'sbls-package-v1',
       })
-      if (transition === 'edit') return synchronizeActiveProjectContent(state, {
-        sessionId: 'A', kind: 'disc', project: { ...project, title: 'User edit' },
-      })
+      if (transition === 'edit') return replaceActiveProjectContent(state, { ...project, title: 'User edit' })
       return returnProjectSessionHome(state)
     })
     assert.equal(result.status, 'committed')
@@ -166,9 +164,7 @@ test('Save path and clean-baseline adoption preserve a pending same-content requ
 test('derived reconciliation survives its parent content commit but not Home/resume or Reset', () => {
   const { project, store, work } = fixture()
   const continuation = work.captureSessionContinuation()
-  store.commitTransition(0, state => synchronizeActiveProjectContent(state, {
-    sessionId: 'A', kind: 'disc', project: { ...project, title: 'Parent command' },
-  }))
+  store.commitTransition(0, state => replaceActiveProjectContent(state, { ...project, title: 'Parent command' }))
   assert.equal(work.isSessionContinuationCurrent(continuation), true)
   store.commitTransition(1, returnProjectSessionHome)
   store.commitTransition(2, resumeProjectSession)

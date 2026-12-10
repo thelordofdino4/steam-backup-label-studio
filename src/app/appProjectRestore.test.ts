@@ -105,10 +105,6 @@ function createRecordingDependencies() {
         record('restoreCaseInsertRoute')({ pane, surface })
       },
     },
-    commonProject: {
-      setManualGameTitle: record('setManualGameTitle'),
-      setProjectMetadata: record('setProjectMetadata'),
-    },
     discProject: {
       restoreDiscGuidedWorkflow: record('restoreDiscGuidedWorkflow'),
       setProjectLogoAssets: record('setProjectLogoAssets'),
@@ -157,8 +153,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
   assert.deepEqual(recording.calls.map(({ name }) => name), [
     'clearPreviewSelections',
     'restoreDiscGuidedWorkflow',
-    'setManualGameTitle',
-    'setProjectMetadata',
     'setProjectLogoAssets',
     'setProjectRatingBadge',
     'setProjectMediaMark',

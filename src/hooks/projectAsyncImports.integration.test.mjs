@@ -169,10 +169,9 @@ window.importHarness = {
   await act(async()=>{
    const session=runtime.root.getLifecycleState().activeSession
    if(session?.kind!=='disc')throw new Error('Expected the Disc fixture to be active')
-   const legacy={...session.project,title:session.project.title+' changed'}
-   delete legacy.background
-   const outcome=runtime.root.synchronizeDiscLegacyProject({sessionId:session.id,legacy})
-   if(outcome!=='synchronized')throw new Error('Fixture edit failed to advance the Disc revision: '+outcome)
+   const outcome=runtime.root.commitDiscEditorDocumentEdit({sessionId:session.id,expectedGeneration:runtime.root.getStateSnapshot().generation,
+    kind:'game-text-field',field:'title',value:session.project.title+' changed',completeSlot:false})
+   if(outcome!=='committed')throw new Error('Fixture edit failed to advance the Disc revision: '+outcome)
   })
  },
  async newProject() {await act(async()=>{const result=await runtime.root.dispatch('project.new-disc');if(result.result?.status==='failed')throw new Error(JSON.stringify(result))})},

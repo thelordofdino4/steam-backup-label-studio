@@ -201,7 +201,7 @@ test('Game text edits reject cross-field layout and guided writes and stale work
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, field: 'releaseDate', textLayout: before.project.discText!.layout!.title as DiscTextLayoutSettings['title'] }), 'invalid')
   assert.equal(read(), before)
   assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
-  assert.equal(acknowledge(), 'committed')
+  assert.equal(acknowledge(), 'no-op')
   assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
   assert.equal(read().project.metadata?.developer, 'Archive')
@@ -392,3 +392,21 @@ test('Disc geometry keeps complete accepted coordinates and resolves sparse lega
   assert.equal(sparse.copyright.mode, 'curved')
   assert.equal(sparse.developer.fontSizePt, complete.developer.fontSizePt)
 })
+
+for (const field of ['title', 'developer'] as const) {
+  test('a delayed metadata capture cannot undo an accepted ' + field + ' edit', () => {
+    const { root, read, basis, acknowledge, snapshot } = setup()
+    const initial = read()
+    const old = materializeDiscProject(initial.project)
+    assert.equal(root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'game-text-field', field, value: 'Archive',
+      completeSlot: false }), 'committed')
+    acknowledge()
+    const accepted = read()
+    const { background, ...echo } = old
+    assert.ok(background)
+    assert.equal(root.synchronizeDiscLegacyProject({ sessionId: accepted.id, legacy: echo }), 'invalid')
+    assert.equal(root.synchronizeCurrentProject({ sessionId: accepted.id, kind: 'disc', project: old }), 'invalid')
+    assert.equal(read(), accepted)
+    assert.equal(snapshot().discHistory?.past.at(-1), initial.project)
+  })
+}

@@ -1,3 +1,4 @@
+import { pendingEditorValue, withPendingEditorChange } from '../lifecycle/pendingProjectEditFixture.ts'
 import { caseTextBlockContent } from '../caseInsert/templateTextContent.ts'
 import { materializeDiscProject } from '../lifecycle/canonicalProject.ts'
 import assert from 'node:assert/strict'
@@ -37,11 +38,7 @@ test('root synchronization publishes one complete canonical change and no identi
   assert.equal(root.getSnapshot(), before)
   assert.equal(publications, 0)
 
-  const edited = {
-    ...baseline,
-    title: 'Synchronized edit',
-    game: { ...baseline.game, manualTitle: 'Synchronized edit' },
-  }
+  const edited = withPendingEditorChange(baseline, 'Synchronized edit')
   const synchronized = root.synchronizeCurrentProject({
     sessionId: 'sync-root',
     kind: 'disc',
@@ -50,7 +47,7 @@ test('root synchronization publishes one complete canonical change and no identi
   assert.equal(synchronized, 'synchronized')
   assert.equal(publications, 1)
   const session = root.getLifecycleState().activeSession!
-  assert.equal(session.project.title, 'Synchronized edit')
+  assert.equal(pendingEditorValue(session.project), 'Synchronized edit')
   assert.equal(session.revision, 1)
   assert.equal(session.id, 'sync-root')
   assert.equal(session.currentPath, 'C:\\projects\\sync.sbls')

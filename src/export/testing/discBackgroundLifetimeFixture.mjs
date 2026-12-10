@@ -131,10 +131,9 @@ window.runLifetimeRegression = async ({ size, gifBase64 }) => {
     try {
       paint(advance({ kind: 'transform', scale: 1.25, offset: { x: 22, y: -7 } }).project)
       const session = current()
-      const compatibility = materializeDiscProject(session.project)
-      check(lifecycle.synchronizeCurrentProject({ sessionId: session.id, kind: 'disc', project: {
-        ...compatibility, title: 'A genuine unrelated compatibility title edit',
-      } }) === 'synchronized', 'title edit did not advance existing lifecycle')
+      check(lifecycle.commitDiscEditorDocumentEdit({ sessionId: session.id, expectedGeneration: lifecycle.getStateSnapshot().generation,
+        kind: 'game-text-field', field: 'title', value: 'Edited while preview is mounted', completeSlot: false,
+      }) === 'committed', 'title edit did not advance existing lifecycle')
       paint(current().project)
       check(current().project.background.asset === r.project.background.asset, 'stable asset identity lost')
       check(preview()[0] === rImage && preview().length === 1, 'edit replaced preview consumer')

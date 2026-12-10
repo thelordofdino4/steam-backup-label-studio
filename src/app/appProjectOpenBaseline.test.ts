@@ -59,10 +59,6 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
       setHomeStatusMessage: () => {},
       restoreCaseInsertRoute: (pane) => { caseInsert.activeCaseInsertTemplatePane = pane },
     },
-    commonProject: {
-      setManualGameTitle(value) { set('manualGameTitle')(value); caseInsert.manualGameTitle = value },
-      setProjectMetadata(value) { set('projectMetadata')(value); caseInsert.projectMetadata = value },
-    },
     discProject: {
       restoreDiscGuidedWorkflow: set('discGuidedWorkflow'),
       setProjectLogoAssets: set('projectLogoAssets'),
@@ -122,7 +118,7 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     return createLegacyProjectForWorkspace({
       activeWorkspace: workspace,
-      discProject: { ...disc, selectedSteamGame: session?.kind === 'disc' ? session.project.game.selectedSteamGame : null } as CreateProjectSnapshotParams,
+      discProject: disc as CreateProjectSnapshotParams,
       caseInsertProject: { ...caseInsert, ...(session?.kind === 'caseInsert' && {
         caseInsert: caseInsertDocumentView(session.project.caseInsert),
         manualGameTitle: session.project.game.manualTitle,
@@ -137,11 +133,18 @@ function harness(contents: string, format: 'legacy-json' | 'sbls-package-v1' = '
     const session = root.getLifecycleState().activeSession
     assert.equal(session?.kind, 'disc')
     if (session?.kind !== 'disc') throw new Error('Missing Disc session')
-    const { background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, discText, export: output } = materializeDiscProject(session.project)
-    return { ...projection.project, discText: { ...discText, ...projection.project.discText }, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output }
+    const { title, game, metadata, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, discText, export: output } = materializeDiscProject(session.project)
+    return { ...projection.project, title, game, metadata, discText: { ...discText, ...projection.project.discText }, background, titleArtwork, additionalArtwork, discNumberArtwork, template, steamBackupLogo, export: output }
   }
   return {
-    root, options, disc, writes, snapshot,
+    root, options, writes, snapshot,
+    editTitle(value: string) {
+      const { state, generation } = root.getStateSnapshot()
+      const session = state.activeSession
+      assert.ok(session?.kind === 'disc')
+      return root.commitDiscEditorDocumentEdit({ sessionId: session.id, expectedGeneration: generation,
+        kind: 'game-text-field', field: 'title', value, completeSlot: false })
+    },
     candidate: () => candidate!,
     publications: () => publications,
     prompts: () => prompts,
@@ -300,8 +303,7 @@ test('a real edit after legacy Open becomes dirty once without changing the base
   await app.open()
   assertCleanSync(app)
   const baseline = app.root.getLifecycleState().activeSession!.cleanBaseline
-  app.disc.manualGameTitle = 'A real title edit'
-  assert.equal(app.sync(), 'synchronized')
+  assert.equal(app.editTitle('A real title edit'), 'committed')
   assert.equal(app.root.getLifecycleState().activeSession?.revision, 1)
   assert.equal(selectIsActiveProjectDirty(app.root.getLifecycleState()), true)
   assert.deepEqual(app.root.getLifecycleState().activeSession?.cleanBaseline, baseline)
@@ -319,8 +321,7 @@ for (const dirty of [false, true]) {
       await app.open()
       assertCleanSync(app)
       if (dirty) {
-        app.disc.manualGameTitle = 'Keep this unsaved edit'
-        assert.equal(app.sync(), 'synchronized')
+        assert.equal(app.editTitle('Keep this unsaved edit'), 'committed')
       }
       const before = app.root.getStateSnapshot()
       app.options.cancelSave = cancel

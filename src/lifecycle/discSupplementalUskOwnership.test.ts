@@ -88,13 +88,13 @@ test('unversioned legacy projections retain both accepted layouts while allowing
     const layout = { ...original.layout, enabled: true, x: 17 }
     const uskLayout = { ...original.uskBadge.layout, enabled: true, x: 26 }
     assert.equal(root.commitDiscSupplementalUsk({ ...command(), ratingValue: '16', placement: { layout, uskLayout } }), 'committed')
-    const stale = { ...remainder, title: 'An unrelated edit' }
+    const stale = { ...remainder, mediaMark: { ...project.mediaMark!, theme: 'dark' as const } }
     const outcome = path === 'full' ?
       root.synchronizeCurrentProject({ sessionId: 'disc', kind: 'disc', project: { ...stale, background } }) :
       root.synchronizeDiscLegacyProject({ sessionId: 'disc', legacy: stale })
     assert.equal(outcome, 'synchronized')
     const result = read().project.ratingBadge!
-    assert.equal(read().project.title, stale.title)
+    assert.equal(read().project.mediaMark?.theme, stale.mediaMark.theme)
     assert.equal(result.uskBadge.ratingValue, '16')
     assert.deepEqual(result.layout, layout)
     assert.deepEqual(result.uskBadge.layout, uskLayout)

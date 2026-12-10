@@ -1,3 +1,4 @@
+import { pendingEditorValue, withPendingEditorChange } from '../lifecycle/pendingProjectEditFixture.ts'
 import { materializeDiscProject } from '../lifecycle/canonicalProject.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -67,9 +68,9 @@ function status(result: ApplicationCommandDispatchResult<unknown>) {
 function edit(runtime: ReturnType<typeof createApplicationLifecycleRuntime>) {
   const session = runtime.root.getLifecycleState().activeSession!
   const project = structuredClone(session.kind === 'disc' ? materializeDiscProject(session.project) : session.project)
-  project.title = 'Newer revision'
-  if (project.game) project.game.manualTitle = 'Newer revision'
-  runtime.root.synchronizeCurrentProject({ sessionId: session.id, expectedRevision: session.revision, kind: session.kind, project })
+  const result = runtime.root.synchronizeCurrentProject({ sessionId: session.id, expectedRevision: session.revision,
+    kind: session.kind, project: withPendingEditorChange(project as SavedProject, 'Newer revision') })
+  assert.equal(result, 'synchronized')
 }
 
 for (const kind of ['disc', 'caseInsert'] as const) {
@@ -134,8 +135,8 @@ for (const kind of ['disc', 'caseInsert'] as const) {
     assert.equal(status(await pending), 'declined')
     assert.equal(h.counts().prompts, 2)
     assert.equal(selectIsActiveProjectDirty(h.runtime.root.getLifecycleState()), true)
-    assert.equal(h.runtime.root.getLifecycleState().activeSession?.project.title, 'Newer revision')
-    assert.notEqual(h.runtime.root.getLifecycleState().activeSession?.cleanBaseline?.exactSnapshot.title, 'Newer revision')
+    assert.equal(pendingEditorValue(h.runtime.root.getLifecycleState().activeSession!.project), 'Newer revision')
+    assert.notEqual(pendingEditorValue(h.runtime.root.getLifecycleState().activeSession!.cleanBaseline!.exactSnapshot), 'Newer revision')
     assert.deepEqual(h.commits, [])
     h.runtime.dispose()
   })
