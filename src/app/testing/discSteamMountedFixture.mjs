@@ -119,7 +119,12 @@ const lifecycleRuntime = createApplicationLifecycleRuntime({
         add(scopes, { revision: session.revision, activeScopes })
       }
     })
-    return root
+    let legacyWrites = 0
+    window.readDiscLegacyWrites = () => legacyWrites
+    return Object.freeze({ ...root,
+      synchronizeDiscLegacyProject(input) { legacyWrites++; return root.synchronizeDiscLegacyProject(input) },
+      synchronizeCurrentProject(input) { legacyWrites++; return root.synchronizeCurrentProject(input) },
+    })
   },
 })
 window.armDiscStaleRatingReplay = () => {

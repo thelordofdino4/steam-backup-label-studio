@@ -729,3 +729,9 @@ The 133 affected tests passed together, including newest/stale logo imports, sto
 The final broad run passed the company and Case cases. Its title revision-change check lost its browser execution context to navigation while reading the diagnostic; it did not report a wrong image. Source/build activity overlapped that run. Repeat the complete async import suite with the checkout held fixed and verify title replacement and stale feedback.
 
 All 70 async import tests passed in isolation on the fixed checkout, including the title revision-change case. The production build, lint, cycle and documentation checks passed.
+
+### Disc Guided workflow and document render acknowledgment (#372)
+
+From Home create a Disc and open Layout Presets. Apply Classic top title, switch the uncommitted picker choice, then undo and redo the preset while checking its Guided placeholders, geometry and slot identities. In the mounted app count calls to the older project synchronization entry points through this complete sequence. The editor should render the accepted head throughout.
+
+The mounted Classic preset test preserved the expected placeholder geometry and slot identities, but observed four legacy synchronization calls from New through Undo/Redo. The Disc layout effect still writes a Guided projection after the accepted revision is rendered. Select the committed editor field, keep fitted preset attachments and inactive template drafts transient, and acknowledge rendering against the exact accepted head. Repeat the same preset, history and Save/Open paths.

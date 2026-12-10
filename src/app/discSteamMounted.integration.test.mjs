@@ -750,6 +750,8 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
     assert.deepEqual(redone.ratingLayout, applied.ratingLayout)
     assert.deepEqual(await geometry(), appliedGeometry)
     assert.equal(await preset.inputValue(), 'centered-logo-archive')
+    assert.equal(await page.evaluate(() => window.readDiscLegacyWrites()), 0,
+      'Guided preset and history render from committed revisions')
   } finally { await page.close() }
 })
 
