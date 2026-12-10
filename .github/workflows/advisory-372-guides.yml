@@ -1,4 +1,4 @@
-name: Advisory native Disc text appearance
+name: Advisory native Disc text gestures
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-text-appearance
-            source: 9983022150188ca56978158d17463444ec80ec55
+          - surface: disc-text-gestures
+            source: 08d365d03f0c9e271e0130e11bda1159e4ea3c4d
     runs-on: windows-2022
     timeout-minutes: 42
     env:
