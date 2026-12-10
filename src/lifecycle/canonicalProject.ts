@@ -1035,6 +1035,36 @@ export function discArtworkMatches(candidate: Record<string, unknown>, current: 
     candidate[key] === current[key] || normalizedProjectValueMatches(candidate[key], current[key]))
 }
 
+const authoredDiscTextKeys = ['values', 'titleValue', 'htmlSources', 'markdownSources'] as const
+
+/** Older full callers can echo authored text. The ordinary partial editor
+ * projection omits it. Neither may overwrite an accepted content revision. */
+export function rejoinAuthoredDiscText(input: unknown, current: CommittedDiscProject['discText'], partial: boolean) {
+  const candidate = toJsonValue(input, 'project.discText')
+  if (candidate !== OMIT_VALUE && !isJsonObject(candidate)) throw new TypeError('Invalid Disc text projection.')
+  const result = candidate === OMIT_VALUE ? {} : { ...candidate }
+  for (const key of authoredDiscTextKeys) {
+    if ((!partial || Object.hasOwn(result, key)) && !normalizedProjectValueMatches(result[key], current?.[key])) {
+      throw new TypeError('The editor projection contains stale authored Disc text.')
+    }
+    if (current?.[key] !== undefined) Object.assign(result, { [key]: current[key] })
+  }
+  return candidate !== OMIT_VALUE || Object.keys(result).length ? result : undefined
+}
+
+export function discTextProjectionMatches(input: unknown, current: CommittedDiscProject['discText']) {
+  try {
+    return normalizedProjectValueMatches(rejoinAuthoredDiscText(input, current, true), current)
+  } catch {
+    return false
+  }
+}
+
+export function discTextContentNeedsProjection(before: CommittedDiscProject, after: CommittedDiscProject) {
+  return before.editor !== after.editor || before.discText?.layout !== after.discText?.layout ||
+    before.discText?.valueSources !== after.discText?.valueSources
+}
+
 /** Full compatibility input must agree with the document-owned Disc fields. */
 export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
@@ -1044,6 +1074,7 @@ export function preserveCapturedDiscOwners(
       !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }
+  rejoinAuthoredDiscText(project.discText, current.discText, false)
   if (project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project
   const remainder = discRemainders.get(project)
   if (!remainder || !discRemainders.has(current)) throw new TypeError('Committed Disc snapshots are required.')

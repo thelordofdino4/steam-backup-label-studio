@@ -1,6 +1,6 @@
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
-import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
+import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
@@ -8,6 +8,7 @@ import {
 } from './appCaseSteamDocumentCommand.ts'
 import { planCaseSteamDocumentImport } from './appCaseSteamDocumentPlan.ts'
 import { planDiscSteamDocumentImport } from './appDiscSteamDocumentPlan.ts'
+import { createDiscTextContentSelector } from '../discText/committedContent.ts'
 import { readDiscEditorDocumentBasis, applyDiscEditorDocumentEdit, type DiscEditorDocumentOperation } from './appDiscEditorDocumentCommand.ts'
 import { planDiscTemplateDocumentEdit } from './appDiscTemplateDocumentPlan.ts'
 import { readSavedDiscTemplate, getDiscTemplateExportPreviewFallbackSize, type DiscTemplateState } from '../templates/discTemplateStateModel.ts'
@@ -584,9 +585,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resolvedDiscTextTitle,
     getCurrentDiscTextContent,
     setDiscTextLayout,
-    setDiscTextValues,
-    setDiscTextTitleValue,
-    setDiscTextHtmlSources,
     setDiscTextValueSources,
     resetDiscTextState,
     restoreDiscTextState,
@@ -1763,11 +1761,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               if (plan.badge) setProjectRatingBadge(plan.badge)
               setDiscTextSettings({ ...discTextSettings, copyright: plan.copyrightEnabled })
               setDiscTextLayout({ ...discTextLayout, ...plan.layout })
-              setDiscTextValues({
-                ...discTextValues,
-                ...(plan.after.text?.appId !== undefined && { appId: plan.after.text.appId }),
-                ...(plan.after.text?.copyright !== undefined && { copyright: plan.after.text.copyright }),
-              })
               setDiscTextValueSources({
                 ...discTextValueSources,
                 ...(plan.after.text?.copyrightSource && { copyright: plan.after.text.copyrightSource }),
@@ -1825,6 +1818,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     })
   }
 
+  const [selectExportDiscContent] = useState(createDiscTextContentSelector)
   const captureLegacyDiscProject = useCallback(
     () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
       discGuidedWorkflow,
@@ -1837,23 +1831,17 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectPlatformMarks,
       projectTechnicalMarks,
       discTextSettings,
-      discTextValues,
       discTextValueSources,
-      discTextTitleValue,
-      discTextHtmlSources,
       discTextLayout,
       discTextStyles,
     }) : null,
     [
       activeWorkspace,
       discGuidedWorkflow,
-      discTextHtmlSources,
       discTextLayout,
       discTextSettings,
       discTextStyles,
-      discTextTitleValue,
       discTextValueSources,
-      discTextValues,
       discManualTitle,
       projectLogoAssets,
       projectMediaMark,
@@ -2003,6 +1991,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           physicalTarget: 'disc-label',
           captureInvocation: session => {
             const template = readSavedDiscTemplate(session.project.template)
+            const content = selectExportDiscContent(session.project.discText, session.project.game.selectedSteamGame?.appId)
             return {
               ...createDiscPngExportInput({
                 selectedDiscTemplateId: template.selectedDiscTemplateId,
@@ -2020,12 +2009,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectPlatformMarks,
                 projectTechnicalMarks,
                 exportGuides: readDiscExportGuides(session.project.export),
-                resolvedDiscTextTitle,
+                resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, projectMetadata, discTextValueSources),
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
                 projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
-                discTextValues,
+                discTextValues: content.values,
                 discTextValueSources,
-                discTextHtmlSources,
+                discTextHtmlSources: content.htmlSources,
                 discTextStyles,
               }),
               getPreviewSize: () => getDiscPngExportPreviewWidth(
@@ -2187,9 +2176,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         setManualGameTitle(manualTitle)
       },
       setMetadata: setProjectMetadata,
-      setDiscTextValues,
-      setDiscTextTitleValue,
-      setDiscTextHtmlSources,
       setDiscTextValueSources,
       setTemplate: restoreDiscTemplateState,
       setRatingBadge: setProjectRatingBadge,

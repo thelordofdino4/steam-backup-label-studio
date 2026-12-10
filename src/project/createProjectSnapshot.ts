@@ -87,11 +87,15 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
   'steamBannerLockupImageUrl' | 'steamBannerLockupImageSource' | 'steamBannerLockupImageSize' |
   'steamBannerLockupLayout' | 'steamBannerUseTextFallback'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
 
+type DiscContentInput = 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources'
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
-  'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
-export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' | 'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo'>
+  DiscContentInput | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
+export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' |
+  'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'discText'> & {
+  discText?: Omit<NonNullable<SavedDiscProject['discText']>, 'values' | 'titleValue' | 'htmlSources' | 'markdownSources'>
+}
 
-type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
+type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscContentInput | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
 
 function saveDiscBanner({
   steamLogoPlacement,
@@ -134,10 +138,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     projectPlatformMarks,
     projectTechnicalMarks,
     discTextSettings,
-    discTextValues,
     discTextValueSources,
-    discTextTitleValue,
-    discTextHtmlSources,
     discTextLayout,
     discTextStyles,
   } = params
@@ -170,10 +171,9 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     ...(owned && { export: { guides: owned.exportGuides } }),
     discText: {
       settings: discTextSettings,
-      values: discTextValues,
+      ...(owned && { values: owned.discTextValues }),
       valueSources: discTextValueSources,
-      titleValue: discTextTitleValue,
-      htmlSources: discTextHtmlSources ?? {},
+      ...(owned && { titleValue: owned.discTextTitleValue, htmlSources: owned.discTextHtmlSources ?? {} }),
       layout: discTextLayout,
       styles: discTextStyles,
     },

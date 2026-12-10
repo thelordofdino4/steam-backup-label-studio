@@ -20,10 +20,7 @@ type ValueSetter<Value> = (value: Value) => void
 type DiscTextRestoreState = Pick<
   RestoredProjectState,
   | 'discTextSettings'
-  | 'discTextValues'
   | 'discTextValueSources'
-  | 'discTextTitleValue'
-  | 'discTextHtmlSources'
   | 'discTextLayout'
   | 'discTextStyles'
 >
@@ -145,10 +142,7 @@ function applyDiscCandidate(
   dependencies.discProject.restoreDiscTemplateState(restored.template)
   dependencies.discProject.restoreDiscTextState({
     discTextSettings: restored.discTextSettings,
-    discTextValues: restored.discTextValues,
     discTextValueSources: restored.discTextValueSources,
-    discTextTitleValue: restored.discTextTitleValue,
-    discTextHtmlSources: restored.discTextHtmlSources,
     discTextLayout: restored.discTextLayout,
     discTextStyles: restored.discTextStyles,
   })

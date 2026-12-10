@@ -1,5 +1,5 @@
 import type { ApplicationLifecycleCompositionRoot as Root } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
+import { normalizedProjectValueMatches, discTextProjectionMatches, discTextContentNeedsProjection } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 
@@ -12,7 +12,8 @@ export function readDiscEditorDocumentBasis(root: Root, rendered: DiscLegacyProj
   if (current?.kind !== 'disc' || !normalizedProjectValueMatches(renderedTemplate, current.project.template)) return null
   const keys = new Set([...Object.keys(rendered), 'editor'])
   const synchronized = [...keys].every(key => key === 'background' || key === 'savedAt' ||
-    normalizedProjectValueMatches(Reflect.get(rendered, key), Reflect.get(current.project, key)))
+    (key === 'discText' ? discTextProjectionMatches(rendered.discText, current.project.discText) :
+      normalizedProjectValueMatches(Reflect.get(rendered, key), Reflect.get(current.project, key))))
   return synchronized ? { current, expectedGeneration: snapshot.generation } : null
 }
 
@@ -38,7 +39,8 @@ export function applyDiscEditorDocumentEdit(
     const current = snapshot.state.activeSession
     if (current?.kind !== 'disc' || current.id !== basis.current.id ||
         current.revision !== basis.current.revision + (result === 'committed' ? 1 : 0) ||
-        (result === 'committed' && !snapshot.discHistoryProjectionPending)) return
+        (result === 'committed' && !snapshot.discHistoryProjectionPending &&
+          (operation.kind !== 'text-content' || discTextContentNeedsProjection(basis.current.project, current.project)))) return
     project(current)
     applied = true
   })

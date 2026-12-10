@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createDiscTextContentSelector } from '../discText/committedContent.ts'
 import { normalizeCustomDiscTemplate } from '../disc/geometry.ts'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import { materializeDiscProject, replaceCapturedDiscPrintedText } from '../lifecycle/canonicalProject.ts'
-import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave } from '../lifecycle/projectSession.ts'
+import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave, synchronizeActiveProjectContent } from '../lifecycle/projectSession.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createDefaultDiscTemplateState } from '../templates/discTemplateStateModel.ts'
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
@@ -244,7 +245,7 @@ test('a keyed text content edit pins the other text and rejects misplaced or sta
   assert.equal(changed.valueSources, preset.project.discText?.valueSources)
   assert.equal(changed.layout, preset.project.discText?.layout)
   assert.equal(preset.project.discText?.values?.customNote, '')
-  assert.equal(acknowledge(), 'committed')
+  assert.equal(acknowledge(), 'no-op')
   assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), html: null }), 'committed')
@@ -265,4 +266,44 @@ test('turning off legacy formatted text preserves other Markdown and makes its m
   assert.equal(next.discText?.valueSources?.title, 'metadata')
   assert.deepEqual(next.discText?.markdownSources, { copyright: '*Studio*' })
   assert.equal(session.project.discText?.markdownSources?.title, '**Legacy title**')
+})
+
+test('a stale compatibility capture cannot replace authored Disc content or clear earlier Undo', () => {
+  const { root, read, preset, basis, legacy, acknowledge, snapshot } = setup()
+  const previous = legacy()
+  const edit = { kind: 'text-content' as const, key: 'customNote' as const,
+    value: 'Archive note', html: '<b>Archive</b> note', completeSlot: false }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'committed')
+  assert.equal(acknowledge(), 'no-op')
+  const authored = read()
+  const saved = materializeDiscProject(preset.project)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: authored.id, legacy: previous }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: authored.id, kind: 'disc', project: saved }), 'invalid')
+  assert.equal(synchronizeActiveProjectContent(snapshot().state, {
+    sessionId: authored.id, kind: 'disc', project: saved,
+  }), snapshot().state)
+  const legacyText = { ...previous.discText }
+  delete legacyText.values
+  delete legacyText.titleValue
+  delete legacyText.htmlSources
+  delete legacyText.markdownSources
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: authored.id, legacy: { ...previous, discText: legacyText } }), 'no-op')
+  assert.equal(read().project.discText?.values?.customNote, 'Archive note')
+  assert.equal(snapshot().discHistory?.past.at(-1), preset.project)
+  assert.equal(read(), authored)
+})
+
+test('the Disc content view normalizes legacy sources and reuses unaffected text across revisions', () => {
+  const select = createDiscTextContentSelector()
+  const project = createBlankDiscSavedProject()
+  const base = { ...project.discText, markdownSources: { customNote: '**Archive**' } }
+  const initial = select(base)
+  assert.match(initial.htmlSources.customNote!, /<(strong|b)>Archive<\//)
+  const fitted = select({ ...base, layout: {} })
+  assert.equal(fitted.values, initial.values)
+  assert.equal(fitted.htmlSources, initial.htmlSources)
+  const renamed = select({ ...base, titleValue: 'Second edition' })
+  assert.equal(renamed.titleValue, 'Second edition')
+  assert.equal(renamed.values, initial.values)
+  assert.equal(initial.titleValue, '')
 })

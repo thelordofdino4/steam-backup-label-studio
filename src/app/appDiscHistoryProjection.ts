@@ -1,3 +1,4 @@
+import { createDiscTextContentSelector } from '../discText/committedContent.ts'
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { discTemplates, type RestorableDiscTemplateState } from '../templates/discTemplateStateModel.ts'
@@ -8,10 +9,10 @@ import {
 } from './appRegisteredDiscPresetApplication.ts'
 import type { ActiveDiscPresetState } from '../presets/discPresetTargetedApplication.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { isCommittedDiscProject, normalizedProjectValueMatches, type DeepReadonly } from '../lifecycle/canonicalProject.ts'
+import { isCommittedDiscProject, discTextProjectionMatches, normalizedProjectValueMatches, type DeepReadonly } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import { DISC_TEXT_KEYS } from '../discText/constants.ts'
-import type { DiscTextLayout, DiscTextLayoutSettings, DiscTextSettings, DiscTextValues, DiscTextHtmlSources } from '../discText/types.ts'
+import type { DiscTextLayout, DiscTextLayoutSettings, DiscTextSettings } from '../discText/types.ts'
 import { createDefaultDiscTextValueSources, type DiscTextValueSources } from '../project/metadataDiscText.ts'
 import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
@@ -27,9 +28,6 @@ type DiscHistoryProjection = Readonly<{
   /** Background already renders directly from the accepted lifecycle snapshot. */
   game?: { manualTitle: string; selectedSteamGame: SteamImportedGame | null }
   metadata?: ProjectMetadata
-  discTextTitleValue?: string
-  discTextHtmlSources?: DiscTextHtmlSources
-  discTextValues?: DiscTextValues
   discTextValueSources?: DiscTextValueSources
   template?: RestorableDiscTemplateState
   ratingBadge?: ProjectRatingBadge
@@ -151,21 +149,11 @@ export function prepareDiscHistoryProjection(
         const previous = current.project.discText
         const next = target.discText
         if (!previous || !next) return null
-        const { layout: previousLayout, settings: previousSettings,
-          titleValue: previousTitle, htmlSources: previousHtml, values: previousValues, valueSources: previousSources, ...previousText } = previous
-        const { layout, settings, titleValue, htmlSources, values, valueSources, ...nextText } = next
-        // Restore authored content and bindings verbatim, including empty overrides.
-        if (!normalizedProjectValueMatches(previousText, nextText)) return null
-        if (previousTitle !== titleValue) plan.discTextTitleValue = titleValue ?? ''
-        if (!normalizedProjectValueMatches(previousHtml, htmlSources)) {
-          if (Object.entries(htmlSources ?? {}).some(([key, value]) =>
-            !DISC_TEXT_KEYS.some(known => known === key) || typeof value !== 'string')) return null
-          plan.discTextHtmlSources = { ...htmlSources }
-        }
-        if (!normalizedProjectValueMatches(previousValues, values)) {
-          if (!values || !DISC_TEXT_KEYS.filter(key => key !== 'title')
-            .every(key => typeof values[key] === 'string')) return null
-          plan.discTextValues = { ...values } as DiscTextValues
+        const { layout: previousLayout, settings: previousSettings, valueSources: previousSources } = previous
+        const { layout, settings, valueSources } = next
+        const projected = new Set(['layout', 'settings', 'valueSources', 'values', 'titleValue', 'htmlSources', 'markdownSources'])
+        for (const field of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+          if (!projected.has(field) && !normalizedProjectValueMatches(Reflect.get(previous, field), Reflect.get(next, field))) return null
         }
         if (!normalizedProjectValueMatches(previousSources, valueSources)) {
           if (!valueSources || !Object.keys(createDefaultDiscTextValueSources()).every(key => {
@@ -200,8 +188,9 @@ export function prepareDiscHistoryProjection(
         return null
     }
   }
-  const guidedMayNeedRefit = plan.template || plan.game || plan.metadata || plan.discTextValues || plan.discTextValueSources ||
-    plan.discTextTitleValue !== undefined || plan.discTextHtmlSources
+  const guidedMayNeedRefit = plan.template || plan.game || plan.metadata || plan.discTextValueSources ||
+    current.project.discText?.values !== target.discText?.values || current.project.discText?.titleValue !== target.discText?.titleValue ||
+    current.project.discText?.htmlSources !== target.discText?.htmlSources || current.project.discText?.markdownSources !== target.discText?.markdownSources
   if (guidedMayNeedRefit || !normalizedProjectValueMatches(current.project.editor, target.editor)) {
     // Even with unchanged slot IDs, a new template invalidates the attachment.
     const workflow = restoreSavedDiscGuidedWorkflow(target.editor)
@@ -296,9 +285,11 @@ export function prepareDiscHistoryGuidedAttachment({
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
   const verifiedRenderKeys = [
-    'discText', 'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
+    'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
   ] as const
   if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
+  if (!discTextProjectionMatches(renderProjection.discText, current.discText)) return null
+  const content = createDiscTextContentSelector()(target.discText, target.game.selectedSteamGame?.appId)
   const attachment = reconstructActiveDiscPresetState({
     workflow, selectedDiscTemplate: template,
     currentState: {
@@ -310,9 +301,9 @@ export function prepareDiscHistoryGuidedAttachment({
       logoAssets: plan.logoAssets ?? rendered.logoAssets,
       discTextSettings: plan.discTextSettings ?? rendered.discTextSettings,
       discTextLayout: plan.discTextLayout ?? rendered.discTextLayout,
-      discTextTitleValue: plan.discTextTitleValue ?? rendered.discTextTitleValue,
-      discTextHtmlSources: plan.discTextHtmlSources ?? rendered.discTextHtmlSources,
-      discTextValues: plan.discTextValues ?? rendered.discTextValues,
+      discTextTitleValue: content.titleValue,
+      discTextHtmlSources: content.htmlSources,
+      discTextValues: content.values,
       discTextValueSources: plan.discTextValueSources ?? rendered.discTextValueSources,
       metadata: plan.metadata ?? rendered.metadata,
       background: {
@@ -338,9 +329,6 @@ export function stepProjectedDiscHistory(
     batch(apply: () => void): void
     setGame?(value: NonNullable<DiscHistoryProjection['game']>): void
     setMetadata?(value: ProjectMetadata): void
-    setDiscTextTitleValue?(value: string): void
-    setDiscTextHtmlSources?(value: DiscTextHtmlSources): void
-    setDiscTextValues?(value: DiscTextValues): void
     setDiscTextValueSources?(value: DiscTextValueSources): void
     setTemplate?(value: RestorableDiscTemplateState): void
     setRatingBadge(value: ProjectRatingBadge): void
@@ -368,9 +356,6 @@ export function stepProjectedDiscHistory(
   const plan = prepareDiscHistoryProjection(current, target)
   if (!plan || (plan.template && !editor.setTemplate) ||
       (plan.game && !editor.setGame) || (plan.metadata && !editor.setMetadata) ||
-      (plan.discTextTitleValue !== undefined && !editor.setDiscTextTitleValue) ||
-      (plan.discTextHtmlSources && !editor.setDiscTextHtmlSources) ||
-      (plan.discTextValues && !editor.setDiscTextValues) ||
       (plan.discTextValueSources && !editor.setDiscTextValueSources)) return 'unavailable'
   const applyGuided = plan.guidedWorkflow ? editor.prepareGuidedAttachment?.(plan.guidedWorkflow, target, plan, current.project) : undefined
   if (plan.guidedWorkflow && !applyGuided) return 'unavailable'
@@ -385,9 +370,6 @@ export function stepProjectedDiscHistory(
         !accepted.discHistoryProjectionPending) return
     if (plan.game) editor.setGame?.(plan.game)
     if (plan.metadata) editor.setMetadata?.(plan.metadata)
-    if (plan.discTextTitleValue !== undefined) editor.setDiscTextTitleValue?.(plan.discTextTitleValue)
-    if (plan.discTextHtmlSources) editor.setDiscTextHtmlSources?.(plan.discTextHtmlSources)
-    if (plan.discTextValues) editor.setDiscTextValues?.(plan.discTextValues)
     if (plan.discTextValueSources) editor.setDiscTextValueSources?.(plan.discTextValueSources)
     if (plan.template) editor.setTemplate?.(plan.template)
     if (plan.ratingBadge) editor.setRatingBadge(plan.ratingBadge)
