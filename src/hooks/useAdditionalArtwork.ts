@@ -40,15 +40,26 @@ import {
 type UseAdditionalArtworkOptions = {
   selectedDiscTemplate: DiscTemplate
   announceStatus: (message: string) => void
+  commitCollection?: (before: ProjectAdditionalArtwork, after: ProjectAdditionalArtwork, accept: () => void) => boolean
 }
 
 export function useAdditionalArtwork({
   selectedDiscTemplate,
   announceStatus,
+  commitCollection,
 }: UseAdditionalArtworkOptions) {
   const asyncWork = useProjectAsyncWork()
   const [projectAdditionalArtwork, setProjectAdditionalArtwork] =
     useState<ProjectAdditionalArtwork>(() => createDefaultProjectAdditionalArtwork())
+
+  function editCollection(update: (current: ProjectAdditionalArtwork) => ProjectAdditionalArtwork) {
+    if (!commitCollection) {
+      setProjectAdditionalArtwork(update)
+      return true
+    }
+    const after = update(projectAdditionalArtwork)
+    return commitCollection(projectAdditionalArtwork, after, () => setProjectAdditionalArtwork(after))
+  }
 
   function clampProjectAdditionalArtworkToTemplate(template: DiscTemplate) {
     setProjectAdditionalArtwork((currentAdditionalArtwork) =>
@@ -62,19 +73,19 @@ export function useAdditionalArtwork({
   }
 
   function handleAdditionalArtworkEnabledChange(enabled: boolean) {
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    editCollection((currentAdditionalArtwork) =>
       setAdditionalArtworkEnabled(currentAdditionalArtwork, enabled),
     )
   }
 
   function handleAddAdditionalArtworkElement() {
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    const accepted = editCollection((currentAdditionalArtwork) =>
       clampProjectAdditionalArtworkToSafeZone(
         addAdditionalArtworkElement(currentAdditionalArtwork, selectedDiscTemplate),
         selectedDiscTemplate,
       ),
     )
-    announceStatus('Added an additional artwork element.')
+    if (accepted) announceStatus('Added an additional artwork element.')
   }
 
   const imageImport = useDiscImageImport(
@@ -90,7 +101,7 @@ export function useAdditionalArtwork({
   }
 
   function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource) {
-    setProjectAdditionalArtwork(current =>
+    editCollection(current =>
       applyImportedAdditionalArtwork(current, elementId, importedImage, selectedDiscTemplate, source))
   }
 
@@ -152,7 +163,7 @@ export function useAdditionalArtwork({
     field: AdditionalArtworkLayoutField,
     value: boolean | number,
   ) {
-    setProjectAdditionalArtwork((currentAdditionalArtwork) => {
+    const update = (currentAdditionalArtwork: ProjectAdditionalArtwork) => {
       const nextAdditionalArtwork = updateAdditionalArtworkElementLayoutField(
         currentAdditionalArtwork,
         elementId,
@@ -170,11 +181,13 @@ export function useAdditionalArtwork({
         elementId,
         nextLayout,
       )
-    })
+    }
+    if (field === 'enabled') editCollection(update)
+    else setProjectAdditionalArtwork(update)
   }
 
   function handleAdditionalArtworkLabelChange(elementId: string, label: string) {
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    editCollection((currentAdditionalArtwork) =>
       updateAdditionalArtworkElementLabel(currentAdditionalArtwork, elementId, label),
     )
   }
@@ -221,20 +234,20 @@ export function useAdditionalArtwork({
 
   function handleClearAdditionalArtworkElementImage(elementId: string) {
     asyncWork.invalidateAll()
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    const accepted = editCollection((currentAdditionalArtwork) =>
       clearAdditionalArtworkElementImage(currentAdditionalArtwork, elementId),
     )
 
-    announceStatus('Cleared additional artwork image.')
+    if (accepted) announceStatus('Cleared additional artwork image.')
   }
 
   function handleRemoveAdditionalArtworkElement(elementId: string) {
     asyncWork.invalidateAll()
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    const accepted = editCollection((currentAdditionalArtwork) =>
       removeAdditionalArtworkElement(currentAdditionalArtwork, elementId),
     )
 
-    announceStatus('Deleted additional artwork element.')
+    if (accepted) announceStatus('Deleted additional artwork element.')
   }
 
   return {

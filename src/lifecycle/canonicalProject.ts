@@ -28,7 +28,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  BackgroundImageSize, ProjectMetadata, RatingBadgeLayout, RatingBadgeSource,
+  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -496,7 +496,13 @@ function captureCaseArtworkGroup(before: CaseArtworkGroup, group: CaseArtworkGro
 }
 
 function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonly CapturedCaseSlot[], path: string, capture: ProjectArtworkCapture) {
-  if (!Array.isArray(proposed)) throw new TypeError('Invalid Case artwork slots.')
+  return captureArtworkSlots(before, proposed, path, capture, captureCaseSlot)
+}
+
+function captureArtworkSlots<T extends Readonly<{ id?: string }>>(before: readonly T[], proposed: readonly T[],
+  path: string, capture: ProjectArtworkCapture,
+  captureSlot: (slot: T, path: string, capture: ProjectArtworkCapture, existing?: T) => T) {
+  if (!Array.isArray(proposed)) throw new TypeError('Invalid artwork slots.')
   const previous = new Map(before.map(slot => [slot.id, slot]))
   for (const slot of before) {
     const reference = ProjectArtworkReference.forProperty(slot, 'imageDataUrl')
@@ -504,10 +510,10 @@ function captureCaseSlots(before: readonly CapturedCaseSlot[], proposed: readonl
   }
   const seen = new Set<string>()
   const slots = proposed.map((slot, index) => {
-    if (!slot || typeof slot.id !== 'string' || !slot.id || seen.has(slot.id)) throw new TypeError('Invalid Case artwork slot ID.')
+    if (!slot || typeof slot.id !== 'string' || !slot.id || seen.has(slot.id)) throw new TypeError('Invalid artwork slot ID.')
     seen.add(slot.id)
     const existing = previous.get(slot.id)
-    return captureCaseSlot(slot, `${path}[${index}]`, capture, existing)
+    return captureSlot(slot, `${path}[${index}]`, capture, existing)
   })
   return slots.length === before.length && slots.every((slot, index) => slot === before[index]) ? before : Object.freeze(slots)
 }
@@ -1093,6 +1099,37 @@ export type DiscPrimaryRatingEdit = Readonly<{
   uskLayout: RatingBadgeLayout
   completeSlot: boolean
 }>
+
+type DiscArtworkGroup = DeepReadonly<ProjectAdditionalArtwork>
+type DiscArtworkElement = NonNullable<NonNullable<CommittedDiscProject['additionalArtwork']>['elements']>[number]
+export type DiscAdditionalArtworkEdit = Readonly<{ kind: 'additional-artwork'; group: DiscArtworkGroup }>
+
+function captureDiscArtworkElement(slot: DiscArtworkElement, path: string, capture: ProjectArtworkCapture, existing?: DiscArtworkElement) {
+  if (existing === slot) return slot
+  const value = toJsonValue(slot, path, false, new WeakSet(), 0, capture, existing)
+  if (value === OMIT_VALUE || !isJsonObject(value) || typeof value.label !== 'string' || typeof value.sourceLabel !== 'string' ||
+      (value.sourceId !== null && typeof value.sourceId !== 'string') ||
+      !['custom', 'steam-artwork', 'web-artwork', 'local-steam-screenshot'].includes(String(value.source)) ||
+      !(value.imageDataUrl === null || typeof value.imageDataUrl === 'string') ||
+      (value.imageSize !== null && !normalizeImageSize(value.imageSize)) || !isJsonObject(value.frame)) {
+    throw new TypeError('Invalid Disc artwork element.')
+  }
+  const layout = readDiscPointLayout(value.layout)
+  if (typeof layout?.enabled !== 'boolean') throw new TypeError('Invalid Disc artwork layout.')
+  if (existing && sameJsonValue(value, existing as unknown as JsonValue)) return existing
+  return deepFreezeJson(value) as unknown as DiscArtworkElement
+}
+
+export function replaceCapturedDiscAdditionalArtwork(project: CommittedDiscProject, group: DiscArtworkGroup) {
+  if (!isCommittedDiscProject(project) || !group || typeof group.enabled !== 'boolean') throw new TypeError('Invalid Disc artwork group.')
+  const before = project.additionalArtwork
+  const elements = captureArtworkSlots(before?.elements ?? [], group.elements, 'project.additionalArtwork.elements',
+    new ProjectArtworkCapture(), captureDiscArtworkElement)
+  if ((!before && !group.enabled && !elements.length) || (before?.elements === elements && before.enabled === group.enabled)) return project
+  const next = sortedFrozen({ ...project, additionalArtwork: sortedFrozen({ ...before, enabled: group.enabled, elements }) })
+  discRemainders.set(next, {})
+  return next
+}
 
 export type DiscRatingAppearanceChange =
   | Readonly<{ kind: 'source'; source: RatingBadgeSource }>

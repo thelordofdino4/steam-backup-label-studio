@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
+import { addAdditionalArtworkElement, createDefaultProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { readDiscExportGuides } from '../export/exportGuides.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createApplicationLifecycleCompositionRoot } from './applicationLifecycleCompositionRoot.ts'
@@ -161,4 +162,52 @@ test('Disc rating source and supplemental edits retain the original artwork hand
   assert.equal(after.project.background, before.project.background)
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, change: { kind: 'clear' } }), 'unavailable')
   assert.equal(root.getLifecycleState().activeSession, after)
+})
+
+test('repeated Disc artwork visibility retains the pinned slot, active bounds and image handle', () => {
+  const project = createBlankDiscSavedProject()
+  const group = addAdditionalArtworkElement(createDefaultProjectAdditionalArtwork())
+  const slot = group.elements[0]!
+  slot.imageDataUrl = 'data:image/png;base64,AA=='
+  slot.imageSize = { width: 3, height: 2, contentBounds: { x: 1, y: 0, width: 1, height: 1 } }
+  project.additionalArtwork = group
+  const root = createApplicationLifecycleCompositionRoot({
+    initialState: createLoadedProjectSession({ sessionId: 'art', project, currentPath: 'art.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const before = root.getLifecycleState().activeSession
+  assert.ok(before?.kind === 'disc')
+  const pinned = pinDiscSaveRevision(before)
+  const first = before.project.additionalArtwork!.elements![0]!
+  const handle = ProjectArtworkReference.forProperty(first, 'imageDataUrl')
+  assert.ok(handle)
+  const edit = { kind: 'additional-artwork' as const, sessionId: before.id, expectedGeneration: root.getStateSnapshot().generation }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, group }), 'no-op')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, group: { ...group, elements: [slot, slot] } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, expectedGeneration: edit.expectedGeneration - 1, group }), 'stale')
+  assert.equal(root.getLifecycleState().activeSession, before)
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, group: { ...group, enabled: false } }), 'committed')
+  const next = root.getLifecycleState().activeSession
+  assert.ok(next?.kind === 'disc')
+  assert.equal(next.project.additionalArtwork?.elements, before.project.additionalArtwork?.elements)
+  assert.equal(ProjectArtworkReference.forProperty(next.project.additionalArtwork!.elements![0]!, 'imageDataUrl'), handle)
+  assert.equal(next.project.background, before.project.background)
+  assert.equal(next.project.discText, before.project.discText)
+  assert.equal(projectPinnedDiscSave(pinned).additionalArtwork?.enabled, true)
+})
+
+test('an absent legacy Disc artwork group remains sparse after the default no-op', () => {
+  const project = createBlankDiscSavedProject()
+  delete project.additionalArtwork
+  const root = createApplicationLifecycleCompositionRoot({
+    initialState: createLoadedProjectSession({ sessionId: 'sparse-artwork', project,
+      currentPath: 'legacy.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const before = root.getLifecycleState().activeSession
+  assert.ok(before?.kind === 'disc')
+  const edit = { kind: 'additional-artwork' as const, sessionId: before.id, expectedGeneration: root.getStateSnapshot().generation }
+  const group = createDefaultProjectAdditionalArtwork()
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, group }), 'no-op')
+  assert.equal(root.getLifecycleState().activeSession, before)
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, group: { ...group, enabled: true } }), 'committed')
+  assert.deepEqual(root.getLifecycleState().activeSession?.project.additionalArtwork, { enabled: true, elements: [] })
 })

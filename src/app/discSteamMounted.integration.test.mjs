@@ -840,6 +840,91 @@ test('Disc custom rating upload started before Save As is adopted by the same co
   } finally { await page.close() }
 })
 
+test('Disc repeated artwork upload started before Save As is adopted by the same content revision', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Additional Artwork')
+    await page.getByLabel('Show additional artwork', { exact: true }).check()
+    await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
+    await reveal(page, 'Project File')
+    const before = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    await page.evaluate(() => { window.screenshotValidationGate = new Promise(resolve => { window.releaseScreenshotValidation = resolve }) })
+    await page.locator('input[id^="additional-artwork-upload-"]').setInputFiles({ name: 'repeated-fixture.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+    await page.waitForFunction(() => window.readDiscSteamImageValidation().length === 1)
+    await page.evaluate(() => window.armDiscHistoryOutput('before'))
+    await page.getByRole('button', { name: 'Save Project', exact: true }).click()
+    await page.waitForFunction(() => Boolean(window.readDiscHistoryDiagnostic().path) && !window.readDiscHistoryDiagnostic().dirty)
+    const saved = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    assert.equal(saved.revision, before.revision)
+    await page.evaluate(() => window.releaseScreenshotValidation())
+    await page.waitForFunction(url => window.readDiscHistoryProject().additionalArtwork.elements[0].imageDataUrl === url, newer.dataUrl, { timeout: 6000 })
+    const result = await page.evaluate(() => ({ state: window.readDiscHistoryDiagnostic(), art: window.readDiscHistoryProject().additionalArtwork.elements[0] }))
+    assert.equal(result.art.imageDataUrl, newer.dataUrl)
+    assert.deepEqual(result.art.imageSize.contentBounds, newer.bounds)
+    assert.equal(result.state.revision, saved.revision + 1)
+    assert.equal(result.state.path, saved.path)
+    assert.equal(result.state.dirty, true)
+  } finally { await page.close() }
+})
+
+test('Disc repeated artwork retains the guide, element identity and active pixels across real controls', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await revealInspectorRole(page, 'Additional Artwork')
+    await reveal(page, 'Project File')
+    const group = page.getByLabel('Show additional artwork', { exact: true })
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      return { past, revision, art: window.readDiscHistoryProject().additionalArtwork }
+    })
+    const history = [await state()]
+    const step = async action => {
+      await action()
+      await drain(page)
+      history.push(await state())
+    }
+    const before = await captureProjectAndPng(page, 'before')
+    await step(() => group.check())
+    await step(() => page.getByRole('button', { name: 'Add artwork element', exact: true }).click())
+    const id = history.at(-1).art.elements[0].id
+    const label = page.locator('#additional-artwork-label-' + id)
+    const card = label.locator('xpath=ancestor::details[1]')
+    if (!await card.evaluate(details => details.open)) await card.locator(':scope > summary').click()
+    await step(() => label.fill('Portable Disc screenshot'))
+    await step(async () => {
+      await page.locator('#additional-artwork-upload-' + id).setInputFiles({ name: 'disc-shot.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+      await page.waitForFunction(url => window.readDiscHistoryProject().additionalArtwork.elements[0]?.imageDataUrl === url, newer.dataUrl)
+    })
+    assert.deepEqual(history.at(-1).art.elements[0].imageSize.contentBounds, newer.bounds)
+    const edited = await captureProjectAndPng(page, 'applied')
+    assert.notEqual(edited.png.pixels, before.png.pixels)
+    await step(() => group.uncheck())
+    assert.equal((await captureProjectAndPng(page, 'undo')).png.pixels, before.png.pixels)
+    await step(() => group.check())
+    if (!await card.evaluate(details => details.open)) await card.locator(':scope > summary').click()
+    await step(() => page.getByRole('button', { name: 'Delete artwork 1', exact: true }).click())
+    assert.equal(history.at(-1).art.elements.length, 0)
+    assert.deepEqual(history.map(s => s.past), history.map((_, i) => Math.min(history[0].past + i, 4)))
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    for (const expected of history.slice(-4, -1).reverse()) {
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.deepEqual((await state()).art, expected.art)
+      assert.equal(await guide.isChecked(), true)
+    }
+    const restored = await captureProjectAndPng(page, 'redo')
+    assert.deepEqual(restored.project, edited.project)
+    assert.equal(restored.png.pixels, edited.png.pixels)
+  } finally { await page.close() }
+})
+
 test('Disc rating artwork and supplemental USK controls keep distinct revisions and active pixels', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
