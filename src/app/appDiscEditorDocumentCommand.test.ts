@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalizeCustomDiscTemplate } from '../disc/geometry.ts'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { materializeDiscProject } from '../lifecycle/canonicalProject.ts'
+import { materializeDiscProject, replaceCapturedDiscPrintedText } from '../lifecycle/canonicalProject.ts'
 import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave } from '../lifecycle/projectSession.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createDefaultDiscTemplateState } from '../templates/discTemplateStateModel.ts'
@@ -227,4 +227,42 @@ test('printed visibility rejects unrelated fitted geometry and preserves pinned 
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
   assert.equal(root.stepDiscDocumentHistory({ ...basis(), direction: 'undo' }), 'committed')
   assert.equal(read().project, preset.project)
+})
+
+test('a keyed text content edit pins the other text and rejects misplaced or stale writes', () => {
+  const { root, read, preset, basis, acknowledge } = setup()
+  const edit = { ...basis(), kind: 'text-content' as const, key: 'customNote' as const,
+    value: 'Archive', html: '<b>Archive</b>', completeSlot: false }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, source: 'manual' }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, key: 'title' }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, completeSlot: true }), 'invalid')
+  assert.equal(read(), preset)
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
+  const changed = read().project.discText!
+  assert.equal(changed.values?.customNote, 'Archive')
+  assert.equal(changed.htmlSources?.customNote, '<b>Archive</b>')
+  assert.equal(changed.valueSources, preset.project.discText?.valueSources)
+  assert.equal(changed.layout, preset.project.discText?.layout)
+  assert.equal(preset.project.discText?.values?.customNote, '')
+  assert.equal(acknowledge(), 'committed')
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), html: null }), 'committed')
+  assert.deepEqual(read().project.discText?.htmlSources, {})
+  assert.equal(changed.htmlSources?.customNote, '<b>Archive</b>')
+})
+
+test('turning off legacy formatted text preserves other Markdown and makes its metadata binding explicit', () => {
+  const saved = createBlankDiscSavedProject()
+  saved.discText!.valueSources = {}
+  saved.discText!.markdownSources = { title: '**Legacy title**', copyright: '*Studio*' }
+  const session = createLoadedProjectSession({ sessionId: 'legacy', project: saved,
+    currentPath: 'legacy.json', persistenceFormat: 'legacy-json' }).activeSession
+  assert.equal(session?.kind, 'disc')
+  const next = replaceCapturedDiscPrintedText(session.project, {
+    kind: 'text-content', key: 'title', value: '', source: 'metadata', html: null, completeSlot: false,
+  })
+  assert.equal(next.discText?.valueSources?.title, 'metadata')
+  assert.deepEqual(next.discText?.markdownSources, { copyright: '*Studio*' })
+  assert.equal(session.project.discText?.markdownSources?.title, '**Legacy title**')
 })

@@ -9,7 +9,7 @@ window.enableDiscHistoryPackageRelay = () => { packageRelay = new Map() }
 window.readDiscHistoryPackageRequest = label => Array.from(packageRelay?.get(label) ?? [])
 
 window.armDiscHistoryOutput = label => {
-  if (armed || results.has(label) || !['before', 'applied', 'undo', 'redo', 'hidden', 'shown'].includes(label))
+  if (armed || results.has(label) || !['before', 'applied', 'undo', 'redo', 'hidden', 'shown', 'source-mode'].includes(label))
     throw Error('Invalid output checkpoint')
   armed = label
   results.set(label, {})

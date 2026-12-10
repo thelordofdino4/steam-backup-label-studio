@@ -1597,6 +1597,89 @@ for (const [key, role, input, value] of [
   })
 }
 
+for (const [key,role,authored] of [
+  ['title','Game Title','Manual Archive Title'],
+  ['copyright','Legal Text','Manual curved legal text'],
+  ['customNote','Additional Text','Disc archive note'],
+]) {
+  test('Disc inline content keeps the previous edit and restores the printed result for ' + key, { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await reveal(page, 'Export Options')
+      const guide = page.getByLabel('Safe zone guide', { exact: true })
+      await guide.check()
+      await revealInspectorRole(page, role)
+      const row = page.locator('[data-smoke-id="disc-sidebar-text-' + key + '"]')
+      await row.getByRole('checkbox').check()
+      await reveal(page, 'Project File')
+      const original = await captureProjectAndPng(page, 'before')
+      const previous = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+      await row.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-input"]').fill(authored)
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+      const changed = await captureProjectAndPng(page, 'applied')
+      const text = changed.project.project.discText
+      assert.equal(key === 'title' ? text.titleValue : text.values[key], authored)
+      if (key !== 'customNote') assert.equal(text.valueSources[key], 'manual')
+      assert.notEqual(changed.png.pixels, original.png.pixels)
+      const history = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+      assert.equal(history.revision, previous.revision + 1)
+      assert.equal(history.past, Math.min(4, previous.past + 1))
+      for (const [direction,expected] of [['undo',original],['redo',changed]]) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        assert.equal(await guide.isChecked(), true)
+        const output = await captureProjectAndPng(page, direction)
+        assert.deepEqual(output.project, expected.project)
+        assert.equal(output.png.pixels, expected.png.pixels)
+      }
+    } finally { await page.close() }
+  })
+}
+
+test('Disc HTML source and the plain custom note both survive a history round trip', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Additional Text')
+    const row = page.locator('[data-smoke-id="disc-sidebar-text-customNote"]')
+    await row.getByRole('checkbox').check()
+    await row.getByRole('button', { name: 'Edit in preview' }).click()
+    await page.locator('[data-smoke-id="inline-text-input"]').fill('Original note')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    await reveal(page, 'Project File')
+    const original = await captureProjectAndPng(page, 'before')
+    await row.getByRole('button', { name: 'Edit in preview' }).click()
+    await page.locator('[data-smoke-id="inline-text-tab-html"]').click()
+    await page.locator('[data-smoke-id="inline-text-html-source"]').fill('<b>Archive</b> note')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    const edited = await captureProjectAndPng(page, 'applied')
+    assert.match(edited.project.project.discText.htmlSources.customNote, /<(b|strong)>Archive<\//)
+    assert.equal(edited.project.project.discText.values.customNote, 'Archive note')
+    assert.notEqual(edited.png.pixels, original.png.pixels)
+    const step = async direction => {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+    }
+    await step('undo')
+    const enabledSource = await captureProjectAndPng(page, 'source-mode')
+    assert.equal(enabledSource.project.project.discText.values.customNote, 'Original note')
+    assert.match(enabledSource.project.project.discText.htmlSources.customNote, /Original note/)
+    await step('undo')
+    const undone = await captureProjectAndPng(page, 'undo')
+    assert.deepEqual(undone.project, original.project)
+    assert.equal(undone.png.pixels, original.png.pixels)
+    await step('redo')
+    await step('redo')
+    const redone = await captureProjectAndPng(page, 'redo')
+    assert.deepEqual(redone.project, edited.project)
+    assert.equal(redone.png.pixels, edited.png.pixels)
+  } finally { await page.close() }
+})
+
 test('Disc number badge mode changes the document and rendered output through history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
