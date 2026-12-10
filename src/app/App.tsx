@@ -719,6 +719,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedDiscTemplate,
     projectMetadata,
     announceStatus,
+    commitAppearance: activeWorkspace === 'disc'
+      ? (badge, change, completeSlot) => finishBackgroundDrag().status === 'success' && commitDiscRatingEdit(projectMetadata, badge, {
+          kind: 'rating-appearance', change, layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
+        })
+      : undefined,
     commitManualLayout: activeWorkspace === 'disc'
       ? badge => finishBackgroundDrag().status === 'success' && commitDiscPrimaryRating(projectMetadata, badge, false)
       : undefined,
@@ -1307,16 +1312,22 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   function commitDiscPrimaryRating(metadata: ProjectMetadata, badge: ProjectRatingBadge, completeSlot = isDiscGuidedRatingBadgeOwnerSatisfied(metadata, badge)) {
-    const snapshot = applicationLifecycleRoot.getStateSnapshot()
-    const session = snapshot.state.activeSession
-    if (!applicationLifecycleRoot.canCommitDiscBackground() || session?.kind !== 'disc' ||
-        session !== applicationCommandSnapshot.lifecycle.activeSession ||
-        !normalizedProjectValueMatches(session.project.metadata, projectMetadata) ||
-        !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
-    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, {
+    return commitDiscRatingEdit(metadata, badge, {
       kind: 'primary-rating', system: metadata.ratingSystem, value: metadata.ratingValue,
       layout: badge.layout, uskLayout: badge.uskBadge.layout, completeSlot,
-    }, unstable_batchedUpdates, accepted => {
+    })
+  }
+
+  function commitDiscRatingEdit(metadata: ProjectMetadata, badge: ProjectRatingBadge,
+    edit: Extract<DiscEditorDocumentOperation, { kind: 'primary-rating' | 'rating-appearance' }>) {
+    const snapshot = applicationLifecycleRoot.getStateSnapshot()
+    const session = snapshot.state.activeSession
+    const rendered = applicationCommandSnapshot.lifecycle.activeSession
+    if (!applicationLifecycleRoot.canCommitDiscBackground() || session?.kind !== 'disc' ||
+        session.id !== rendered?.id || session.revision !== rendered.revision ||
+        !normalizedProjectValueMatches(session.project.metadata, projectMetadata) ||
+        !normalizedProjectValueMatches(session.project.ratingBadge, projectRatingBadge)) return false
+    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation }, edit, unstable_batchedUpdates, accepted => {
       if (accepted.revision === session.revision) return
       setProjectMetadata(metadata)
       setProjectRatingBadge(badge)

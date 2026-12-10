@@ -283,7 +283,7 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
     )
   }
   assert.match(
-    getFunctionSource(ratingBadgeSource, 'applySemanticRatingBadgeChange'),
+    getFunctionSource(ratingBadgeSource, 'fitSemanticRatingBadge'),
     /applyActivePresetPlacement\([\s\S]*?\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?ratingBadge\.layout,[\s\S]*?projectRatingBadgeRef\.current\.layout/,
   )
   assert.match(
@@ -306,17 +306,13 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
     /applyActivePresetPlacement\(mediaMark\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?mediaMark\.layout,[\s\S]*?projectMediaMarkRef\.current\.layout/,
   )
 
-  for (const handler of [
-    'setRatingBadgeEnabled',
-    'setRatingBadgeEnabledForAppliedCandidate',
-    'handleRatingBadgeUpload',
-    'handleRatingBadgeSourceChange',
-    'handleClearRatingBadgeImage',
-  ]) {
-    assert.match(
-      getFunctionSource(ratingBadgeSource, handler),
-      /applySemanticRatingBadgeChange\(/,
-    )
+  assert.match(getFunctionSource(ratingBadgeSource, 'applySemanticRatingBadgeChange'), /fitSemanticRatingBadge\(badge, metadata\)/)
+  assert.match(getFunctionSource(ratingBadgeSource, 'applyRatingAppearance'), /change\.kind === 'usk-layout' \? badge : fitSemanticRatingBadge\(badge\)/)
+  for (const handler of ['setRatingBadgeEnabled', 'setRatingBadgeEnabledForAppliedCandidate']) {
+    assert.match(getFunctionSource(ratingBadgeSource, handler), /applySemanticRatingBadgeChange\(/)
+  }
+  for (const handler of ['handleRatingBadgeUpload', 'handleRatingBadgeSourceChange', 'handleClearRatingBadgeImage']) {
+    assert.match(getFunctionSource(ratingBadgeSource, handler), /applyRatingAppearance\(/)
   }
   assert.match(
     getFunctionSource(ratingBadgeSource, 'handleRatingBadgeLayoutChange'),

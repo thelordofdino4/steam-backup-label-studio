@@ -1,4 +1,5 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
+import type { DiscRatingAppearanceChange } from '../lifecycle/canonicalProject.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { clampProjectRatingBadgeToSafeZone } from '../layout/discElementSafeZone'
@@ -35,6 +36,7 @@ type UseRatingBadgeStateOptions = {
   selectedDiscTemplate: DiscTemplate
   projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   announceStatus: (message: string) => void
+  commitAppearance?: (badge: ProjectRatingBadge, change: DiscRatingAppearanceChange, completeSlot: boolean) => boolean
   commitManualLayout?: (badge: ProjectRatingBadge) => boolean
   applyActivePresetPlacement?: (
     ratingBadge: ProjectRatingBadge,
@@ -48,6 +50,7 @@ export function useRatingBadgeState({
   projectMetadata,
   announceStatus,
   commitManualLayout,
+  commitAppearance,
   applyActivePresetPlacement = (ratingBadge) => ratingBadge,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseRatingBadgeStateOptions) {
@@ -66,7 +69,7 @@ export function useRatingBadgeState({
     setProjectRatingBadge(ratingBadge)
   }
 
-  function applySemanticRatingBadgeChange(
+  function fitSemanticRatingBadge(
     ratingBadge: ProjectRatingBadge,
     metadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'> =
       projectMetadata,
@@ -81,8 +84,31 @@ export function useRatingBadgeState({
         projectRatingBadgeRef.current.layout,
       ),
     }
-    commitProjectRatingBadge(fittedRatingBadge)
     return fittedRatingBadge
+  }
+
+  function applySemanticRatingBadgeChange(badge: ProjectRatingBadge, metadata = projectMetadata) {
+    const fitted = fitSemanticRatingBadge(badge, metadata)
+    commitProjectRatingBadge(fitted)
+    return fitted
+  }
+
+  function applyRatingAppearance(badge: ProjectRatingBadge, change: DiscRatingAppearanceChange) {
+    const fitted = change.kind === 'usk-layout' ? badge : fitSemanticRatingBadge(badge)
+    const complete = (change.kind === 'source' || change.kind === 'upload') &&
+      isDiscGuidedRatingBadgeOwnerSatisfied(projectMetadata, fitted)
+    if (commitAppearance) {
+      if (!commitAppearance(fitted, change, complete)) return
+      projectRatingBadgeRef.current = fitted
+    } else {
+      commitProjectRatingBadge(fitted)
+      if (complete) completeRatingBadgeIfSatisfied(fitted)
+    }
+    return fitted
+  }
+
+  function changeSupplementalLayout(badge: ProjectRatingBadge) {
+    return applyRatingAppearance(clampProjectRatingBadgeToSafeZone(badge, selectedDiscTemplate, projectMetadata), { kind: 'usk-layout' })
   }
 
   function clampProjectRatingBadgeToTemplate(template: DiscTemplate) {
@@ -162,10 +188,11 @@ export function useRatingBadgeState({
     event: ChangeEvent<HTMLInputElement>,
     onImported?: (state: ProjectRatingBadge) => void,
   ) {
-    return imageImport.upload({
+    return imageImport.upload<ProjectRatingBadge | undefined>({
       event,
       lane: 'image:rating-badge',
       selectSize: state => state.customImageSize,
+      acceptedSize: state => state?.customImageSize,
       invalidFileMessage: 'Choose an image file for the rating badge.',
       successMessage: file => `Using ${file.name} as the rating badge.`,
       apply: (importedImage) => {
@@ -175,10 +202,8 @@ export function useRatingBadgeState({
           selectedDiscTemplate,
         )
 
-        const finalBadge = applySemanticRatingBadgeChange(nextBadge)
-        completeRatingBadgeIfSatisfied(finalBadge)
-
-        onImported?.(finalBadge)
+        const finalBadge = applyRatingAppearance(nextBadge, { kind: 'upload', url: importedImage.imageDataUrl, size: importedImage.imageSize })
+        if (finalBadge) onImported?.(finalBadge)
         return finalBadge
       },
     })
@@ -190,8 +215,7 @@ export function useRatingBadgeState({
       selectedDiscTemplate,
       projectMetadata,
     )
-    const finalBadge = applySemanticRatingBadgeChange(nextBadge)
-    completeRatingBadgeIfSatisfied(finalBadge)
+    applyRatingAppearance(nextBadge, { kind: 'source', source })
   }
 
   function handleRatingBadgeLayoutChange(
@@ -224,13 +248,7 @@ export function useRatingBadgeState({
   }
 
   function handleSupplementalUskRatingBadgeEnabledChange(enabled: boolean) {
-    setProjectRatingBadge((currentBadge) =>
-      clampProjectRatingBadgeToSafeZone(
-        updateSupplementalUskRatingBadgeEnabledState(currentBadge, enabled),
-        selectedDiscTemplate,
-        projectMetadata,
-      ),
-    )
+    changeSupplementalLayout(updateSupplementalUskRatingBadgeEnabledState(projectRatingBadgeRef.current, enabled))
   }
 
   function handleSupplementalUskRatingBadgeValueChange(ratingValue: string) {
@@ -243,25 +261,13 @@ export function useRatingBadgeState({
     field: RatingBadgeLayoutField,
     value: boolean | number,
   ) {
-    setProjectRatingBadge((currentBadge) =>
-      clampProjectRatingBadgeToSafeZone(
-        updateSupplementalUskRatingBadgeLayoutField(currentBadge, field, value),
-        selectedDiscTemplate,
-        projectMetadata,
-      ),
-    )
+    changeSupplementalLayout(updateSupplementalUskRatingBadgeLayoutField(projectRatingBadgeRef.current, field, value))
   }
 
   function handleClearRatingBadgeImage() {
     asyncWork.invalidateAll()
-    applySemanticRatingBadgeChange(
-      clampProjectRatingBadgeToSafeZone(
-        clearRatingBadgeImage(projectRatingBadgeRef.current),
-        selectedDiscTemplate,
-        projectMetadata,
-      ),
-    )
-
+    const cleared = clampProjectRatingBadgeToSafeZone(clearRatingBadgeImage(projectRatingBadgeRef.current), selectedDiscTemplate, projectMetadata)
+    if (!applyRatingAppearance(cleared, { kind: 'clear' })) return
     announceStatus('Cleared custom rating badge image.')
   }
 
@@ -280,17 +286,7 @@ export function useRatingBadgeState({
 
   function handleResetSupplementalUskRatingBadgeLayout() {
     asyncWork.invalidateAll()
-    setProjectRatingBadge((currentBadge) =>
-      clampProjectRatingBadgeToSafeZone(
-        resetSupplementalUskRatingBadgeLayout(
-          currentBadge,
-          selectedDiscTemplate,
-        ),
-        selectedDiscTemplate,
-        projectMetadata,
-      ),
-    )
-
+    if (!changeSupplementalLayout(resetSupplementalUskRatingBadgeLayout(projectRatingBadgeRef.current, selectedDiscTemplate))) return
     announceStatus('Reset additional USK badge layout.')
   }
 
