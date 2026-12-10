@@ -1149,8 +1149,13 @@ try {
           await click(await one('[data-smoke-id="inline-text-tab-html"]'))
           const source = await one('[data-smoke-id="inline-text-html-source"]')
           const value = edited ? '<b>Archive</b> note' : '<b>Original</b> note'
-          policy(); await cmd('POST',element(source,'value'),{text:'\uE009a\uE000'+value})
-          assert.equal(await prop(source,'value'),value)
+          assert.equal(await prop(source,'value'),edited ? '<b>Original</b> note' : '<b>Archive</b> note')
+          await click(source)
+          const active = () => cmd('GET','/element/active')
+          assert.equal((await active())[elementId],await one('[data-smoke-id="inline-text-html-source"]'))
+          await selectWord()
+          await keys([...value].flatMap(character => [['keyDown',character],['keyUp',character]]))
+          assert.equal(await prop(await one('[data-smoke-id="inline-text-html-source"]'),'value'),value)
         } else if (edited) {
           policy(); await cmd('POST',element(input,'value'),{text:'\uE009a\uE000'+changed})
           assert.equal(await prop(input,'value'),changed)

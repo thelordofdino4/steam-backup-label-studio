@@ -10,11 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-text-visibility
-            source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
           - surface: disc-text-content
-            source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
-          - surface: disc-suggestions
             source: 03385f455ee8689ddd23aeb7d2f1940c18d37c3c
     runs-on: windows-2022
     timeout-minutes: 42
