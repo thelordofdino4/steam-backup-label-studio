@@ -160,7 +160,7 @@ type UseDiscPreviewPointerDragOptions = {
   }
   mediaMark: StateBinding<ProjectMediaMark>
   platformMarks: StateBinding<ProjectPlatformMarks>
-  technicalMarks: StateBinding<ProjectTechnicalMarks>
+  technicalMarks: ArtworkDragBinding<ProjectTechnicalMarks>
 }
 
 function useDiscPreviewPercentDrag<TDragState extends PercentDragState>(
@@ -400,22 +400,19 @@ export function useDiscPreviewPointerDrag({
     },
   )
 
-  const technicalMarkPointerDrag =
-    useDiscPreviewPercentDrag<TechnicalMarkDragState>(
-      discPreviewRef,
-      (dragState, draggedPoint) => {
-        technicalMarks.setValue((currentMarks) => {
-          const nextMarks = updateTechnicalMarkLayoutPosition(
-            currentMarks,
-            dragState.value,
-            draggedPoint,
-            dragState.assetId,
-          )
-
-          return clampProjectTechnicalMarksToSafeZone(nextMarks, selectedDiscTemplate)
-        })
-      },
-    )
+  const technicalMarkPointerDrag = usePercentPointerDrag<TechnicalMarkDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(drag, point) {
+      technicalMarks.update(artworkPointerKey(drag.pointerId), before => clampProjectTechnicalMarksToSafeZone(
+        updateTechnicalMarkLayoutPosition(before, drag.value, point, drag.assetId), selectedDiscTemplate))
+    },
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) technicalMarks.finish(key)
+      else technicalMarks.cancel(key)
+    },
+  })
 
   const handleBackgroundPointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
@@ -599,6 +596,7 @@ export function useDiscPreviewPointerDrag({
       value: TechnicalMarkValue,
       assetId?: string | null,
     ) => {
+      if (event.button !== 0 || !event.isPrimary || !technicalMarks.begin(artworkPointerKey(event.pointerId))) return
       const asset = getProjectTechnicalMarkAsset(
         technicalMarks.value,
         value,
@@ -618,7 +616,7 @@ export function useDiscPreviewPointerDrag({
         ),
       )
     },
-    [technicalMarks.value, technicalMarkPointerDrag],
+    [technicalMarks, technicalMarkPointerDrag],
   )
 
   const cancelPreviewPointerDrag = useCallback(() => {

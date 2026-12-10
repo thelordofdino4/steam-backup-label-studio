@@ -111,7 +111,6 @@ function createRecordingDependencies() {
       setProjectRatingBadge: record('setProjectRatingBadge'),
       setProjectMediaMark: record('setProjectMediaMark'),
       setProjectPlatformMarks: record('setProjectPlatformMarks'),
-      setProjectTechnicalMarks: record('setProjectTechnicalMarks'),
       restoreDiscTemplateState: record('restoreDiscTemplateState'),
     },
     transientEditor: {
@@ -157,7 +156,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'setProjectRatingBadge',
     'setProjectMediaMark',
     'setProjectPlatformMarks',
-    'setProjectTechnicalMarks',
     'clearDiscArtworkSelection',
     'clearDiscLocalScreenshotResults',
     'restoreDiscTemplateState',

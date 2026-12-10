@@ -76,7 +76,8 @@ function summarize(session) {
 const lifecycleRuntime = createApplicationLifecycleRuntime({
   performanceObserver: observer,
   createRoot(options) {
-    const root = createApplicationLifecycleCompositionRoot({ ...options, discHistoryLimit: 4, caseHistoryLimit: 4 })
+    const discHistoryLimit = location.hash === '#extendedDiscHistory' ? 8 : 4
+    const root = createApplicationLifecycleCompositionRoot({ ...options, discHistoryLimit, caseHistoryLimit: 4 })
     root.subscribe(snapshot => {
       const session = snapshot.lifecycle.activeSession
       if (!session || session.kind !== 'disc') return

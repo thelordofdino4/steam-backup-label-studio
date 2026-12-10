@@ -1,3 +1,5 @@
+import type { DeepReadonly } from '../types/deepReadonly.ts'
+import { isCompleteTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { CUSTOM_TITLE_ARTWORK_SOURCE_LABEL } from '../project/projectTitleArtwork.ts'
 import { normalizeDiscTextStyle, type DiscTextStyle } from '../discText/styles.ts'
 import { DEFAULT_DISC_TEXT_SETTINGS } from '../discText/constants.ts'
@@ -31,7 +33,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
+  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -43,11 +45,7 @@ interface JsonObject {
   readonly [key: string]: JsonValue
 }
 
-export type DeepReadonly<T> =
-  T extends JsonPrimitive ? T
-    : T extends readonly (infer Item)[] ? readonly DeepReadonly<Item>[]
-      : T extends object ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
-        : T
+export type { DeepReadonly } from '../types/deepReadonly.ts'
 
 export type NormalizedCaseInsertProject = DeepReadonly<
   Omit<SavedCaseInsertProject, 'caseInsertLayoutPreset'>
@@ -1057,7 +1055,7 @@ export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
   current: CommittedDiscProject,
 ): CommittedDiscProject {
-  if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template) ||
+  if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.technicalMarks, current.technicalMarks) || !normalizedProjectValueMatches(project.template, current.template) ||
       !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }
@@ -1155,6 +1153,16 @@ export function replaceCapturedDiscAdditionalArtwork(project: CommittedDiscProje
     new ProjectArtworkCapture(), captureDiscArtworkElement)
   if ((!before && !group.enabled && !elements.length) || (before?.elements === elements && before.enabled === group.enabled)) return project
   const next = sortedFrozen({ ...project, additionalArtwork: sortedFrozen({ ...before, enabled: group.enabled, elements }) })
+  discRemainders.set(next, {})
+  return next
+}
+
+export function replaceCapturedDiscTechnicalMarks(project: CommittedDiscProject, marks: ProjectTechnicalMarks) {
+  const before = project.technicalMarks
+  const value = toJsonValue(marks, 'project.technicalMarks', false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
+  if (value === OMIT_VALUE || !isJsonObject(value) || !isCompleteTechnicalMarks(value)) throw new TypeError('Invalid Disc technical marks.')
+  if (before && sameJsonValue(value, before as unknown as JsonValue)) return project
+  const next = sortedFrozen({ ...project, technicalMarks: deepFreezeJson(value) as unknown as ProjectTechnicalMarks })
   discRemainders.set(next, {})
   return next
 }

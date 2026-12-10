@@ -1,3 +1,5 @@
+import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
+import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechnicalMarks.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
@@ -410,3 +412,34 @@ for (const field of ['title', 'developer'] as const) {
     assert.equal(snapshot().discHistory?.past.at(-1), initial.project)
   })
 }
+
+
+test('technical edits preserve pinned artwork, reject stale projections and require unique repeated IDs', () => {
+  const { root, read, basis, snapshot } = setup()
+  const before = read()
+  const original = materializeDiscProject(before.project)
+  const asset = { ...createDefaultProjectTechnicalMarkAsset('audio'), id: 'repeat', source: 'custom' as const,
+    customImageDataUrl: 'data:image/png;base64,AA==', customImageSize: { width: 8, height: 4 } }
+  const marks: ProjectTechnicalMarks = { values: ['audio'], assets: { audio: createDefaultProjectTechnicalMarkAsset('audio') },
+    additionalAssets: { audio: [asset] } }
+  const commit = (marks: ProjectTechnicalMarks) => root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'technical-marks', marks })
+  assert.equal(commit(marks), 'committed')
+  const first = read()
+  const getAsset = () => read().project.technicalMarks!.additionalAssets!.audio![0]
+  const handle = ProjectArtworkReference.forProperty(getAsset(), 'customImageDataUrl')
+  assert.ok(handle)
+  const pin = pinDiscSaveRevision(first)
+  assert.equal(commit(marks), 'no-op')
+  const duplicate = { ...marks, additionalAssets: { audio: [asset, asset] } }
+  assert.equal(commit(duplicate), 'invalid')
+  const renamed = { ...marks, additionalAssets: { audio: [{ ...asset, label: 'Second Audio' }] } }
+  assert.equal(commit(renamed), 'committed')
+  assert.equal(ProjectArtworkReference.forProperty(getAsset(), 'customImageDataUrl'), handle)
+  assert.equal(projectPinnedDiscSave(pin).technicalMarks!.additionalAssets!.audio![0].label, asset.label)
+  const { background, ...old } = original
+  assert.ok(background)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: first.id, legacy: old }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: first.id, kind: 'disc', project: original }), 'invalid')
+  assert.equal(read().project.background, before.project.background)
+  assert.equal(snapshot().discHistory?.past.at(-1), first.project)
+})

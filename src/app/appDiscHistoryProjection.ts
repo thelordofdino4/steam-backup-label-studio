@@ -1,3 +1,4 @@
+import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
@@ -17,8 +18,8 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscGuidedWorkflowState } from '../guidedPresets/discGuidedWorkflow.ts'
 import type {
   BackgroundImageSize, ProjectAdditionalLogoAsset, ProjectLogoAssets, ProjectLogoAssetsInput,
-  ProjectMediaMark, ProjectMetadata, ProjectPlatformMarks, ProjectRatingBadge, ProjectTechnicalMarkAsset,
-  ProjectTechnicalMarks, ProjectTechnicalMarksInput, ProjectTitleArtwork,
+  ProjectMediaMark, ProjectMetadata, ProjectPlatformMarks, ProjectRatingBadge,
+  ProjectTitleArtwork,
 } from '../project/projectTypes.ts'
 
 type DiscHistoryProjection = Readonly<{
@@ -29,7 +30,6 @@ type DiscHistoryProjection = Readonly<{
   platformMarks?: ProjectPlatformMarks
   titleArtwork?: ProjectTitleArtwork
   logoAssets?: ProjectLogoAssets
-  technicalMarks?: ProjectTechnicalMarks
   guidedWorkflow?: DiscGuidedWorkflowState
   discTextLayout?: DiscTextLayoutSettings
 }>
@@ -129,12 +129,7 @@ export function prepareDiscHistoryProjection(
         plan.logoAssets = structuredClone(assets)
         break
       }
-      case 'technicalMarks': {
-        const marks = target.technicalMarks
-        if (!isCompleteTechnicalMarks(marks)) return null
-        plan.technicalMarks = structuredClone(marks)
-        break
-      }
+      case 'technicalMarks': break
       case 'editor': break
       case 'discText': break
       default:
@@ -192,18 +187,6 @@ function isCompleteLogoAssets(assets: DeepReadonly<ProjectLogoAssetsInput> | und
     Array.isArray(assets.additionalPublisherLogos) && assets.additionalPublisherLogos.every(isCompleteAdditionalLogo)
 }
 
-function isCompleteTechnicalAsset(asset: Partial<ProjectTechnicalMarkAsset> | undefined): asset is ProjectTechnicalMarkAsset {
-  return !!asset && typeof asset.label === 'string' && (asset.source === 'custom' || asset.source === 'placeholder') &&
-    isNullableString(asset.customImageDataUrl) && isImageSize(asset.customImageSize) && isPositioned(asset.layout)
-}
-
-function isCompleteTechnicalMarks(marks: DeepReadonly<ProjectTechnicalMarksInput> | undefined): marks is ProjectTechnicalMarks {
-  return !!marks && Array.isArray(marks.values) && !!marks.assets &&
-    Object.values(marks.assets).every(isCompleteTechnicalAsset) &&
-    (marks.additionalAssets === undefined || (!!marks.additionalAssets &&
-      Object.values(marks.additionalAssets).every(entries => Array.isArray(entries) && entries.every(isCompleteTechnicalAsset))))
-}
-
 function cloneImageSize(size: BackgroundImageSize): BackgroundImageSize
 function cloneImageSize(size: BackgroundImageSize | null): BackgroundImageSize | null
 function cloneImageSize(size: BackgroundImageSize | null): BackgroundImageSize | null {
@@ -253,6 +236,7 @@ export function prepareDiscHistoryGuidedAttachment({
       discTextValues: content.values,
       discTextValueSources: content.valueSources,
       metadata: target.metadata ?? rendered.metadata,
+      technicalMarks: readCommittedTechnicalMarks(target.technicalMarks, template),
       background: {
         enabled: target.background.enabled ?? true,
         imageDataUrl: readDiscBackgroundAsset(target.background.asset),
@@ -279,7 +263,6 @@ export function stepProjectedDiscHistory(
     setMediaMark(value: ProjectMediaMark): void
     setPlatformMarks(value: ProjectPlatformMarks): void
     setLogoAssets(value: ProjectLogoAssets): void
-    setTechnicalMarks(value: ProjectTechnicalMarks): void
     /** Prepare both persisted slots and their runtime attachment from target. */
     prepareGuidedAttachment?(
       workflow: DiscGuidedWorkflowState, target: DiscProjectSession['project'],
@@ -313,7 +296,6 @@ export function stepProjectedDiscHistory(
     if (plan.mediaMark) editor.setMediaMark(plan.mediaMark)
     if (plan.platformMarks) editor.setPlatformMarks(plan.platformMarks)
     if (plan.logoAssets) editor.setLogoAssets(plan.logoAssets)
-    if (plan.technicalMarks) editor.setTechnicalMarks(plan.technicalMarks)
     applyGuided?.()
   })
   if (!result) throw new Error('The history editor batch must run synchronously.')

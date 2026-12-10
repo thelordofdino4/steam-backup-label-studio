@@ -39,8 +39,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     setProjectMediaMark: ValueSetter<RestoredProjectState['projectMediaMark']>
     setProjectPlatformMarks:
       ValueSetter<RestoredProjectState['projectPlatformMarks']>
-    setProjectTechnicalMarks:
-      ValueSetter<RestoredProjectState['projectTechnicalMarks']>
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
   }>
   transientEditor: Readonly<{
@@ -119,9 +117,6 @@ function applyDiscCandidate(
   dependencies.discProject.setProjectRatingBadge(restored.projectRatingBadge)
   dependencies.discProject.setProjectMediaMark(restored.projectMediaMark)
   dependencies.discProject.setProjectPlatformMarks(restored.projectPlatformMarks)
-  dependencies.discProject.setProjectTechnicalMarks(
-    restored.projectTechnicalMarks,
-  )
   dependencies.transientEditor.clearDiscArtworkSelection()
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)

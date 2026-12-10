@@ -1,12 +1,12 @@
+import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
+import { useDiscDocumentField } from './useDiscDocumentField.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
 import {
-  useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
-  type Dispatch,
-  type SetStateAction,
 } from 'react'
 import { clampProjectTechnicalMarksToSafeZone } from '../layout/discElementSafeZone'
 import {
@@ -14,6 +14,9 @@ import {
   clearTechnicalMarkImage,
   createDefaultProjectTechnicalMarks,
   getProjectTechnicalMarkAsset,
+  getProjectTechnicalMarkAssetEntries,
+  getTechnicalMarkValuesForRestore,
+  readCommittedTechnicalMarks,
   removeTechnicalMarkAsset,
   resetProjectTechnicalMarkLayout,
   updateTechnicalMarkLabel,
@@ -32,51 +35,81 @@ import type { DiscTemplate } from '../types/template'
 
 type UseTechnicalMarksOptions = {
   selectedDiscTemplate: DiscTemplate
+  finishOtherGesture?: () => boolean
   announceStatus: (message: string) => void
 }
 
 export function useTechnicalMarks({
   selectedDiscTemplate,
+  finishOtherGesture,
   announceStatus,
 }: UseTechnicalMarksOptions) {
   const asyncWork = useProjectAsyncWork()
-  const [projectTechnicalMarks, setProjectTechnicalMarksState] =
-    useState<ProjectTechnicalMarks>(() => createDefaultProjectTechnicalMarks())
-  const projectTechnicalMarksRef = useRef<ProjectTechnicalMarks>(
-    projectTechnicalMarks,
-  )
-  const setProjectTechnicalMarks: Dispatch<
-    SetStateAction<ProjectTechnicalMarks>
-  > = (action) => {
-    setProjectTechnicalMarksState((currentMarks) => {
-      const nextMarks = typeof action === 'function'
-        ? (action as (marks: ProjectTechnicalMarks) => ProjectTechnicalMarks)(
-          currentMarks,
-        )
-        : action
-
-      projectTechnicalMarksRef.current = nextMarks
-      return nextMarks
+  const field = useDiscDocumentField('technicalMarks')
+  const disc = field.readSession()
+  const { controller: draft, value: draftValue } = useDiscContinuousDraft<ProjectTechnicalMarks>('artwork')
+  const accepted = useMemo(() => readCommittedTechnicalMarks(field.value, selectedDiscTemplate), [field.value, selectedDiscTemplate])
+  // Case placement commits into its target slot. These are the source choices for its next placement.
+  const [caseSources, setCaseSources] = useState(createDefaultProjectTechnicalMarks)
+  const caseSourceRef = useRef(caseSources)
+  const projectTechnicalMarks = disc ? accepted : caseSources
+  function setProjectTechnicalMarks(action: ProjectTechnicalMarks | ((current: ProjectTechnicalMarks) => ProjectTechnicalMarks)) {
+    if (!disc) {
+      const next = typeof action === 'function' ? action(caseSourceRef.current) : action
+      caseSourceRef.current = next
+      setCaseSources(next)
+      return next
+    }
+    return field.edit((root, session) => {
+      if (session.revision !== disc.revision || session.project.technicalMarks !== field.value) return
+      const generation = root.getStateSnapshot().generation
+      const marks = typeof action === 'function' ? action(accepted) : action
+      const result = root.commitDiscEditorDocumentEdit({ kind: 'technical-marks', marks, sessionId: session.id, expectedGeneration: generation })
+      if (result === 'committed' || result === 'no-op') return readCommittedTechnicalMarks(field.readField(), selectedDiscTemplate)
+    })
+  }
+  function editMarks(action: ProjectTechnicalMarks | ((current: ProjectTechnicalMarks) => ProjectTechnicalMarks)) {
+    if (disc && finishOtherGesture && !finishOtherGesture()) return
+    return setProjectTechnicalMarks(action)
+  }
+  function resetCaseTechnicalSources() {
+    asyncWork.invalidateAll()
+    caseSourceRef.current = createDefaultProjectTechnicalMarks()
+    setCaseSources(caseSourceRef.current)
+  }
+  function beginGeometry(key: string) {
+    return draft.begin(key, accepted, value => !!setProjectTechnicalMarks(value))
+  }
+  function technicalMarkRangeGesture(value: TechnicalMarkValue, field: TechnicalMarkLayoutField, assetId?: string | null) {
+    return {
+      begin: beginGeometry,
+      update: (key: string, amount: number) => draft.update(key, marks => clampProjectTechnicalMarksToSafeZone(
+        updateTechnicalMarkLayoutField(marks, value, field, amount, assetId), selectedDiscTemplate)),
+      finish: draft.finish, cancel: draft.cancel,
+    }
+  }
+  function setGroupVisibility(enabled: boolean, remembered: TechnicalMarkValue[]) {
+    editMarks(before => {
+      let next = before
+      if (enabled) {
+        for (const value of getTechnicalMarkValuesForRestore(before, remembered)) {
+          next = before.values.includes(value) ? updateTechnicalMarkLayoutField(next, value, 'enabled', true) :
+            updateTechnicalMarkToggle(next, value, true, selectedDiscTemplate)
+          next = clampProjectTechnicalMarksToSafeZone(next, selectedDiscTemplate)
+        }
+      } else {
+        for (const value of before.values) {
+          for (const { assetId } of getProjectTechnicalMarkAssetEntries(before, value)) {
+            next = clampProjectTechnicalMarksToSafeZone(updateTechnicalMarkLayoutField(next, value, 'enabled', false, assetId), selectedDiscTemplate)
+          }
+        }
+      }
+      return next
     })
   }
 
-  useEffect(() => {
-    projectTechnicalMarksRef.current = projectTechnicalMarks
-  }, [projectTechnicalMarks])
-
-  function clampProjectTechnicalMarksToTemplate(template: DiscTemplate) {
-    setProjectTechnicalMarks((currentMarks) =>
-      clampProjectTechnicalMarksToSafeZone(currentMarks, template),
-    )
-  }
-
-  function resetProjectTechnicalMarks() {
-    asyncWork.invalidateAll()
-    setProjectTechnicalMarks(createDefaultProjectTechnicalMarks())
-  }
-
   function handleTechnicalMarkToggle(value: TechnicalMarkValue, enabled: boolean) {
-    setProjectTechnicalMarks((currentMarks) =>
+    editMarks((currentMarks) =>
       clampProjectTechnicalMarksToSafeZone(
         updateTechnicalMarkToggle(
           currentMarks,
@@ -97,25 +130,25 @@ export function useTechnicalMarks({
     assetId?: string | null,
     onImported?: (state: ProjectTechnicalMarks) => void,
   ) {
-    return imageImport.upload({
+    return imageImport.upload<ProjectTechnicalMarks | undefined>({
       event,
       lane: `image:technical:${value}:${assetId ?? "primary"}`,
       selectSize: state => getProjectTechnicalMarkAsset(state, value, selectedDiscTemplate, assetId).customImageSize,
+      acceptedSize: state => state && getProjectTechnicalMarkAsset(state, value, selectedDiscTemplate, assetId).customImageSize,
       invalidFileMessage: 'Choose an image file for the technical mark.',
       successMessage: file => `Using ${file.name} as the technical mark.`,
       apply: (importedImage) => {
         const nextMarks = applyImportedTechnicalMark(
-          projectTechnicalMarksRef.current,
+          disc ? accepted : caseSourceRef.current,
           value,
           importedImage,
           selectedDiscTemplate,
           assetId,
         )
 
-        setProjectTechnicalMarks(nextMarks)
-
-        onImported?.(nextMarks)
-        return nextMarks
+        const committed = editMarks(nextMarks)
+        if (committed) onImported?.(committed)
+        return committed
       },
     })
   }
@@ -125,7 +158,7 @@ export function useTechnicalMarks({
     source: TechnicalMarkSource,
     assetId?: string | null,
   ) {
-    setProjectTechnicalMarks((currentMarks) =>
+    editMarks((currentMarks) =>
       clampProjectTechnicalMarksToSafeZone(
         updateTechnicalMarkSource(currentMarks, value, source, assetId),
         selectedDiscTemplate,
@@ -139,7 +172,7 @@ export function useTechnicalMarks({
     layoutValue: boolean | number,
     assetId?: string | null,
   ) {
-    setProjectTechnicalMarks((currentMarks) =>
+    editMarks((currentMarks) =>
       clampProjectTechnicalMarksToSafeZone(
         updateTechnicalMarkLayoutField(
           currentMarks,
@@ -158,7 +191,7 @@ export function useTechnicalMarks({
     label: string,
     assetId?: string | null,
   ) {
-    setProjectTechnicalMarks((currentMarks) =>
+    editMarks((currentMarks) =>
       updateTechnicalMarkLabel(currentMarks, value, label, assetId),
     )
   }
@@ -168,7 +201,7 @@ export function useTechnicalMarks({
     assetId?: string | null,
   ) {
     asyncWork.invalidateAll()
-    setProjectTechnicalMarks((currentMarks) =>
+    editMarks((currentMarks) =>
       clampProjectTechnicalMarksToSafeZone(
         clearTechnicalMarkImage(currentMarks, value, assetId),
         selectedDiscTemplate,
@@ -183,7 +216,7 @@ export function useTechnicalMarks({
     assetId?: string | null,
   ) {
     asyncWork.invalidateAll()
-    setProjectTechnicalMarks((currentMarks) =>
+    editMarks((currentMarks) =>
       clampProjectTechnicalMarksToSafeZone(
         resetProjectTechnicalMarkLayout(
           currentMarks,
@@ -201,15 +234,14 @@ export function useTechnicalMarks({
   function handleAddTechnicalMarkAsset(value: TechnicalMarkValue) {
     const nextMarks = clampProjectTechnicalMarksToSafeZone(
       addTechnicalMarkAsset(
-        projectTechnicalMarksRef.current,
+        disc ? accepted : caseSourceRef.current,
         value,
         selectedDiscTemplate,
       ),
       selectedDiscTemplate,
     )
 
-    setProjectTechnicalMarks(nextMarks)
-    return nextMarks
+    return editMarks(nextMarks) ?? projectTechnicalMarks
   }
 
   function handleRemoveTechnicalMarkAsset(
@@ -218,20 +250,19 @@ export function useTechnicalMarks({
   ) {
     asyncWork.invalidateAll()
     const nextMarks = removeTechnicalMarkAsset(
-      projectTechnicalMarksRef.current,
+      disc ? accepted : caseSourceRef.current,
       value,
       assetId,
     )
 
-    setProjectTechnicalMarks(nextMarks)
-    return nextMarks
+    return editMarks(nextMarks) ?? projectTechnicalMarks
   }
 
   return {
     projectTechnicalMarks,
-    setProjectTechnicalMarks,
-    clampProjectTechnicalMarksToTemplate,
-    resetProjectTechnicalMarks,
+    visibleTechnicalMarks: draftValue ?? projectTechnicalMarks,
+    technicalMarkDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
+    technicalMarkRangeGesture, setGroupVisibility, resetCaseTechnicalSources,
     handleTechnicalMarkToggle,
     handleTechnicalMarkUpload,
     handleTechnicalMarkSourceChange,
