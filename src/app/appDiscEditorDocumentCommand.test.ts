@@ -496,3 +496,30 @@ test('media source and layout preserve the pinned alpha image and reject both st
   assert.equal(read(), moved)
   assert.equal(snapshot().discHistory?.past.at(-1), first.project)
 })
+
+
+test('platform inference and source ownership reject stale echoes and retain the pinned PC image', () => {
+  const { root, read, basis, snapshot } = setup()
+  const before = read()
+  const original = materializeDiscProject(before.project)
+  const pc = { source: 'custom' as const, theme: 'light' as const, customImageDataUrl: 'data:image/png;base64,AA==',
+    customImageSize: { width: 8, height: 4 }, layout: { enabled: true, x: 20, y: 70, scale: 1 } }
+  const marks = { values: ['pc' as const], assets: { pc }, inference: { source: 'manual' as const, status: 'manual' as const,
+    steamAppId: null, values: ['pc' as const], message: 'Manual PC' } }
+  const edit = { kind: 'platform-marks' as const, completeSlot: false, marks }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'committed')
+  const first = read()
+  const pin = pinDiscSaveRevision(first)
+  const handle = ProjectArtworkReference.forProperty(first.project.platformMarks!.assets.pc!, 'customImageDataUrl')
+  assert.ok(handle)
+  const moved = { ...marks, assets: { pc: { ...pc, layout: { ...pc.layout, x: 24 } } } }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), marks: moved }), 'committed')
+  assert.equal(ProjectArtworkReference.forProperty(read().project.platformMarks!.assets.pc!, 'customImageDataUrl'), handle)
+  assert.deepEqual(projectPinnedDiscSave(pin).platformMarks, marks)
+  const { background, ...legacy } = original
+  assert.ok(background)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'disc', project: original }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), marks: { ...marks, values: ['pc','pc'] } }), 'invalid')
+  assert.equal(snapshot().discHistory?.past.at(-1), first.project)
+})

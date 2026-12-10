@@ -1,4 +1,4 @@
-import { createDefaultProjectPlatformMarks } from '../project/projectPlatformMarks.ts'
+import { addAdditionalLogoAsset, normalizeProjectLogoAssets, updateAdditionalLogoAssetLabel } from '../project/projectLogoAssets.ts'
 import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import type { SavedProject } from '../project/projectTypes.ts'
 
@@ -12,16 +12,16 @@ export function withPendingEditorChange(project: SavedProject, value: string): S
       metadata: { ...normalizeProjectMetadata(project.metadata, project.title), title: value },
     }
   }
-  const defaults = createDefaultProjectPlatformMarks()
-  const marks = project.platformMarks ?? defaults
-  const inference = marks.inference ?? defaults.inference!
-  return { ...project, platformMarks: { ...marks, inference: { ...inference, message: value } } }
+  const logos = normalizeProjectLogoAssets(project.logoAssets)
+  const withSlot = logos.additionalDeveloperLogos.length ? logos : addAdditionalLogoAsset(logos, 'developer')
+  const id = withSlot.additionalDeveloperLogos.at(-1)!.id
+  return { ...project, logoAssets: updateAdditionalLogoAssetLabel(withSlot, 'developer', id, value) }
 }
 
 export function pendingEditorValue(project: Readonly<{
   projectType?: 'disc' | 'caseInsert'
   title: string
-  platformMarks?: { inference?: { message: string } }
+  logoAssets?: { additionalDeveloperLogos?: readonly { label?: string }[] }
 }>) {
-  return project.projectType === 'caseInsert' ? project.title : project.platformMarks?.inference?.message
+  return project.projectType === 'caseInsert' ? project.title : project.logoAssets?.additionalDeveloperLogos?.at(-1)?.label
 }

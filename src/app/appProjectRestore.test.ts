@@ -108,7 +108,6 @@ function createRecordingDependencies() {
     discProject: {
       restoreDiscGuidedWorkflow: record('restoreDiscGuidedWorkflow'),
       setProjectLogoAssets: record('setProjectLogoAssets'),
-      setProjectPlatformMarks: record('setProjectPlatformMarks'),
       restoreDiscTemplateState: record('restoreDiscTemplateState'),
     },
     transientEditor: {
@@ -151,7 +150,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'clearPreviewSelections',
     'restoreDiscGuidedWorkflow',
     'setProjectLogoAssets',
-    'setProjectPlatformMarks',
     'clearDiscArtworkSelection',
     'clearDiscLocalScreenshotResults',
     'restoreDiscTemplateState',

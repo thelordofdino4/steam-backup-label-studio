@@ -90,14 +90,14 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
 type DiscGameInput = 'manualGameTitle' | 'selectedSteamGame' | 'projectMetadata'
 type DiscContentInput = 'discTextLayout' | 'discTextSettings' | 'discTextValueSources' | 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources' | 'discTextStyles'
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
-  DiscGameInput | DiscContentInput | 'projectMediaMark' | 'projectRatingBadge' | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
+  DiscGameInput | DiscContentInput | 'projectPlatformMarks' | 'projectMediaMark' | 'projectRatingBadge' | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
 export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' |
   'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'discText' | 'title' | 'game' | 'metadata'> & Partial<Pick<SavedDiscProject, 'title' | 'game' | 'metadata'>> & {
   /** Supplied by older callers only. */
   discText?: SavedDiscProject['discText']
 }
 
-type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscGameInput | DiscContentInput | 'projectMediaMark' | 'projectRatingBadge' | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
+type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscGameInput | DiscContentInput | 'projectPlatformMarks' | 'projectMediaMark' | 'projectRatingBadge' | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
 
 function saveDiscBanner({
   steamLogoPlacement,
@@ -132,7 +132,6 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
   const {
     discGuidedWorkflow,
     projectLogoAssets,
-    projectPlatformMarks,
   } = params
   const guidedLayout = createSavedDiscGuidedLayout(discGuidedWorkflow)
   return {
@@ -149,7 +148,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     ...(owned && { additionalArtwork: owned.projectAdditionalArtwork }),
     ...(owned && { ratingBadge: owned.projectRatingBadge }),
     ...(owned && { mediaMark: owned.projectMediaMark }),
-    platformMarks: projectPlatformMarks,
+    ...(owned && { platformMarks: owned.projectPlatformMarks }),
     ...(owned && { technicalMarks: owned.projectTechnicalMarks }),
     ...(owned && { template: {
       type: 'disc' as const,

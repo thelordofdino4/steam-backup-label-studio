@@ -6,7 +6,7 @@ import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechni
 import { createSavedDiscGuidedLayout } from '../project/projectGuidedWorkflow.ts'
 import { createDefaultProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
 import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
-import type { ProjectLogoAssets, ProjectPlatformMarks } from '../project/projectTypes.ts'
+import type { ProjectLogoAssets } from '../project/projectTypes.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { prepareDiscHistoryProjection, stepProjectedDiscHistory } from './appDiscHistoryProjection.ts'
 
@@ -16,7 +16,6 @@ const noTitleOrTextWrites = {
 
 const noMediaOrPlatformWrites = {
   ...noTitleOrTextWrites,
-  setPlatformMarks() { assert.fail('Unexpected Platform marks owner write') },
 }
 
 function setup() {
@@ -88,7 +87,7 @@ test('unsupported sibling changes and missing legacy owners are refused before s
   const { root, saved, read } = setup()
   const before = read()
   const changedTemplate = { ...saved, template: { ...saved.template, variant: 'custom' as const } }
-  for (const project of [{ ...saved, title: 'Renamed' }, changedTemplate, { ...saved, platformMarks: undefined }]) {
+  for (const project of [{ ...saved, title: 'Renamed' }, changedTemplate]) {
     const session = createLoadedProjectSession({
       sessionId: 'disc', currentPath: 'test.sbls', persistenceFormat: 'sbls-package-v1', project,
     }).activeSession
@@ -97,7 +96,7 @@ test('unsupported sibling changes and missing legacy owners are refused before s
   }
   const sparse = createLoadedProjectSession({
     sessionId: 'disc', currentPath: 'test.sbls', persistenceFormat: 'sbls-package-v1',
-    project: { ...saved, ratingBadge: undefined, mediaMark: undefined },
+    project: { ...saved, ratingBadge: undefined, mediaMark: undefined, platformMarks: undefined },
   }).activeSession
   assert.ok(sparse?.kind === 'disc')
   assert.deepEqual(prepareDiscHistoryProjection(before, sparse.project), {})
@@ -156,31 +155,28 @@ test('one history step restores the media, platform and background fields from t
     operation: { kind: 'visibility', enabled: false, scale: 1.25, offset: { x: 0, y: 1 } },
   }, { kind: 'preset', fields: { mediaMark, platformMarks } }), 'committed')
   const edited = read()
-  let mirror: Pick<DiscLegacyProjectProjection, 'platformMarks'> = { platformMarks }
   const order: string[] = []
   const editor = {
     ...noTitleOrTextWrites,
     batch(apply: () => void) { order.push('start'); apply(); order.push('end') },
-    setPlatformMarks(value: ProjectPlatformMarks) {
-      assert.ok(value); order.push('platform'); mirror = { ...mirror, platformMarks: value }
-    },
   }
-  const { background, mediaMark: editedMedia, ...unchanged } = edited.project
+  const { background, mediaMark: editedMedia, platformMarks: editedPlatform, ...unchanged } = edited.project
+  assert.deepEqual(editedPlatform, platformMarks)
   assert.deepEqual(editedMedia, mediaMark)
   void background
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'committed')
-  assert.deepEqual(order, ['start', 'platform', 'end'])
+  assert.deepEqual(order, ['start', 'end'])
   assert.equal(read().project, before.project)
-  assert.deepEqual(mirror.platformMarks?.values, [])
+  assert.deepEqual(read().project.platformMarks?.values, [])
   assert.deepEqual(read().project.mediaMark, before.project.mediaMark)
   assert.equal(root.acknowledgeDiscHistoryProjection({
-    ...basis(), projection: { ...unchanged, ...mirror } as DiscLegacyProjectProjection,
+    ...basis(), projection: unchanged as DiscLegacyProjectProjection,
   }), 'committed')
   assert.equal(stepProjectedDiscHistory(root, 'redo', editor), 'committed')
   assert.equal(read().project, edited.project)
-  assert.deepEqual(mirror.platformMarks, platformMarks)
+  assert.deepEqual(read().project.platformMarks, platformMarks)
   assert.deepEqual(read().project.mediaMark, mediaMark)
-  assert.notEqual(mirror.platformMarks?.values, edited.project.platformMarks?.values)
+  assert.equal(read().project.platformMarks, edited.project.platformMarks)
 })
 
 test('Title artwork and text geometry are restored without replacing saved text content', () => {

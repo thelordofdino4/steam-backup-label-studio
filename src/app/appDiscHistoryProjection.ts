@@ -1,3 +1,4 @@
+import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
 import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
 import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
 import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
@@ -20,14 +21,13 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscGuidedWorkflowState } from '../guidedPresets/discGuidedWorkflow.ts'
 import type {
   BackgroundImageSize, ProjectAdditionalLogoAsset, ProjectLogoAssets, ProjectLogoAssetsInput,
-  ProjectMetadata, ProjectPlatformMarks,
+  ProjectMetadata,
   ProjectTitleArtwork,
 } from '../project/projectTypes.ts'
 
 type DiscHistoryProjection = Readonly<{
   /** Background already renders directly from the accepted lifecycle snapshot. */
   template?: RestorableDiscTemplateState
-  platformMarks?: ProjectPlatformMarks
   titleArtwork?: ProjectTitleArtwork
   logoAssets?: ProjectLogoAssets
   guidedWorkflow?: DiscGuidedWorkflowState
@@ -84,27 +84,7 @@ export function prepareDiscHistoryProjection(
       }
       case 'ratingBadge': break
       case 'mediaMark': break
-      case 'platformMarks': {
-        const marks = target.platformMarks
-        if (!marks || !Array.isArray(marks.values) || !marks.assets ||
-            (marks.inference && !Array.isArray(marks.inference.values))) return null
-        const entries = Object.entries(marks.assets)
-        if (entries.some(([, mark]) => !mark?.layout)) return null
-        const assets = Object.fromEntries(entries.map(([id, mark]) =>
-          [id, {
-            ...mark,
-            layout: { ...mark.layout },
-            customImageSize: cloneImageSize(mark.customImageSize),
-          }]))
-        const { inference, ...rest } = marks
-        plan.platformMarks = {
-          ...rest,
-          values: [...marks.values],
-          assets,
-          ...(inference && { inference: { ...inference, values: [...inference.values] } }),
-        }
-        break
-      }
+      case 'platformMarks': break
       case 'logoAssets': {
         // Clone only the affected aggregate, never the document or its background.
         const assets = target.logoAssets
@@ -170,16 +150,6 @@ function isCompleteLogoAssets(assets: DeepReadonly<ProjectLogoAssetsInput> | und
     Array.isArray(assets.additionalPublisherLogos) && assets.additionalPublisherLogos.every(isCompleteAdditionalLogo)
 }
 
-function cloneImageSize(size: BackgroundImageSize): BackgroundImageSize
-function cloneImageSize(size: BackgroundImageSize | null): BackgroundImageSize | null
-function cloneImageSize(size: BackgroundImageSize | null): BackgroundImageSize | null {
-  return size && {
-    ...size,
-    ...(size.contentBounds && { contentBounds: { ...size.contentBounds } }),
-    ...(size.contentShape && { contentShape: { ...size.contentShape } }),
-  }
-}
-
 /** Rebuild the fitted Guided attachment from accepted owner values, not Open.
  * Unchanged needed owners may come from the mounted editor only if its captured
  * projection still matches the source revision. A blank destination clears the
@@ -197,7 +167,7 @@ export function prepareDiscHistoryGuidedAttachment({
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
   const verifiedRenderKeys = [
-    'logoAssets', 'platformMarks',
+    'logoAssets',
   ] as const
   if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
   if (!discTextProjectionMatches(renderProjection.discText, current.discText)) return null
@@ -209,7 +179,7 @@ export function prepareDiscHistoryGuidedAttachment({
       titleArtwork: plan.titleArtwork ?? normalizeProjectTitleArtwork(target.titleArtwork, template, target.steamBackupLogo.placement),
       ratingBadge: readCommittedRatingBadge(target.ratingBadge, template, target.metadata),
       mediaMark: readCommittedMediaMark(target.mediaMark, template),
-      platformMarks: plan.platformMarks ?? rendered.platformMarks,
+      platformMarks: readCommittedPlatformMarks(target.platformMarks, template),
       logoAssets: plan.logoAssets ?? rendered.logoAssets,
       discTextSettings: content.settings,
       discTextLayout: plan.discTextLayout ?? readCommittedDiscTextLayout(target.discText?.layout, target.steamBackupLogo.placement, template),
@@ -242,7 +212,6 @@ export function stepProjectedDiscHistory(
   editor: Readonly<{
     batch(apply: () => void): void
     setTemplate?(value: RestorableDiscTemplateState): void
-    setPlatformMarks(value: ProjectPlatformMarks): void
     setLogoAssets(value: ProjectLogoAssets): void
     /** Prepare both persisted slots and their runtime attachment from target. */
     prepareGuidedAttachment?(
@@ -273,7 +242,6 @@ export function stepProjectedDiscHistory(
         session.revision !== current.revision + 1 || session.project !== target ||
         !accepted.discHistoryProjectionPending) return
     if (plan.template) editor.setTemplate?.(plan.template)
-    if (plan.platformMarks) editor.setPlatformMarks(plan.platformMarks)
     if (plan.logoAssets) editor.setLogoAssets(plan.logoAssets)
     applyGuided?.()
   })

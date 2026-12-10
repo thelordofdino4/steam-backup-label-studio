@@ -1,3 +1,4 @@
+import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
 import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
 import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
 import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
@@ -743,9 +744,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
   })
   const {
-    projectPlatformMarks,
-    setProjectPlatformMarks,
-    resetProjectPlatformMarks,
+    projectPlatformMarks, visiblePlatformMarks, platformDrag, platformRangeGesture, handlePlatformMarkGroupVisibility, resetCasePlatformSources,
     handlePlatformMarkToggle,
     handlePlatformMarkUpload,
     handlePlatformMarkSourceChange,
@@ -757,7 +756,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedDiscTemplate,
     selectedSteamGame,
     announceStatus,
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
+    afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
     applyActivePresetPlacement: (platformMarks) => {
       const result = applyActiveDiscPresetToPlatformMarkState({
         presetState: activeDiscPreset.getActivePresetState(),
@@ -942,7 +942,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     },
     platformMarks: {
       value: projectPlatformMarks,
-      setValue: setProjectPlatformMarks,
+      ...platformDrag,
     },
     technicalMarks: { value: visibleTechnicalMarks, ...technicalMarkDrag },
   })
@@ -1044,7 +1044,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         projectTemplate()
         if (accepted.revision === basis.current.revision) return
         setProjectLogoAssets(fields.logoAssets)
-        setProjectPlatformMarks(fields.platformMarks)
         if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
       })
   }
@@ -1149,7 +1148,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       for (const owner of result.dispatchedOwners) {
         switch (owner) {
           case 'logoAssets': if (mirror.presetField('logoAssets')) setProjectLogoAssets(owners.logoAssets); break
-          case 'platformMarks': if (mirror.presetField('platformMarks')) setProjectPlatformMarks(owners.platformMarks); break
         }
       }
       if (mirror.guided) setDiscGuidedWorkflow(guided)
@@ -1515,7 +1513,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     invalidateAdditionalArtworkImport()
     resetProjectRatingBadge(defaultDiscTemplate)
     resetCaseMediaSource(defaultDiscTemplate)
-    resetProjectPlatformMarks()
+    resetCasePlatformSources()
     resetCaseTechnicalSources()
     resetSteamImportState()
     resetLocalSteamScreenshotSearch()
@@ -1528,7 +1526,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetProjectLogoAssets(defaultDiscTemplate)
     resetProjectRatingBadge(defaultDiscTemplate)
     resetCaseMediaSource(defaultDiscTemplate)
-    resetProjectPlatformMarks()
+    resetCasePlatformSources()
     resetCaseTechnicalSources()
     invalidateAdditionalArtworkImport()
     setActiveCaseInsertTemplatePane('cover')
@@ -1659,7 +1657,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           }, unstable_batchedUpdates, accepted => {
             changed = accepted.revision !== basis.current.revision
             if (changed) {
-              if (plan.platformMarks) setProjectPlatformMarks(plan.platformMarks)
                     setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
               activeDiscPreset.restoreActivePresetState(plan.presetState)
             }
@@ -1718,13 +1715,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
       discGuidedWorkflow,
       projectLogoAssets,
-      projectPlatformMarks,
     }) : null,
     [
       activeWorkspace,
       discGuidedWorkflow,
       projectLogoAssets,
-      projectPlatformMarks,
     ],
   )
 
@@ -1766,7 +1761,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
           setProjectLogoAssets,
-          setProjectPlatformMarks,
           restoreDiscTemplateState,
         },
         transientEditor: {
@@ -1880,7 +1874,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
                 projectMetadata: metadata,
                 projectMediaMark: readCommittedMediaMark(session.project.mediaMark, template.selectedDiscTemplate),
-                projectPlatformMarks,
+                projectPlatformMarks: readCommittedPlatformMarks(session.project.platformMarks, template.selectedDiscTemplate),
                 projectTechnicalMarks: readCommittedTechnicalMarks(session.project.technicalMarks, template.selectedDiscTemplate),
                 exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, metadata, content.valueSources),
@@ -2031,7 +2025,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
       setTemplate: restoreDiscTemplateState,
-      setPlatformMarks: setProjectPlatformMarks,
       setLogoAssets: setProjectLogoAssets,
       prepareGuidedAttachment(workflow, target, plan, current) {
         const projection = captureLegacyDiscProject()
@@ -2192,7 +2185,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectRatingBadge: visibleRatingBadge,
     ratingRangeGesture, mediaRangeGesture,
     projectMediaMark: visibleMediaMark,
-    projectPlatformMarks,
+    projectPlatformMarks: visiblePlatformMarks, platformRangeGesture, handlePlatformMarkGroupVisibility,
     projectTechnicalMarks: visibleTechnicalMarks,
     selectedDiscTemplate,
     handleProjectMetadataChange,
@@ -2522,7 +2515,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         marks={{
           ratingBadge: visibleRatingBadge,
           mediaMark: visibleMediaMark,
-          platformMarks: projectPlatformMarks,
+          platformMarks: visiblePlatformMarks,
           technicalMarks: visibleTechnicalMarks,
         }}
         discText={{
