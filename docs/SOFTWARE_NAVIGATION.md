@@ -701,3 +701,7 @@ Create a disposable Disc, enable the Safe zone guide, open Game Info Logos → O
 On the retained platform test, enabling the group and adding Windows left Undo at zero instead of three. The held PC preview drag published revisions 5–7 before release; a held scale reached revision 9 from 4. The hook still writes the old group projection and the group checkbox loops separate scalar writes. Commit the chosen group and its manual inference atomically. Recheck previous Undo, both visibility flags, image source, final gestures and the independent Case placement behavior.
 
 The mounted group and custom PC cases passed with earlier history, cancellation and held-slider Save intact. The full run found one older preset ownership check still looking for a removed React ref. Check the same inference-before-fit boundary against the document selector and repeat the full suite.
+
+The corrected preset check and platform history cases passed in the broad run. One existing asynchronous right-spine upload case failed in browser setup loading its local page with ERR_NO_BUFFER_SPACE before the replacement assertion. Run the asynchronous import suite alone on the same source and compare its retired-session cases.
+
+All 70 asynchronous replacement/import tests passed together on the same platform-mark source, including the right-spine case.
