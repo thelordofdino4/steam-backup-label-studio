@@ -1,4 +1,4 @@
-name: Advisory native Disc Game and metadata
+name: Advisory native Disc technical marks
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,12 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-game
-            source: a460d60ac9b9ba945c57575142bea1383cfa3ec6
-          - surface: disc-suggestions
-            source: a460d60ac9b9ba945c57575142bea1383cfa3ec6
-          - surface: disc-rating
-            source: a460d60ac9b9ba945c57575142bea1383cfa3ec6
+          - surface: disc-technical-marks
+            source: 7196142fce024b6b2c909a1edebd6972a23c6a17
+          - surface: disc-placement
+            source: 7196142fce024b6b2c909a1edebd6972a23c6a17
+          - surface: tray-marks
+            source: 7196142fce024b6b2c909a1edebd6972a23c6a17
     runs-on: windows-2022
     timeout-minutes: 42
     env:
