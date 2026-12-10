@@ -336,3 +336,27 @@ test('the Disc content view normalizes legacy sources and reuses unaffected text
   assert.equal(renamed.values, initial.values)
   assert.equal(initial.titleValue, '')
 })
+
+for (const field of ['settings', 'valueSources'] as const) {
+  test('a delayed Disc compatibility write cannot replace accepted ' + field, () => {
+    const { root, read, basis, acknowledge, snapshot } = setup()
+    const initial = read()
+    const edit = field === 'settings'
+      ? { kind: 'text-visibility' as const, key: 'developer' as const, enabled: true, completeSlot: false }
+      : { kind: 'text-content' as const, key: 'developer' as const, value: 'Archive', source: 'manual' as const, html: null, completeSlot: false }
+    assert.equal(root.commitDiscEditorDocumentEdit({ ...basis(), ...edit }), 'committed')
+    acknowledge()
+    const accepted = read()
+    const saved = materializeDiscProject(accepted.project)
+    const stale = { ...saved, discText: { ...saved.discText, [field]: initial.project.discText![field] } }
+    const { background, ...echo } = stale
+    assert.ok(background)
+    assert.equal(root.synchronizeDiscLegacyProject({ sessionId: accepted.id, legacy: echo }), 'invalid')
+    assert.equal(root.synchronizeCurrentProject({ sessionId: accepted.id, kind: 'disc', project: stale }), 'invalid')
+    assert.equal(read(), accepted)
+    assert.equal(snapshot().discHistory?.past.at(-1), initial.project)
+    delete echo.discText![field]
+    assert.equal(root.synchronizeDiscLegacyProject({ sessionId: accepted.id, legacy: echo }), 'no-op')
+    assert.equal(read(), accepted)
+  })
+}
