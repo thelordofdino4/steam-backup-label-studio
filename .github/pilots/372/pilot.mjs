@@ -9,7 +9,10 @@ import { setTimeout as sleep } from 'node:timers/promises'
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
-const surface = process.env.MATRIX_SURFACE
+const requestedSurface = process.env.MATRIX_SURFACE
+const benchmark = /^(disc|case)-benchmark-(small|normal|large)$/.exec(requestedSurface)
+const surface = benchmark ? (benchmark[1] === 'disc' ? 'guides' : 'case') : requestedSurface
+const fixtureSize = benchmark?.[2] ?? 'small'
 assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks','disc-media-mark','disc-platform-marks','disc-developer-logos','disc-publisher-logos','disc-guided'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
@@ -95,17 +98,17 @@ const isCase=gameCase||surface==='case'||isList||isBlock||isSpine||placement||av
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
-const evidence = resolve('../evidence',surface)
+const evidence = resolve('../evidence',requestedSurface)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
-const folder = join(process.env.RUNNER_TEMP, 'guides372-'+surface)
+const folder = join(process.env.RUNNER_TEMP, 'guides372-'+requestedSurface)
 mkdirSync(folder)
 const kind=isCase?'case':'disc'
 if (surface.startsWith('disc-')) assert.equal(kind, 'disc', 'Disc scenarios require the Disc fixture')
-const fixture = join(folder, kind+'-large-legacy.json')
+const fixture = join(folder, kind+'-'+fixtureSize+'-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
-const project=createPerformanceFixture(kind+'-small').project
+const project=createPerformanceFixture(kind+'-'+fixtureSize).project
 const gameFields=[
   ['#game-title','title','Archive Original','Portable Archive'],
   ['#game-subtitle','subtitle','Original edition','First edition'],
@@ -290,6 +293,7 @@ const receipt = {
   source: process.env.TESTED_COMMIT,
   executableSha256: sha(readFileSync(exe)),
   fixtureSha256: hash,
+  fixtureKind: kind, fixtureSize, scenario: requestedSurface,
   events: [],
 }
 function record(event, details = {}) {
@@ -1235,7 +1239,7 @@ try {
         assert(studioScale>initial)
       } else {
         await studioCard()
-        await click(await one('button[aria-label="Delete additional '+logoRole+' logo"]'))
+        await click(await one('button[aria-label="Delete Additional '+logoRole+' logo"]'))
         assert.equal(await studioImageCount(),1)
         assert.notEqual(await output('removed-repeat'),expectedPixels)
         await click(await primaryToggle('Show '+logoRole+' logo'))
