@@ -927,7 +927,10 @@ for (const target of ['rating', 'usk']) {
       assert.notEqual(edited.png.pixels, baseline.png.pixels)
       assert.equal(after.revision, before.revision + 1)
       assert.equal(after.past, Math.min(4, before.past + 1))
-      assert.deepEqual(gestureSlots[target].reduce((v, k) => v[k], edited.project.project), after.slot)
+      assert.ok(after.slot.layout.x < 45 && after.slot.layout.y < 45, JSON.stringify(after.slot.layout))
+      assert.equal(after.slot.layout.scale, 1)
+      assert.deepEqual(gestureSlots[target].reduce((v, k) => v[k], edited.project.project).layout, after.slot.layout)
+      assert.deepEqual(edited.project.project.ratingBadge.customImageSize.contentBounds, newer.bounds)
       for (const [direction, expected] of [['undo', baseline], ['redo', edited]]) {
         assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
         await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)

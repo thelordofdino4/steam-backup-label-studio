@@ -164,6 +164,7 @@ export function RatingBadgeControls({
   selectedDiscTemplate,
   ratingRangeGesture,
   handleRatingBadgeLayoutChange,
+  handleRatingBadgeLayoutPreset,
   handleSupplementalUskRatingBadgeLayoutChange,
   handleResetRatingBadgeLayout,
   handleResetSupplementalUskRatingBadgeLayout,
@@ -179,6 +180,7 @@ export function RatingBadgeControls({
   | 'handleRatingBadgeUpload'
   | 'handleRatingBadgeSourceChange'
   | 'handleRatingBadgeEnabledChange'
+  | 'handleRatingBadgeLayoutPreset'
   | 'handleRatingBadgeLayoutChange'
   | 'handleSupplementalUskRatingBadgeEnabledChange'
   | 'handleSupplementalUskRatingBadgeValueChange'
@@ -212,22 +214,6 @@ export function RatingBadgeControls({
     nominalMax: 2,
   })
 
-  const applyRatingBadgePreset = (presetId: string) => {
-    const preset = RATING_BADGE_LAYOUT_PRESETS.find((candidate) => candidate.id === presetId)
-    if (!preset) return
-    handleRatingBadgeLayoutChange('x', preset.x)
-    handleRatingBadgeLayoutChange('y', preset.y)
-    handleRatingBadgeLayoutChange('scale', preset.scale)
-  }
-
-  const applySupplementalUskBadgePreset = (presetId: string) => {
-    const preset = RATING_BADGE_LAYOUT_PRESETS.find((candidate) => candidate.id === presetId)
-    if (!preset) return
-    handleSupplementalUskRatingBadgeLayoutChange('x', preset.x)
-    handleSupplementalUskRatingBadgeLayoutChange('y', preset.y)
-    handleSupplementalUskRatingBadgeLayoutChange('scale', preset.scale)
-  }
-
   return (
     <RatingBadgeSetupControls
       {...props}
@@ -236,7 +222,7 @@ export function RatingBadgeControls({
         <>
           <label className="field-label spacing-top" htmlFor="usk-rating-badge-layout-preset">USK layout preset</label>
           <select id="usk-rating-badge-layout-preset" defaultValue="" onChange={(event) => {
-            applySupplementalUskBadgePreset(event.target.value)
+            handleRatingBadgeLayoutPreset('usk', event.target.value)
             event.currentTarget.value = ''
           }}>
             <option value="">Choose preset...</option>
@@ -288,7 +274,7 @@ export function RatingBadgeControls({
     >
       <label className="field-label spacing-top" htmlFor="rating-badge-layout-preset">Layout preset</label>
       <select id="rating-badge-layout-preset" defaultValue="" onChange={(event) => {
-        applyRatingBadgePreset(event.target.value)
+        handleRatingBadgeLayoutPreset('primary', event.target.value)
         event.currentTarget.value = ''
       }}>
         <option value="">Choose preset...</option>

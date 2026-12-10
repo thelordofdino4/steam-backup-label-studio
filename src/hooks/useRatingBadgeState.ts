@@ -1,3 +1,4 @@
+import { RATING_BADGE_LAYOUT_PRESETS } from '../layout/presets.ts'
 import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type { DiscRatingAppearanceChange } from '../lifecycle/canonicalProject.ts'
@@ -15,6 +16,7 @@ import {
   clearRatingBadgeImage,
   createDefaultProjectRatingBadge,
   resetProjectRatingBadgeLayout,
+  getRatingBadgeElementLayout, setRatingBadgeElementLayout, type RatingBadgeElementKey,
   resetSupplementalUskRatingBadgeLayout,
   updateRatingBadgeLayoutField,
   updateRatingBadgeSource,
@@ -63,7 +65,7 @@ export function useRatingBadgeState({
   const projectRatingBadge = document?.badge ?? caseRatingSource
   const { controller: draft, value: draftValue } = useDiscContinuousDraft<ProjectRatingBadge>('artwork')
   const projectRatingBadgeRef = useRef(caseRatingSource)
-  const readBadge = () => document?.read() ?? projectRatingBadgeRef.current
+  const readBadge = () => document ? document.read() ?? document.badge : projectRatingBadgeRef.current
   function beginGeometry(key: string, badgeKey: 'primary' | 'usk') {
     return draft.begin(key, projectRatingBadge, value => badgeKey === 'primary'
       ? commitManualLayout?.(value) === true
@@ -78,7 +80,6 @@ export function useRatingBadgeState({
       finish: draft.finish, cancel: draft.cancel,
     }
   }
-
 
   useEffect(() => {
     projectRatingBadgeRef.current = caseRatingSource
@@ -210,6 +211,18 @@ export function useRatingBadgeState({
     applyRatingAppearance(nextBadge, { kind: 'source', source })
   }
 
+  function handleRatingBadgeLayoutPreset(key: RatingBadgeElementKey, id: string) {
+    const preset = RATING_BADGE_LAYOUT_PRESETS.find(item => item.id === id)
+    if (!preset) return
+    const current = readBadge()
+    const layout = { ...getRatingBadgeElementLayout(current, key), x: preset.x, y: preset.y, scale: preset.scale }
+    const next = clampProjectRatingBadgeToSafeZone(setRatingBadgeElementLayout(current, key, layout),
+      selectedDiscTemplate, projectMetadata)
+    if (key === 'usk') applyRatingAppearance(next, { kind: 'usk-layout' })
+    else if (commitManualLayout) commitManualLayout(next)
+    else commitProjectRatingBadge(next)
+  }
+
   function handleRatingBadgeLayoutChange(
     field: RatingBadgeLayoutField,
     value: boolean | number,
@@ -284,7 +297,8 @@ export function useRatingBadgeState({
 
   return {
     projectRatingBadge, visibleRatingBadge: draftValue ?? projectRatingBadge,
-    ratingRangeGesture, ratingDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
+    ratingRangeGesture: document ? ratingRangeGesture : undefined,
+    ratingDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
     setCaseRatingSource: setProjectRatingBadge,
     clampProjectRatingBadgeToTemplate,
     resetProjectRatingBadge,
@@ -292,6 +306,7 @@ export function useRatingBadgeState({
     handleRatingBadgeUpload,
     handleRatingBadgeSourceChange,
     handleRatingBadgeLayoutChange,
+    handleRatingBadgeLayoutPreset,
     handleSupplementalUskRatingBadgeEnabledChange,
     handleSupplementalUskRatingBadgeValueChange,
     handleSupplementalUskRatingBadgeLayoutChange,

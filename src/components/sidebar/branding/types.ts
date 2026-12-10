@@ -92,6 +92,7 @@ export type BrandingPanelProps = {
   ) => ProjectRatingBadge | null | void | Promise<ProjectRatingBadge | null | void>
   handleRatingBadgeSourceChange: (source: RatingBadgeSource) => void
   handleRatingBadgeEnabledChange: (enabled: boolean) => void
+  handleRatingBadgeLayoutPreset: (key: 'primary' | 'usk', id: string) => void
   handleRatingBadgeLayoutChange: (field: keyof RatingBadgeLayout, value: boolean | number) => void
   handleSupplementalUskRatingBadgeEnabledChange: (enabled: boolean) => void
   handleSupplementalUskRatingBadgeValueChange: (ratingValue: string) => void
