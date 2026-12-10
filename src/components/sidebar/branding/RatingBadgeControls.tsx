@@ -162,6 +162,7 @@ export function RatingBadgeSetupControls({
 export function RatingBadgeControls({
   projectRatingBadge,
   selectedDiscTemplate,
+  ratingRangeGesture,
   handleRatingBadgeLayoutChange,
   handleSupplementalUskRatingBadgeLayoutChange,
   handleResetRatingBadgeLayout,
@@ -172,6 +173,7 @@ export function RatingBadgeControls({
   | 'projectMetadata'
   | 'projectRatingBadge'
   | 'selectedDiscTemplate'
+  | 'ratingRangeGesture'
   | 'handleProjectMetadataChange'
   | 'handleProjectMetadataFieldsChange'
   | 'handleRatingBadgeUpload'
@@ -243,6 +245,7 @@ export function RatingBadgeControls({
 
           <EditorStackedRangeField
             id="usk-rating-badge-scale"
+            pointerGesture={ratingRangeGesture?.('usk', 'scale')}
             label="USK scale"
             min={0.25}
             max={2}
@@ -255,6 +258,7 @@ export function RatingBadgeControls({
           />
           <EditorStackedRangeField
             id="usk-rating-badge-x"
+            pointerGesture={ratingRangeGesture?.('usk', 'x')}
             label="USK X position"
             min={supplementalUskSliderRanges.x.min}
             max={supplementalUskSliderRanges.x.max}
@@ -267,6 +271,7 @@ export function RatingBadgeControls({
           />
           <EditorStackedRangeField
             id="usk-rating-badge-y"
+            pointerGesture={ratingRangeGesture?.('usk', 'y')}
             label="USK Y position"
             min={supplementalUskSliderRanges.y.min}
             max={supplementalUskSliderRanges.y.max}
@@ -292,6 +297,7 @@ export function RatingBadgeControls({
 
       <EditorStackedRangeField
         id="rating-badge-scale"
+        pointerGesture={ratingRangeGesture?.('primary', 'scale')}
         label="Scale"
         min={ratingBadgeScaleControlRange.min}
         max={ratingBadgeScaleControlRange.max}
@@ -302,6 +308,7 @@ export function RatingBadgeControls({
       />
       <EditorStackedRangeField
         id="rating-badge-x"
+        pointerGesture={ratingRangeGesture?.('primary', 'x')}
         label="X position"
         min={sliderRanges.x.min}
         max={sliderRanges.x.max}
@@ -312,6 +319,7 @@ export function RatingBadgeControls({
       />
       <EditorStackedRangeField
         id="rating-badge-y"
+        pointerGesture={ratingRangeGesture?.('primary', 'y')}
         label="Y position"
         min={sliderRanges.y.min}
         max={sliderRanges.y.max}

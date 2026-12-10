@@ -90,14 +90,14 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
 type DiscGameInput = 'manualGameTitle' | 'selectedSteamGame' | 'projectMetadata'
 type DiscContentInput = 'discTextLayout' | 'discTextSettings' | 'discTextValueSources' | 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources' | 'discTextStyles'
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
-  DiscGameInput | DiscContentInput | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
+  DiscGameInput | DiscContentInput | 'projectRatingBadge' | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
 export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' |
   'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'discText' | 'title' | 'game' | 'metadata'> & Partial<Pick<SavedDiscProject, 'title' | 'game' | 'metadata'>> & {
   /** Supplied by older callers only. */
   discText?: SavedDiscProject['discText']
 }
 
-type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscGameInput | DiscContentInput | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
+type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscGameInput | DiscContentInput | 'projectRatingBadge' | 'projectTechnicalMarks' | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
 
 function saveDiscBanner({
   steamLogoPlacement,
@@ -132,7 +132,6 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
   const {
     discGuidedWorkflow,
     projectLogoAssets,
-    projectRatingBadge,
     projectMediaMark,
     projectPlatformMarks,
   } = params
@@ -149,7 +148,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     ...(owned && { titleArtwork: owned.projectTitleArtwork }),
     ...(owned && { discNumberArtwork: owned.projectDiscNumberArtwork }),
     ...(owned && { additionalArtwork: owned.projectAdditionalArtwork }),
-    ratingBadge: projectRatingBadge,
+    ...(owned && { ratingBadge: owned.projectRatingBadge }),
     mediaMark: projectMediaMark,
     platformMarks: projectPlatformMarks,
     ...(owned && { technicalMarks: owned.projectTechnicalMarks }),

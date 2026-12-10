@@ -40,7 +40,7 @@ export function applyDiscEditorDocumentEdit(
     if (current?.kind !== 'disc' || current.id !== basis.current.id ||
         current.revision !== basis.current.revision + (result === 'committed' ? 1 : 0) ||
         (result === 'committed' && !snapshot.discHistoryProjectionPending &&
-          ((operation.kind !== 'text-content' && operation.kind !== 'text-appearance' && operation.kind !== 'text-visibility' && operation.kind !== 'game-text-field') || basis.current.project.editor !== current.project.editor))) return
+          ((operation.kind !== 'text-content' && operation.kind !== 'text-appearance' && operation.kind !== 'text-visibility' && operation.kind !== 'game-text-field' && operation.kind !== 'primary-rating' && operation.kind !== 'rating-appearance') || basis.current.project.editor !== current.project.editor))) return
     project?.(current)
     applied = true
   })

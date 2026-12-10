@@ -125,6 +125,7 @@ export type BrandingPanelProps = {
   ) => void
   handleClearPlatformMarkImage: (value: PlatformMarkValue) => void
   handleResetPlatformMarkLayout: (value: PlatformMarkValue) => void
+  ratingRangeGesture?: (badgeKey: 'primary' | 'usk', field: 'scale' | 'x' | 'y') => EditorRangePointerGesture
   handleTechnicalMarkGroupVisibility?: (enabled: boolean, remembered: TechnicalMarkValue[]) => void
   technicalMarkRangeGesture?: (value: TechnicalMarkValue, field: 'scale' | 'x' | 'y', assetId?: string | null) => EditorRangePointerGesture
   handleTechnicalMarkToggle: (value: TechnicalMarkValue, enabled: boolean) => void

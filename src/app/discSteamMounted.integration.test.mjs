@@ -840,7 +840,41 @@ test('Disc custom rating upload started before Save As is adopted by the same co
   } finally { await page.close() }
 })
 
+const gestureSlots = {
+  technical: ['technicalMarks', 'assets', 'audio'], title: ['titleArtwork'],
+  rating: ['ratingBadge'], usk: ['ratingBadge', 'uskBadge'],
+  additional: ['additionalArtwork', 'elements', 0],
+}
+function gestureRange(target, axis) {
+  if (target === 'rating' || target === 'usk') return '#' + (target === 'usk' ? 'usk-' : '') + 'rating-badge-' + axis
+  if (target === 'technical') return '#technical-mark-' + axis + '-audio'
+  return 'input[type="range"][id$="-' + axis + '"]'
+}
+async function readGestureState(page, path) {
+  return page.evaluate(path => {
+    const { revision, past } = window.readDiscHistoryDiagnostic()
+    return { revision, past, slot: path.reduce((value, key) => value[key], window.readDiscHistoryProject()) }
+  }, path)
+}
+
 async function openDiscArtworkGestureTarget(page, kind) {
+  if (kind === 'rating' || kind === 'usk') {
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Rating badge')
+    await page.getByLabel('Show rating badge', { exact: true }).check()
+    await page.locator('#branding-rating-system').selectOption('PEGI')
+    await page.locator('#branding-rating-value').selectOption('12')
+    await page.locator('#rating-badge-source').selectOption('custom')
+    await page.locator('#rating-badge-upload').setInputFiles({
+      name: 'rating.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await page.waitForFunction(url => window.readDiscHistoryProject().ratingBadge.customImageDataUrl === url, newer.dataUrl)
+    if (kind === 'usk') {
+      await page.getByLabel('Show additional USK badge', { exact: true }).check()
+      await page.locator('#branding-usk-rating-value').selectOption('16')
+    }
+    return page.locator('#rating-badge-source').locator('xpath=ancestor::details[1]')
+  }
   if (kind === 'technical') {
     await revealInspectorRole(page, 'Game Info Logos')
     await requireInspectorSection(page, 'Technical marks')
@@ -876,7 +910,36 @@ async function openDiscArtworkGestureTarget(page, kind) {
   return card
 }
 
-for (const kind of ['additional', 'title', 'technical']) {
+for (const target of ['rating', 'usk']) {
+  test('Disc ' + target + ' placement preset preserves prior history in one revision', { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await openDiscArtworkGestureTarget(page, target)
+      await reveal(page, 'Project File')
+      const before = await readGestureState(page, gestureSlots[target])
+      const baseline = await captureProjectAndPng(page, 'before')
+      await page.locator(target === 'usk' ? '#usk-rating-badge-layout-preset' : '#rating-badge-layout-preset').selectOption('top-left')
+      await drain(page)
+      const after = await readGestureState(page, gestureSlots[target])
+      const edited = await captureProjectAndPng(page, 'applied')
+      assert.notEqual(edited.png.pixels, baseline.png.pixels)
+      assert.equal(after.revision, before.revision + 1)
+      assert.equal(after.past, Math.min(4, before.past + 1))
+      assert.deepEqual(gestureSlots[target].reduce((v, k) => v[k], edited.project.project), after.slot)
+      for (const [direction, expected] of [['undo', baseline], ['redo', edited]]) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        const result = await captureProjectAndPng(page, direction)
+        assert.deepEqual(result.project, expected.project)
+        assert.equal(result.png.pixels, expected.png.pixels)
+      }
+    } finally { await page.close() }
+  })
+}
+
+for (const kind of ['additional', 'title', 'technical', 'rating', 'usk']) {
   test('a Disc ' + kind + ' artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -887,17 +950,21 @@ for (const kind of ['additional', 'title', 'technical']) {
       const card = await openDiscArtworkGestureTarget(page, kind)
       await reveal(page, 'Project File')
       const before = await captureProjectAndPng(page, 'before')
-      const read = () => page.evaluate(kind => {
-        const { revision, past } = window.readDiscHistoryDiagnostic()
-        return { revision, past, layout: (kind === 'technical' ? window.readDiscHistoryProject().technicalMarks.assets.audio : kind === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0]).layout }
-      }, kind)
+      const read = async () => {
+        const { revision, past, slot } = await readGestureState(page, gestureSlots[kind])
+        return { revision, past, layout: slot.layout }
+      }
       const initial = await read()
-      const image = page.locator(kind === 'technical' ? '.disc-technical-mark-layer' : kind === 'title' ? '.disc-title-artwork' : '.disc-additional-artwork-layer .disc-additional-artwork')
+      const image = page.locator({
+        technical: '.disc-technical-mark-layer', title: '.disc-title-artwork',
+        rating: '[aria-label="Rating badge layer"]', usk: '[aria-label="Additional USK rating badge layer"]',
+        additional: '.disc-additional-artwork-layer .disc-additional-artwork',
+      }[kind])
       async function hold() {
         const layout = (await read()).layout
         const options = []
         for (const axis of ['x', 'y']) {
-          const range = card.locator(kind === 'technical' ? '#technical-mark-'+axis+'-audio' : 'input[type="range"][id$="-' + axis + '"]')
+          const range = card.locator(gestureRange(kind, axis))
           const [min, max] = await range.evaluate(node => [Number(node.min), Number(node.max)])
           const offset = kind === 'title' && axis === 'x' ? 50 : 0
           for (const limit of [min, max]) options.push({ axis, left: limit + offset - layout[axis] })
@@ -938,7 +1005,7 @@ for (const kind of ['additional', 'title', 'technical']) {
       const edited = await captureProjectAndPng(page, 'applied')
       assert.notEqual(edited.png.pixels, before.png.pixels)
       const saved = edited.project.project
-      assert.deepEqual((kind === 'technical' ? saved.technicalMarks.assets.audio : kind === 'title' ? saved.titleArtwork : saved.additionalArtwork.elements[0]).layout, released.layout)
+      assert.deepEqual(gestureSlots[kind].reduce((value, key) => value[key], saved).layout, released.layout)
       const second = await hold()
       const cancelBox = await image.boundingBox()
       assert.ok(cancelBox && Math.abs(cancelBox[second.axis] - second.box[second.axis]) >= 0.5)
@@ -955,7 +1022,7 @@ for (const kind of ['additional', 'title', 'technical']) {
   })
 }
 
-for (const target of ['placement', 'frame', 'title', 'technical']) {
+for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk']) {
   test('held Disc artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -966,13 +1033,11 @@ for (const target of ['placement', 'frame', 'title', 'technical']) {
       const card = await openDiscArtworkGestureTarget(page, target)
       if (target === 'frame') await card.getByLabel('Show border/frame', { exact: true }).check()
       await reveal(page, 'Project File')
-      const slider = card.locator(target === 'technical' ? '#technical-mark-scale-audio' : 'input[type="range"][id$="' + (target === 'frame' ? '-frame-width' : '-scale') + '"]')
+      const slotPath = gestureSlots[target] ?? gestureSlots.additional
+      const slider = card.locator(gestureRange(target, target === 'frame' ? 'frame-width' : 'scale'))
       const value = slot => target === 'frame' ? slot.frame.width : slot.layout.scale
       const read = async () => {
-        const state = await page.evaluate(target => {
-          const { revision, past } = window.readDiscHistoryDiagnostic()
-          return { revision, past, slot: target === 'technical' ? window.readDiscHistoryProject().technicalMarks.assets.audio : target === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0] }
-        }, target)
+        const state = await readGestureState(page, slotPath)
         return { revision: state.revision, past: state.past, value: value(state.slot) }
       }
       async function hold(fraction) {
@@ -1000,9 +1065,12 @@ for (const target of ['placement', 'frame', 'title', 'technical']) {
       await page.mouse.up()
       await drain(page)
       const applied = await page.evaluate(() => { window.finishDiscHistoryOutput('applied'); return window.readDiscHistoryOutput('applied') })
-      const stored = target === 'technical' ? applied.project.project.technicalMarks.assets.audio : target === 'title' ? applied.project.project.titleArtwork : applied.project.project.additionalArtwork.elements[0]
+      const saved = applied.project.project
+      const stored = slotPath.reduce((value, key) => value[key], saved)
       assert.equal(value(stored), live)
-      assert.deepEqual((target === 'technical' ? stored.customImageSize : stored.imageSize).contentBounds, newer.bounds)
+      const size = target === 'rating' || target === 'usk' ? saved.ratingBadge.customImageSize :
+        target === 'technical' ? stored.customImageSize : stored.imageSize
+      assert.deepEqual(size.contentBounds, newer.bounds)
       assert.notEqual(applied.png.pixels, baseline.png.pixels)
       const committed = await read()
       assert.deepEqual(committed, { revision: before.revision + 1, past: Math.min(4, before.past + 1), value: live })

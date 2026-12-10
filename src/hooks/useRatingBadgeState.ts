@@ -1,3 +1,4 @@
+import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import type { DiscRatingAppearanceChange } from '../lifecycle/canonicalProject.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
@@ -35,6 +36,7 @@ type UseRatingBadgeStateOptions = {
   selectedDiscTemplate: DiscTemplate
   projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   announceStatus: (message: string) => void
+  document?: { badge: ProjectRatingBadge; read(): ProjectRatingBadge | undefined }
   commitAppearance?: (badge: ProjectRatingBadge, change: DiscRatingAppearanceChange, completeSlot: boolean) => boolean
   commitManualLayout?: (badge: ProjectRatingBadge) => boolean
   applyActivePresetPlacement?: (
@@ -50,18 +52,37 @@ export function useRatingBadgeState({
   announceStatus,
   commitManualLayout,
   commitAppearance,
+  document,
   applyActivePresetPlacement = (ratingBadge) => ratingBadge,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseRatingBadgeStateOptions) {
   const asyncWork = useProjectAsyncWork()
-  const [projectRatingBadge, setProjectRatingBadge] = useState<ProjectRatingBadge>(() =>
+  const [caseRatingSource, setProjectRatingBadge] = useState<ProjectRatingBadge>(() =>
     createDefaultProjectRatingBadge(selectedDiscTemplate),
   )
-  const projectRatingBadgeRef = useRef(projectRatingBadge)
+  const projectRatingBadge = document?.badge ?? caseRatingSource
+  const { controller: draft, value: draftValue } = useDiscContinuousDraft<ProjectRatingBadge>('artwork')
+  const projectRatingBadgeRef = useRef(caseRatingSource)
+  const readBadge = () => document?.read() ?? projectRatingBadgeRef.current
+  function beginGeometry(key: string, badgeKey: 'primary' | 'usk') {
+    return draft.begin(key, projectRatingBadge, value => badgeKey === 'primary'
+      ? commitManualLayout?.(value) === true
+      : commitAppearance?.(value, { kind: 'usk-layout' }, false) === true)
+  }
+  function ratingRangeGesture(badgeKey: 'primary' | 'usk', field: RatingBadgeLayoutField) {
+    return {
+      begin: (key: string) => beginGeometry(key, badgeKey),
+      update: (key: string, amount: number) => draft.update(key, badge => clampProjectRatingBadgeToSafeZone(
+        badgeKey === 'primary' ? updateRatingBadgeLayoutField(badge, field, amount) : updateSupplementalUskRatingBadgeLayoutField(badge, field, amount),
+        selectedDiscTemplate, projectMetadata)),
+      finish: draft.finish, cancel: draft.cancel,
+    }
+  }
+
 
   useEffect(() => {
-    projectRatingBadgeRef.current = projectRatingBadge
-  }, [projectRatingBadge])
+    projectRatingBadgeRef.current = caseRatingSource
+  }, [caseRatingSource])
 
   function commitProjectRatingBadge(ratingBadge: ProjectRatingBadge) {
     projectRatingBadgeRef.current = ratingBadge
@@ -80,7 +101,7 @@ export function useRatingBadgeState({
       ...ratingBadge,
       layout: preserveDiscPointOwnerPlacement(
         ratingBadge.layout,
-        projectRatingBadgeRef.current.layout,
+        readBadge().layout,
       ),
     }
     return fittedRatingBadge
@@ -98,7 +119,7 @@ export function useRatingBadgeState({
       isDiscGuidedRatingBadgeOwnerSatisfied(projectMetadata, fitted)
     if (commitAppearance) {
       if (!commitAppearance(fitted, change, complete)) return
-      projectRatingBadgeRef.current = fitted
+      return document?.read() ?? fitted
     } else {
       commitProjectRatingBadge(fitted)
       if (complete) completeRatingBadgeIfSatisfied(fitted)
@@ -133,7 +154,7 @@ export function useRatingBadgeState({
   }
 
   function setRatingBadgeEnabled(enabled: boolean) {
-    const currentBadge = projectRatingBadgeRef.current
+    const currentBadge = readBadge()
     const nextBadge = clampProjectRatingBadgeToSafeZone(
       {
         ...currentBadge,
@@ -168,7 +189,7 @@ export function useRatingBadgeState({
       successMessage: file => `Using ${file.name} as the rating badge.`,
       apply: (importedImage) => {
         const nextBadge = applyImportedRatingBadge(
-          projectRatingBadgeRef.current,
+          readBadge(),
           importedImage,
           selectedDiscTemplate,
         )
@@ -182,7 +203,7 @@ export function useRatingBadgeState({
 
   function handleRatingBadgeSourceChange(source: RatingBadgeSource) {
     const nextBadge = clampProjectRatingBadgeToSafeZone(
-      updateRatingBadgeSource(projectRatingBadgeRef.current, source),
+      updateRatingBadgeSource(readBadge(), source),
       selectedDiscTemplate,
       projectMetadata,
     )
@@ -195,7 +216,7 @@ export function useRatingBadgeState({
   ) {
     const nextBadge = clampProjectRatingBadgeToSafeZone(
       updateRatingBadgeLayoutField(
-        projectRatingBadgeRef.current,
+        readBadge(),
         field,
         value,
       ),
@@ -219,7 +240,7 @@ export function useRatingBadgeState({
   }
 
   function handleSupplementalUskRatingBadgeEnabledChange(enabled: boolean) {
-    changeSupplementalLayout(updateSupplementalUskRatingBadgeEnabledState(projectRatingBadgeRef.current, enabled))
+    changeSupplementalLayout(updateSupplementalUskRatingBadgeEnabledState(readBadge(), enabled))
   }
 
   function handleSupplementalUskRatingBadgeValueChange(ratingValue: string) {
@@ -232,12 +253,12 @@ export function useRatingBadgeState({
     field: RatingBadgeLayoutField,
     value: boolean | number,
   ) {
-    changeSupplementalLayout(updateSupplementalUskRatingBadgeLayoutField(projectRatingBadgeRef.current, field, value))
+    changeSupplementalLayout(updateSupplementalUskRatingBadgeLayoutField(readBadge(), field, value))
   }
 
   function handleClearRatingBadgeImage() {
     asyncWork.invalidateAll()
-    const cleared = clampProjectRatingBadgeToSafeZone(clearRatingBadgeImage(projectRatingBadgeRef.current), selectedDiscTemplate, projectMetadata)
+    const cleared = clampProjectRatingBadgeToSafeZone(clearRatingBadgeImage(readBadge()), selectedDiscTemplate, projectMetadata)
     if (!applyRatingAppearance(cleared, { kind: 'clear' })) return
     announceStatus('Cleared custom rating badge image.')
   }
@@ -245,7 +266,7 @@ export function useRatingBadgeState({
   function handleResetRatingBadgeLayout() {
     asyncWork.invalidateAll()
     const reset = clampProjectRatingBadgeToSafeZone(
-      resetProjectRatingBadgeLayout(projectRatingBadgeRef.current, selectedDiscTemplate),
+      resetProjectRatingBadgeLayout(readBadge(), selectedDiscTemplate),
       selectedDiscTemplate, projectMetadata,
     )
     if (commitManualLayout) {
@@ -257,13 +278,14 @@ export function useRatingBadgeState({
 
   function handleResetSupplementalUskRatingBadgeLayout() {
     asyncWork.invalidateAll()
-    if (!changeSupplementalLayout(resetSupplementalUskRatingBadgeLayout(projectRatingBadgeRef.current, selectedDiscTemplate))) return
+    if (!changeSupplementalLayout(resetSupplementalUskRatingBadgeLayout(readBadge(), selectedDiscTemplate))) return
     announceStatus('Reset additional USK badge layout.')
   }
 
   return {
-    projectRatingBadge,
-    setProjectRatingBadge,
+    projectRatingBadge, visibleRatingBadge: draftValue ?? projectRatingBadge,
+    ratingRangeGesture, ratingDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
+    setCaseRatingSource: setProjectRatingBadge,
     clampProjectRatingBadgeToTemplate,
     resetProjectRatingBadge,
     setRatingBadgeEnabled,

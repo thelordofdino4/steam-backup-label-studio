@@ -47,7 +47,7 @@ function setup() {
   return { root, saved, read, basis }
 }
 
-test('the history mirror restores exact accepted rating and custom asset without Open clamping', () => {
+test('history selects the exact accepted rating and custom asset without Open clamping', () => {
   const { root, read, basis } = setup()
   const prior = read()
   const badge = prior.project.ratingBadge!
@@ -57,44 +57,22 @@ test('the history mirror restores exact accepted rating and custom asset without
   }), 'committed')
   const edited = read()
   const plan = prepareDiscHistoryProjection(edited, prior.project)
-  assert.ok(plan?.ratingBadge)
-  assert.deepEqual(plan.ratingBadge, badge)
-  assert.notEqual(plan.ratingBadge, badge)
-  assert.equal(plan.ratingBadge.layout.x, 0)
-  assert.equal(plan.ratingBadge.uskBadge.layout.x, 0)
-  assert.deepEqual(plan.ratingBadge.customImageSize?.contentBounds, { x: 1, y: 1, width: 3, height: 4 })
-  const written: unknown[] = []
-  let inBatch = false
-  assert.equal(stepProjectedDiscHistory(root, 'undo', {
-    ...noMediaOrPlatformWrites,
-    batch(apply) {
-      inBatch = true
-      apply()
-      inBatch = false
-    },
-    setRatingBadge(value) {
-      assert.equal(inBatch, true)
-      written.push(value)
-    },
-  }), 'committed')
-  assert.deepEqual(written, [plan.ratingBadge])
+  assert.deepEqual(plan, {})
+  const editor = { ...noMediaOrPlatformWrites, batch(apply: () => void) { apply() } }
+  assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'committed')
   assert.equal(read().project, prior.project)
-
-  // Simulate the legacy editor's next committed projection, not a second read
-  // of the restored rating from the document store.
-  const { background, ...legacy } = edited.project
-  void background
-  assert.equal(root.acknowledgeDiscHistoryProjection({
-    ...basis(), projection: { ...legacy, ratingBadge: plan.ratingBadge },
-  }), 'committed')
+  assert.equal(read().project.ratingBadge, badge)
+  assert.equal(badge.layout.x, 0)
+  assert.equal(badge.uskBadge.layout.x, 0)
+  assert.deepEqual(badge.customImageSize?.contentBounds, { x: 1, y: 1, width: 3, height: 4 })
+  const { background, ratingBadge, ...legacy } = read().project
+  assert.ok(background && ratingBadge)
+  assert.equal(root.acknowledgeDiscHistoryProjection({ ...basis(), projection: legacy }), 'committed')
   assert.equal(read().revision, edited.revision + 1)
-  assert.equal(stepProjectedDiscHistory(root, 'redo', {
-    ...noMediaOrPlatformWrites,
-    batch(apply) { apply() },
-    setRatingBadge(value) { written.push(value) },
-  }), 'committed')
+  assert.equal(stepProjectedDiscHistory(root, 'redo', editor), 'committed')
   assert.equal(read().project, edited.project)
-  assert.deepEqual(written[1], edited.project.ratingBadge)
+  assert.equal(read().project.ratingBadge?.layout.x, 20)
+  assert.equal(read().project.ratingBadge?.uskBadge.layout.x, 30)
 })
 
 test('a background-only step requires no mirrored owner writes', () => {
@@ -111,13 +89,19 @@ test('unsupported sibling changes and missing legacy owners are refused before s
   const { root, saved, read } = setup()
   const before = read()
   const changedTemplate = { ...saved, template: { ...saved.template, variant: 'custom' as const } }
-  for (const project of [{ ...saved, title: 'Renamed' }, changedTemplate, { ...saved, ratingBadge: undefined }, { ...saved, mediaMark: undefined }, { ...saved, platformMarks: undefined }]) {
+  for (const project of [{ ...saved, title: 'Renamed' }, changedTemplate, { ...saved, mediaMark: undefined }, { ...saved, platformMarks: undefined }]) {
     const session = createLoadedProjectSession({
       sessionId: 'disc', currentPath: 'test.sbls', persistenceFormat: 'sbls-package-v1', project,
     }).activeSession
     assert.equal(session?.kind, 'disc')
     assert.equal(prepareDiscHistoryProjection(before, session.project), null)
   }
+  const sparse = createLoadedProjectSession({
+    sessionId: 'disc', currentPath: 'test.sbls', persistenceFormat: 'sbls-package-v1',
+    project: { ...saved, ratingBadge: undefined },
+  }).activeSession
+  assert.ok(sparse?.kind === 'disc')
+  assert.deepEqual(prepareDiscHistoryProjection(before, sparse.project), {})
   assert.equal(root.getStateSnapshot().discHistory?.past.length, 0)
   assert.equal(read(), before)
 })
@@ -133,7 +117,6 @@ test('an unsupported preset delta leaves both history and the editor untouched',
   assert.equal(stepProjectedDiscHistory(root, 'undo', {
     ...noMediaOrPlatformWrites,
     batch() { assert.fail('Unsupported projection cannot enter the editor batch') },
-    setRatingBadge() { assert.fail('Unsupported projection cannot write an editor owner') },
   }), 'unavailable')
   assert.equal(root.getStateSnapshot(), edited)
   assert.equal(edited.discHistory?.past[0], before.project)
@@ -149,7 +132,6 @@ test('intervening accepted edit rejects a stale prepared history step without to
       assert.equal(root.commitDiscSupplementalUsk({ ...basis(), ratingValue: '18' }), 'committed')
       apply()
     },
-    setRatingBadge() { assert.fail('A stale prepared plan cannot write the mirror') },
   }), 'stale')
   assert.equal(read().project.ratingBadge?.uskBadge.ratingValue, '18')
   assert.equal(root.getStateSnapshot().discHistory?.past.length, 2)
@@ -180,7 +162,6 @@ test('one history step mirrors both marks and background from the same accepted 
   const editor = {
     ...noTitleOrTextWrites,
     batch(apply: () => void) { order.push('start'); apply(); order.push('end') },
-    setRatingBadge() { assert.fail('Unchanged rating must not be restored') },
     setMediaMark(value: ProjectMediaMark) {
       assert.ok(value); order.push('media'); mirror = { ...mirror, mediaMark: value }
     },
@@ -226,7 +207,6 @@ test('Title artwork and text geometry are restored without replacing saved text 
   const editor = {
     ...noMediaOrPlatformWrites,
     batch(apply: () => void) { apply() },
-    setRatingBadge() { assert.fail('Unchanged rating must not be written') },
   }
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'committed')
   assert.equal(read().project.titleArtwork, before.project.titleArtwork)
@@ -274,7 +254,6 @@ test('logo/technical owners and exact Guided slots restore together; missing att
   const editor = {
     ...noMediaOrPlatformWrites,
     batch(apply: () => void) { batchDepth++; apply(); batchDepth-- },
-    setRatingBadge() { assert.fail('Unchanged rating must not be written') },
     setLogoAssets(value: ProjectLogoAssets) { assert.equal(batchDepth, 1); mirrorLogo = value },
   }
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'unavailable')

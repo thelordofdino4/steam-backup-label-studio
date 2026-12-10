@@ -53,7 +53,7 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { normalizeUskRatingValue } from '../project/projectMetadata.ts'
 import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.ts'
-import type { ProjectTechnicalMarks, ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, TitleArtworkLayout } from '../project/projectTypes.ts'
+import type { ProjectRatingBadge, ProjectTechnicalMarks, ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, TitleArtworkLayout } from '../project/projectTypes.ts'
 import {
   replaceActiveDiscDocumentHead,
   replaceActiveCaseDocumentHead,
@@ -152,10 +152,16 @@ function prepareDiscRatingProjection(
   draft: Record<string, unknown>,
   basis?: DiscRatingLayoutSyncBasis,
 ) {
-  if (draft.ratingBadge === undefined && !accepted?.uskBadge?.ratingValue) return draft
-  if (draft.ratingBadge !== undefined && (!draft.ratingBadge ||
-      typeof draft.ratingBadge !== 'object' || Array.isArray(draft.ratingBadge))) {
+  if (draft.ratingBadge === accepted) return draft
+  if (draft.ratingBadge === undefined) return accepted ? { ...draft, ratingBadge: accepted } : draft
+  if (!accepted || !draft.ratingBadge || typeof draft.ratingBadge !== 'object' || Array.isArray(draft.ratingBadge)) {
     throw new TypeError('Invalid Disc rating projection.')
+  }
+  // Previous editor projections may echo layout. Image and source belong to the accepted badge.
+  const echo = draft.ratingBadge as ProjectRatingBadge
+  if (echo.source !== accepted.source || echo.customImageDataUrl !== accepted.customImageDataUrl ||
+      !normalizedProjectValueMatches(echo.customImageSize, accepted.customImageSize)) {
+    throw new TypeError('A legacy projection cannot replace Disc rating artwork.')
   }
   const defaults = createDefaultProjectRatingBadge()
   const badge = (draft.ratingBadge ?? accepted ?? defaults) as NonNullable<SavedDiscProject['ratingBadge']>
@@ -507,11 +513,11 @@ export function createApplicationLifecycleCompositionRoot(
   // inherited from the active snapshot are not a legacy UI write target.
   const discLegacyKeys = new Set([
     'schemaVersion', 'projectType', 'editor', 'savedAt', 'logoAssets',
-    'ratingBadge', 'mediaMark', 'platformMarks',
+    'mediaMark', 'platformMarks',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'technicalMarks', 'template', 'discText', ...discArtworkKeys])
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'ratingBadge', 'technicalMarks', 'template', 'discText', ...discArtworkKeys])
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
     if (!fields || !discSettingsMatch(fields, session.project, true) || !discGameFieldsMatch(fields, session.project, true) ||
@@ -783,7 +789,7 @@ export function createApplicationLifecycleCompositionRoot(
           const project = edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' ? replaceCapturedDiscPrintedText(session.project, edit) :
             edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
             replaceCapturedDiscRating(session.project, edit)
-          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance' || edit.kind === 'text-visibility' || edit.kind === 'game-text-field') && session.project.editor === project.editor
+          const policy = session.project.editor === project.editor
             ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }
