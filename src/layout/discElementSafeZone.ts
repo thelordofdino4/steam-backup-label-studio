@@ -914,12 +914,17 @@ export function clampStraightDiscTextLayoutToSafeZone(
 export function clampDiscTextLayoutToSafeZone(
   layout: DiscTextLayoutSettings,
   selectedDiscTemplate: DiscTemplate,
+  readText: (key: DiscTextKey) => string,
+  styles: DiscTextStyleInput,
 ): DiscTextLayoutSettings {
   return DISC_TEXT_KEYS.reduce((nextLayout, key) => {
     nextLayout[key] = clampStraightDiscTextLayoutToSafeZone(
       key,
       layout[key],
       selectedDiscTemplate,
+      readText(key),
+      undefined,
+      styles,
     )
     return nextLayout
   }, {} as DiscTextLayoutSettings)
