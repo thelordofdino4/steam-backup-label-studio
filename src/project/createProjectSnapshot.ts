@@ -171,8 +171,9 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     ...(owned && { export: { guides: owned.exportGuides } }),
     discText: {
       settings: discTextSettings,
+      ...(owned && { values: owned.discTextValues }),
       valueSources: discTextValueSources,
-      ...(owned && { values: owned.discTextValues, titleValue: owned.discTextTitleValue, htmlSources: owned.discTextHtmlSources ?? {} }),
+      ...(owned && { titleValue: owned.discTextTitleValue, htmlSources: owned.discTextHtmlSources ?? {} }),
       layout: discTextLayout,
       styles: discTextStyles,
     },
