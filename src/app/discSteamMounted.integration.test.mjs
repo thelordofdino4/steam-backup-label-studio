@@ -840,6 +840,82 @@ test('Disc custom rating upload started before Save As is adopted by the same co
   } finally { await page.close() }
 })
 
+for (const target of ['placement', 'frame']) {
+  test('held Disc additional artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await reveal(page, 'Export Options')
+      await page.getByLabel('Safe zone guide', { exact: true }).check()
+      await revealInspectorRole(page, 'Additional Artwork')
+      await page.getByLabel('Show additional artwork', { exact: true }).check()
+      await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
+      const card = page.locator('input[id^="additional-artwork-label-"]').locator('xpath=ancestor::details[1]')
+      if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
+      await card.locator('input[type="file"]').setInputFiles({ name: 'padded.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+      await page.waitForFunction(() => !!window.readDiscHistoryProject().additionalArtwork.elements[0].imageDataUrl)
+      if (target === 'frame') await card.getByLabel('Show border/frame', { exact: true }).check()
+      await reveal(page, 'Project File')
+      const slider = card.locator('input[type="range"][id$="' + (target === 'placement' ? '-scale' : '-frame-width') + '"]')
+      const value = slot => target === 'placement' ? slot.layout.scale : slot.frame.width
+      const read = async () => {
+        const state = await page.evaluate(() => {
+          const { revision, past } = window.readDiscHistoryDiagnostic()
+          return { revision, past, slot: window.readDiscHistoryProject().additionalArtwork.elements[0] }
+        })
+        return { revision: state.revision, past: state.past, value: value(state.slot) }
+      }
+      async function hold(fraction) {
+        await slider.scrollIntoViewIfNeeded()
+        const box = await slider.boundingBox()
+        const y = box.y + box.height / 2
+        await page.mouse.move(box.x + box.width / 2, y)
+        await page.mouse.down()
+        await page.mouse.move(box.x + box.width * fraction, y, { steps: 5 })
+        await drain(page)
+        return Number(await slider.inputValue())
+      }
+      const baseline = await captureProjectAndPng(page, 'before')
+      const before = await read()
+      const live = await hold(0.77)
+      assert.notEqual(live, before.value)
+      assert.deepEqual(await read(), before, 'moving the pointer must leave the accepted revision intact')
+      await page.evaluate(() => window.armDiscHistoryOutput('applied'))
+      const save = page.getByRole('button', { name: 'Save Project', exact: true })
+      const png = page.getByRole('button', { name: 'Export PNG', exact: true })
+      for (const control of target === 'placement' ? [save, png] : [png, save]) {
+        await control.press('Enter')
+        await page.waitForFunction(key => !!window.readDiscHistoryOutput('applied')?.[key], control === save ? 'project' : 'png')
+      }
+      await page.mouse.up()
+      await drain(page)
+      const applied = await page.evaluate(() => { window.finishDiscHistoryOutput('applied'); return window.readDiscHistoryOutput('applied') })
+      const stored = applied.project.project.additionalArtwork.elements[0]
+      assert.equal(value(stored), live)
+      assert.deepEqual(stored.imageSize.contentBounds, newer.bounds)
+      assert.notEqual(applied.png.pixels, baseline.png.pixels)
+      const committed = await read()
+      assert.deepEqual(committed, { revision: before.revision + 1, past: Math.min(4, before.past + 1), value: live })
+      await slider.evaluate(node => node.addEventListener('pointerdown', event => { node.dataset.activePointer = String(event.pointerId) }, { once: true }))
+      assert.notEqual(await hold(0.25), live)
+      assert.deepEqual(await read(), committed)
+      await slider.evaluate(node => {
+        const pointerId = Number(node.dataset.activePointer)
+        if (!Number.isInteger(pointerId) || pointerId <= 0) throw Error('Missing gesture pointer ID')
+        node.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId }))
+      })
+      await page.mouse.up()
+      await drain(page)
+      assert.deepEqual(await read(), committed)
+      assert.equal(Number(await slider.inputValue()), live)
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.equal((await captureProjectAndPng(page, 'undo')).png.pixels, baseline.png.pixels)
+    } finally { await page.close() }
+  })
+}
+
 test('Disc repeated artwork upload started before Save As is adopted by the same content revision', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
