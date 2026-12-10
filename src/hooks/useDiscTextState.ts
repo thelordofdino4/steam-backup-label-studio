@@ -11,6 +11,7 @@ import {
   isDiscGuidedTextOwnerSatisfied,
   type DiscGuidedSlotCompletionHandler,
 } from '../guidedPresets/discGuidedCompletion.ts'
+import { applyDiscTextLayoutPreset, getDiscTextLayoutPresetsForKey } from '../layout/presets.ts'
 import { createDiscTextContentSelector } from '../discText/committedContent.ts'
 import type { DiscTemplate } from '../types/template'
 import {
@@ -65,7 +66,7 @@ import {
 import {
   areDiscPresetFitStylesEquivalent,
   areDiscTextStylesMeasurementEquivalent,
-  createDefaultDiscTextStyles,
+  type DiscTextStyle,
   type DiscTextStyleField,
   type DiscTextStyleSettings,
   type DiscTextStyleValue,
@@ -139,7 +140,6 @@ type DiscTextStateSnapshot = {
   discTextSettings: DiscTextSettings
   discTextValueSources: DiscTextValueSources
   discTextLayout: DiscTextLayoutSettings
-  discTextStyles: DiscTextStyleSettings
 }
 
 type DiscTextResolutionInput = Partial<DiscTextMetadataState>
@@ -167,9 +167,6 @@ export function useDiscTextState({
   const [discTextLayout, setDiscTextLayout] = useState<DiscTextLayoutSettings>(() =>
     createDefaultDiscTextLayout(steamLogoPlacement, selectedDiscTemplate),
   )
-  const [discTextStyles, setDiscTextStyles] = useState<DiscTextStyleSettings>(() =>
-    createDefaultDiscTextStyles(),
-  )
   const [selectedDiscTextKey, setSelectedDiscTextKey] =
     useState<DiscTextKey | null>(null)
   const interactionObserver = useContext(InteractionPerformanceContext)
@@ -180,7 +177,7 @@ export function useDiscTextState({
     const session = textField.readSession()
     return selectContent(session?.project.discText, session?.project.game.selectedSteamGame?.appId)
   }
-  const { values: discTextValues, titleValue: discTextTitleValue, htmlSources: discTextHtmlSources } =
+  const { values: discTextValues, titleValue: discTextTitleValue, htmlSources: discTextHtmlSources, styles: discTextStyles } =
     selectContent(textField.value, renderedSession?.project.game.selectedSteamGame?.appId)
   const numberArtwork = useDiscDocumentField('discNumberArtwork')
   const projectDiscNumberArtwork = useMemo(() => normalizeProjectDiscNumberArtwork(numberArtwork.value), [numberArtwork.value])
@@ -342,19 +339,16 @@ export function useDiscTextState({
     setDiscTextSettings(DEFAULT_DISC_TEXT_SETTINGS)
     setDiscTextValueSources(createDefaultDiscTextValueSources())
     setDiscTextLayout(createDefaultDiscTextLayout(placement, template))
-    setDiscTextStyles(createDefaultDiscTextStyles())
   }
 
   function restoreDiscTextState({
     discTextSettings: restoredDiscTextSettings,
     discTextValueSources: restoredDiscTextValueSources,
     discTextLayout: restoredDiscTextLayout,
-    discTextStyles: restoredDiscTextStyles,
   }: DiscTextStateSnapshot) {
     setDiscTextSettings(restoredDiscTextSettings)
     setDiscTextValueSources(restoredDiscTextValueSources)
     setDiscTextLayout(restoredDiscTextLayout)
-    setDiscTextStyles(restoredDiscTextStyles)
   }
 
   function planDiscTextLayoutClamp(currentLayout: DiscTextLayoutSettings, template: DiscTemplate) {
@@ -835,113 +829,68 @@ export function useDiscTextState({
     }, transition.renderedContent)
   }
 
-  function handleDiscTextLayoutChange(
-    key: DiscTextKey,
-    field: DiscTextLayoutNumericField,
-    value: number,
-  ) {
-    setDiscTextLayout((currentLayout) => {
-      const nextLayout = updateDiscTextLayoutField(currentLayout, key, field, value)
+  function commitTextAppearance(key: DiscTextKey, layout: DiscTextLayoutSettings, style?: DiscTextStyle) {
+    if (finishOtherGesture && !finishOtherGesture()) return false
+    return textField.edit((root, session) => {
+      if (session !== renderedSession || !root.canCommitDiscBackground()) return false
+      return applyDiscEditorDocumentEdit(root, { current: session, expectedGeneration: root.getStateSnapshot().generation },
+        { kind: 'text-appearance', key, fittedLayout: layout[key], style }, unstable_batchedUpdates, accepted => {
+          if (accepted.project.discText?.layout !== session.project.discText?.layout) setDiscTextLayout(layout)
+        })
+    }) ?? false
+  }
 
-      return {
-        ...nextLayout,
-        [key]: clampStraightDiscTextLayoutToSafeZone(
-          key,
-          nextLayout[key],
-          selectedDiscTemplate,
-          getCurrentDiscTextRenderedContent(key),
-          undefined,
-          discTextStyles,
-        ),
-      }
-    })
+  function clampTextLayoutChange(key: DiscTextKey, layout: DiscTextLayoutSettings) {
+    return { ...layout, [key]: clampStraightDiscTextLayoutToSafeZone(
+      key, layout[key], selectedDiscTemplate, getCurrentDiscTextRenderedContent(key), undefined, discTextStyles,
+    ) }
+  }
+
+  function planTextAlignment(key: DiscTextKey, current: DiscTextLayoutSettings, align: DiscTextAlignment) {
+    const next = updateDiscTextAlignment(current, key, align)
+    return isCurvedCopyrightDiscTextLayout(key, next[key]) ? next : clampTextLayoutChange(key, next)
+  }
+
+  function handleDiscTextLayoutChange(key: DiscTextKey, field: DiscTextLayoutNumericField, value: number) {
+    setDiscTextLayout(current => clampTextLayoutChange(key, updateDiscTextLayoutField(current, key, field, value)))
   }
 
   function handleDiscTextAlignmentChange(key: DiscTextKey, align: DiscTextAlignment) {
-    setDiscTextLayout((currentLayout) => {
-      const nextLayout = updateDiscTextAlignment(currentLayout, key, align)
-      const nextTextLayout = nextLayout[key]
-
-      return {
-        ...nextLayout,
-        [key]: isCurvedCopyrightDiscTextLayout(key, nextTextLayout)
-          ? nextTextLayout
-          : clampStraightDiscTextLayoutToSafeZone(
-              key,
-              nextTextLayout,
-              selectedDiscTemplate,
-              getCurrentDiscTextRenderedContent(key),
-              undefined,
-              discTextStyles,
-            ),
-      }
-    })
+    commitTextAppearance(key, planTextAlignment(key, discTextLayout, align))
   }
 
   function handleDiscTextModeChange(key: DiscTextKey, mode: DiscTextMode) {
-    setDiscTextLayout((currentLayout) => {
-      const nextLayout = updateDiscTextMode(
-        currentLayout,
-        key,
-        mode,
-        steamLogoPlacement,
-        selectedDiscTemplate,
-      )
-
-      return {
-        ...nextLayout,
-        [key]: clampStraightDiscTextLayoutToSafeZone(
-          key,
-          nextLayout[key],
-          selectedDiscTemplate,
-          getCurrentDiscTextRenderedContent(key),
-          undefined,
-          discTextStyles,
-        ),
-      }
-    })
+    const next = updateDiscTextMode(discTextLayout, key, mode, steamLogoPlacement, selectedDiscTemplate)
+    commitTextAppearance(key, clampTextLayoutChange(key, next))
   }
 
-  function handleDiscTextArcSideChange(key: DiscTextKey, arcSide: DiscTextArcSide) {
-    setDiscTextLayout((currentLayout) =>
-      updateDiscTextArcSide(currentLayout, key, arcSide),
-    )
+  function handleDiscTextArcSideChange(key: DiscTextKey, side: DiscTextArcSide) {
+    commitTextAppearance(key, updateDiscTextArcSide(discTextLayout, key, side))
   }
 
-  function handleDiscTextVisualAvoidanceChange(
-    key: DiscTextKey,
-    avoidVisualElements: boolean,
-  ) {
-    setDiscTextLayout((currentLayout) =>
-      updateDiscTextVisualAvoidance(
-        currentLayout,
-        key,
-        avoidVisualElements,
-      ),
-    )
+  function handleDiscTextVisualAvoidanceChange(key: DiscTextKey, avoid: boolean) {
+    commitTextAppearance(key, updateDiscTextVisualAvoidance(discTextLayout, key, avoid))
   }
 
   function handleResetDiscTextLayout(key: DiscTextKey) {
-    setDiscTextLayout((currentLayout) => {
-      const nextLayout = resetDiscTextLayout(
-        currentLayout,
-        key,
-        steamLogoPlacement,
-        selectedDiscTemplate,
-      )
+    const next = resetDiscTextLayout(discTextLayout, key, steamLogoPlacement, selectedDiscTemplate)
+    commitTextAppearance(key, clampTextLayoutChange(key, next))
+  }
 
-      return {
-        ...nextLayout,
-        [key]: clampStraightDiscTextLayoutToSafeZone(
-          key,
-          nextLayout[key],
-          selectedDiscTemplate,
-          getCurrentDiscTextRenderedContent(key),
-          undefined,
-          discTextStyles,
-        ),
-      }
+  function handleApplyDiscTextLayoutPreset(key: DiscTextKey, presetId: string) {
+    const preset = getDiscTextLayoutPresetsForKey(key).find(item => item.id === presetId)
+    if (!preset || (preset.layout.mode === 'curved') !== isCurvedCopyrightDiscTextLayout(key, discTextLayout[key])) return
+    // Preserve each existing clamp in application order, then publish the final layout once.
+    let next = discTextLayout
+    applyDiscTextLayoutPreset({
+      key, layoutPreset: preset,
+      onDiscTextLayoutChange: (_, field, value) => {
+        next = clampTextLayoutChange(key, updateDiscTextLayoutField(next, key, field, value))
+      },
+      onDiscTextAlignmentChange: (_, align) => { next = planTextAlignment(key, next, align) },
+      onDiscTextArcSideChange: (_, side) => { next = updateDiscTextArcSide(next, key, side) },
     })
+    return commitTextAppearance(key, next)
   }
 
   function handleDiscTextStyleChange(
@@ -983,8 +932,7 @@ export function useDiscTextState({
           }
       : transition.layout
 
-    setDiscTextStyles(transition.styles)
-    setDiscTextLayout(nextLayout)
+    commitTextAppearance(key, nextLayout, transition.styles[key])
   }
 
   function handleDiscTextRichTextCommand(
@@ -1141,8 +1089,7 @@ export function useDiscTextState({
           }
         : transition.layout
 
-    setDiscTextStyles(transition.styles)
-    setDiscTextLayout(nextLayout)
+    commitTextAppearance(key, nextLayout, transition.styles[key])
   }
 
   function handleApplyDiscTextStylePreset(key: DiscTextKey, presetId: string) {
@@ -1179,8 +1126,7 @@ export function useDiscTextState({
           }
         : transition.layout
 
-    setDiscTextStyles(transition.styles)
-    setDiscTextLayout(nextLayout)
+    commitTextAppearance(key, nextLayout, transition.styles[key])
   }
 
   function handleDiscNumberArtworkModeChange(mode: DiscNumberArtworkMode) {
@@ -1290,6 +1236,7 @@ export function useDiscTextState({
     getDiscTextRichTextCommandState,
     handleResetDiscTextStyle,
     handleApplyDiscTextStylePreset,
+    handleApplyDiscTextLayoutPreset,
     handleDiscNumberArtworkModeChange,
     handleDiscNumberArtworkBadgeSetChange,
     enableCurvedCopyrightDiscText,

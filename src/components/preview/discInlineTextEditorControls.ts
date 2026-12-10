@@ -52,7 +52,6 @@ import type {
   InlinePreviewTextEditorToggleState,
 } from './InlinePreviewTextEditor'
 import {
-  applyDiscTextLayoutPreset,
   createDiscInlineTextChangeHandlers,
   getMatchingDiscLayoutPreset,
   hasInlineSelectionRange,
@@ -62,6 +61,7 @@ export type DiscInlineTextEditorControlParams = {
   isHtmlSourceEnabled: boolean
   key: DiscTextKey
   layout: DiscTextLayout
+  onApplyDiscTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
   onApplyDiscTextStylePreset: (key: DiscTextKey, presetId: string) => void
   onDiscTextAlignmentChange: (
     key: DiscTextKey,
@@ -240,6 +240,7 @@ export function createDiscInlineTextEditorControls({
   onDiscTextEnabledChange,
   onDiscTextStyleChange,
   onApplyDiscTextStylePreset,
+  onApplyDiscTextLayoutPreset,
   onResetDiscTextStyle,
   onDiscTextLayoutChange,
   onDiscTextAlignmentChange,
@@ -302,12 +303,7 @@ export function createDiscInlineTextEditorControls({
               )
 
               if (layoutPreset) {
-                applyDiscTextLayoutPreset({
-                  key,
-                  layoutPreset,
-                  onDiscTextAlignmentChange,
-                  onDiscTextLayoutChange,
-                })
+                onApplyDiscTextLayoutPreset(key, layoutPreset.id)
               }
             },
           }
@@ -558,6 +554,7 @@ export function createCurvedDiscTextEditorControls({
   onDiscTextEnabledChange,
   onDiscTextStyleChange,
   onApplyDiscTextStylePreset,
+  onApplyDiscTextLayoutPreset,
   onResetDiscTextStyle,
   onDiscTextLayoutChange,
   onDiscTextAlignmentChange,
@@ -617,13 +614,7 @@ export function createCurvedDiscTextEditorControls({
               )
 
               if (layoutPreset) {
-                applyDiscTextLayoutPreset({
-                  key,
-                  layoutPreset,
-                  onDiscTextAlignmentChange,
-                  onDiscTextArcSideChange,
-                  onDiscTextLayoutChange,
-                })
+                onApplyDiscTextLayoutPreset(key, layoutPreset.id)
               }
             },
           }

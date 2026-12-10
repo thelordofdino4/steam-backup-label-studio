@@ -1,5 +1,8 @@
+import { getDiscTextRenderableContent } from '../discText/renderableContent.ts'
+import { resolveDiscTextMetadataState } from '../discText/metadataStateTransitions.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import {
+  getDiscTextContent,
   normalizeDiscTextLayout,
   normalizeDiscTextHtmlSources,
   normalizeDiscTextSettings,
@@ -286,6 +289,14 @@ export async function restoreSavedProjectState(
     selectedSteamGame?.appId,
   )
   const discTextTitleValue = project.discText?.titleValue ?? ''
+  const discTextValueSources = normalizeDiscTextValueSources(
+    project.discText?.valueSources, discTextValues, projectMetadata, discTextTitleValue,
+  )
+  const discTextHtmlSources = normalizeDiscTextHtmlSources(project.discText?.htmlSources, project.discText?.markdownSources)
+  const discTextStyles = normalizeDiscTextStyles(project.discText?.styles)
+  const { metadataBoundDiscTextValues, resolvedDiscTextTitle } = resolveDiscTextMetadataState(projectMetadata, {
+    discTextValues, discTextValueSources, discTextTitleValue,
+  })
   const loadedDiscTextLayout = normalizeDiscTextLayout(
     project.discText?.layout,
     project.steamBackupLogo.placement,
@@ -294,6 +305,11 @@ export async function restoreSavedProjectState(
   const clampedDiscTextLayout = clampDiscTextLayoutToSafeZone(
     loadedDiscTextLayout,
     template.selectedDiscTemplate,
+    key => getDiscTextRenderableContent({
+      key, htmlSources: discTextHtmlSources,
+      fallbackText: getDiscTextContent(key, metadataBoundDiscTextValues, resolvedDiscTextTitle),
+    }).plainText,
+    discTextStyles,
   )
   const discTextLayout = {
     ...clampedDiscTextLayout,
@@ -327,19 +343,11 @@ export async function restoreSavedProjectState(
     exportGuides: readDiscExportGuides(project.export),
     discTextSettings: normalizeDiscTextSettings(project.discText?.settings),
     discTextValues,
-    discTextValueSources: normalizeDiscTextValueSources(
-      project.discText?.valueSources,
-      discTextValues,
-      projectMetadata,
-      discTextTitleValue,
-    ),
+    discTextValueSources,
     discTextTitleValue,
-    discTextHtmlSources: normalizeDiscTextHtmlSources(
-      project.discText?.htmlSources,
-      project.discText?.markdownSources,
-    ),
+    discTextHtmlSources,
     discTextLayout,
-    discTextStyles: normalizeDiscTextStyles(project.discText?.styles),
+    discTextStyles,
     backgroundScale: project.background.scale,
     backgroundOffset: project.background.offset,
     backgroundImageUrl: normalizeNullableString(project.background.imageDataUrl),

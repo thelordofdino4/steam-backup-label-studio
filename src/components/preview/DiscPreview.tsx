@@ -137,6 +137,7 @@ export type DiscPreviewProps = {
       value?: number | string
     }
     onApplyTextStylePreset: (key: DiscTextKey, presetId: string) => void
+    onApplyTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
     onResetTextStyle: (key: DiscTextKey) => void
     onTextLayoutChange: (
       key: DiscTextKey,
@@ -464,6 +465,7 @@ export function DiscPreview({
         }
         getDiscTextRichTextCommandState={discText.getTextRichTextCommandState}
         onApplyDiscTextStylePreset={discText.onApplyTextStylePreset}
+        onApplyDiscTextLayoutPreset={discText.onApplyTextLayoutPreset}
         onResetDiscTextStyle={discText.onResetTextStyle}
         onDiscTextLayoutChange={discText.onTextLayoutChange}
         onDiscTextAlignmentChange={discText.onTextAlignmentChange}

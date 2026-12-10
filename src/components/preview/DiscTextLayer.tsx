@@ -107,6 +107,7 @@ export type DiscTextLayerProps = {
     value?: number | string
   }
   onApplyDiscTextStylePreset: (key: DiscTextKey, presetId: string) => void
+  onApplyDiscTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
   onResetDiscTextStyle: (key: DiscTextKey) => void
   onDiscTextLayoutChange: (
     key: DiscTextKey,
@@ -173,6 +174,7 @@ export function DiscTextLayer({
   onDiscTextRichTextKeyboardCommand,
   getDiscTextRichTextCommandState,
   onApplyDiscTextStylePreset,
+  onApplyDiscTextLayoutPreset,
   onResetDiscTextStyle,
   onDiscTextLayoutChange,
   onDiscTextAlignmentChange,
@@ -393,6 +395,7 @@ export function DiscTextLayer({
         onDiscTextRichTextKeyboardCommand={onDiscTextRichTextKeyboardCommand}
         getDiscTextRichTextCommandState={getDiscTextRichTextCommandState}
         onApplyDiscTextStylePreset={onApplyDiscTextStylePreset}
+        onApplyDiscTextLayoutPreset={onApplyDiscTextLayoutPreset}
         onResetDiscTextStyle={onResetDiscTextStyle}
         onDiscTextLayoutChange={onDiscTextLayoutChange}
         onDiscTextAlignmentChange={onDiscTextAlignmentChange}

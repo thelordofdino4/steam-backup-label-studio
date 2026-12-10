@@ -185,6 +185,7 @@ export function createStraightDiscContractFixture(
     isHtmlSourceEnabled: false,
     key,
     layout,
+    onApplyDiscTextLayoutPreset: () => undefined,
     onApplyDiscTextStylePreset: () => undefined,
     onDiscTextAlignmentChange: () => undefined,
     onDiscTextContentModeChange: () => undefined,
