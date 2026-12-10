@@ -310,6 +310,25 @@ function inferDiscTextValueSource(
   return 'metadata'
 }
 
+// Open normalizes legacy empty manual fields once. An accepted edit may still
+// have an explicit manual binding, so infer only the missing committed keys.
+export function readCommittedDiscTextValueSources(
+  sources: Partial<DiscTextValueSources> | undefined,
+  values: DiscTextValues,
+  metadata: ProjectMetadata,
+  titleValue = '',
+): DiscTextValueSources {
+  if (sources && METADATA_BOUND_DISC_TEXT_KEYS.every(key => isDiscTextValueSource(sources[key]))) {
+    return sources as DiscTextValueSources
+  }
+  const result = createDefaultDiscTextValueSources()
+  for (const key of METADATA_BOUND_DISC_TEXT_KEYS) {
+    const source = sources?.[key]
+    result[key] = isDiscTextValueSource(source) ? source : inferDiscTextValueSource(key, values, metadata, titleValue)
+  }
+  return result
+}
+
 export function normalizeDiscTextValueSources(
   sources: Partial<Record<MetadataBoundDiscTextKey, unknown>> | undefined,
   values: DiscTextValues,

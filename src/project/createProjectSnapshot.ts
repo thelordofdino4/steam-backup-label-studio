@@ -87,12 +87,12 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
   'steamBannerLockupImageUrl' | 'steamBannerLockupImageSource' | 'steamBannerLockupImageSize' |
   'steamBannerLockupLayout' | 'steamBannerUseTextFallback'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
 
-type DiscContentInput = 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources' | 'discTextStyles'
+type DiscContentInput = 'discTextSettings' | 'discTextValueSources' | 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources' | 'discTextStyles'
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
   DiscContentInput | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
 export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' |
   'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'discText'> & {
-  discText?: Omit<NonNullable<SavedDiscProject['discText']>, 'values' | 'titleValue' | 'htmlSources' | 'markdownSources' | 'styles'>
+  discText?: Omit<NonNullable<SavedDiscProject['discText']>, 'settings' | 'valueSources' | 'values' | 'titleValue' | 'htmlSources' | 'markdownSources' | 'styles'>
 }
 
 type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscContentInput | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
@@ -137,8 +137,6 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     projectMediaMark,
     projectPlatformMarks,
     projectTechnicalMarks,
-    discTextSettings,
-    discTextValueSources,
     discTextLayout,
   } = params
   const guidedLayout = createSavedDiscGuidedLayout(discGuidedWorkflow)
@@ -169,9 +167,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     ...(owned && { steamBackupLogo: saveDiscBanner(owned) }),
     ...(owned && { export: { guides: owned.exportGuides } }),
     discText: {
-      settings: discTextSettings,
-      ...(owned && { values: owned.discTextValues }),
-      valueSources: discTextValueSources,
+      ...(owned && { settings: owned.discTextSettings, values: owned.discTextValues, valueSources: owned.discTextValueSources }),
       ...(owned && { titleValue: owned.discTextTitleValue, htmlSources: owned.discTextHtmlSources ?? {} }),
       layout: discTextLayout,
       ...(owned && { styles: owned.discTextStyles }),

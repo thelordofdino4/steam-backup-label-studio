@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import type { DiscTextLayoutSettings, DiscTextSettings } from '../discText/types.ts'
+import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave } from '../lifecycle/projectSession.ts'
 import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechnicalMarks.ts'
 import { createSavedDiscGuidedLayout } from '../project/projectGuidedWorkflow.ts'
@@ -14,7 +14,6 @@ import { prepareDiscHistoryProjection, stepProjectedDiscHistory } from './appDis
 const noTitleOrTextWrites = {
   setLogoAssets() { assert.fail('Unexpected logo assets write') },
   setTechnicalMarks() { assert.fail('Unexpected technical marks write') },
-  setDiscTextSettings() { assert.fail('Unexpected text settings write') },
   setDiscTextLayout() { assert.fail('Unexpected text layout write') },
 }
 
@@ -231,25 +230,23 @@ test('Title artwork and text geometry are restored without replacing saved text 
     ...noMediaOrPlatformWrites,
     batch(apply: () => void) { apply() },
     setRatingBadge() { assert.fail('Unchanged rating must not be written') },
-    setDiscTextSettings(value: DiscTextSettings) { mirrorSettings = value },
     setDiscTextLayout(value: DiscTextLayoutSettings) { mirrorLayout = value },
   }
-  let mirrorSettings: DiscTextSettings | undefined
   let mirrorLayout: DiscTextLayoutSettings | undefined
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'committed')
   assert.equal(read().project.titleArtwork, before.project.titleArtwork)
-  assert.deepEqual(mirrorSettings, before.project.discText?.settings)
+  assert.deepEqual(read().project.discText?.settings, before.project.discText?.settings)
   assert.deepEqual(mirrorLayout, before.project.discText?.layout)
   const { background, titleArtwork: subscribed, ...legacy } = edited.project
   assert.ok(background && subscribed)
   assert.equal(root.acknowledgeDiscHistoryProjection({ ...basis(), projection: {
     ...legacy,
-    discText: { ...legacy.discText, settings: mirrorSettings, layout: mirrorLayout },
+    discText: { layout: mirrorLayout },
   } as DiscLegacyProjectProjection }), 'committed')
   const pinned = pinDiscSaveRevision(read())
   assert.equal(stepProjectedDiscHistory(root, 'redo', editor), 'committed')
   assert.deepEqual(read().project.titleArtwork, titleArtwork)
-  assert.deepEqual(mirrorSettings, discText.settings)
+  assert.deepEqual(read().project.discText?.settings, discText.settings)
   assert.deepEqual(mirrorLayout, discText.layout)
   assert.deepEqual(read().project.discText?.values, before.project.discText?.values)
   assert.deepEqual(projectPinnedDiscSave(pinned).titleArtwork, before.project.titleArtwork)

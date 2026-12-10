@@ -1036,7 +1036,7 @@ export function discArtworkMatches(candidate: Record<string, unknown>, current: 
     candidate[key] === current[key] || normalizedProjectValueMatches(candidate[key], current[key]))
 }
 
-const authoredDiscTextKeys = ['values', 'titleValue', 'htmlSources', 'markdownSources', 'styles'] as const
+const authoredDiscTextKeys = ['settings', 'valueSources', 'values', 'titleValue', 'htmlSources', 'markdownSources', 'styles'] as const
 
 /** Older full callers can echo authored text. The ordinary partial editor
  * projection omits it. Neither may overwrite accepted text or style. */
@@ -1062,8 +1062,7 @@ export function discTextProjectionMatches(input: unknown, current: CommittedDisc
 }
 
 export function discTextContentNeedsProjection(before: CommittedDiscProject, after: CommittedDiscProject) {
-  return before.editor !== after.editor || before.discText?.layout !== after.discText?.layout ||
-    before.discText?.valueSources !== after.discText?.valueSources
+  return before.editor !== after.editor || before.discText?.layout !== after.discText?.layout
 }
 
 /** Full compatibility input must agree with the document-owned Disc fields. */

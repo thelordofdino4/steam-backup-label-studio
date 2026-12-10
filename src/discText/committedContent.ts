@@ -1,6 +1,10 @@
-import { normalizeDiscTextHtmlSources, normalizeDiscTextValues, type DiscTextHtmlSources, type DiscTextValues } from './index.ts'
+import { normalizeDiscTextSettings, normalizeDiscTextHtmlSources, normalizeDiscTextValues, type DiscTextSettings, type DiscTextHtmlSources, type DiscTextValues } from './index.ts'
 import { normalizeDiscTextStyles, type DiscTextStyleSettings } from './styles.ts'
-import type { SavedDiscProject } from '../project/projectTypes.ts'
+import { readCommittedDiscTextValueSources, type DiscTextValueSources } from '../project/metadataDiscText.ts'
+import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
+import type { ProjectMetadata, SavedDiscProject } from '../project/projectTypes.ts'
+
+const defaultMetadata = createDefaultProjectMetadata()
 
 type TextRecord = SavedDiscProject['discText']
 
@@ -12,7 +16,11 @@ export function createDiscTextContentSelector() {
   let values: DiscTextValues
   let styles: DiscTextStyleSettings
   let htmlSources: DiscTextHtmlSources
-  return (text: TextRecord, appId?: number) => {
+  let settings: DiscTextSettings
+  let valueSources: DiscTextValueSources
+  let previousMetadata: ProjectMetadata | undefined
+  return (text: TextRecord, appId?: number, metadata = defaultMetadata) => {
+    if (!settings || previous?.settings !== text?.settings) settings = normalizeDiscTextSettings(text?.settings)
     if (!values || previous?.values !== text?.values || previousAppId !== appId) {
       values = normalizeDiscTextValues(text?.values, appId)
     }
@@ -20,8 +28,15 @@ export function createDiscTextContentSelector() {
       htmlSources = normalizeDiscTextHtmlSources(text?.htmlSources, text?.markdownSources)
     }
     if (!styles || previous?.styles !== text?.styles) styles = normalizeDiscTextStyles(text?.styles)
+    const inferenceInputsChanged = previousMetadata !== metadata || previousAppId !== appId ||
+      previous?.values !== text?.values || previous?.titleValue !== text?.titleValue
+    if (!valueSources || previous?.valueSources !== text?.valueSources ||
+        (valueSources !== previous?.valueSources && inferenceInputsChanged)) {
+      valueSources = readCommittedDiscTextValueSources(text?.valueSources, values, metadata, text?.titleValue)
+    }
+    previousMetadata = metadata
     previous = text
     previousAppId = appId
-    return { values, titleValue: text?.titleValue ?? '', htmlSources, styles }
+    return { settings, valueSources, values, titleValue: text?.titleValue ?? '', htmlSources, styles }
   }
 }

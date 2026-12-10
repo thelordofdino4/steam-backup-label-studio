@@ -18,7 +18,6 @@ import {
   clampStraightDiscTextLayoutToSafeZone,
 } from '../layout/discElementSafeZone'
 import {
-  createDefaultDiscTextValueSources,
   finalizeDiscTextInlineDraftValue,
   getDiscTextKeysForProjectMetadataField,
   isMetadataBoundDiscTextKey,
@@ -36,7 +35,6 @@ import {
 } from '../discText/discNumberArtwork'
 import {
   DISC_TEXT_KEYS,
-  DEFAULT_DISC_TEXT_SETTINGS,
   createDefaultDiscTextLayout,
   getDiscTextContent,
   getDiscTextHtmlSource,
@@ -59,7 +57,6 @@ import {
   type DiscTextLayoutSettings,
   type DiscTextHtmlSources,
   type DiscTextMode,
-  type DiscTextSettings,
   type DiscTextValues,
   type SteamLogoPlacement,
 } from '../discText/index'
@@ -136,12 +133,6 @@ export type DiscLegalPresetPlacementInput = Readonly<{
   template: DiscTemplate
 }>
 
-type DiscTextStateSnapshot = {
-  discTextSettings: DiscTextSettings
-  discTextValueSources: DiscTextValueSources
-  discTextLayout: DiscTextLayoutSettings
-}
-
 type DiscTextResolutionInput = Partial<DiscTextMetadataState>
 
 type DiscTextInlineDoneCommit = {
@@ -158,12 +149,6 @@ export function useDiscTextState({
   finishOtherGesture,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseDiscTextStateOptions) {
-  const [discTextSettings, setDiscTextSettings] = useState<DiscTextSettings>(
-    DEFAULT_DISC_TEXT_SETTINGS,
-  )
-  const [discTextValueSources, setDiscTextValueSources] = useState<DiscTextValueSources>(() =>
-    createDefaultDiscTextValueSources(),
-  )
   const [discTextLayout, setDiscTextLayout] = useState<DiscTextLayoutSettings>(() =>
     createDefaultDiscTextLayout(steamLogoPlacement, selectedDiscTemplate),
   )
@@ -175,10 +160,10 @@ export function useDiscTextState({
   const selectContent = useMemo(createDiscTextContentSelector, [])
   const readContent = () => {
     const session = textField.readSession()
-    return selectContent(session?.project.discText, session?.project.game.selectedSteamGame?.appId)
+    return selectContent(session?.project.discText, session?.project.game.selectedSteamGame?.appId, session?.project.metadata)
   }
-  const { values: discTextValues, titleValue: discTextTitleValue, htmlSources: discTextHtmlSources, styles: discTextStyles } =
-    selectContent(textField.value, renderedSession?.project.game.selectedSteamGame?.appId)
+  const { settings: discTextSettings, valueSources: discTextValueSources, values: discTextValues, titleValue: discTextTitleValue, htmlSources: discTextHtmlSources, styles: discTextStyles } =
+    selectContent(textField.value, renderedSession?.project.game.selectedSteamGame?.appId, renderedSession?.project.metadata)
   const { controller: appearanceDraft, value: visibleAppearance } = useDiscContinuousDraft<{
     layout: DiscTextLayoutSettings
     styles: DiscTextStyleSettings
@@ -305,19 +290,7 @@ export function useDiscTextState({
     template: DiscTemplate = selectedDiscTemplate,
     placement: SteamLogoPlacement = steamLogoPlacement,
   ) {
-    setDiscTextSettings(DEFAULT_DISC_TEXT_SETTINGS)
-    setDiscTextValueSources(createDefaultDiscTextValueSources())
     setDiscTextLayout(createDefaultDiscTextLayout(placement, template))
-  }
-
-  function restoreDiscTextState({
-    discTextSettings: restoredDiscTextSettings,
-    discTextValueSources: restoredDiscTextValueSources,
-    discTextLayout: restoredDiscTextLayout,
-  }: DiscTextStateSnapshot) {
-    setDiscTextSettings(restoredDiscTextSettings)
-    setDiscTextValueSources(restoredDiscTextValueSources)
-    setDiscTextLayout(restoredDiscTextLayout)
   }
 
   function planDiscTextLayoutClamp(currentLayout: DiscTextLayoutSettings, template: DiscTemplate) {
@@ -368,7 +341,6 @@ export function useDiscTextState({
         kind: 'text-visibility', key, enabled: checked, completeSlot,
         ...(fitted !== discTextLayout[key] && { fittedLayout: fitted }),
       }, unstable_batchedUpdates, () => {
-        setDiscTextSettings(settings)
         if (fitted !== discTextLayout[key]) setDiscTextLayout({ ...discTextLayout, [key]: fitted })
         if (completeSlot) onDiscGuidedSlotCompleted(key === 'title'
           ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText)
@@ -561,7 +533,6 @@ export function useDiscTextState({
         html: htmlSources[key] ?? null, completeSlot,
         ...(layout !== discTextLayout[key] && { fittedLayout: layout }),
       }, unstable_batchedUpdates, accepted => {
-        if (isMetadataBoundDiscTextKey(key) && inputUpdate.sources[key] !== discTextValueSources[key]) setDiscTextValueSources(inputUpdate.sources)
         if (session.project.discText?.layout !== accepted.project.discText?.layout) setDiscTextLayout({ ...discTextLayout, [key]: layout })
         if (completeSlot) onDiscGuidedSlotCompleted(key === 'title'
           ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText)
@@ -1172,12 +1143,9 @@ export function useDiscTextState({
     getCurrentDiscTextContent,
     getCurrentDiscTextRenderedContent,
     setDiscTextLayout,
-    setDiscTextValueSources,
     resetDiscTextState,
-    restoreDiscTextState,
     clampDiscTextLayoutToTemplate,
     planDiscTextLayoutClamp,
-    setDiscTextSettings,
     planDiscTextForSteamLogoPlacement,
     planDiscMetadataTextLayouts,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,

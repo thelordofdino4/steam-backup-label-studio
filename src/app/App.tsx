@@ -589,11 +589,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resolvedDiscTextTitle,
     getCurrentDiscTextContent,
     setDiscTextLayout,
-    setDiscTextValueSources,
     resetDiscTextState,
-    restoreDiscTextState,
     planDiscTextLayoutClamp,
-    setDiscTextSettings,
     planDiscTextForSteamLogoPlacement,
     planDiscMetadataTextLayouts,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
@@ -1172,9 +1169,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           case 'platformMarks': if (mirror.presetField('platformMarks')) setProjectPlatformMarks(owners.platformMarks); break
           case 'technicalMarks': if (mirror.presetField('technicalMarks')) setProjectTechnicalMarks(owners.technicalMarks); break
           case 'discText':
-            if (mirror.discTextSettings && currentState.discTextSettings !== owners.discTextSettings) {
-              setDiscTextSettings(owners.discTextSettings)
-            }
             if (mirror.discTextLayout) setDiscTextLayout(owners.discTextLayout)
             break
         }
@@ -1403,8 +1397,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         setProjectMetadata(plan.metadata)
         if (plan.badge) setProjectRatingBadge(plan.badge)
         if (plan.edit.legal) {
-          setDiscTextSettings({ ...discTextSettings, copyright: true })
-          setDiscTextValueSources({ ...discTextValueSources, copyright: 'metadata' })
           setDiscTextLayout({ ...discTextLayout, copyright: plan.edit.legal.layout })
         }
         if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
@@ -1763,12 +1755,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               setProjectMetadata(nextProjectMetadata)
               if (plan.platformMarks) setProjectPlatformMarks(plan.platformMarks)
               if (plan.badge) setProjectRatingBadge(plan.badge)
-              setDiscTextSettings({ ...discTextSettings, copyright: plan.copyrightEnabled })
               setDiscTextLayout({ ...discTextLayout, ...plan.layout })
-              setDiscTextValueSources({
-                ...discTextValueSources,
-                ...(plan.after.text?.copyrightSource && { copyright: plan.after.text.copyrightSource }),
-              })
               setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
               activeDiscPreset.restoreActivePresetState(plan.presetState)
             }
@@ -1834,16 +1821,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMediaMark,
       projectPlatformMarks,
       projectTechnicalMarks,
-      discTextSettings,
-      discTextValueSources,
       discTextLayout,
     }) : null,
     [
       activeWorkspace,
       discGuidedWorkflow,
       discTextLayout,
-      discTextSettings,
-      discTextValueSources,
       discManualTitle,
       projectLogoAssets,
       projectMediaMark,
@@ -1902,7 +1885,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setProjectPlatformMarks,
           setProjectTechnicalMarks,
           restoreDiscTemplateState,
-          restoreDiscTextState,
+          setDiscTextLayout,
         },
         transientEditor: {
           clearPreviewSelections: () => {
@@ -1993,13 +1976,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           physicalTarget: 'disc-label',
           captureInvocation: session => {
             const template = readSavedDiscTemplate(session.project.template)
-            const content = selectExportDiscContent(session.project.discText, session.project.game.selectedSteamGame?.appId)
+            const content = selectExportDiscContent(session.project.discText, session.project.game.selectedSteamGame?.appId, session.project.metadata)
             return {
               ...createDiscPngExportInput({
                 selectedDiscTemplateId: template.selectedDiscTemplateId,
                 selectedDiscTemplate: template.selectedDiscTemplate,
                 ...captureDiscBackgroundExportInput(session.project.background),
-                ...captureDiscPngLayout(session.project, { discTextSettings, discTextLayout, projectRatingBadge }),
+                ...captureDiscPngLayout(session.project, { discTextSettings: content.settings, discTextLayout, projectRatingBadge }),
                 selectedSteamGame,
                 manualGameTitle,
                 steamLogoPlacement: session.project.steamBackupLogo.placement,
@@ -2011,11 +1994,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectPlatformMarks,
                 projectTechnicalMarks,
                 exportGuides: readDiscExportGuides(session.project.export),
-                resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, projectMetadata, discTextValueSources),
+                resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, projectMetadata, content.valueSources),
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
                 projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
                 discTextValues: content.values,
-                discTextValueSources,
+                discTextValueSources: content.valueSources,
                 discTextHtmlSources: content.htmlSources,
                 discTextStyles: content.styles,
               }),
@@ -2178,14 +2161,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         setManualGameTitle(manualTitle)
       },
       setMetadata: setProjectMetadata,
-      setDiscTextValueSources,
       setTemplate: restoreDiscTemplateState,
       setRatingBadge: setProjectRatingBadge,
       setMediaMark: setProjectMediaMark,
       setPlatformMarks: setProjectPlatformMarks,
       setLogoAssets: setProjectLogoAssets,
       setTechnicalMarks: setProjectTechnicalMarks,
-      setDiscTextSettings,
       setDiscTextLayout,
       prepareGuidedAttachment(workflow, target, plan, current) {
         const projection = captureLegacyDiscProject()

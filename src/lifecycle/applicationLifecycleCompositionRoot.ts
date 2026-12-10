@@ -783,7 +783,7 @@ export function createApplicationLifecycleCompositionRoot(
           const project = edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' ? replaceCapturedDiscPrintedText(session.project, edit) :
             edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
             replaceCapturedDiscRating(session.project, edit)
-          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance') && !discTextContentNeedsProjection(session.project, project)
+          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance' || edit.kind === 'text-visibility') && !discTextContentNeedsProjection(session.project, project)
             ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }

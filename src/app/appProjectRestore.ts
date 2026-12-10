@@ -17,13 +17,6 @@ import type {
 
 type ValueSetter<Value> = (value: Value) => void
 
-type DiscTextRestoreState = Pick<
-  RestoredProjectState,
-  | 'discTextSettings'
-  | 'discTextValueSources'
-  | 'discTextLayout'
->
-
 export type ApplicationEditorAggregateApplyDependencies = Readonly<{
   batchReactUpdates: (apply: () => void) => void
   shell: Readonly<{
@@ -53,7 +46,7 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     setProjectTechnicalMarks:
       ValueSetter<RestoredProjectState['projectTechnicalMarks']>
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
-    restoreDiscTextState: ValueSetter<DiscTextRestoreState>
+    setDiscTextLayout: ValueSetter<RestoredProjectState['discTextLayout']>
   }>
   transientEditor: Readonly<{
     clearPreviewSelections: () => void
@@ -139,11 +132,7 @@ function applyDiscCandidate(
   dependencies.transientEditor.clearDiscArtworkSelection()
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)
-  dependencies.discProject.restoreDiscTextState({
-    discTextSettings: restored.discTextSettings,
-    discTextValueSources: restored.discTextValueSources,
-    discTextLayout: restored.discTextLayout,
-  })
+  dependencies.discProject.setDiscTextLayout(restored.discTextLayout)
   dependencies.transientEditor.restoreActiveDiscPresetState(
     candidate.activeDiscPresetState as ActiveDiscPresetState | null,
   )
