@@ -48,7 +48,7 @@ const options={selectedDiscTemplate:discTemplates.standardPrintableDisc,announce
 let api
 function Owner() {
  api={
-  media:useMediaMarkState(options),
+  media:useMediaMarkState({...options,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error('Unexpected Guided state')}}),
   rating:useRatingBadgeState({...options,projectMetadata:createDefaultProjectMetadata()}),
   platform:usePlatformMarksState({...options,selectedSteamGame:null}),
   technical:useTechnicalMarks(options),

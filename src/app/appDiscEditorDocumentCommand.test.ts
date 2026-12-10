@@ -467,3 +467,32 @@ for (const route of ['full', 'partial']) {
     assert.equal(snapshot().discHistory?.past.at(-1), before.project)
   })
 }
+
+
+test('media source and layout preserve the pinned alpha image and reject both stale capture routes', () => {
+  const { root, read, basis, snapshot } = setup()
+  const before = read()
+  const original = materializeDiscProject(before.project)
+  const mark = { ...original.mediaMark!, value: 'dvdRom' as const, source: 'custom' as const,
+    layout: { ...original.mediaMark!.layout, enabled: true }, customImageDataUrl: 'data:image/png;base64,AA==',
+    customImageSize: { width: 8, height: 5, contentBounds: { x: 2, y: 1, width: 4, height: 3 } } }
+  const edit = { kind: 'media-mark' as const, mark, completeSlot: false }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'committed')
+  const first = read()
+  const pin = pinDiscSaveRevision(first)
+  const handle = ProjectArtworkReference.forProperty(first.project.mediaMark!, 'customImageDataUrl')
+  assert.ok(handle)
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), mark: { ...mark, layout: { ...mark.layout, x: 31 } } }), 'committed')
+  const moved = read()
+  assert.equal(ProjectArtworkReference.forProperty(moved.project.mediaMark!, 'customImageDataUrl'), handle)
+  assert.equal(moved.project.platformMarks, first.project.platformMarks)
+  assert.deepEqual(projectPinnedDiscSave(pin).mediaMark, mark)
+  const { background, ...legacy } = original
+  assert.ok(background)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'disc', project: original }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), mark: { ...mark, theme: 'unrecognized' } }), 'invalid')
+  assert.equal(read(), moved)
+  assert.equal(snapshot().discHistory?.past.at(-1), first.project)
+})

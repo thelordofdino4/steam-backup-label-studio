@@ -54,7 +54,7 @@ test('a guide edit preserves the pinned legacy Save, untouched slots and newer g
   assert.equal(synchronizeActiveProjectContent(root.getLifecycleState(), sync), root.getLifecycleState())
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy: echo }), 'invalid')
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy: {
-    ...echo, export: after.project.export, mediaMark: { ...project.mediaMark!, theme: 'dark' },
+    ...echo, export: after.project.export, logoAssets: { ...project.logoAssets, developerLogoDataUrl: 'data:image/png;base64,AA==' },
   } }), 'synchronized')
   assert.equal(read().project.export, after.project.export)
 })
@@ -92,7 +92,7 @@ test('sparse Disc banner palettes preserve the lockup handle and reject a stale 
   const updated = { ...legacy, steamBackupLogo: { ...legacy.steamBackupLogo, bannerColors: { ...palette! } } }
   const staleSide = { ...updated, steamBackupLogo: { ...updated.steamBackupLogo, placement: 'bottom' as const } }
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: initial.id, legacy: staleSide }), 'invalid')
-  const sibling = { ...updated, mediaMark: { ...project.mediaMark!, theme: 'dark' as const } }
+  const sibling = { ...updated, logoAssets: { ...project.logoAssets, developerLogoDataUrl: 'data:image/png;base64,AA==' } }
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: initial.id, legacy: sibling }), 'synchronized')
   assert.equal(read().project.steamBackupLogo.bannerColors, palette)
   assert.equal(read().project.steamBackupLogo.placement, initial.project.steamBackupLogo.placement)

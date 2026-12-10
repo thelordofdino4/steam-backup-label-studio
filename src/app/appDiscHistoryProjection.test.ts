@@ -6,7 +6,7 @@ import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechni
 import { createSavedDiscGuidedLayout } from '../project/projectGuidedWorkflow.ts'
 import { createDefaultProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
 import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
-import type { ProjectLogoAssets, ProjectMediaMark, ProjectPlatformMarks } from '../project/projectTypes.ts'
+import type { ProjectLogoAssets, ProjectPlatformMarks } from '../project/projectTypes.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { prepareDiscHistoryProjection, stepProjectedDiscHistory } from './appDiscHistoryProjection.ts'
 
@@ -16,7 +16,6 @@ const noTitleOrTextWrites = {
 
 const noMediaOrPlatformWrites = {
   ...noTitleOrTextWrites,
-  setMediaMark() { assert.fail('Unexpected Media mark owner write') },
   setPlatformMarks() { assert.fail('Unexpected Platform marks owner write') },
 }
 
@@ -89,7 +88,7 @@ test('unsupported sibling changes and missing legacy owners are refused before s
   const { root, saved, read } = setup()
   const before = read()
   const changedTemplate = { ...saved, template: { ...saved.template, variant: 'custom' as const } }
-  for (const project of [{ ...saved, title: 'Renamed' }, changedTemplate, { ...saved, mediaMark: undefined }, { ...saved, platformMarks: undefined }]) {
+  for (const project of [{ ...saved, title: 'Renamed' }, changedTemplate, { ...saved, platformMarks: undefined }]) {
     const session = createLoadedProjectSession({
       sessionId: 'disc', currentPath: 'test.sbls', persistenceFormat: 'sbls-package-v1', project,
     }).activeSession
@@ -98,7 +97,7 @@ test('unsupported sibling changes and missing legacy owners are refused before s
   }
   const sparse = createLoadedProjectSession({
     sessionId: 'disc', currentPath: 'test.sbls', persistenceFormat: 'sbls-package-v1',
-    project: { ...saved, ratingBadge: undefined },
+    project: { ...saved, ratingBadge: undefined, mediaMark: undefined },
   }).activeSession
   assert.ok(sparse?.kind === 'disc')
   assert.deepEqual(prepareDiscHistoryProjection(before, sparse.project), {})
@@ -138,7 +137,7 @@ test('intervening accepted edit rejects a stale prepared history step without to
   assert.notEqual(root.getStateSnapshot().discHistoryProjectionPending, true)
 })
 
-test('one history step mirrors both marks and background from the same accepted preset revision', () => {
+test('one history step restores the media, platform and background fields from the same preset revision', () => {
   const { root, read, basis } = setup()
   const before = read()
   const mediaMark = { ...before.project.mediaMark!, value: 'dvdRom' as const,
@@ -157,32 +156,30 @@ test('one history step mirrors both marks and background from the same accepted 
     operation: { kind: 'visibility', enabled: false, scale: 1.25, offset: { x: 0, y: 1 } },
   }, { kind: 'preset', fields: { mediaMark, platformMarks } }), 'committed')
   const edited = read()
-  let mirror: Pick<DiscLegacyProjectProjection, 'mediaMark' | 'platformMarks'> = { mediaMark, platformMarks }
+  let mirror: Pick<DiscLegacyProjectProjection, 'platformMarks'> = { platformMarks }
   const order: string[] = []
   const editor = {
     ...noTitleOrTextWrites,
     batch(apply: () => void) { order.push('start'); apply(); order.push('end') },
-    setMediaMark(value: ProjectMediaMark) {
-      assert.ok(value); order.push('media'); mirror = { ...mirror, mediaMark: value }
-    },
     setPlatformMarks(value: ProjectPlatformMarks) {
       assert.ok(value); order.push('platform'); mirror = { ...mirror, platformMarks: value }
     },
   }
-  const { background, ...unchanged } = edited.project
+  const { background, mediaMark: editedMedia, ...unchanged } = edited.project
+  assert.deepEqual(editedMedia, mediaMark)
   void background
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'committed')
-  assert.deepEqual(order, ['start', 'media', 'platform', 'end'])
+  assert.deepEqual(order, ['start', 'platform', 'end'])
   assert.equal(read().project, before.project)
   assert.deepEqual(mirror.platformMarks?.values, [])
-  assert.deepEqual(mirror.mediaMark, before.project.mediaMark)
+  assert.deepEqual(read().project.mediaMark, before.project.mediaMark)
   assert.equal(root.acknowledgeDiscHistoryProjection({
     ...basis(), projection: { ...unchanged, ...mirror } as DiscLegacyProjectProjection,
   }), 'committed')
   assert.equal(stepProjectedDiscHistory(root, 'redo', editor), 'committed')
   assert.equal(read().project, edited.project)
   assert.deepEqual(mirror.platformMarks, platformMarks)
-  assert.deepEqual(mirror.mediaMark, mediaMark)
+  assert.deepEqual(read().project.mediaMark, mediaMark)
   assert.notEqual(mirror.platformMarks?.values, edited.project.platformMarks?.values)
 })
 

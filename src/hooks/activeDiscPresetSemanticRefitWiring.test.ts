@@ -298,7 +298,7 @@ test('point-owner semantic changes refit while layout/reset handlers stay manual
   }
   assert.match(
     getFunctionSource(mediaMarkSource, 'applySemanticMediaMarkChange'),
-    /applyActivePresetPlacement\(mediaMark\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?mediaMark\.layout,[\s\S]*?projectMediaMarkRef\.current\.layout/,
+    /applyActivePresetPlacement\(mediaMark\) \?\?[\s\S]*?preserveDiscPointOwnerPlacement\([\s\S]*?mediaMark\.layout,[\s\S]*?readMark\(\)\.layout/,
   )
 
   assert.match(getFunctionSource(ratingBadgeSource, 'applySemanticRatingBadgeChange'), /fitSemanticRatingBadge\(badge, metadata\)/)
@@ -431,9 +431,9 @@ test('supplemental USK and additional logos never enter primary-owner fitting', 
 
 test('ref-sync effects cannot feed active-preset fitting loops', () => {
   assert.doesNotMatch(titleArtworkSource, /useEffect\(|useState\(/)
+  assert.doesNotMatch(mediaMarkSource, /useEffect\(/)
   const refSyncEffects = [
     getRefSyncEffectSource(ratingBadgeSource, 'caseRatingSource'),
-    getRefSyncEffectSource(mediaMarkSource, 'projectMediaMark'),
     getRefSyncEffectSource(logoAssetsSource, 'projectLogoAssets'),
   ]
 

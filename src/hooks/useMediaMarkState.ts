@@ -1,19 +1,18 @@
+import { useDiscDocumentField } from './useDiscDocumentField.ts'
+import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
+import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { clampMediaMarkLayoutToSafeZone } from '../layout/discElementSafeZone'
 import {
-  completeDiscGuidedSlotWhenSatisfied,
-  DISC_GUIDED_COMPLETION_SLOT_IDS,
-  ignoreDiscGuidedSlotCompletion,
   isDiscGuidedMediaMarkOwnerSatisfied,
-  type DiscGuidedSlotCompletionHandler,
 } from '../guidedPresets/discGuidedCompletion.ts'
 import {
   clearMediaMarkImage,
   createDefaultProjectMediaMark,
   resetProjectMediaMarkLayout,
-  updateMediaMarkLayoutField,
+  readCommittedMediaMark, updateMediaMarkLayoutField,
   updateMediaMarkSource,
   updateMediaMarkTheme,
   updateMediaMarkValue,
@@ -35,7 +34,8 @@ type UseMediaMarkStateOptions = {
   applyActivePresetPlacement?: (
     mediaMark: ProjectMediaMark,
   ) => ProjectMediaMark | null
-  onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
+  afterGuidedChange(editor: DiscProjectSession['project']['editor']): void
+  finishOtherGesture(): boolean
 }
 
 function clampMediaMarkToTemplate(
@@ -52,60 +52,62 @@ export function useMediaMarkState({
   selectedDiscTemplate,
   announceStatus,
   applyActivePresetPlacement = (mediaMark) => mediaMark,
-  onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
+  afterGuidedChange, finishOtherGesture,
 }: UseMediaMarkStateOptions) {
   const asyncWork = useProjectAsyncWork()
-  const [projectMediaMark, setProjectMediaMark] = useState<ProjectMediaMark>(() =>
-    createDefaultProjectMediaMark(selectedDiscTemplate),
-  )
-  const projectMediaMarkRef = useRef(projectMediaMark)
+  const field = useDiscDocumentField('mediaMark')
+  const disc = field.readSession()
+  const accepted = useMemo(() => readCommittedMediaMark(field.value, selectedDiscTemplate), [field.value, selectedDiscTemplate])
+  const [caseSource, setCaseSource] = useState(() => createDefaultProjectMediaMark(selectedDiscTemplate))
+  const caseSourceRef = useRef(caseSource)
+  const projectMediaMark = disc ? accepted : caseSource
+  const readMark = () => disc ? readCommittedMediaMark(field.readField(), selectedDiscTemplate) : caseSourceRef.current
+  const { controller: draft, value: preview } = useDiscContinuousDraft<ProjectMediaMark>('artwork')
+  function commit(mark: ProjectMediaMark, completeSlot = false) {
+    if (!disc) {
+      caseSourceRef.current = mark
+      setCaseSource(mark)
+      return mark
+    }
+    if (!finishOtherGesture()) return
+    return field.edit((root, session) => {
+      if (disc.revision !== session.revision) return
+      const result = root.commitDiscEditorDocumentEdit({ sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation,
+        kind: 'media-mark', mark, completeSlot })
+      const current = field.readSession()
+      if ((result !== 'no-op' && result !== 'committed') || !current || current.id !== session.id ||
+          current.revision !== session.revision + Number(result === 'committed')) return
+      if (current.project.editor !== session.project.editor) afterGuidedChange(current.project.editor)
+      return readCommittedMediaMark(current.project.mediaMark, selectedDiscTemplate)
+    })
+  }
+  function beginGeometry(key: string) {
+    return draft.begin(key, accepted, value => !!commit(value))
+  }
+  function mediaRangeGesture(field: MediaMarkLayoutField) {
+    return {
+      begin: beginGeometry,
+      update: (key: string, value: number) => draft.update(key, before =>
+        clampMediaMarkToTemplate(updateMediaMarkLayoutField(before, field, value), selectedDiscTemplate)),
+      finish: draft.finish, cancel: draft.cancel,
+    }
+  }
 
-  useEffect(() => {
-    projectMediaMarkRef.current = projectMediaMark
-  }, [projectMediaMark])
-
-  function applySemanticMediaMarkChange(mediaMark: ProjectMediaMark) {
+  function applySemanticMediaMarkChange(mediaMark: ProjectMediaMark, complete = true) {
     const fittedMediaMark = applyActivePresetPlacement(mediaMark) ?? {
       ...mediaMark,
       layout: preserveDiscPointOwnerPlacement(
         mediaMark.layout,
-        projectMediaMarkRef.current.layout,
+        readMark().layout,
       ),
     }
-    projectMediaMarkRef.current = fittedMediaMark
-    setProjectMediaMark(fittedMediaMark)
-    return fittedMediaMark
+    return commit(fittedMediaMark, complete && isDiscGuidedMediaMarkOwnerSatisfied(fittedMediaMark))
   }
 
-  function clampProjectMediaMarkToTemplate(template: DiscTemplate) {
-    setProjectMediaMark((currentMark) => {
-      const layout = clampMediaMarkLayoutToSafeZone(currentMark, template)
-
-      if (
-        layout.x === currentMark.layout.x &&
-        layout.y === currentMark.layout.y
-      ) {
-        return currentMark
-      }
-
-      return {
-        ...currentMark,
-        layout,
-      }
-    })
-  }
-
-  function resetProjectMediaMark(template: DiscTemplate = selectedDiscTemplate) {
+  function resetCaseMediaSource(template = selectedDiscTemplate) {
     asyncWork.invalidateAll()
-    setProjectMediaMark(createDefaultProjectMediaMark(template))
-  }
-
-  function completeMediaMarkIfSatisfied(mediaMark: ProjectMediaMark) {
-    completeDiscGuidedSlotWhenSatisfied(
-      onDiscGuidedSlotCompleted,
-      DISC_GUIDED_COMPLETION_SLOT_IDS.mediaFormatMark,
-      isDiscGuidedMediaMarkOwnerSatisfied(mediaMark),
-    )
+    caseSourceRef.current = createDefaultProjectMediaMark(template)
+    setCaseSource(caseSourceRef.current)
   }
 
   const imageImport = useDiscImageImport(projectMediaMark, asyncWork, 'image.disc-media-mark-import', announceStatus)
@@ -114,47 +116,43 @@ export function useMediaMarkState({
     event: ChangeEvent<HTMLInputElement>,
     onImported?: (state: ProjectMediaMark) => void,
   ) {
-    return imageImport.upload({
+    return imageImport.upload<ProjectMediaMark | undefined>({
       event,
       lane: 'image:media-mark',
       selectSize: state => state.customImageSize,
+      acceptedSize: state => state?.customImageSize,
       invalidFileMessage: 'Choose an image file for the media mark.',
       successMessage: file => `Using ${file.name} as the media mark.`,
       apply: (importedImage) => {
         const nextMark = applyImportedMediaMark(
-          projectMediaMarkRef.current,
+          readMark(),
           importedImage,
           selectedDiscTemplate,
         )
 
         const finalMark = applySemanticMediaMarkChange(nextMark)
-        completeMediaMarkIfSatisfied(finalMark)
-
-        onImported?.(finalMark)
+        if (finalMark) onImported?.(finalMark)
         return finalMark
       },
     })
   }
 
   function handleMediaMarkValueChange(value: MediaMarkValue) {
-    const nextMark = updateMediaMarkValue(projectMediaMarkRef.current, value)
-    const finalMark = applySemanticMediaMarkChange(nextMark)
-    completeMediaMarkIfSatisfied(finalMark)
+    const nextMark = updateMediaMarkValue(readMark(), value)
+    applySemanticMediaMarkChange(nextMark)
   }
 
   function handleMediaMarkSourceChange(source: MediaMarkSource) {
     const nextMark = clampMediaMarkToTemplate(
-      updateMediaMarkSource(projectMediaMarkRef.current, source),
+      updateMediaMarkSource(readMark(), source),
       selectedDiscTemplate,
     )
-    const finalMark = applySemanticMediaMarkChange(nextMark)
-    completeMediaMarkIfSatisfied(finalMark)
+    applySemanticMediaMarkChange(nextMark)
   }
 
   function handleMediaMarkThemeChange(theme: MediaMarkTheme) {
-    const nextMark = updateMediaMarkTheme(projectMediaMarkRef.current, theme)
-    const finalMark = applySemanticMediaMarkChange(nextMark)
-    completeMediaMarkIfSatisfied(finalMark)
+    const nextMark = updateMediaMarkTheme(readMark(), theme)
+    applySemanticMediaMarkChange(nextMark)
   }
 
   function handleMediaMarkLayoutChange(
@@ -163,57 +161,38 @@ export function useMediaMarkState({
   ) {
     const nextMark = clampMediaMarkToTemplate(
       updateMediaMarkLayoutField(
-        projectMediaMarkRef.current,
+        readMark(),
         field,
         value,
       ),
       selectedDiscTemplate,
     )
-    let finalMark = nextMark
-    if (field === 'enabled' && value === true) {
-      finalMark = applySemanticMediaMarkChange(nextMark)
-    } else {
-      projectMediaMarkRef.current = nextMark
-      setProjectMediaMark(nextMark)
-    }
-
-    if (field === 'enabled' && value === true) {
-      completeMediaMarkIfSatisfied(finalMark)
-    }
+    if (field === 'enabled' && value === true) applySemanticMediaMarkChange(nextMark)
+    else commit(nextMark)
   }
 
   function handleClearMediaMarkImage() {
     asyncWork.invalidateAll()
-    applySemanticMediaMarkChange(
-      clampMediaMarkToTemplate(
-        clearMediaMarkImage(projectMediaMarkRef.current),
-        selectedDiscTemplate,
-      ),
-    )
+    const mark = clampMediaMarkToTemplate(clearMediaMarkImage(readMark()), selectedDiscTemplate)
+    if (!applySemanticMediaMarkChange(mark, false)) return
 
     announceStatus('Cleared custom media mark image.')
   }
 
   function handleResetMediaMarkLayout() {
     asyncWork.invalidateAll()
-    setProjectMediaMark((currentMark) =>
-      clampMediaMarkToTemplate(
-        resetProjectMediaMarkLayout(
-          currentMark,
-          selectedDiscTemplate,
-        ),
-        selectedDiscTemplate,
-      ),
-    )
+    const mark = clampMediaMarkToTemplate(resetProjectMediaMarkLayout(readMark(), selectedDiscTemplate), selectedDiscTemplate)
+    if (!commit(mark)) return
 
     announceStatus('Reset media mark layout.')
   }
 
   return {
     projectMediaMark,
-    setProjectMediaMark,
-    clampProjectMediaMarkToTemplate,
-    resetProjectMediaMark,
+    visibleMediaMark: preview ?? projectMediaMark,
+    mediaRangeGesture: disc ? mediaRangeGesture : undefined,
+    mediaDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
+    resetCaseMediaSource,
     handleMediaMarkUpload,
     handleMediaMarkValueChange,
     handleMediaMarkSourceChange,

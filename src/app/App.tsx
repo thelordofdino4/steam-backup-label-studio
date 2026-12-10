@@ -1,3 +1,4 @@
+import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
 import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
 import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
@@ -726,9 +727,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
-    projectMediaMark,
-    setProjectMediaMark,
-    resetProjectMediaMark,
+    projectMediaMark, visibleMediaMark, mediaRangeGesture, mediaDrag, resetCaseMediaSource,
     handleMediaMarkUpload,
     handleMediaMarkValueChange,
     handleMediaMarkSourceChange,
@@ -740,7 +739,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     selectedDiscTemplate,
     announceStatus,
     applyActivePresetPlacement: applyActiveMediaMarkPresetPlacement,
-    onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
+    afterGuidedChange: editor => setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(editor)),
   })
   const {
     projectPlatformMarks,
@@ -938,7 +938,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     },
     mediaMark: {
       value: projectMediaMark,
-      setValue: setProjectMediaMark,
+      ...mediaDrag,
     },
     platformMarks: {
       value: projectPlatformMarks,
@@ -1044,7 +1044,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         projectTemplate()
         if (accepted.revision === basis.current.revision) return
         setProjectLogoAssets(fields.logoAssets)
-        setProjectMediaMark(fields.mediaMark)
         setProjectPlatformMarks(fields.platformMarks)
         if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
       })
@@ -1150,7 +1149,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       for (const owner of result.dispatchedOwners) {
         switch (owner) {
           case 'logoAssets': if (mirror.presetField('logoAssets')) setProjectLogoAssets(owners.logoAssets); break
-          case 'mediaMark': if (mirror.presetField('mediaMark')) setProjectMediaMark(owners.mediaMark); break
           case 'platformMarks': if (mirror.presetField('platformMarks')) setProjectPlatformMarks(owners.platformMarks); break
         }
       }
@@ -1516,7 +1514,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     invalidateTitleArtworkImport()
     invalidateAdditionalArtworkImport()
     resetProjectRatingBadge(defaultDiscTemplate)
-    resetProjectMediaMark(defaultDiscTemplate)
+    resetCaseMediaSource(defaultDiscTemplate)
     resetProjectPlatformMarks()
     resetCaseTechnicalSources()
     resetSteamImportState()
@@ -1529,7 +1527,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
     resetProjectLogoAssets(defaultDiscTemplate)
     resetProjectRatingBadge(defaultDiscTemplate)
-    resetProjectMediaMark(defaultDiscTemplate)
+    resetCaseMediaSource(defaultDiscTemplate)
     resetProjectPlatformMarks()
     resetCaseTechnicalSources()
     invalidateAdditionalArtworkImport()
@@ -1720,14 +1718,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     () => activeWorkspace === 'disc' ? createDiscLegacyProjectProjection({
       discGuidedWorkflow,
       projectLogoAssets,
-      projectMediaMark,
       projectPlatformMarks,
     }) : null,
     [
       activeWorkspace,
       discGuidedWorkflow,
       projectLogoAssets,
-      projectMediaMark,
       projectPlatformMarks,
     ],
   )
@@ -1770,7 +1766,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         discProject: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
           setProjectLogoAssets,
-          setProjectMediaMark,
           setProjectPlatformMarks,
           restoreDiscTemplateState,
         },
@@ -1884,7 +1879,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectLogoAssets,
                 projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
                 projectMetadata: metadata,
-                projectMediaMark,
+                projectMediaMark: readCommittedMediaMark(session.project.mediaMark, template.selectedDiscTemplate),
                 projectPlatformMarks,
                 projectTechnicalMarks: readCommittedTechnicalMarks(session.project.technicalMarks, template.selectedDiscTemplate),
                 exportGuides: readDiscExportGuides(session.project.export),
@@ -2036,7 +2031,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
       setTemplate: restoreDiscTemplateState,
-      setMediaMark: setProjectMediaMark,
       setPlatformMarks: setProjectPlatformMarks,
       setLogoAssets: setProjectLogoAssets,
       prepareGuidedAttachment(workflow, target, plan, current) {
@@ -2196,8 +2190,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectLogoAssets,
     projectMetadata,
     projectRatingBadge: visibleRatingBadge,
-    ratingRangeGesture,
-    projectMediaMark,
+    ratingRangeGesture, mediaRangeGesture,
+    projectMediaMark: visibleMediaMark,
     projectPlatformMarks,
     projectTechnicalMarks: visibleTechnicalMarks,
     selectedDiscTemplate,
@@ -2527,7 +2521,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         metadata={projectMetadata}
         marks={{
           ratingBadge: visibleRatingBadge,
-          mediaMark: projectMediaMark,
+          mediaMark: visibleMediaMark,
           platformMarks: projectPlatformMarks,
           technicalMarks: visibleTechnicalMarks,
         }}
