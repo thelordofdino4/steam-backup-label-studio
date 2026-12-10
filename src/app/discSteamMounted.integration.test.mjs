@@ -842,11 +842,12 @@ test('Disc custom rating upload started before Save As is adopted by the same co
 
 const gestureSlots = {
   technical: ['technicalMarks', 'assets', 'audio'], title: ['titleArtwork'],
-  media: ['mediaMark'], rating: ['ratingBadge'], usk: ['ratingBadge', 'uskBadge'],
+  platform: ['platformMarks', 'assets', 'pc'], media: ['mediaMark'], rating: ['ratingBadge'], usk: ['ratingBadge', 'uskBadge'],
   additional: ['additionalArtwork', 'elements', 0],
 }
 function gestureRange(target, axis) {
   if (target === 'rating' || target === 'usk') return '#' + (target === 'usk' ? 'usk-' : '') + 'rating-badge-' + axis
+  if (target === 'platform') return '#platform-mark-' + axis + '-pc'
   if (target === 'technical') return '#technical-mark-' + axis + '-audio'
   return 'input[type="range"][id$="-' + axis + '"]'
 }
@@ -858,6 +859,18 @@ async function readGestureState(page, path) {
 }
 
 async function openDiscArtworkGestureTarget(page, kind) {
+  if (kind === 'platform') {
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Operating system marks')
+    await page.getByLabel('Show operating system marks', { exact: true }).check()
+    const source = page.locator('#platform-mark-source-pc')
+    await source.selectOption('custom')
+    await page.locator('#platform-mark-upload-pc').setInputFiles({
+      name: 'platform.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await page.waitForFunction(url => window.readDiscHistoryProject().platformMarks.assets.pc.customImageDataUrl === url, newer.dataUrl)
+    return source.locator('xpath=ancestor::div[contains(@class,"logo-asset-card")][1]')
+  }
   if (kind === 'media') {
     await revealInspectorRole(page, 'Game Info Logos')
     await requireInspectorSection(page, 'Media format mark')
@@ -921,6 +934,56 @@ async function openDiscArtworkGestureTarget(page, kind) {
   if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
   return card
 }
+
+test('Disc operating system group preserves both marks and the earlier guide through Undo and Redo', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route + '#extendedDiscHistory')
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    await page.getByLabel('Safe zone guide', { exact: true }).check()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Operating system marks')
+    await reveal(page, 'Project File')
+    const toggle = page.getByLabel('Show operating system marks', { exact: true })
+    const revisions = []
+    const read = () => page.evaluate(() => {
+      const { revision, past } = window.readDiscHistoryDiagnostic()
+      return { revision, past, marks: window.readDiscHistoryProject().platformMarks }
+    })
+    revisions.push(await read())
+    await toggle.check()
+    await page.getByLabel('Windows', { exact: true }).check()
+    await drain(page)
+    const shown = await captureProjectAndPng(page, 'before')
+    revisions.push(await read())
+    await toggle.uncheck()
+    await drain(page)
+    revisions.push(await read())
+    const hidden = await captureProjectAndPng(page, 'applied')
+    assert.notEqual(hidden.png.pixels, shown.png.pixels)
+    await toggle.check()
+    await drain(page)
+    revisions.push(await read())
+    for (const [index, delta] of [[1,2],[2,3],[3,4]]) {
+      assert.equal(revisions[index].revision, revisions[0].revision + delta)
+      assert.equal(revisions[index].past, revisions[0].past + delta)
+    }
+    assert.deepEqual(revisions[1].marks.values, ['pc','windows'])
+    assert.equal(revisions[1].marks.inference.source, 'manual')
+    assert.ok(revisions[2].marks.values.every(value => !revisions[2].marks.assets[value].layout.enabled))
+    const restored = await captureProjectAndPng(page, 'shown')
+    assert.deepEqual(restored.project, shown.project)
+    assert.equal(restored.png.pixels, shown.png.pixels)
+    for (const [direction, expected] of [['undo', hidden], ['redo', shown]]) {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
 
 test('Disc media format and theme changes retain the guide through package and PNG history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
@@ -990,7 +1053,7 @@ for (const target of ['rating', 'usk']) {
   })
 }
 
-for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media']) {
+for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media', 'platform']) {
   test('a Disc ' + kind + ' artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -1007,7 +1070,7 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media'
       }
       const initial = await read()
       const image = page.locator({
-        media: '.disc-media-mark-layer', technical: '.disc-technical-mark-layer', title: '.disc-title-artwork',
+        platform: '.disc-platform-mark-layer', media: '.disc-media-mark-layer', technical: '.disc-technical-mark-layer', title: '.disc-title-artwork',
         rating: '[aria-label="Rating badge layer"]', usk: '[aria-label="Additional USK rating badge layer"]',
         additional: '.disc-additional-artwork-layer .disc-additional-artwork',
       }[kind])
@@ -1073,7 +1136,7 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media'
   })
 }
 
-for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk', 'media']) {
+for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk', 'media', 'platform']) {
   test('held Disc artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -1120,7 +1183,7 @@ for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk
       const stored = slotPath.reduce((value, key) => value[key], saved)
       assert.equal(value(stored), live)
       const size = target === 'rating' || target === 'usk' ? saved.ratingBadge.customImageSize :
-        target === 'technical' || target === 'media' ? stored.customImageSize : stored.imageSize
+        target === 'technical' || target === 'media' || target === 'platform' ? stored.customImageSize : stored.imageSize
       assert.deepEqual(size.contentBounds, newer.bounds)
       assert.notEqual(applied.png.pixels, baseline.png.pixels)
       const committed = await read()
