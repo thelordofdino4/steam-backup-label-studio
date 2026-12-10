@@ -1,4 +1,4 @@
-name: Advisory native repeated Disc artwork
+name: Advisory native Disc artwork placement and frame
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-repeat-artwork
-            source: d7779d90729924fb8909525ef911f76420bd601f
+          - surface: disc-repeat-layout
+            source: 3d027608fb8f1356c4f0c681c66f5da720aef702
     runs-on: windows-2022
     timeout-minutes: 42
     env:
