@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks','disc-media-mark'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions','disc-technical-marks','disc-media-mark','disc-platform-marks'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -27,6 +27,8 @@ const discRatingArt=surface==='disc-rating-art'
 let ratingPositions, ratingPreviewPositions
 const discTechnical = surface === 'disc-technical-marks'
 const discMedia = surface === 'disc-media-mark'
+const discPlatform = surface === 'disc-platform-marks'
+let platformScale, builtInPlatforms
 let mediaScale, defaultMediaPixels
 let technicalId, technicalScale, singleTechnicalPixels
 const technicalLabel = 'Portable second Audio mark'
@@ -167,9 +169,10 @@ if (printedText) {
   project.title = project.game.manualTitle = project.metadata.title
   project.titleArtwork.layout.enabled = false
 }
+if(discPlatform)project.platformMarks={values:[],assets:{}}
 if(discTechnical)project.technicalMarks={values:[],assets:{},additionalAssets:{}}
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -186,7 +189,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(discMedia||discTechnical||discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discPlatform||discMedia||discTechnical||discTitle||discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   const { older, newer } = makeDiscSteamPngFixtures(1,2)
   screenshotBytes=Buffer.from(newer.bytes)
@@ -564,11 +567,11 @@ try {
       await repeatGroup()
       return
     }
-    if(discMedia||discTechnical||discRating||discRatingArt){
+    if(discPlatform||discMedia||discTechnical||discRating||discRatingArt){
       const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Info Logos"]]]'
       const id=await named(role)
       if(!await prop(id,'open'))await click(await named(role+'/summary'))
-      await primaryToggle(discTechnical ? 'Show technical marks' : discMedia ? 'Show media format mark' : 'Show rating badge');return
+      await primaryToggle(discTechnical ? 'Show technical marks' : discMedia ? 'Show media format mark' : discPlatform ? 'Show operating system marks' : 'Show rating badge');return
     }
     if(discGame||discSuggestions){await panel('Game');await panel('Additional metadata');return}
     if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
@@ -876,6 +879,20 @@ try {
     return values
   }
   async function verifySetting(edited){
+    if (discPlatform) {
+      assert.equal(await prop(await primaryToggle('Show operating system marks'),'checked'), edited)
+      if (edited) {
+        assert.equal(await prop(await primaryToggle('Windows'),'checked'),true)
+        assert.equal(await prop(await one('#platform-mark-source-pc'),'value'),'custom')
+        assert.equal(Number(await prop(await one('#platform-mark-scale-pc'),'value')),platformScale)
+        await waitFor('two platform layers including decoded custom PC',async()=>{
+          const layers=await all('.disc-platform-mark-layer'), images=await all('.disc-platform-mark-layer img')
+          if(layers.length !== 2) return false
+          for(const img of images) if(await prop(img,'naturalWidth')===30 && await prop(img,'naturalHeight')===19)return true
+        })
+      }
+      return
+    }
     if (discMedia) {
       assert.equal(await prop(await primaryToggle('Show media format mark'),'checked'), edited)
       if (edited) {
@@ -1129,6 +1146,32 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discPlatform) {
+      const group=()=>primaryToggle('Show operating system marks')
+      if (edited) {
+        await click(await group())
+        await click(await primaryToggle('Windows'))
+        builtInPlatforms=await output('pc-and-windows')
+        await click(await one('#platform-mark-source-pc option[value="custom"]'))
+        const file=await one('#platform-mark-upload-pc')
+        policy(); await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await waitFor('uploaded PC image',async()=>{
+          for(const image of await all('.disc-platform-mark-layer img')) if(await prop(image,'naturalWidth')===30)return true
+        })
+        const slider=await one('#platform-mark-scale-pc'), initial=Number(await prop(slider,'value'))
+        policy(); await cmd('POST',element(slider,'value'),{text:'\uE010',value:['\uE010']})
+        platformScale=Number(await prop(slider,'value'));assert(platformScale>initial)
+      } else {
+        await click(await group())
+        assert.equal((await all('.disc-platform-mark-layer')).length,0)
+        assert.equal(await output('both-platforms-hidden'),original)
+        await click(await group())
+        await verifySetting(true)
+        assert.equal(await output('both-platforms-restored'),expectedPixels)
+        await click(await group())
+      }
+      await verifySetting(edited);return
+    }
     if (discMedia) {
       if (edited) {
         await click(await primaryToggle('Show media format mark'))
@@ -1795,8 +1838,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discPlatform||discMedia||discTechnical||discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   if (discGestures || discAppearance || discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
@@ -1923,6 +1966,15 @@ try {
     assert.deepEqual([current.width,current.height,current.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     assert.deepEqual([remembered.width,remembered.height,remembered.contentBounds],[24,14,{x:3,y:2,width:10,height:5}])
     record('Verified portable custom Disc game logo and remembered Steam image', { archive })
+  }else if(discPlatform){
+    assert.equal(saved.guides.safeZone,true)
+    const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); g=json.loads(z.read("project.json"))["platformMarks"]; pc=g["assets"]["pc"]; print(json.dumps([g["values"],g["inference"],pc["source"],pc["layout"],g["assets"]["windows"]["layout"]["enabled"],pc["customImageSize"],sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist())]))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.deepEqual(archive[0],['pc','windows'])
+    assert.deepEqual([archive[1].source,archive[1].status,archive[1].values],['manual','manual',['pc','windows']])
+    assert.deepEqual([archive[2],archive[3].enabled,archive[3].scale,archive[4],archive[6]],['custom',true,platformScale,true,1])
+    assert.deepEqual(archive[5].contentBounds,{x:7,y:4,width:14,height:8})
+    assert.notEqual(edited,builtInPlatforms)
+    record('Saved platform group, manual inference, custom PC and windows mark verified',{archive})
   }else if(discMedia){
     assert.equal(saved.guides.safeZone,true)
     const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("project.json"))["mediaMark"]; print(json.dumps([m["value"],m["source"],m["theme"],m["layout"]["enabled"],m["layout"]["scale"],m["customImageSize"],sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist())]))',dest,sha(screenshotBytes)],{encoding:'utf8'}))

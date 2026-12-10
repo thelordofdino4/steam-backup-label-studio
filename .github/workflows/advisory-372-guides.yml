@@ -1,4 +1,4 @@
-name: Advisory native Disc rating and preset placement
+name: Advisory native Disc media artwork
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-rating-art
-            source: bdb49e5bb00ec5921105eee3ea2328dc4d14924f
+          - surface: disc-media-mark
+            source: 0c58aec82c8cae54d1c726cf04371320e4d8311a
+          - surface: cover-marks
+            source: 0c58aec82c8cae54d1c726cf04371320e4d8311a
+          - surface: spine-marks
+            source: 0c58aec82c8cae54d1c726cf04371320e4d8311a
     runs-on: windows-2022
     timeout-minutes: 42
     env:
