@@ -1587,6 +1587,12 @@ for (const [key, role, input, value] of [
         assert.deepEqual(result.project, expected.project)
         assert.equal(result.png.pixels, expected.png.pixels)
       }
+      for (const expectedGuide of [true, false]) {
+        assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        assert.equal(await toggle.isChecked(), originallyEnabled)
+        assert.equal(await guide.isChecked(), expectedGuide)
+      }
     } finally { await page.close() }
   })
 }

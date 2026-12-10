@@ -1,5 +1,6 @@
 import { CUSTOM_TITLE_ARTWORK_SOURCE_LABEL } from '../project/projectTitleArtwork.ts'
-import type { DiscTextLayout } from '../discText/types.ts'
+import { DEFAULT_DISC_TEXT_SETTINGS } from '../discText/constants.ts'
+import type { DiscTextKey, DiscTextLayout } from '../discText/types.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import { DISC_GUIDED_COMPLETION_SLOT_IDS } from '../guidedPresets/discGuidedCompletion.ts'
@@ -1260,6 +1261,40 @@ export function replaceCapturedDiscRating(project: CommittedDiscProject, edit: D
   const editor = edit.completeSlot ? completeCapturedDiscSlot(project.editor, DISC_GUIDED_COMPLETION_SLOT_IDS.ratingBadge) : project.editor
   if (metadata === project.metadata && ratingBadge === badge && editor === project.editor) return project
   const next = sortedFrozen({ ...project, ratingBadge, ...(metadata && { metadata }), ...(editor && { editor }) })
+  discRemainders.set(next, {})
+  return next
+}
+
+export type DiscTextVisibilityEdit = Readonly<{
+  kind: 'text-visibility'
+  key: DiscTextKey
+  enabled: boolean
+  fittedLayout?: DiscTextLayout
+  completeSlot: boolean
+}>
+
+export function replaceCapturedDiscTextVisibility(project: CommittedDiscProject, edit: DiscTextVisibilityEdit) {
+  const { key, enabled, completeSlot } = edit
+  const text = project.discText
+  if (!isCommittedDiscProject(project) || !Object.hasOwn(DEFAULT_DISC_TEXT_SETTINGS, key) ||
+      typeof enabled !== 'boolean' || typeof completeSlot !== 'boolean') throw new TypeError('Invalid Disc text visibility.')
+  const slot = key === 'title' ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle :
+    key === 'copyright' ? DISC_GUIDED_COMPLETION_SLOT_IDS.legalText : undefined
+  if (completeSlot && (!slot || !enabled)) throw new TypeError('This text cannot complete a guided slot.')
+
+  const settings = (text?.settings?.[key] ?? DEFAULT_DISC_TEXT_SETTINGS[key]) === enabled
+    ? text?.settings : sortedFrozen({ ...text?.settings, [key]: enabled })
+  let layout = text?.layout
+  if (edit.fittedLayout !== undefined) {
+    const patch = readDiscTextLayoutPatch(edit.fittedLayout)
+    if (!patch || !(key === 'copyright' || key === 'title' && enabled)) throw new TypeError('Unexpected fitted text layout.')
+    const fitted = sortedFrozen({ ...layout?.[key], ...patch })
+    if (!normalizedProjectValueMatches(layout?.[key], fitted)) layout = sortedFrozen({ ...layout, [key]: fitted })
+  }
+  const editor = completeSlot && slot ? completeCapturedDiscSlot(project.editor, slot) : project.editor
+  if (settings === text?.settings && layout === text?.layout && editor === project.editor) return project
+  const discText = sortedFrozen({ ...text, ...(settings && { settings }), ...(layout && { layout }) })
+  const next = sortedFrozen({ ...project, discText, ...(editor && { editor }) })
   discRemainders.set(next, {})
   return next
 }

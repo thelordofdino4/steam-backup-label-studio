@@ -207,3 +207,24 @@ test('Game text edits reject cross-field layout and guided writes and stale work
   assert.equal(read().project.discText, before.project.discText)
   assert.equal(read().project.game, before.project.game)
 })
+
+test('printed visibility rejects unrelated fitted geometry and preserves pinned content and earlier Undo', () => {
+  const { root, read, preset, basis, acknowledge, snapshot } = setup()
+  const edit = { ...basis(), kind: 'text-visibility' as const, key: 'developer' as const, enabled: true, completeSlot: false }
+  const fittedLayout = preset.project.discText!.layout!.title as DiscTextLayoutSettings['title']
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, fittedLayout }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, completeSlot: true }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, key: 'title', enabled: false, fittedLayout }), 'invalid')
+  assert.equal(read(), preset)
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
+  assert.equal(preset.project.discText?.settings?.developer, false)
+  assert.equal(read().project.discText?.settings?.developer, true)
+  assert.equal(read().project.discText?.layout, preset.project.discText?.layout)
+  assert.equal(read().project.background, preset.project.background)
+  assert.equal(snapshot().discHistory?.past.at(-1), preset.project)
+  assert.equal(acknowledge(), 'committed')
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
+  assert.equal(root.stepDiscDocumentHistory({ ...basis(), direction: 'undo' }), 'committed')
+  assert.equal(read().project, preset.project)
+})
