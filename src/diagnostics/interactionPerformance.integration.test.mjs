@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 const route='/interaction-observer-test'
 const html=`<div id="root"></div><script type="module">
-import { act, createElement, StrictMode } from 'react'
+import { act, createElement, StrictMode, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useTitleArtwork } from '/src/hooks/useTitleArtwork.ts'
 import { useDiscTextState } from '/src/hooks/useDiscTextState.ts'
@@ -43,6 +43,15 @@ function Owner(){
  const params={selectedDiscTemplate:discTemplates.standardPrintableDisc,steamLogoPlacement:'top'}
  const artwork=useTitleArtwork({...params,announceStatus:()=>{}})
  const text=useDiscTextState({...params,projectMetadata:createDefaultProjectMetadata()})
+ useLayoutEffect(()=>{
+  const {state,generation,discHistoryProjectionPending}=runtime.root.getStateSnapshot()
+  if(!discHistoryProjectionPending)return
+  const {background,...projection}=materializeDiscProject(state.activeSession.project)
+  projection.discText={...projection.discText,settings:text.discTextSettings,values:text.discTextValues,
+   valueSources:text.discTextValueSources,titleValue:text.discTextTitleValue,htmlSources:text.discTextHtmlSources}
+  const result=runtime.root.acknowledgeDiscHistoryProjection({sessionId:state.activeSession.id,expectedGeneration:generation,projection})
+  if(result!=='committed')throw Error('Preview seam did not project the accepted text')
+ })
  api={artwork,text}
  return createElement('div',null,
   createElement('input',{id:'scale-input',type:'number',value:artwork.projectTitleArtwork.layout.scale,onChange:e=>artwork.handleTitleArtworkLayoutChange('scale',Number(e.target.value))}),
@@ -55,17 +64,21 @@ const render=()=>root.render(createElement(StrictMode,null,createElement(Applica
 await act(async()=>render())
 await act(async()=>{
  api.text.handleDiscTextToggle('customNote',true)
- // This isolated preview seam has no application projection effect.
- const {state,generation}=runtime.root.getStateSnapshot()
- const {background,...projection}=materializeDiscProject(state.activeSession.project)
- runtime.root.acknowledgeDiscHistoryProjection({sessionId:state.activeSession.id,expectedGeneration:generation,projection})
+
 })
 window.interactionHarness={
  snapshot:()=>({report:observer.snapshot(),scale:api.artwork.projectTitleArtwork.layout.scale,text:api.text.discTextValues.customNote}),
- async action(kind){await act(async()=>{
+ async action(kind){
+  if(kind==='hidden'){
+   // Let the editor accept the input while the previous preview is still mounted.
+   heldPreview=api.preview
+   await act(async()=>api.text.handleDiscTextInlineDraftChange('customNote','hidden'))
+   await act(async()=>{heldPreview=undefined;api.text.handleDiscTextToggle('customNote',false);render()})
+   return
+  }
+  await act(async()=>{
   if(kind==='noop')api.artwork.handleTitleArtworkLayoutChange('scale',api.artwork.projectTitleArtwork.layout.scale)
   if(kind==='batch'){api.artwork.handleTitleArtworkLayoutChange('scale',.65);api.artwork.handleTitleArtworkLayoutChange('scale',.75)}
-  if(kind==='hidden'){api.text.handleDiscTextInlineDraftChange('customNote','hidden');api.text.handleDiscTextToggle('customNote',false)}
   if(kind==='html')api.text.handleDiscTextContentModeChange('customNote','html')
   if(kind==='source')api.text.handleDiscTextInlineDraftChange('customNote','<b>source</b>',{sourceMode:true})
   if(kind==='unmount'){api.artwork.handleTitleArtworkLayoutChange('scale',.65);visible=false;render()}

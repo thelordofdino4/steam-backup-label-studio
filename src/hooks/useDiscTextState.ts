@@ -441,7 +441,7 @@ export function useDiscTextState({
 
     if (isCurvedCopyrightDiscTextLayout(key, currentTextLayout) &&
         key !== 'copyright') {
-      return
+      return currentTextLayout
     }
 
     const clampedLayout = isCurvedCopyrightDiscTextLayout(
@@ -479,10 +479,7 @@ export function useDiscTextState({
           }) ?? currentTextLayout
         : clampedLayout
 
-    setDiscTextLayout({
-      ...discTextLayout,
-      [key]: finalLayout,
-    })
+    return finalLayout
   }
 
   function planMetadataBoundDiscTextLayoutsForContent(
@@ -596,35 +593,33 @@ export function useDiscTextState({
     renderedContent: string,
     options: {
       htmlSources?: DiscTextHtmlSources
-      valueSources?: 'always' | 'metadataBound'
     } = {},
   ) {
-    const valueSourcesMode = options.valueSources ?? 'metadataBound'
-    const shouldSetValueSources = valueSourcesMode === 'always' ||
-      (
-        valueSourcesMode === 'metadataBound' &&
-        isMetadataBoundDiscTextKey(key)
-      )
-
-    if (shouldSetValueSources) {
-      setDiscTextValueSources(inputUpdate.sources)
-    }
-    setDiscTextValues(inputUpdate.values)
-    setDiscTextTitleValue(inputUpdate.titleValue)
-    if (options.htmlSources) {
-      setDiscTextHtmlSources(options.htmlSources)
-    }
-    completeDiscGuidedTextIfSatisfied(key, {
-      values: inputUpdate.values,
-      valueSources: inputUpdate.sources,
-      titleValue: inputUpdate.titleValue,
-      htmlSources: options.htmlSources ?? discTextHtmlSources,
-    })
-    clampDiscTextLayoutForContent(
-      key,
-      renderedContent,
-      options.htmlSources ?? discTextHtmlSources,
-    )
+    if (finishOtherGesture && !finishOtherGesture()) return false
+    return textField.edit((root, session) => {
+      if (session !== renderedSession || !root.canCommitDiscBackground()) return false
+      const basis = { current: session, expectedGeneration: root.getStateSnapshot().generation }
+      const htmlSources = options.htmlSources ?? discTextHtmlSources
+      const layout = clampDiscTextLayoutForContent(key, renderedContent, htmlSources)
+      const completeSlot = (key === 'title' || key === 'copyright') && isDiscGuidedTextOwnerSatisfied({
+        metadata: projectMetadata, discText: { settings: discTextSettings, values: inputUpdate.values,
+          valueSources: inputUpdate.sources, titleValue: inputUpdate.titleValue, htmlSources },
+      }, key)
+      return applyDiscEditorDocumentEdit(root, basis, {
+        kind: 'text-content', key, value: key === 'title' ? inputUpdate.titleValue : inputUpdate.values[key],
+        source: isMetadataBoundDiscTextKey(key) ? inputUpdate.sources[key] : undefined,
+        html: htmlSources[key] ?? null, completeSlot,
+        ...(layout !== discTextLayout[key] && { fittedLayout: layout }),
+      }, unstable_batchedUpdates, () => {
+        setDiscTextValues(inputUpdate.values)
+        if (isMetadataBoundDiscTextKey(key)) setDiscTextValueSources(inputUpdate.sources)
+        setDiscTextTitleValue(inputUpdate.titleValue)
+        setDiscTextHtmlSources(htmlSources)
+        if (layout !== discTextLayout[key]) setDiscTextLayout({ ...discTextLayout, [key]: layout })
+        if (completeSlot) onDiscGuidedSlotCompleted(key === 'title'
+          ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText)
+      })
+    }) ?? false
   }
 
   function handleDiscTextContentChange(key: DiscTextKey, value: string) {
@@ -661,15 +656,9 @@ export function useDiscTextState({
         true,
         currentSource,
       )
-      setDiscTextHtmlSources(nextHtmlSources)
-      completeDiscGuidedTextIfSatisfied(key, {
-        htmlSources: nextHtmlSources,
-      })
-      clampDiscTextLayoutForContent(
-        key,
-        parseHtmlText(currentSource).plainText,
-        nextHtmlSources,
-      )
+      applyDiscTextInputUpdate(key, {
+        values: discTextValues, sources: discTextValueSources, titleValue: discTextTitleValue,
+      }, parseHtmlText(currentSource).plainText, { htmlSources: nextHtmlSources })
       return
     }
 
@@ -688,7 +677,6 @@ export function useDiscTextState({
       false,
       currentSource,
     )
-    setDiscTextHtmlSources(nextHtmlSources)
     applyDiscTextInputUpdate(
       key,
       nextInputUpdate,
@@ -720,7 +708,6 @@ export function useDiscTextState({
         key,
         value,
       )
-      setDiscTextHtmlSources(nextHtmlSources)
       applyDiscTextInputUpdate(
         key,
         nextInputUpdate,
@@ -751,7 +738,6 @@ export function useDiscTextState({
         key,
         result.htmlSource,
       )
-      setDiscTextHtmlSources(nextHtmlSources)
       applyDiscTextInputUpdate(
         key,
         nextInputUpdate,
@@ -769,13 +755,13 @@ export function useDiscTextState({
       discTextTitleValue,
     )
 
-    applyDiscTextInputUpdate(
+    const accepted = applyDiscTextInputUpdate(
       key,
       nextInputUpdate,
       getDiscTextInputUpdateRenderedContent(key, nextInputUpdate),
     )
     if (interactionObserver && interaction) observeInteraction(() => interactionObserver.expect(
-      interaction, nextInputUpdate.values, discTextValues.customNote !== nextInputUpdate.values.customNote,
+      interaction, nextInputUpdate.values, accepted && discTextValues.customNote !== nextInputUpdate.values.customNote,
     ))
   }
 
@@ -832,7 +818,6 @@ export function useDiscTextState({
           getDiscTextInputUpdateRenderedContent(key, draftInputUpdate),
           {
             htmlSources: draftDiscTextHtmlSources,
-            valueSources: 'always',
           },
         )
       }
@@ -845,7 +830,6 @@ export function useDiscTextState({
       getDiscTextInputUpdateRenderedContent(key, finalizedDraft),
       {
         htmlSources: finalizedDraft.htmlSources,
-        valueSources: 'always',
       },
     )
   }
@@ -861,15 +845,10 @@ export function useDiscTextState({
       },
     })
 
-    setDiscTextValueSources(transition.state.discTextValueSources)
-    setDiscTextValues(transition.state.discTextValues)
-    setDiscTextTitleValue(transition.state.discTextTitleValue)
-    completeDiscGuidedTextIfSatisfied(key, {
-      values: transition.state.discTextValues,
-      valueSources: transition.state.discTextValueSources,
+    applyDiscTextInputUpdate(key, {
+      values: transition.state.discTextValues, sources: transition.state.discTextValueSources,
       titleValue: transition.state.discTextTitleValue,
-    })
-    clampDiscTextLayoutForContent(key, transition.renderedContent)
+    }, transition.renderedContent)
   }
 
   function handleDiscTextLayoutChange(
@@ -1068,14 +1047,13 @@ export function useDiscTextState({
       key,
       result.htmlSource,
     )
-    setDiscTextHtmlSources(nextHtmlSources)
-    applyDiscTextInputUpdate(
+    const accepted = applyDiscTextInputUpdate(
       key,
       nextInputUpdate,
       result.plainText,
       { htmlSources: nextHtmlSources },
     )
-    return result.selection
+    return accepted ? result.selection : undefined
   }
 
   function handleDiscTextRichTextKeyboardCommand(
@@ -1117,14 +1095,13 @@ export function useDiscTextState({
       key,
       result.htmlSource,
     )
-    setDiscTextHtmlSources(nextHtmlSources)
-    applyDiscTextInputUpdate(
+    const accepted = applyDiscTextInputUpdate(
       key,
       nextInputUpdate,
       result.plainText,
       { htmlSources: nextHtmlSources },
     )
-    return result.selection
+    return accepted ? result.selection : undefined
   }
 
   function getDiscTextRichTextCommandState(
@@ -1324,6 +1301,8 @@ export function useDiscTextState({
     getCurrentDiscTextRenderedContent,
     setDiscTextLayout,
     setDiscTextValues,
+    setDiscTextTitleValue,
+    setDiscTextHtmlSources,
     setDiscTextValueSources,
     resetDiscTextState,
     restoreDiscTextState,
@@ -1331,7 +1310,6 @@ export function useDiscTextState({
     planDiscTextLayoutClamp,
     setDiscTextSettings,
     planDiscTextForSteamLogoPlacement,
-    clampDiscTextLayoutForContent,
     planDiscMetadataTextLayouts,
     clampMetadataBoundDiscTextLayoutsForProjectMetadataFields,
     handleDiscTextToggle,

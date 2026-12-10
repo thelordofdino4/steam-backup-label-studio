@@ -1273,28 +1273,77 @@ export type DiscTextVisibilityEdit = Readonly<{
   completeSlot: boolean
 }>
 
-export function replaceCapturedDiscTextVisibility(project: CommittedDiscProject, edit: DiscTextVisibilityEdit) {
-  const { key, enabled, completeSlot } = edit
-  const text = project.discText
-  if (!isCommittedDiscProject(project) || !Object.hasOwn(DEFAULT_DISC_TEXT_SETTINGS, key) ||
-      typeof enabled !== 'boolean' || typeof completeSlot !== 'boolean') throw new TypeError('Invalid Disc text visibility.')
-  const slot = key === 'title' ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle :
-    key === 'copyright' ? DISC_GUIDED_COMPLETION_SLOT_IDS.legalText : undefined
-  if (completeSlot && (!slot || !enabled)) throw new TypeError('This text cannot complete a guided slot.')
+export type DiscTextContentEdit = Readonly<{
+  kind: 'text-content'
+  key: DiscTextKey
+  value: string
+  source?: 'manual' | 'metadata'
+  html: string | null
+  fittedLayout?: DiscTextLayout
+  completeSlot: boolean
+}>
 
-  const settings = (text?.settings?.[key] ?? DEFAULT_DISC_TEXT_SETTINGS[key]) === enabled
-    ? text?.settings : sortedFrozen({ ...text?.settings, [key]: enabled })
-  let layout = text?.layout
+type SavedDiscText = NonNullable<SavedDiscProject['discText']>
+
+function captureDiscTextContentFields(text: CommittedDiscProject['discText'], edit: DiscTextContentEdit): SavedDiscText {
+  const { key, value, source, html } = edit
+  if (typeof value !== 'string' || (html !== null && typeof html !== 'string') ||
+      (key === 'customNote' ? source !== undefined : source !== 'manual' && source !== 'metadata')) {
+    throw new TypeError('Invalid Disc text content.')
+  }
+  const changes: SavedDiscText = {}
+  if (key === 'title') {
+    if ((text?.titleValue ?? '') !== value) changes.titleValue = value
+  } else if (text?.values?.[key] !== value) {
+    changes.values = sortedFrozen({ ...text?.values, [key]: value })
+  }
+  if (key !== 'customNote' && source !== undefined && text?.valueSources?.[key] !== source) {
+    changes.valueSources = sortedFrozen({ ...text?.valueSources, [key]: source })
+  }
+  if ((text?.htmlSources?.[key] ?? null) !== html) {
+    const sources = { ...text?.htmlSources }
+    if (html === null) delete sources[key]
+    else sources[key] = html
+    changes.htmlSources = sortedFrozen(sources)
+  }
+  // A legacy Markdown source would otherwise restore formatting on the next Open.
+  if (html === null && text?.markdownSources?.[key] !== undefined) {
+    const markdown = { ...text.markdownSources }
+    delete markdown[key]
+    changes.markdownSources = sortedFrozen(markdown)
+  }
+  return changes
+}
+
+/** Only the named text, its fitted geometry and its guided slot can change. */
+export function replaceCapturedDiscPrintedText(project: CommittedDiscProject, edit: DiscTextVisibilityEdit | DiscTextContentEdit) {
+  const { key, completeSlot } = edit
+  if (!isCommittedDiscProject(project) || !Object.hasOwn(DEFAULT_DISC_TEXT_SETTINGS, key) ||
+      typeof completeSlot !== 'boolean') throw new TypeError('Invalid Disc text edit.')
+  const text = project.discText
+  const enabled = text?.settings?.[key] ?? DEFAULT_DISC_TEXT_SETTINGS[key]
+  const changes = edit.kind === 'text-content' ? captureDiscTextContentFields(text, edit) : {}
+  if (edit.kind === 'text-visibility') {
+    if (typeof edit.enabled !== 'boolean' || (edit.fittedLayout !== undefined &&
+        !(key === 'copyright' || key === 'title' && edit.enabled))) throw new TypeError('Invalid Disc text visibility.')
+    if (enabled !== edit.enabled) changes.settings = sortedFrozen({ ...text?.settings, [key]: edit.enabled })
+  }
   if (edit.fittedLayout !== undefined) {
     const patch = readDiscTextLayoutPatch(edit.fittedLayout)
-    if (!patch || !(key === 'copyright' || key === 'title' && enabled)) throw new TypeError('Unexpected fitted text layout.')
-    const fitted = sortedFrozen({ ...layout?.[key], ...patch })
-    if (!normalizedProjectValueMatches(layout?.[key], fitted)) layout = sortedFrozen({ ...layout, [key]: fitted })
+    if (!patch) throw new TypeError('Invalid fitted text layout.')
+    const fitted = sortedFrozen({ ...text?.layout?.[key], ...patch })
+    if (!normalizedProjectValueMatches(text?.layout?.[key], fitted)) changes.layout = sortedFrozen({ ...text?.layout, [key]: fitted })
   }
-  const editor = completeSlot && slot ? completeCapturedDiscSlot(project.editor, slot) : project.editor
-  if (settings === text?.settings && layout === text?.layout && editor === project.editor) return project
-  const discText = sortedFrozen({ ...text, ...(settings && { settings }), ...(layout && { layout }) })
-  const next = sortedFrozen({ ...project, discText, ...(editor && { editor }) })
+  let editor = project.editor
+  if (completeSlot) {
+    const slot = key === 'title' ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle :
+      key === 'copyright' ? DISC_GUIDED_COMPLETION_SLOT_IDS.legalText : undefined
+    if (!slot || !(edit.kind === 'text-visibility' ? edit.enabled : enabled)) throw new TypeError('This text cannot complete a guided slot.')
+    editor = completeCapturedDiscSlot(editor, slot)
+  }
+  const discText = Object.keys(changes).length ? sortedFrozen({ ...text, ...changes }) : text
+  if (discText === text && editor === project.editor) return project
+  const next = sortedFrozen({ ...project, ...(discText && { discText }), ...(editor && { editor }) })
   discRemainders.set(next, {})
   return next
 }
