@@ -1,5 +1,5 @@
 import { useDiscDocumentField } from './useDiscDocumentField.ts'
-import { useDiscAdditionalArtworkDraft } from './useDiscAdditionalArtworkDraft.ts'
+import { useDiscArtworkDraft } from './useDiscArtworkDraft.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useMemo, type ChangeEvent } from 'react'
@@ -51,7 +51,7 @@ export function useAdditionalArtwork({
   finishOtherGesture,
 }: UseAdditionalArtworkOptions) {
   const asyncWork = useProjectAsyncWork()
-  const { controller: draft, value: draftValue } = useDiscAdditionalArtworkDraft()
+  const { controller: draft, value: draftValue } = useDiscArtworkDraft<ProjectAdditionalArtwork>()
   const field = useDiscDocumentField('additionalArtwork')
   const renderedRevision = field.readSession()?.revision
   const projectAdditionalArtwork = useMemo(

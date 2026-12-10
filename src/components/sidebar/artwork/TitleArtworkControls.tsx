@@ -20,6 +20,7 @@ import type { ArtworkPanelProps } from './types'
 type TitleArtworkControlsProps = Pick<
   ArtworkPanelProps,
   | 'projectTitleArtwork'
+  | 'titleArtworkRangeGesture'
   | 'selectedDiscTemplate'
   | 'handleTitleArtworkLayoutChange'
   | 'handleResetTitleArtworkLayout'
@@ -32,6 +33,7 @@ type TitleArtworkControlsProps = Pick<
 
 export function TitleArtworkControls({
   projectTitleArtwork,
+  titleArtworkRangeGesture,
   selectedDiscTemplate,
   handleTitleArtworkLayoutChange,
   handleResetTitleArtworkLayout,
@@ -55,6 +57,7 @@ export function TitleArtworkControls({
     nominalMin: TITLE_ARTWORK_SCALE_MIN,
     nominalMax: TITLE_ARTWORK_SCALE_MAX,
   })
+  const xGesture = titleArtworkRangeGesture?.('x')
   const xOffset = projectTitleArtwork.layout.x - DISC_LAYOUT_CENTER_PERCENT
   const xOffsetSliderRange = {
     min: sliderRanges.x.min - DISC_LAYOUT_CENTER_PERCENT,
@@ -131,6 +134,7 @@ export function TitleArtworkControls({
       >
         <EditorRangeField
           id="title-artwork-scale"
+          pointerGesture={titleArtworkRangeGesture?.('scale')}
           label="Scale"
           min={titleArtworkScaleControlRange.min}
           max={titleArtworkScaleControlRange.max}
@@ -145,6 +149,7 @@ export function TitleArtworkControls({
 
         <EditorRangeField
           id="title-artwork-x"
+          pointerGesture={xGesture && { ...xGesture, update: (key, value) => xGesture.update(key, DISC_LAYOUT_CENTER_PERCENT + value) }}
           label="X"
           min={xOffsetSliderRange.min}
           max={xOffsetSliderRange.max}
@@ -165,6 +170,7 @@ export function TitleArtworkControls({
 
         <EditorRangeField
           id="title-artwork-y"
+          pointerGesture={titleArtworkRangeGesture?.('y')}
           label="Y"
           min={sliderRanges.y.min}
           max={sliderRanges.y.max}

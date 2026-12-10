@@ -1,3 +1,4 @@
+import { useDiscArtworkDraft } from './useDiscArtworkDraft.ts'
 import type { DiscTitleArtworkEdit } from '../lifecycle/canonicalProject.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
@@ -57,6 +58,7 @@ export function useTitleArtwork({
   const [projectTitleArtwork, setProjectTitleArtwork] = useState<ProjectTitleArtwork>(() =>
     createDefaultProjectTitleArtwork(selectedDiscTemplate, steamLogoPlacement),
   )
+  const { controller: draft, value: draftValue } = useDiscArtworkDraft<ProjectTitleArtwork>()
   const projectTitleArtworkRef = useRef(projectTitleArtwork)
 
   useEffect(() => {
@@ -118,15 +120,21 @@ export function useTitleArtwork({
     commitProjectTitleArtwork(artwork)
   }
 
-  function handleTitleArtworkLayoutChange(
-    field: TitleArtworkLayoutField,
-    value: boolean | number,
-  ) {
-    const interaction = field === 'scale' && interactionObserver
-      ? observeInteraction(() => interactionObserver.begin('disc-title-artwork-scale')) : undefined
-    const previousScale = projectTitleArtworkRef.current.layout.scale
+  function beginGeometry(key: string) {
+    return draft.begin(key, projectTitleArtworkRef.current, value => acceptUserArtwork(value, { kind: 'layout' }, false))
+  }
+
+  function titleArtworkRangeGesture(field: 'x' | 'y' | 'scale') {
+    return {
+      begin: beginGeometry,
+      update: (key: string, value: number) => draft.update(key, current => changeLayout(current, field, value)),
+      finish: draft.finish, cancel: draft.cancel,
+    }
+  }
+
+  function changeLayout(current: ProjectTitleArtwork, field: TitleArtworkLayoutField, value: boolean | number) {
     const nextTitleArtwork = updateTitleArtworkLayoutField(
-      projectTitleArtworkRef.current,
+      current,
       field,
       value,
     )
@@ -135,10 +143,20 @@ export function useTitleArtwork({
       selectedDiscTemplate,
       nextTitleArtwork.imageSize,
     )
-    const clampedTitleArtwork = setTitleArtworkLayout(
+    return setTitleArtworkLayout(
       nextTitleArtwork,
       nextLayout,
     )
+  }
+
+  function handleTitleArtworkLayoutChange(
+    field: TitleArtworkLayoutField,
+    value: boolean | number,
+  ) {
+    const interaction = field === 'scale' && interactionObserver
+      ? observeInteraction(() => interactionObserver.begin('disc-title-artwork-scale')) : undefined
+    const previousScale = projectTitleArtworkRef.current.layout.scale
+    const clampedTitleArtwork = changeLayout(projectTitleArtworkRef.current, field, value)
     let finalTitleArtwork = clampedTitleArtwork
     if (field === 'enabled' && value === true) {
       finalTitleArtwork = applySemanticTitleArtworkChange(clampedTitleArtwork)
@@ -227,6 +245,9 @@ export function useTitleArtwork({
   }
 
   return {
+    visibleTitleArtwork: draftValue ?? projectTitleArtwork,
+    titleArtworkRangeGesture,
+    titleArtworkDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
     projectTitleArtwork,
     setProjectTitleArtwork,
     clampProjectTitleArtworkToTemplate,
