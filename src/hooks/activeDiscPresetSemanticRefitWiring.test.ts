@@ -220,7 +220,7 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
   )
   assert.match(
     steamTitleImport,
-    /placementRefitRequired[\s\S]*?applySemanticTitleArtworkChange\([\s\S]*?!titleArtworkImport\.placementRefitRequired[\s\S]*?commitProjectTitleArtwork\(/,
+    /placementRefitRequired[\s\S]*?applySemanticTitleArtworkChange\([\s\S]*?: titleArtworkImport\.titleArtwork[\s\S]*?commitProjectTitleArtwork\(fittedTitleArtwork\)/,
   )
 
   assert.match(

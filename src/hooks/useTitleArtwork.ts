@@ -1,3 +1,4 @@
+import type { DiscTitleArtworkEdit } from '../lifecycle/canonicalProject.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
 import { InteractionPerformanceContext } from '../diagnostics/InteractionPerformanceContext.ts'
@@ -37,6 +38,7 @@ type UseTitleArtworkOptions = {
   applyActivePresetPlacement?: (
     titleArtwork: ProjectTitleArtwork,
   ) => ProjectTitleArtwork | null
+  commitArtwork?: (before: ProjectTitleArtwork, edit: Omit<DiscTitleArtworkEdit, 'kind'>, accept: () => void) => boolean
   commitLayoutReset?: (layout: ProjectTitleArtwork['layout']) => boolean
   onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
 }
@@ -46,6 +48,7 @@ export function useTitleArtwork({
   steamLogoPlacement,
   announceStatus,
   applyActivePresetPlacement = (titleArtwork) => titleArtwork,
+  commitArtwork,
   commitLayoutReset,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseTitleArtworkOptions) {
@@ -75,8 +78,16 @@ export function useTitleArtwork({
         projectTitleArtworkRef.current.layout,
       ),
     }
-    commitProjectTitleArtwork(fittedTitleArtwork)
     return fittedTitleArtwork
+  }
+
+  function acceptUserArtwork(artwork: ProjectTitleArtwork, change: DiscTitleArtworkEdit['change'], allowCompletion: boolean) {
+    const completeSlot = allowCompletion && isDiscGuidedTitleArtworkOwnerSatisfied(artwork)
+    if (commitArtwork) return commitArtwork(projectTitleArtworkRef.current, { change, layout: artwork.layout, completeSlot },
+      () => commitProjectTitleArtwork(artwork))
+    commitProjectTitleArtwork(artwork)
+    completeDiscGuidedSlotWhenSatisfied(onDiscGuidedSlotCompleted, DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle, completeSlot)
+    return true
   }
 
   function clampProjectTitleArtworkToTemplate(template: DiscTemplate) {
@@ -131,21 +142,12 @@ export function useTitleArtwork({
     let finalTitleArtwork = clampedTitleArtwork
     if (field === 'enabled' && value === true) {
       finalTitleArtwork = applySemanticTitleArtworkChange(clampedTitleArtwork)
-    } else {
-      commitProjectTitleArtwork(clampedTitleArtwork)
     }
+    if (!acceptUserArtwork(finalTitleArtwork, { kind: 'layout' }, field === 'enabled' && value === true)) return
 
     if (interactionObserver && interaction) observeInteraction(() => interactionObserver.expect(
       interaction, finalTitleArtwork, previousScale !== finalTitleArtwork.layout.scale,
     ))
-
-    if (field === 'enabled' && value === true) {
-      completeDiscGuidedSlotWhenSatisfied(
-        onDiscGuidedSlotCompleted,
-        DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
-        isDiscGuidedTitleArtworkOwnerSatisfied(finalTitleArtwork),
-      )
-    }
   }
 
   function handleResetTitleArtworkLayout() {
@@ -166,11 +168,7 @@ export function useTitleArtwork({
         selectedDiscTemplate,
       ),
     )
-    completeDiscGuidedSlotWhenSatisfied(
-      onDiscGuidedSlotCompleted,
-      DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
-      isDiscGuidedTitleArtworkOwnerSatisfied(nextTitleArtwork),
-    )
+    if (!acceptUserArtwork(nextTitleArtwork, { kind: 'restore' }, true)) return
     announceStatus('Restored game logo to the Steam default logo.')
   }
 
@@ -196,11 +194,7 @@ export function useTitleArtwork({
             selectedDiscTemplate,
           ),
         )
-        completeDiscGuidedSlotWhenSatisfied(
-          onDiscGuidedSlotCompleted,
-          DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
-          isDiscGuidedTitleArtworkOwnerSatisfied(nextTitleArtwork),
-        )
+        acceptUserArtwork(nextTitleArtwork, { kind: 'upload', url: importedImage.imageDataUrl, size: importedImage.imageSize }, true)
       },
     })
   }
@@ -218,9 +212,7 @@ export function useTitleArtwork({
     const fittedTitleArtwork = titleArtworkImport.placementRefitRequired
       ? applySemanticTitleArtworkChange(titleArtworkImport.titleArtwork)
       : titleArtworkImport.titleArtwork
-    if (!titleArtworkImport.placementRefitRequired) {
-      commitProjectTitleArtwork(fittedTitleArtwork)
-    }
+    commitProjectTitleArtwork(fittedTitleArtwork)
 
     completeDiscGuidedSlotWhenSatisfied(
       onDiscGuidedSlotCompleted,

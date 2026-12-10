@@ -1,3 +1,4 @@
+import { CUSTOM_TITLE_ARTWORK_SOURCE_LABEL } from '../project/projectTitleArtwork.ts'
 import type { DiscTextLayout } from '../discText/types.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
@@ -28,7 +29,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, RatingBadgeLayout, RatingBadgeSource,
+  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -1128,6 +1129,48 @@ export function replaceCapturedDiscAdditionalArtwork(project: CommittedDiscProje
     new ProjectArtworkCapture(), captureDiscArtworkElement)
   if ((!before && !group.enabled && !elements.length) || (before?.elements === elements && before.enabled === group.enabled)) return project
   const next = sortedFrozen({ ...project, additionalArtwork: sortedFrozen({ ...before, enabled: group.enabled, elements }) })
+  discRemainders.set(next, {})
+  return next
+}
+
+export type DiscTitleArtworkEdit = Readonly<{
+  kind: 'title-artwork'
+  change: { kind: 'layout' | 'restore' } | { kind: 'upload'; url: string; size: BackgroundImageSize }
+  layout: TitleArtworkLayout
+  completeSlot: boolean
+}>
+
+export function replaceCapturedDiscTitleArtwork(project: CommittedDiscProject, edit: DiscTitleArtworkEdit) {
+  const before = project.titleArtwork
+  const point = readDiscPointLayout(edit.layout)
+  if (!before?.layout || typeof point?.enabled !== 'boolean' || typeof edit.completeSlot !== 'boolean') {
+    throw new TypeError('Invalid title artwork edit.')
+  }
+  let artwork = before
+  const change = edit.change
+  if (change.kind === 'upload' || change.kind === 'restore') {
+    const remembered = before.defaultSteamLogo
+    const source = change.kind === 'upload'
+      ? { source: 'custom', steamArtworkAssetId: null, sourceLabel: CUSTOM_TITLE_ARTWORK_SOURCE_LABEL,
+          imageDataUrl: change.url, imageSize: normalizeImageSize(change.size) }
+      : remembered && { source: 'steam', steamArtworkAssetId: remembered.steamArtworkAssetId,
+          sourceLabel: remembered.sourceLabel, imageDataUrl: remembered.imageDataUrl, imageSize: remembered.imageSize }
+    if (!source?.imageSize || typeof source.imageDataUrl !== 'string' || !source.imageDataUrl.startsWith('data:image/')) {
+      throw new TypeError('Invalid title artwork image.')
+    }
+    if (!Object.entries(source).every(([key, value]) => normalizedProjectValueMatches(value, Reflect.get(before, key)))) {
+      const fields = toJsonValue(source, 'project.titleArtwork', false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
+      if (fields === OMIT_VALUE || !isJsonObject(fields)) throw new TypeError('Invalid title artwork source.')
+      artwork = replaceArtworkRecordFields(before, deepFreezeJson(fields) as Partial<typeof before>)
+    }
+  } else if (change.kind !== 'layout') throw new TypeError('Unknown title artwork edit.')
+  if (!normalizedProjectValueMatches(before.layout, point)) {
+    artwork = replaceArtworkRecordFields(artwork, { layout: sortedFrozen({ ...point, enabled: point.enabled }) })
+  }
+  if (edit.completeSlot && (!point.enabled || !artwork.imageDataUrl)) throw new TypeError('A hidden game logo cannot complete its slot.')
+  const editor = edit.completeSlot ? completeCapturedDiscSlot(project.editor, DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle) : project.editor
+  if (artwork === before && editor === project.editor) return project
+  const next = sortedFrozen({ ...project, titleArtwork: artwork, ...(editor && { editor }) })
   discRemainders.set(next, {})
   return next
 }

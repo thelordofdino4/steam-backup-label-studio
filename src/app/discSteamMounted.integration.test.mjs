@@ -1011,6 +1011,8 @@ test('Disc custom game logo edits retain earlier Undo, active pixels and the hid
     await revealInspectorRole(page, 'Game Title')
     await reveal(page, 'Project File')
     const visible = page.getByLabel('Show game logo', { exact: true })
+    const guideDepth = await page.evaluate(() => window.readDiscHistoryDiagnostic().past)
+    const enabledBefore = await visible.isChecked()
     await visible.check()
     const state = () => page.evaluate(() => ({
       ...window.readDiscHistoryDiagnostic(), artwork: window.readDiscHistoryProject().titleArtwork,
@@ -1028,6 +1030,7 @@ test('Disc custom game logo edits retain earlier Undo, active pixels and the hid
     assert.deepEqual(uploaded.artwork.imageSize.contentBounds, newer.bounds)
     assert.equal(hidden.artwork.imageDataUrl, newer.dataUrl)
     assert.notEqual(edited.png.pixels, off.png.pixels)
+    assert.equal(start.past, guideDepth + (enabledBefore ? 0 : 1))
     assert.deepEqual([uploaded.past, hidden.past], [start.past + 1, start.past + 2])
     assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
     await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
