@@ -1,5 +1,5 @@
 import { useDiscDocumentField } from './useDiscDocumentField.ts'
-import { useDiscArtworkDraft } from './useDiscArtworkDraft.ts'
+import { useDiscContinuousDraft } from './useDiscContinuousDraft.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import type { DiscTitleArtworkEdit } from '../lifecycle/canonicalProject.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
@@ -56,7 +56,7 @@ export function useTitleArtwork({
   const interactionObserver = useContext(InteractionPerformanceContext)
   const asyncWork = useProjectAsyncWork()
   const field = useDiscDocumentField('titleArtwork')
-  const { controller: draft, value: draftValue } = useDiscArtworkDraft<ProjectTitleArtwork>()
+  const { controller: draft, value: draftValue } = useDiscContinuousDraft<ProjectTitleArtwork>('artwork')
   const selectArtwork = useMemo(() => {
     // Share the accepted view with interaction diagnostics until this record changes.
     let last: DiscProjectSession['project']['titleArtwork']

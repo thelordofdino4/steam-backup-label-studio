@@ -147,7 +147,10 @@ type UseDiscPreviewPointerDragOptions = {
     layout: DiscTextLayoutSettings
     styles: DiscTextStyleSettings
     getTextContent: (key: DiscTextKey) => string
-    setLayout: Dispatch<SetStateAction<DiscTextLayoutSettings>>
+    begin(gesture: string, key: DiscTextKey): boolean
+    update(gesture: string, derive: (layout: DiscTextLayoutSettings) => DiscTextLayoutSettings): void
+    finish(gesture: string): unknown
+    cancel(gesture: string): void
   }
   logoAssets: StateBinding<ProjectLogoAssets>
   titleArtwork: ArtworkDragBinding<ProjectTitleArtwork>
@@ -172,6 +175,7 @@ function useDiscPreviewPercentDrag<TDragState extends PercentDragState>(
 }
 
 const artworkPointerKey = (pointerId: number) => `disc-artwork:${pointerId}`
+const textPointerKey = (pointerId: number) => `disc-text:${pointerId}`
 const backgroundPointerKey = (pointerId: number) => `disc-preview:${pointerId}`
 
 export function useDiscPreviewPointerDrag({
@@ -218,10 +222,11 @@ export function useDiscPreviewPointerDrag({
     },
   })
 
-  const discTextPointerDrag = useDiscPreviewPercentDrag<TextDragState>(
-    discPreviewRef,
-    (dragState, draggedPoint) => {
-      discText.setLayout((currentLayout) => {
+  const discTextPointerDrag = usePercentPointerDrag<TextDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(dragState, draggedPoint) {
+      discText.update(textPointerKey(dragState.pointerId), currentLayout => {
         const nextLayout = updateDraggedDiscTextLayoutPosition(
           currentLayout,
           dragState.key,
@@ -247,7 +252,12 @@ export function useDiscPreviewPointerDrag({
         }
       })
     },
-  )
+    onDragEnd(drag, commit) {
+      const gesture = textPointerKey(drag.pointerId)
+      if (commit) discText.finish(gesture)
+      else discText.cancel(gesture)
+    },
+  })
 
   const logoAssetPointerDrag = useDiscPreviewPercentDrag<LogoDragState>(
     discPreviewRef,
@@ -433,6 +443,7 @@ export function useDiscPreviewPointerDrag({
       key: DiscTextKey,
       activationOptions: PointerDragActivationOptions,
     ) => {
+      if (!discText.begin(textPointerKey(event.pointerId), key)) return
       discTextPointerDrag.beginPointerDrag(
         event,
         createElementPercentDragState(
@@ -446,7 +457,7 @@ export function useDiscPreviewPointerDrag({
         activationOptions,
       )
     },
-    [discText.layout, discTextPointerDrag],
+    [discText, discTextPointerDrag],
   )
   const handleDiscTextPointerDown = useCallback(
     (event: PointerEvent<Element>, key: DiscTextKey) => {

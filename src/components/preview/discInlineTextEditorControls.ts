@@ -57,7 +57,14 @@ import {
   hasInlineSelectionRange,
 } from './discInlineTextEditorControlHelpers.ts'
 
+type RangeGesture = import('../editor/EditorRangeField.tsx').EditorRangePointerGesture
+export type DiscTextRangeGestures = {
+  layout(key: DiscTextKey, field: DiscTextLayoutNumericField): RangeGesture
+  style(key: DiscTextKey, field: DiscTextStyleField, fromDisplay?: (value: number) => number): RangeGesture
+}
+
 export type DiscInlineTextEditorControlParams = {
+  rangeGestures?: DiscTextRangeGestures
   isHtmlSourceEnabled: boolean
   key: DiscTextKey
   layout: DiscTextLayout
@@ -240,6 +247,7 @@ export function createDiscInlineTextEditorControls({
   onDiscTextEnabledChange,
   onDiscTextStyleChange,
   onApplyDiscTextStylePreset,
+  rangeGestures,
   onApplyDiscTextLayoutPreset,
   onResetDiscTextStyle,
   onDiscTextLayoutChange,
@@ -448,6 +456,7 @@ export function createDiscInlineTextEditorControls({
         min: 0,
         max: 1,
         step: 0.05,
+        pointerGesture: rangeGestures?.style(key, 'backgroundOpacity'),
         value: style.backgroundOpacity,
         onChange: (value) =>
           onDiscTextStyleChange(key, 'backgroundOpacity', value),
@@ -457,6 +466,7 @@ export function createDiscInlineTextEditorControls({
         min: 0,
         max: 4,
         step: 0.1,
+        pointerGesture: rangeGestures?.style(key, 'backgroundPadding'),
         value: style.backgroundPadding,
         onChange: (value) =>
           onDiscTextStyleChange(key, 'backgroundPadding', value),
@@ -478,6 +488,7 @@ export function createDiscInlineTextEditorControls({
         min: 0,
         max: TEXT_BORDER_THICKNESS_DISPLAY_MAX,
         step: 1,
+        pointerGesture: rangeGestures?.style(key, 'borderThicknessPercent', getTextBorderThicknessFromDisplayValue),
         value: getTextBorderThicknessDisplayValue(style.borderThicknessPercent),
         onChange: (value) =>
           onDiscTextStyleChange(key, 'borderThicknessPercent', getTextBorderThicknessFromDisplayValue(value)),
@@ -487,6 +498,7 @@ export function createDiscInlineTextEditorControls({
         min: 0,
         max: 4,
         step: 0.1,
+        pointerGesture: rangeGestures?.style(key, 'borderRadius'),
         value: style.borderRadius,
         onChange: (value) =>
           onDiscTextStyleChange(key, 'borderRadius', value),
@@ -505,6 +517,7 @@ export function createDiscInlineTextEditorControls({
         min: DISC_TEXT_WIDTH_MIN,
         max: DISC_TEXT_WIDTH_MAX,
         step: 1,
+        pointerGesture: rangeGestures?.layout(key, 'width'),
         value: layout.width,
         onChange: (value) => onDiscTextLayoutChange(key, 'width', value),
       },
@@ -513,6 +526,7 @@ export function createDiscInlineTextEditorControls({
         min: -50,
         max: 50,
         step: 0.1,
+        pointerGesture: rangeGestures?.layout(key, 'x'),
         value: layout.x,
         onChange: (value) => onDiscTextLayoutChange(key, 'x', value),
       },
@@ -521,6 +535,7 @@ export function createDiscInlineTextEditorControls({
         min: 0,
         max: 100,
         step: 0.1,
+        pointerGesture: rangeGestures?.layout(key, 'y'),
         value: layout.y,
         onChange: (value) => onDiscTextLayoutChange(key, 'y', value),
       },
@@ -554,6 +569,7 @@ export function createCurvedDiscTextEditorControls({
   onDiscTextEnabledChange,
   onDiscTextStyleChange,
   onApplyDiscTextStylePreset,
+  rangeGestures,
   onApplyDiscTextLayoutPreset,
   onResetDiscTextStyle,
   onDiscTextLayoutChange,
@@ -737,6 +753,7 @@ export function createCurvedDiscTextEditorControls({
         min: 0.5,
         max: 1.8,
         step: 0.01,
+        pointerGesture: rangeGestures?.layout(key, 'scale'),
         value: layout.scale,
         onChange: (value) => onDiscTextLayoutChange(key, 'scale', value),
       },
@@ -745,6 +762,7 @@ export function createCurvedDiscTextEditorControls({
         min: CURVED_COPYRIGHT_LAYOUT_X_MIN,
         max: CURVED_COPYRIGHT_LAYOUT_X_MAX,
         step: 0.1,
+        pointerGesture: rangeGestures?.layout(key, 'x'),
         value: layout.x,
         onChange: (value) => onDiscTextLayoutChange(key, 'x', value),
       },
@@ -753,6 +771,7 @@ export function createCurvedDiscTextEditorControls({
         min: CURVED_COPYRIGHT_LAYOUT_Y_MIN,
         max: CURVED_COPYRIGHT_LAYOUT_Y_MAX,
         step: 0.1,
+        pointerGesture: rangeGestures?.layout(key, 'y'),
         value: layout.y,
         onChange: (value) => onDiscTextLayoutChange(key, 'y', value),
       },
@@ -775,6 +794,7 @@ export function createCurvedDiscTextEditorControls({
         min: 80,
         max: 320,
         step: 1,
+        pointerGesture: rangeGestures?.layout(key, 'arcDegrees'),
         value: layout.arcDegrees,
         onChange: (value) =>
           onDiscTextLayoutChange(key, 'arcDegrees', value),
