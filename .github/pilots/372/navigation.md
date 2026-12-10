@@ -80,3 +80,5 @@ Disc Game Title uses a disposable project with a visible synthetic 24 by 14 reme
 For the title gesture candidate, change Scale by one normal keyboard step before Save, then verify the exact stored and reopened scale. Restore the original scale and Steam logo, compare the original RGBA and use the admitted pointer on the rendered logo to verify movement and a changed export.
 
 On the first standalone Game Title attempt, Home and native Open succeeded. The editor identified the fixture as a 24 by 14 Steam game logo, then the pixel probe timed out before any edit. ContentBoundedImage puts the accessible image name on the wrapping element when the PNG has transparent margins. The nested decoded image has empty alt text. Scope the dimensions probe to the image inside the visible Disc title artwork layer, retain the exact decoded dimensions and hashes, and repeat on the same application commit.
+
+Repeat the verified Game Title upload, Save, native Open, hide/show, Steam restore and drag on the direct document ownership candidate. The prior run on fc4cd49d verified the bounded-image wrapper, both sources, the preceding guide and exact RGBA checkpoints.

@@ -1,4 +1,4 @@
-name: Advisory native Disc game logo edits
+name: Advisory native Disc game logo ownership
 on:
   push:
     branches: [pilot/372-document-native]
@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: disc-title-source
-            source: fc4cd49d1416db56550373c4f38acb21c3eb144c
+            source: 9f91e5e07619442d2d08d4fd5e973bb17febd912
     runs-on: windows-2022
     timeout-minutes: 42
     env:
