@@ -112,7 +112,6 @@ function createRecordingDependencies() {
     discProject: {
       restoreDiscGuidedWorkflow: record('restoreDiscGuidedWorkflow'),
       setProjectLogoAssets: record('setProjectLogoAssets'),
-      setProjectTitleArtwork: record('setProjectTitleArtwork'),
       setProjectRatingBadge: record('setProjectRatingBadge'),
       setProjectMediaMark: record('setProjectMediaMark'),
       setProjectPlatformMarks: record('setProjectPlatformMarks'),
@@ -162,7 +161,6 @@ test('Disc candidate commits lifecycle and every editor owner in one synchronous
     'setManualGameTitle',
     'setProjectMetadata',
     'setProjectLogoAssets',
-    'setProjectTitleArtwork',
     'setProjectRatingBadge',
     'setProjectMediaMark',
     'setProjectPlatformMarks',

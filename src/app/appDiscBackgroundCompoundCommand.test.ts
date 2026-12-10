@@ -22,15 +22,16 @@ function setup() {
 
 test('same-session newer accepted sibling wins a stale preset; neither tentative sibling nor mirror writes', () => {
   const { root, read, edit, project } = setup()
-  const { background, ...legacy } = project
+  const { background } = project
   const x = 19
   const plannedTitle = {...project.titleArtwork, layout:{...project.titleArtwork!.layout!, x:2}}
   const planned = {kind:'preset' as const, fields:{titleArtwork:plannedTitle}}
   const snapshots: [number,number,number | undefined][] = []
   root.subscribe(() => { const s=read(); snapshots.push([s.revision,s.project.background.scale,s.project.titleArtwork?.layout?.x]) })
-  assert.equal(root.synchronizeDiscLegacyProject({sessionId:'disc',legacy: {
-    ...legacy,titleArtwork:{...project.titleArtwork,layout:{...project.titleArtwork!.layout!,x}},
-  }}),'synchronized')
+  assert.equal(root.commitDiscEditorDocumentEdit({
+    sessionId:'disc', expectedGeneration:root.getStateSnapshot().generation, kind:'title-artwork',
+    change:{kind:'layout'}, layout:{...project.titleArtwork!.layout!,x}, completeSlot:false,
+  }),'committed')
   const accepted=read()
   const mirrors: unknown[] = []
   assert.equal(commitPreparedDiscBackgroundCompound(root,edit,planned,() => { mirrors.push(plannedTitle) }),'stale')
@@ -98,12 +99,13 @@ test('reentrant background-only R+2 keeps accepted sibling and Guided mirrors', 
 
 test('reentrant newer accepted title disarms only its mirror, preserving other accepted fields', () => {
   const { root, read, edit, project } = setup()
-  const { background, ...legacy } = project
+  const { background } = project
   const titleAt=x=>({...project.titleArtwork,layout:{...project.titleArtwork!.layout!,x}})
   root.subscribe(() => {
-    if (read().revision===1) root.synchronizeDiscLegacyProject({sessionId:'disc',legacy:{
-      ...legacy,editor:read().project.editor,titleArtwork:titleAt(19),
-    }})
+    if (read().revision===1) root.commitDiscEditorDocumentEdit({
+      sessionId:'disc', expectedGeneration:root.getStateSnapshot().generation, kind:'title-artwork',
+      change:{kind:'layout'}, layout:titleAt(19).layout, completeSlot:false,
+    })
   })
   const guidedLayout={id:'classic-top-title',version:1,omittedSlotIds:[],completedSlotIds:[]}
   assert.equal(commitPreparedDiscBackgroundCompound(root,edit,{kind:'preset',fields:{titleArtwork:titleAt(12)},guidedLayout},scope=>{

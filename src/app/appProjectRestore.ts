@@ -49,8 +49,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
     restoreDiscGuidedWorkflow:
       ValueSetter<RestoredProjectState['discGuidedWorkflow']>
     setProjectLogoAssets: ValueSetter<RestoredProjectState['projectLogoAssets']>
-    setProjectTitleArtwork:
-      ValueSetter<RestoredProjectState['projectTitleArtwork']>
     setProjectRatingBadge:
       ValueSetter<RestoredProjectState['projectRatingBadge']>
     setProjectMediaMark: ValueSetter<RestoredProjectState['projectMediaMark']>
@@ -136,7 +134,6 @@ function applyDiscCandidate(
   dependencies.commonProject.setManualGameTitle(restored.manualGameTitle)
   dependencies.commonProject.setProjectMetadata(restored.projectMetadata)
   dependencies.discProject.setProjectLogoAssets(restored.projectLogoAssets)
-  dependencies.discProject.setProjectTitleArtwork(restored.projectTitleArtwork)
   dependencies.discProject.setProjectRatingBadge(restored.projectRatingBadge)
   dependencies.discProject.setProjectMediaMark(restored.projectMediaMark)
   dependencies.discProject.setProjectPlatformMarks(restored.projectPlatformMarks)

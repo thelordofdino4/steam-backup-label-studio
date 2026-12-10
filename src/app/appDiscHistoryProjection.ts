@@ -1,3 +1,4 @@
+import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { discTemplates, type RestorableDiscTemplateState } from '../templates/discTemplateStateModel.ts'
 import type { DiscTemplate } from '../types/template.ts'
@@ -54,7 +55,7 @@ export function prepareDiscHistoryProjection(
   const plan: { -readonly [Key in keyof DiscHistoryProjection]: DiscHistoryProjection[Key] } = {}
   for (const key of keys) {
     // These fields are selected directly from the accepted history head.
-    if (key === 'background' || key === 'export' || key === 'additionalArtwork' || key === 'discNumberArtwork' || key === 'steamBackupLogo') continue
+    if (key === 'background' || key === 'export' || key === 'titleArtwork' || key === 'additionalArtwork' || key === 'discNumberArtwork' || key === 'steamBackupLogo') continue
     const before = Reflect.get(current.project, key)
     const after = Reflect.get(target, key)
     if (before === after) continue
@@ -127,21 +128,6 @@ export function prepareDiscHistoryProjection(
           values: [...marks.values],
           assets,
           ...(inference && { inference: { ...inference, values: [...inference.values] } }),
-        }
-        break
-      }
-      case 'titleArtwork': {
-        const art = target.titleArtwork
-        if (!isCompleteTitleArtwork(art)) return null
-        // The remembered Steam logo is persisted independently of active custom artwork.
-        plan.titleArtwork = {
-          ...art,
-          layout: { ...art.layout },
-          imageSize: cloneImageSize(art.imageSize),
-          defaultSteamLogo: art.defaultSteamLogo && {
-            ...art.defaultSteamLogo,
-            imageSize: cloneImageSize(art.defaultSteamLogo.imageSize),
-          },
         }
         break
       }
@@ -266,15 +252,6 @@ function isCompleteTechnicalMarks(marks: DeepReadonly<ProjectTechnicalMarksInput
       Object.values(marks.additionalAssets).every(entries => Array.isArray(entries) && entries.every(isCompleteTechnicalAsset))))
 }
 
-function isCompleteTitleArtwork(art: DiscProjectSession['project']['titleArtwork']): art is ProjectTitleArtwork {
-  return !!art?.layout && (art.source === 'steam' || art.source === 'custom') &&
-    typeof art.sourceLabel === 'string' &&
-    (typeof art.steamArtworkAssetId === 'string' || art.steamArtworkAssetId === null) &&
-    (typeof art.imageDataUrl === 'string' || art.imageDataUrl === null) &&
-    (typeof art.imageSize === 'object') &&
-    (art.defaultSteamLogo === null || !!art.defaultSteamLogo?.imageSize)
-}
-
 function isCompleteTextLayout(layout: Partial<DiscTextLayout> | undefined): layout is DiscTextLayout {
   return !!layout && [layout.x, layout.y, layout.width, layout.scale, layout.fontSizePt, layout.arcDegrees]
     .every(Number.isFinite) &&
@@ -311,14 +288,14 @@ export function prepareDiscHistoryGuidedAttachment({
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
   const verifiedRenderKeys = [
-    'titleArtwork', 'discText', 'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
+    'discText', 'logoAssets', 'ratingBadge', 'mediaMark', 'platformMarks', 'metadata',
   ] as const
   if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
   const attachment = reconstructActiveDiscPresetState({
     workflow, selectedDiscTemplate: template,
     currentState: {
       ...rendered,
-      titleArtwork: plan.titleArtwork ?? rendered.titleArtwork,
+      titleArtwork: plan.titleArtwork ?? normalizeProjectTitleArtwork(target.titleArtwork, template, target.steamBackupLogo.placement),
       ratingBadge: plan.ratingBadge ?? rendered.ratingBadge,
       mediaMark: plan.mediaMark ?? rendered.mediaMark,
       platformMarks: plan.platformMarks ?? rendered.platformMarks,
@@ -357,7 +334,6 @@ export function stepProjectedDiscHistory(
     setRatingBadge(value: ProjectRatingBadge): void
     setMediaMark(value: ProjectMediaMark): void
     setPlatformMarks(value: ProjectPlatformMarks): void
-    setTitleArtwork(value: ProjectTitleArtwork): void
     setLogoAssets(value: ProjectLogoAssets): void
     setTechnicalMarks(value: ProjectTechnicalMarks): void
     /** Prepare both persisted slots and their runtime attachment from target. */
@@ -401,7 +377,6 @@ export function stepProjectedDiscHistory(
     if (plan.ratingBadge) editor.setRatingBadge(plan.ratingBadge)
     if (plan.mediaMark) editor.setMediaMark(plan.mediaMark)
     if (plan.platformMarks) editor.setPlatformMarks(plan.platformMarks)
-    if (plan.titleArtwork) editor.setTitleArtwork(plan.titleArtwork)
     if (plan.logoAssets) editor.setLogoAssets(plan.logoAssets)
     if (plan.technicalMarks) editor.setTechnicalMarks(plan.technicalMarks)
     if (plan.discTextSettings) editor.setDiscTextSettings(plan.discTextSettings)

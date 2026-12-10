@@ -24,9 +24,12 @@ import { isDiscTextHtmlEnabled } from '/src/discText/index.ts'
 import { discTemplates } from '/src/templates/discTemplates.ts'
 globalThis.IS_REACT_ACT_ENVIRONMENT=true
 const observer=createInteractionPerformanceObserver()
-let api, visible=true, injected=observer
+let api, heldPreview, visible=true, injected=observer
+const seeded = createBlankDiscSavedProject()
+seeded.titleArtwork = {...seeded.titleArtwork, imageDataUrl:'data:image/png;base64,placeholder',
+ imageSize:{width:128,height:128}, layout:{...seeded.titleArtwork.layout, enabled:true}}
 const runtime=createApplicationLifecycleRuntime({createRoot: options => createApplicationLifecycleCompositionRoot({
- ...options,initialState:createNewProjectSession({sessionId:'A',project:createBlankDiscSavedProject()})
+ ...options,initialState:createNewProjectSession({sessionId:'A',project:seeded})
 })})
 bindInteractionSession(observer,runtime.root)
 runtime.updateProjectReplacementDependencies({promptForReplacementDecision:async()=> 'discard'})
@@ -43,14 +46,13 @@ function Owner(){
  return createElement('div',null,
   createElement('input',{id:'scale-input',type:'number',value:artwork.projectTitleArtwork.layout.scale,onChange:e=>artwork.handleTitleArtworkLayoutChange('scale',Number(e.target.value))}),
   createElement('textarea',{id:'note-input',value:text.discTextValues.customNote,onChange:e=>text.handleDiscTextInlineDraftChange('customNote',e.target.value)}),
-  visible&&createElement(PreviewSeam,{art:artwork.projectTitleArtwork,text}),
+  visible&&(heldPreview ?? (api.preview=createElement(PreviewSeam,{art:artwork.projectTitleArtwork,text}))),
   createElement(InteractionPerformanceReport,{observer}))
 }
 const root=createRoot(document.getElementById('root'))
 const render=()=>root.render(createElement(StrictMode,null,createElement(ApplicationLifecycleRuntimeContext.Provider,{value:runtime},createElement(InteractionPerformanceContext.Provider,{value:injected},createElement(Owner)))))
 await act(async()=>render())
 await act(async()=>{
- api.artwork.setProjectTitleArtwork({...api.artwork.projectTitleArtwork,imageDataUrl:'data:image/png;base64,placeholder',imageSize:{width:128,height:128},layout:{...api.artwork.projectTitleArtwork.layout,enabled:true}})
  api.text.handleDiscTextToggle('customNote',true)
 })
 window.interactionHarness={
@@ -63,7 +65,14 @@ window.interactionHarness={
   if(kind==='source')api.text.handleDiscTextInlineDraftChange('customNote','<b>source</b>',{sourceMode:true})
   if(kind==='unmount'){api.artwork.handleTitleArtworkLayoutChange('scale',.65);visible=false;render()}
   if(kind==='remount'){visible=true;render()}
-  if(kind==='replace'){api.artwork.handleTitleArtworkLayoutChange('scale',.75);await runtime.root.dispatch('project.new-disc')}
+  if(kind==='replace'){
+   // Keep the previously rendered subtree mounted until replacement finishes.
+   heldPreview=api.preview
+   api.artwork.handleTitleArtworkLayoutChange('scale',.75)
+   await runtime.root.dispatch('project.new-disc')
+   heldPreview=undefined
+   render()
+  }
   if(kind==='fault'){injected={...observer,begin(){throw Error('begin')},expect(){throw Error('expect')},commit(){throw Error('commit')},unmount(){throw Error('unmount')}};render()}
   if(kind==='expect-fault'){injected={...observer,expect(){throw Error('expect')}};render()}
   if(kind==='disabled'){injected=undefined;render()}

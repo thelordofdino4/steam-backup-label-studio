@@ -3,8 +3,8 @@ import test from 'node:test'
 import { makeDiscSteamPngFixtures } from '../app/testing/discSteamPngFixtures.mjs'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createApplicationLifecycleCompositionRoot } from './applicationLifecycleCompositionRoot.ts'
-import { createCanonicalProjectComparisonValue, materializeDiscProject } from './canonicalProject.ts'
-import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave } from './projectSession.ts'
+import { createCanonicalProjectComparisonValue } from './canonicalProject.ts'
+import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave, synchronizeActiveProjectContent } from './projectSession.ts'
 import { createProjectPackageCapturePlan, locateProjectPackageCaptures } from '../package/projectPackageCapturePlan.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { createBlankJewelCaseSavedProject } from '../project/caseInsertProjectAdapters.ts'
@@ -43,16 +43,10 @@ test('a Disc Title layout edit reuses both artwork references and never serializ
   assert.ok(before.project.titleArtwork.defaultSteamLogo)
   assert.equal(ProjectArtworkReference.forProperty(before.project.titleArtwork.defaultSteamLogo, 'imageDataUrl'), reference)
   assert.ok(!comparison.includes(png.dataUrl))
-  const portable = materializeDiscProject(before.project)
-  const { background: reserved, ...legacy } = portable
-  void reserved
-  assert.equal(root.synchronizeDiscLegacyProject({
-    sessionId: before.id,
-    legacy: { ...legacy, titleArtwork: {
-      ...legacy.titleArtwork!,
-      layout: { ...legacy.titleArtwork!.layout!, scale: 1.25 },
-    } },
-  }), 'synchronized')
+  assert.equal(root.commitDiscEditorDocumentEdit({
+    kind: 'title-artwork', sessionId: before.id, expectedGeneration: root.getStateSnapshot().generation,
+    change: { kind: 'layout' }, layout: { ...before.project.titleArtwork.layout!, scale: 1.25 }, completeSlot: false,
+  }), 'committed')
   const after = root.getLifecycleState().activeSession
   assert.ok(after?.kind === 'disc')
   assert.equal(after.revision, before.revision + 1)
@@ -109,12 +103,13 @@ test('Disc custom game logo replacement preserves its original Steam image and p
   assert.equal(projectPinnedDiscSave(pinned).titleArtwork?.imageDataUrl, older.dataUrl)
   const { background, ...legacy } = projectPinnedDiscSave(pinDiscSaveRevision(changed))
   assert.ok(background)
-  assert.equal(root.acknowledgeDiscHistoryProjection({ sessionId: changed.id, expectedGeneration: root.getStateSnapshot().generation, projection: legacy }), 'committed')
+  assert.equal(root.acknowledgeDiscHistoryProjection({ sessionId: changed.id, expectedGeneration: root.getStateSnapshot().generation, projection: legacy }), 'no-op')
   const oldProject = projectPinnedDiscSave(pinned)
   const { background: previousBackground, ...oldLegacy } = oldProject
   assert.ok(previousBackground)
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: changed.id, legacy: oldLegacy }), 'invalid')
   assert.equal(root.synchronizeCurrentProject({ sessionId: changed.id, kind: 'disc', project: oldProject }), 'invalid')
+  assert.equal(synchronizeActiveProjectContent(root.getLifecycleState(), { sessionId: changed.id, kind: 'disc', project: oldProject }), root.getLifecycleState())
   assert.equal(session(), changed)
   assert.equal(root.getStateSnapshot().discHistory?.past.length, 1)
   assert.equal(root.commitDiscEditorDocumentEdit({ ...update, expectedGeneration: root.getStateSnapshot().generation, change: { kind: 'restore' } }), 'committed')

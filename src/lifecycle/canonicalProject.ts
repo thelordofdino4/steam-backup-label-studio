@@ -1027,13 +1027,20 @@ function retainedDiscSettings(owned: CommittedDiscProject) {
   }
 }
 
+export const discArtworkKeys = ['additionalArtwork', 'titleArtwork'] as const
+
+export function discArtworkMatches(candidate: Record<string, unknown>, current: CommittedDiscProject, partial = false) {
+  return discArtworkKeys.every(key => (partial && !Object.hasOwn(candidate, key)) ||
+    candidate[key] === current[key] || normalizedProjectValueMatches(candidate[key], current[key]))
+}
+
 /** Full compatibility input must agree with the document-owned Disc fields. */
 export function preserveCapturedDiscOwners(
   project: CommittedDiscProject,
   current: CommittedDiscProject,
 ): CommittedDiscProject {
   if (!discSettingsMatch(project, current) || !normalizedProjectValueMatches(project.template, current.template) ||
-      !normalizedProjectValueMatches(project.additionalArtwork, current.additionalArtwork)) {
+      !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }
   if (project.background === current.background && discSettingKeys.every(key => project[key] === current[key])) return project

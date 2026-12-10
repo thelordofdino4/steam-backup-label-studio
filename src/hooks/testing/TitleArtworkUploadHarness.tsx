@@ -42,20 +42,13 @@ export function TitleArtworkUploadHarness() {
   useEffect(() => {
     window.__titleUploadHarness = {
       seed(enabled) {
-        const asset = {
-          steamArtworkAssetId: 'retained-steam-default',
-          sourceLabel: 'Retained default',
-          imageDataUrl: rasterDataUrl(120, 40),
-          imageSize: { width: 120, height: 40 },
-        }
-        flushSync(() => title.setProjectTitleArtwork({
-          ...title.projectTitleArtwork,
-          source: 'custom',
-          sourceLabel: 'Accepted custom title',
-          imageDataUrl: rasterDataUrl(96, 32),
-          imageSize: { width: 96, height: 32, contentBounds: { x: 0, y: 0, width: 96, height: 32 } },
-          defaultSteamLogo: asset,
-          layout: { enabled, scale: 1.4, x: 52, y: 24 },
+        const root = runtime.root
+        const session = root.getLifecycleState().activeSession
+        if (session?.kind !== 'disc' || !session.project.titleArtwork?.layout) throw Error('Missing seeded Disc artwork.')
+        const layout = { ...session.project.titleArtwork.layout, enabled }
+        flushSync(() => root.commitDiscEditorDocumentEdit({
+          kind: 'title-artwork', sessionId: session.id, expectedGeneration: root.getStateSnapshot().generation,
+          change: { kind: 'layout' }, layout, completeSlot: false,
         }))
       },
       async upload(file) {
@@ -70,10 +63,19 @@ export function TitleArtworkUploadHarness() {
   return null
 }
 
+const seeded = createBlankDiscSavedProject()
+seeded.titleArtwork = {
+  source: 'custom', steamArtworkAssetId: null, sourceLabel: 'Accepted custom title',
+  imageDataUrl: rasterDataUrl(96, 32),
+  imageSize: { width: 96, height: 32, contentBounds: { x: 0, y: 0, width: 96, height: 32 } },
+  defaultSteamLogo: { steamArtworkAssetId: 'retained-steam-default', sourceLabel: 'Retained default',
+    imageDataUrl: rasterDataUrl(120, 40), imageSize: { width: 120, height: 40 } },
+  layout: { enabled: true, scale: 1.4, x: 52, y: 24 },
+}
 const runtime = createApplicationLifecycleRuntime({
   createRoot: (options) => createApplicationLifecycleCompositionRoot({
     ...options,
-    initialState: createNewProjectSession({ sessionId: 'title-upload', project: createBlankDiscSavedProject() }),
+    initialState: createNewProjectSession({ sessionId: 'title-upload', project: seeded }),
   }),
 })
 createRoot(document.getElementById('root')!).render(
