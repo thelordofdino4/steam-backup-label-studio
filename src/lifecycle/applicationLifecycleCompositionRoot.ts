@@ -78,6 +78,7 @@ import {
   normalizedProjectValueMatches,
   replaceCapturedDiscAdditionalArtwork, type DiscAdditionalArtworkEdit,
   discArtworkKeys, discArtworkMatches, replaceCapturedDiscTitleArtwork, type DiscTitleArtworkEdit,
+  rejoinAuthoredDiscText, discTextContentNeedsProjection,
   replaceCapturedDiscPrintedText, type DiscTextContentEdit, type DiscTextVisibilityEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
   discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
@@ -523,6 +524,8 @@ export function createApplicationLifecycleCompositionRoot(
     if (!fields || !discSettingsMatch(fields, session.project, true) || !discSteamSelectionMatches(fields.game, session) ||
         !discArtworkMatches(fields, session.project, true) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
+    const text = rejoinAuthoredDiscText(fields.discText, session.project.discText, true)
+    if (text !== undefined) fields.discText = text
     for (const key of discArtworkKeys) delete fields[key]
     delete fields.template
     for (const key of discSettingKeys) delete fields[key]
@@ -619,6 +622,9 @@ export function createApplicationLifecycleCompositionRoot(
         !savedDiscBackgroundMatches(project.background, session.project.background) || !discSteamSelectionMatches(project.game, session) ||
         !discArtworkMatches(project, session.project) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
+      if (session.kind === 'disc' && isCapturedSavedDiscProject(project)) {
+        rejoinAuthoredDiscText(project.discText, session.project.discText, false)
+      }
       if (session.kind === 'caseInsert' && input.expectedRevision !== undefined && input.expectedRevision !== session.revision) return 'stale-session'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
         !caseDocumentOwnersMatch(session.project, project, input.expectedRevision === session.revision))) return 'invalid'
@@ -771,8 +777,9 @@ export function createApplicationLifecycleCompositionRoot(
           const project = edit.kind === 'text-content' || edit.kind === 'text-visibility' ? replaceCapturedDiscPrintedText(session.project, edit) :
             edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
             replaceCapturedDiscRating(session.project, edit)
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
-            'record-disc-transaction-with-projection').status
+          const policy = edit.kind === 'text-content' && !discTextContentNeedsProjection(session.project, project)
+            ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
+          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }
         const remainder = discRemainderOf(session.project)
         if (edit.kind === 'flip-banner') {

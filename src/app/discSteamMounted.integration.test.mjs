@@ -1617,8 +1617,10 @@ for (const [key,role,authored] of [
       const original = await captureProjectAndPng(page, 'before')
       const previous = await page.evaluate(() => window.readDiscHistoryDiagnostic())
       await row.getByRole('button', { name: 'Edit in preview' }).click()
+      const captures = await page.evaluate(() => window.discLegacyCaptureCount)
       await page.locator('[data-smoke-id="inline-text-input"]').fill(authored)
       await page.locator('[data-smoke-id="inline-text-done"]').click()
+      if (key === 'customNote') assert.equal(await page.evaluate(() => window.discLegacyCaptureCount), captures)
       const changed = await captureProjectAndPng(page, 'applied')
       const text = changed.project.project.discText
       assert.equal(key === 'title' ? text.titleValue : text.values[key], authored)
