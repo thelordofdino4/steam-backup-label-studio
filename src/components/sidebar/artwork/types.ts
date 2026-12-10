@@ -1,3 +1,4 @@
+import type { EditorRangePointerGesture } from '../../editor/EditorRangeField'
 import type { ChangeEvent } from 'react'
 import type {
   BackgroundOffsetField,
@@ -90,6 +91,7 @@ export type ArtworkPanelProps = {
     elementId: string,
     asset: LocalSteamScreenshotAsset,
   ) => void | Promise<void>
+  artworkRangeGesture?: (id: string, ...target: ['layout', AdditionalArtworkLayoutField] | ['frame', AdditionalArtworkFrameField]) => EditorRangePointerGesture
   handleAdditionalArtworkLayoutChange: (
     elementId: string,
     field: AdditionalArtworkLayoutField,

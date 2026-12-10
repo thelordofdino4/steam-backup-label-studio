@@ -56,6 +56,7 @@ export type AdditionalArtworkElementControlsProps = Pick<
   | 'handleFindLocalSteamScreenshots'
   | 'handleOpenLocalSteamScreenshotFolder'
   | 'handleUseLocalSteamScreenshotAsAdditionalArtwork'
+  | 'artworkRangeGesture'
   | 'handleAdditionalArtworkLayoutChange'
   | 'handleAdditionalArtworkLabelChange'
   | 'handleAdditionalArtworkFrameChange'
@@ -93,6 +94,7 @@ export function AdditionalArtworkElementControls({
   handleFindLocalSteamScreenshots,
   handleOpenLocalSteamScreenshotFolder,
   handleUseLocalSteamScreenshotAsAdditionalArtwork,
+  artworkRangeGesture,
   handleAdditionalArtworkLayoutChange,
   handleAdditionalArtworkLabelChange,
   handleAdditionalArtworkFrameChange,
@@ -212,6 +214,7 @@ export function AdditionalArtworkElementControls({
 
           <EditorArtworkFrameControls
             frame={element.frame}
+            rangeGesture={artworkRangeGesture && (field => artworkRangeGesture(element.id, 'frame', field))}
             idPrefix={`additional-artwork-${element.id}`}
             onFrameChange={(field, value) =>
               handleAdditionalArtworkFrameChange(element.id, field, value)}
@@ -230,6 +233,7 @@ export function AdditionalArtworkElementControls({
               max={ADDITIONAL_ARTWORK_SCALE_MAX}
               step={0.01}
               value={element.layout.scale}
+              pointerGesture={artworkRangeGesture?.(element.id, 'layout', 'scale')}
               disabled={!isRenderable}
               onInput={(value) =>
                 handleAdditionalArtworkLayoutChange(
@@ -252,6 +256,7 @@ export function AdditionalArtworkElementControls({
               max={sliderRanges.x.max}
               step={0.1}
               value={element.layout.x}
+              pointerGesture={artworkRangeGesture?.(element.id, 'layout', 'x')}
               disabled={!isRenderable}
               onInput={(value) =>
                 handleAdditionalArtworkLayoutChange(element.id, 'x', value)}
@@ -266,6 +271,7 @@ export function AdditionalArtworkElementControls({
               max={sliderRanges.y.max}
               step={0.1}
               value={element.layout.y}
+              pointerGesture={artworkRangeGesture?.(element.id, 'layout', 'y')}
               disabled={!isRenderable}
               onInput={(value) =>
                 handleAdditionalArtworkLayoutChange(element.id, 'y', value)}

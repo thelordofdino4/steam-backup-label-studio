@@ -1,3 +1,4 @@
+import { useDiscAdditionalArtworkDraft } from './useDiscAdditionalArtworkDraft.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
 import { useState, type ChangeEvent } from 'react'
@@ -49,6 +50,7 @@ export function useAdditionalArtwork({
   commitCollection,
 }: UseAdditionalArtworkOptions) {
   const asyncWork = useProjectAsyncWork()
+  const { controller: draft, value: draftValue } = useDiscAdditionalArtworkDraft()
   const [projectAdditionalArtwork, setProjectAdditionalArtwork] =
     useState<ProjectAdditionalArtwork>(() => createDefaultProjectAdditionalArtwork())
 
@@ -59,6 +61,21 @@ export function useAdditionalArtwork({
     }
     const after = update(projectAdditionalArtwork)
     return commitCollection(projectAdditionalArtwork, after, () => setProjectAdditionalArtwork(after))
+  }
+
+  function beginGeometry(key: string) {
+    return draft.begin(key, projectAdditionalArtwork, value => editCollection(() => value))
+  }
+
+  function artworkRangeGesture(id: string, ...target: ['layout', AdditionalArtworkLayoutField] | ['frame', AdditionalArtworkFrameField]) {
+    const [kind, field] = target
+    return {
+      begin: beginGeometry,
+      update: (key: string, value: number) => draft.update(key, group => kind === 'layout'
+        ? updateLayout(group, id, field, value)
+        : updateAdditionalArtworkElementFrameField(group, id, field, value)),
+      finish: draft.finish, cancel: draft.cancel,
+    }
   }
 
   function clampProjectAdditionalArtworkToTemplate(template: DiscTemplate) {
@@ -158,32 +175,16 @@ export function useAdditionalArtwork({
     })
   }
 
-  function handleAdditionalArtworkLayoutChange(
-    elementId: string,
-    field: AdditionalArtworkLayoutField,
-    value: boolean | number,
-  ) {
-    const update = (currentAdditionalArtwork: ProjectAdditionalArtwork) => {
-      const nextAdditionalArtwork = updateAdditionalArtworkElementLayoutField(
-        currentAdditionalArtwork,
-        elementId,
-        field,
-        value,
-      )
-      const nextLayout = clampAdditionalArtworkElementLayoutToSafeZone(
-        getAdditionalArtworkElementLayout(nextAdditionalArtwork, elementId),
-        selectedDiscTemplate,
-        getAdditionalArtworkElementImageSize(nextAdditionalArtwork, elementId),
-      )
+  function updateLayout(group: ProjectAdditionalArtwork, elementId: string, field: AdditionalArtworkLayoutField, value: boolean | number) {
+    const next = updateAdditionalArtworkElementLayoutField(group, elementId, field, value)
+    const layout = clampAdditionalArtworkElementLayoutToSafeZone(
+      getAdditionalArtworkElementLayout(next, elementId), selectedDiscTemplate, getAdditionalArtworkElementImageSize(next, elementId),
+    )
+    return setAdditionalArtworkElementLayout(next, elementId, layout)
+  }
 
-      return setAdditionalArtworkElementLayout(
-        nextAdditionalArtwork,
-        elementId,
-        nextLayout,
-      )
-    }
-    if (field === 'enabled') editCollection(update)
-    else setProjectAdditionalArtwork(update)
+  function handleAdditionalArtworkLayoutChange(elementId: string, field: AdditionalArtworkLayoutField, value: boolean | number) {
+    editCollection(group => updateLayout(group, elementId, field, value))
   }
 
   function handleAdditionalArtworkLabelChange(elementId: string, label: string) {
@@ -194,7 +195,7 @@ export function useAdditionalArtwork({
 
   function handleResetAdditionalArtworkElementLayout(elementId: string) {
     asyncWork.invalidateAll()
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    const accepted = editCollection((currentAdditionalArtwork) =>
       clampProjectAdditionalArtworkToSafeZone(
         resetProjectAdditionalArtworkElementLayout(
           currentAdditionalArtwork,
@@ -205,7 +206,7 @@ export function useAdditionalArtwork({
       ),
     )
 
-    announceStatus('Reset additional artwork layout.')
+    if (accepted) announceStatus('Reset additional artwork layout.')
   }
 
   function handleAdditionalArtworkFrameChange(
@@ -213,7 +214,7 @@ export function useAdditionalArtwork({
     field: AdditionalArtworkFrameField,
     value: boolean | number | string,
   ) {
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    editCollection((currentAdditionalArtwork) =>
       updateAdditionalArtworkElementFrameField(
         currentAdditionalArtwork,
         elementId,
@@ -225,11 +226,11 @@ export function useAdditionalArtwork({
 
   function handleResetAdditionalArtworkElementFrame(elementId: string) {
     asyncWork.invalidateAll()
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
+    const accepted = editCollection((currentAdditionalArtwork) =>
       resetAdditionalArtworkElementFrame(currentAdditionalArtwork, elementId),
     )
 
-    announceStatus('Reset additional artwork frame.')
+    if (accepted) announceStatus('Reset additional artwork frame.')
   }
 
   function handleClearAdditionalArtworkElementImage(elementId: string) {
@@ -251,6 +252,9 @@ export function useAdditionalArtwork({
   }
 
   return {
+    visibleAdditionalArtwork: draftValue ?? projectAdditionalArtwork,
+    artworkRangeGesture,
+    artworkDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
     projectAdditionalArtwork,
     setProjectAdditionalArtwork,
     clampProjectAdditionalArtworkToTemplate,

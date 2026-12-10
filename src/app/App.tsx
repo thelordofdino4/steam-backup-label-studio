@@ -1,3 +1,4 @@
+import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
@@ -801,6 +802,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
+    visibleAdditionalArtwork, artworkRangeGesture, artworkDrag,
     projectAdditionalArtwork,
     setProjectAdditionalArtwork,
     resetProjectAdditionalArtwork,
@@ -937,10 +939,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       value: projectTitleArtwork,
       setValue: setProjectTitleArtwork,
     },
-    additionalArtwork: {
-      value: projectAdditionalArtwork,
-      setValue: setProjectAdditionalArtwork,
-    },
+    additionalArtwork: { value: visibleAdditionalArtwork, ...artworkDrag },
     ratingBadge: {
       projectMetadata,
       value: projectRatingBadge,
@@ -2057,7 +2056,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle,
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
-                projectAdditionalArtwork,
+                projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
                 discTextValues,
                 discTextValueSources,
                 discTextHtmlSources,
@@ -2360,7 +2359,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleResetTitleArtworkLayout,
     handleRestoreTitleArtworkDefault,
     handleTitleArtworkUpload,
-    projectAdditionalArtwork,
+    projectAdditionalArtwork: visibleAdditionalArtwork, artworkRangeGesture,
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
@@ -2712,7 +2711,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         artwork={{
           logoAssets: projectLogoAssets,
           titleArtwork: projectTitleArtwork,
-          additionalArtwork: projectAdditionalArtwork,
+          additionalArtwork: visibleAdditionalArtwork,
         }}
         metadata={projectMetadata}
         marks={{

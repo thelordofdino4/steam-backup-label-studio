@@ -113,12 +113,12 @@ export function useDiscBackgroundDraft(runtime: ApplicationLifecycleRuntime) {
   const [binding] = useState(() => createDiscBackgroundDraftBinding(runtime))
   const transform = useSyncExternalStore(binding.subscribe, binding.read, binding.read)
   useLayoutEffect(() => {
-    runtime.updateDiscBackgroundContinuousEditPort(binding)
+    const unregister = runtime.registerDiscContinuousEdit(binding)
     const unsubscribe = runtime.root.subscribe(binding.retireStale)
     return () => {
       unsubscribe()
       binding.cancel()
-      runtime.updateDiscBackgroundContinuousEditPort(null)
+      unregister()
     }
   }, [binding, runtime])
   return { binding, transform }
