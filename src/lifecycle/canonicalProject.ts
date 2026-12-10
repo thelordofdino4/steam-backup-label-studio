@@ -1,4 +1,5 @@
 import type { DeepReadonly } from '../types/deepReadonly.ts'
+import { isCompletePlatformMarks } from '../project/projectPlatformMarks.ts'
 import { isCompleteMediaMark } from '../project/projectMediaMark.ts'
 import { isCompleteTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { CUSTOM_TITLE_ARTWORK_SOURCE_LABEL } from '../project/projectTitleArtwork.ts'
@@ -7,7 +8,7 @@ import { DEFAULT_DISC_TEXT_SETTINGS } from '../discText/constants.ts'
 import type { DiscTextKey, DiscTextLayout } from '../discText/types.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
-import { DISC_GUIDED_COMPLETION_SLOT_IDS, isDiscGuidedMediaMarkOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
+import { DISC_GUIDED_COMPLETION_SLOT_IDS, isDiscGuidedPlatformMarksOwnerSatisfied, isDiscGuidedMediaMarkOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
 import { completeDiscGuidedSlot } from '../guidedPresets/discGuidedWorkflow.ts'
 import { readDiscPointLayout, readDiscTextLayoutPatch } from './discLayoutFootprint.ts'
 import { getCaseInsertTextBlockStyleRole, getCaseInsertTextListStyleRole, normalizeCaseInsertTextStyle, type CaseInsertTextStyleRole } from '../caseInsert/textStyles.ts'
@@ -34,7 +35,7 @@ import { isProjectArtworkSourcePath, ProjectArtworkCapture } from './projectArtw
 import { validateNormalizedDiscProjectRemainder, validateNormalizedProjectSchema } from '../project/projectSchema.ts'
 import { resolveSavedProjectType } from '../project/projectRouting.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectMediaMark, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
+  BackgroundImageSize, ProjectAdditionalArtwork, ProjectMetadata, ProjectMediaMark, ProjectPlatformMarks, ProjectTechnicalMarks, TitleArtworkLayout, RatingBadgeLayout, RatingBadgeSource,
   SavedCaseInsertProject,
   SavedDiscProject,
   SavedProject,
@@ -1057,7 +1058,7 @@ export function preserveCapturedDiscOwners(
   current: CommittedDiscProject,
 ): CommittedDiscProject {
   if (!discSettingsMatch(project, current) || !discGameFieldsMatch(project, current) || !normalizedProjectValueMatches(project.technicalMarks, current.technicalMarks) ||
-      !normalizedProjectValueMatches(project.mediaMark, current.mediaMark) || !normalizedProjectValueMatches(project.ratingBadge, current.ratingBadge) || !normalizedProjectValueMatches(project.template, current.template) ||
+      !normalizedProjectValueMatches(project.platformMarks, current.platformMarks) || !normalizedProjectValueMatches(project.mediaMark, current.mediaMark) || !normalizedProjectValueMatches(project.ratingBadge, current.ratingBadge) || !normalizedProjectValueMatches(project.template, current.template) ||
       !discArtworkMatches(project, current)) {
     throw new TypeError('A legacy projection cannot change document-owned Disc fields.')
   }
@@ -1159,15 +1160,23 @@ export function replaceCapturedDiscAdditionalArtwork(project: CommittedDiscProje
   return next
 }
 
-export function replaceCapturedDiscMediaMark(project: CommittedDiscProject, mark: ProjectMediaMark, completeSlot: boolean) {
-  const before = project.mediaMark
-  const value = toJsonValue(mark, 'project.mediaMark', false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
-  if (value === OMIT_VALUE || !isJsonObject(value) || !isCompleteMediaMark(value) || typeof completeSlot !== 'boolean' ||
-      (completeSlot && !isDiscGuidedMediaMarkOwnerSatisfied(value))) throw new TypeError('Invalid Disc media mark.')
-  const editor = completeSlot ? completeCapturedDiscSlot(project.editor, DISC_GUIDED_COMPLETION_SLOT_IDS.mediaFormatMark) : project.editor
-  const mediaMark = before && sameJsonValue(value, before as unknown as JsonValue) ? before : deepFreezeJson(value) as unknown as ProjectMediaMark
-  if (mediaMark === before && editor === project.editor) return project
-  const next = sortedFrozen({ ...project, mediaMark, ...(editor && { editor }) })
+export type DiscBrandingMarkEdit =
+  | Readonly<{ kind: 'media-mark'; mark: ProjectMediaMark; completeSlot: boolean }>
+  | Readonly<{ kind: 'platform-marks'; marks: ProjectPlatformMarks; completeSlot: boolean }>
+
+export function replaceCapturedDiscBrandingMark(project: CommittedDiscProject, edit: DiscBrandingMarkEdit) {
+  const media = edit.kind === 'media-mark'
+  const key = media ? 'mediaMark' : 'platformMarks'
+  const before = project[key]
+  const value = toJsonValue(media ? edit.mark : edit.marks, 'project.' + key, false, new WeakSet(), 0, new ProjectArtworkCapture(), before)
+  if (value === OMIT_VALUE || !isJsonObject(value) || typeof edit.completeSlot !== 'boolean') throw new TypeError('Invalid Disc mark.')
+  if (media ? !isCompleteMediaMark(value) || (edit.completeSlot && !isDiscGuidedMediaMarkOwnerSatisfied(value)) :
+    !isCompletePlatformMarks(value) || (edit.completeSlot && !isDiscGuidedPlatformMarksOwnerSatisfied(value))) throw new TypeError('Invalid Disc mark content.')
+  const slot = media ? DISC_GUIDED_COMPLETION_SLOT_IDS.mediaFormatMark : DISC_GUIDED_COMPLETION_SLOT_IDS.operatingSystemMarks
+  const editor = edit.completeSlot ? completeCapturedDiscSlot(project.editor, slot) : project.editor
+  const mark = before && sameJsonValue(value, before as unknown as JsonValue) ? before : deepFreezeJson(value)
+  if (mark === before && editor === project.editor) return project
+  const next = sortedFrozen({ ...project, [key]: mark, ...(editor && { editor }) })
   discRemainders.set(next, {})
   return next
 }

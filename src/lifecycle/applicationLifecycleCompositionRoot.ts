@@ -53,7 +53,7 @@ import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { normalizeUskRatingValue } from '../project/projectMetadata.ts'
 import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.ts'
-import type { ProjectRatingBadge, ProjectMediaMark, ProjectTechnicalMarks, ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, TitleArtworkLayout } from '../project/projectTypes.ts'
+import type { ProjectRatingBadge, ProjectTechnicalMarks, ProjectMetadata, RatingBadgeLayout, SavedDiscGuidedLayoutState, SavedDiscProject, SavedProject, TitleArtworkLayout } from '../project/projectTypes.ts'
 import {
   replaceActiveDiscDocumentHead,
   replaceActiveCaseDocumentHead,
@@ -80,7 +80,7 @@ import {
   discArtworkKeys, discArtworkMatches, replaceCapturedDiscTitleArtwork, type DiscTitleArtworkEdit,
   discTextProjectionMatches,
   replaceCapturedDiscMetadataSuggestions, type DiscMetadataSuggestionsEdit,
-  replaceCapturedDiscMediaMark, replaceCapturedDiscTechnicalMarks, replaceCapturedDiscPrintedText, type DiscTextContentEdit, type DiscTextVisibilityEdit, type DiscTextAppearanceEdit,
+  replaceCapturedDiscBrandingMark, type DiscBrandingMarkEdit, replaceCapturedDiscTechnicalMarks, replaceCapturedDiscPrintedText, type DiscTextContentEdit, type DiscTextVisibilityEdit, type DiscTextAppearanceEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
   discGameFields, discGameFieldsMatch, discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
@@ -198,7 +198,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
-   DiscMetadataSuggestionsEdit | DiscTextAppearanceEdit | DiscTextContentEdit | DiscTextVisibilityEdit | DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit | Readonly<{ kind: 'media-mark'; mark: ProjectMediaMark; completeSlot: boolean }> | Readonly<{ kind: 'technical-marks'; marks: ProjectTechnicalMarks }> |
+   DiscMetadataSuggestionsEdit | DiscTextAppearanceEdit | DiscTextContentEdit | DiscTextVisibilityEdit | DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit | DiscBrandingMarkEdit | Readonly<{ kind: 'technical-marks'; marks: ProjectTechnicalMarks }> |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -513,17 +513,18 @@ export function createApplicationLifecycleCompositionRoot(
   // inherited from the active snapshot are not a legacy UI write target.
   const discLegacyKeys = new Set([
     'schemaVersion', 'projectType', 'editor', 'savedAt', 'logoAssets',
-    'platformMarks',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'mediaMark', 'ratingBadge', 'technicalMarks', 'template', 'discText', ...discArtworkKeys])
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'platformMarks', 'mediaMark', 'ratingBadge', 'technicalMarks', 'template', 'discText', ...discArtworkKeys])
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
     if (!fields || !discSettingsMatch(fields, session.project, true) || !discGameFieldsMatch(fields, session.project, true) ||
         !discArtworkMatches(fields, session.project, true) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
     if (!discTextProjectionMatches(fields.discText, session.project.discText)) return null
+    if (Object.hasOwn(fields, 'platformMarks') && !normalizedProjectValueMatches(fields.platformMarks, session.project.platformMarks)) return null
+    delete fields.platformMarks
     if (Object.hasOwn(fields, 'mediaMark') && !normalizedProjectValueMatches(fields.mediaMark, session.project.mediaMark)) return null
     delete fields.mediaMark
     if (Object.hasOwn(fields, 'technicalMarks') && !normalizedProjectValueMatches(fields.technicalMarks, session.project.technicalMarks)) return null
@@ -624,6 +625,7 @@ export function createApplicationLifecycleCompositionRoot(
       // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
         !savedDiscBackgroundMatches(project.background, session.project.background) || !discGameFieldsMatch(project, session.project) ||
+        !normalizedProjectValueMatches(project.platformMarks, session.project.platformMarks) ||
         !normalizedProjectValueMatches(project.mediaMark, session.project.mediaMark) ||
         !normalizedProjectValueMatches(project.technicalMarks, session.project.technicalMarks) ||
         !discArtworkMatches(project, session.project) ||
@@ -769,8 +771,8 @@ export function createApplicationLifecycleCompositionRoot(
           return stateStore.commitTransition(snapshot.generation, () => prepared.state,
             'record-disc-transaction-with-projection').status
         }
-        if (edit.kind === 'media-mark') {
-          const project = replaceCapturedDiscMediaMark(session.project, edit.mark, edit.completeSlot)
+        if (edit.kind === 'media-mark' || edit.kind === 'platform-marks') {
+          const project = replaceCapturedDiscBrandingMark(session.project, edit)
           const policy = project.editor === session.project.editor ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }

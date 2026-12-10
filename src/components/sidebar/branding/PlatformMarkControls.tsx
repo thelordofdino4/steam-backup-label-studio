@@ -27,6 +27,7 @@ import type { BrandingPanelProps } from './types'
 type PlatformMarkSetupControlsProps = Pick<
   BrandingPanelProps,
   | 'projectPlatformMarks'
+  | 'handlePlatformMarkGroupVisibility'
   | 'handlePlatformMarkToggle'
   | 'handlePlatformMarkUpload'
   | 'handlePlatformMarkSourceChange'
@@ -45,6 +46,7 @@ type PlatformMarkSetupControlsProps = Pick<
 
 export function PlatformMarkSetupControls({
   projectPlatformMarks,
+  handlePlatformMarkGroupVisibility,
   handlePlatformMarkToggle,
   handlePlatformMarkUpload,
   handlePlatformMarkSourceChange,
@@ -66,6 +68,11 @@ export function PlatformMarkSetupControls({
   const shouldShowInferenceHint = inference.source !== 'none'
 
   const toggleEnabled = (enabled: boolean) => {
+    if (handlePlatformMarkGroupVisibility) {
+      if (!enabled) setRememberedValues(getPlatformMarkValuesForRemember(projectPlatformMarks))
+      handlePlatformMarkGroupVisibility(enabled, rememberedValues)
+      return
+    }
     if (enabled) {
       const valuesToRestore = getPlatformMarkValuesForRestore(projectPlatformMarks, rememberedValues)
       valuesToRestore.forEach((value) => projectPlatformMarks.values.includes(value) ? handlePlatformMarkLayoutChange(value, 'enabled', true) : handlePlatformMarkToggle(value, true))
@@ -149,7 +156,7 @@ export function PlatformMarkSetupControls({
 
 export function PlatformMarkControls({
   projectPlatformMarks,
-  selectedDiscTemplate,
+  selectedDiscTemplate, platformRangeGesture,
   handlePlatformMarkLayoutChange,
   handleResetPlatformMarkLayout,
   ...props
@@ -157,6 +164,8 @@ export function PlatformMarkControls({
   BrandingPanelProps,
   | 'projectPlatformMarks'
   | 'selectedDiscTemplate'
+  | 'platformRangeGesture'
+  | 'handlePlatformMarkGroupVisibility'
   | 'handlePlatformMarkToggle'
   | 'handlePlatformMarkUpload'
   | 'handlePlatformMarkSourceChange'
@@ -185,6 +194,7 @@ export function PlatformMarkControls({
           <>
             <EditorStackedRangeField
               id={`platform-mark-scale-${value}`}
+              pointerGesture={platformRangeGesture?.(value, 'scale')}
               label="Scale"
               min={platformMarkScaleControlRange.min}
               max={platformMarkScaleControlRange.max}
@@ -197,6 +207,7 @@ export function PlatformMarkControls({
             />
             <EditorStackedRangeField
               id={`platform-mark-x-${value}`}
+              pointerGesture={platformRangeGesture?.(value, 'x')}
               label="X position"
               min={sliderRanges.x.min}
               max={sliderRanges.x.max}
@@ -209,6 +220,7 @@ export function PlatformMarkControls({
             />
             <EditorStackedRangeField
               id={`platform-mark-y-${value}`}
+              pointerGesture={platformRangeGesture?.(value, 'y')}
               label="Y position"
               min={sliderRanges.y.min}
               max={sliderRanges.y.max}

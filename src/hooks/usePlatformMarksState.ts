@@ -1,15 +1,13 @@
+import { useDiscBrandingMark, type DiscMarkCommitEffects } from './useDiscBrandingMark.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { type ChangeEvent } from 'react'
 import { clampProjectPlatformMarksToSafeZone } from '../layout/discElementSafeZone'
 import {
-  completeDiscGuidedSlotWhenSatisfied,
-  DISC_GUIDED_COMPLETION_SLOT_IDS,
-  ignoreDiscGuidedSlotCompletion,
   isDiscGuidedPlatformMarksOwnerSatisfied,
-  type DiscGuidedSlotCompletionHandler,
 } from '../guidedPresets/discGuidedCompletion.ts'
 import {
+  getPlatformMarkValuesForRestore, readCommittedPlatformMarks,
   clearPlatformMarkImage,
   createDefaultProjectPlatformMarks,
   markProjectPlatformMarksManual,
@@ -31,14 +29,13 @@ import type { SteamImportedGame } from '../steam/steamApi'
 import type { DiscTemplate } from '../types/template'
 import { preserveDiscPlatformMarkPlacements } from '../presets/discPresetOwnerPlacement.ts'
 
-type UsePlatformMarksStateOptions = {
+type UsePlatformMarksStateOptions = DiscMarkCommitEffects & {
   selectedDiscTemplate: DiscTemplate
   selectedSteamGame: SteamImportedGame | null
   announceStatus: (message: string) => void
   applyActivePresetPlacement?: (
     platformMarks: ProjectPlatformMarks,
   ) => ProjectPlatformMarks | null
-  onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
 }
 
 export function usePlatformMarksState({
@@ -46,17 +43,12 @@ export function usePlatformMarksState({
   selectedSteamGame,
   announceStatus,
   applyActivePresetPlacement = (platformMarks) => platformMarks,
-  onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
+  afterGuidedChange, finishOtherGesture,
 }: UsePlatformMarksStateOptions) {
   const asyncWork = useProjectAsyncWork()
-  const [projectPlatformMarks, setProjectPlatformMarks] =
-    useState<ProjectPlatformMarks>(() => createDefaultProjectPlatformMarks())
-  const projectPlatformMarksRef = useRef(projectPlatformMarks)
-
-  useEffect(() => {
-    projectPlatformMarksRef.current = projectPlatformMarks
-  }, [projectPlatformMarks])
-
+  const owner = useDiscBrandingMark('platformMarks', selectedDiscTemplate, readCommittedPlatformMarks, createDefaultProjectPlatformMarks,
+    (marks, completeSlot) => ({ kind: 'platform-marks', marks, completeSlot }), { afterGuidedChange, finishOtherGesture })
+  const { current: projectPlatformMarks, gesture: draft } = owner
   function markCurrentProjectPlatformMarksManual(marks: ProjectPlatformMarks) {
     return markProjectPlatformMarksManual(marks, selectedSteamGame?.appId ?? null)
   }
@@ -65,30 +57,37 @@ export function usePlatformMarksState({
     const finalMarks = applyActivePresetPlacement(nextMarks) ??
       preserveDiscPlatformMarkPlacements(
         nextMarks,
-        projectPlatformMarksRef.current,
+        owner.read(),
         selectedDiscTemplate,
       )
-    projectPlatformMarksRef.current = finalMarks
     return finalMarks
   }
 
-  function completePlatformMarksIfSatisfied(platformMarks: ProjectPlatformMarks) {
-    completeDiscGuidedSlotWhenSatisfied(
-      onDiscGuidedSlotCompleted,
-      DISC_GUIDED_COMPLETION_SLOT_IDS.operatingSystemMarks,
-      isDiscGuidedPlatformMarksOwnerSatisfied(platformMarks),
-    )
+  function commit(marks: ProjectPlatformMarks, complete = true) {
+    return owner.commit(marks, complete && isDiscGuidedPlatformMarksOwnerSatisfied(marks))
   }
 
-  function clampProjectPlatformMarksToTemplate(template: DiscTemplate) {
-    setProjectPlatformMarks((currentMarks) =>
-      clampProjectPlatformMarksToSafeZone(currentMarks, template),
-    )
-  }
-
-  function resetProjectPlatformMarks() {
+  function resetCasePlatformSources() {
     asyncWork.invalidateAll()
-    setProjectPlatformMarks(createDefaultProjectPlatformMarks())
+    owner.resetCaseSource()
+  }
+
+  function setGroupVisibility(enabled: boolean, remembered: PlatformMarkValue[]) {
+    const before = owner.read()
+    let marks = before
+    for (const value of enabled ? getPlatformMarkValuesForRestore(before, remembered) : before.values) {
+      marks = enabled && !marks.values.includes(value)
+        ? updatePlatformMarkToggle(marks, value, true, selectedDiscTemplate)
+        : updatePlatformMarkLayoutField(marks, value, 'enabled', enabled)
+    }
+    commit(finalizeEligibilityChange(markCurrentProjectPlatformMarksManual(
+      clampProjectPlatformMarksToSafeZone(marks, selectedDiscTemplate))), enabled)
+  }
+
+  function platformRangeGesture(value: PlatformMarkValue, field: PlatformMarkLayoutField) {
+    return { begin: draft.begin, finish: draft.finish, cancel: draft.cancel,
+      update: (key: string, amount: number) => draft.update(key, current => markCurrentProjectPlatformMarksManual(
+        clampProjectPlatformMarksToSafeZone(updatePlatformMarkLayoutField(current,value,field,amount), selectedDiscTemplate))) }
   }
 
   function handlePlatformMarkToggle(value: PlatformMarkValue, enabled: boolean) {
@@ -96,7 +95,7 @@ export function usePlatformMarksState({
       markCurrentProjectPlatformMarksManual(
         clampProjectPlatformMarksToSafeZone(
           updatePlatformMarkToggle(
-            projectPlatformMarksRef.current,
+            owner.read(),
             value,
             enabled,
             selectedDiscTemplate,
@@ -105,8 +104,7 @@ export function usePlatformMarksState({
         ),
       ),
     )
-    setProjectPlatformMarks(nextMarks)
-    if (enabled) completePlatformMarksIfSatisfied(nextMarks)
+    commit(nextMarks, enabled)
   }
 
   const imageImport = useDiscImageImport(projectPlatformMarks, asyncWork, 'image.disc-platform-mark-import', announceStatus)
@@ -116,17 +114,18 @@ export function usePlatformMarksState({
     event: ChangeEvent<HTMLInputElement>,
     onImported?: (state: ProjectPlatformMarks) => void,
   ) {
-    return imageImport.upload({
+    return imageImport.upload<ProjectPlatformMarks | undefined>({
       event,
       lane: `image:platform:${value}`,
       selectSize: state => state.assets[value]?.customImageSize,
+      acceptedSize: state => state?.assets[value]?.customImageSize,
       invalidFileMessage: 'Choose an image file for the platform mark.',
       successMessage: file => `Using ${file.name} as the platform mark.`,
       apply: (importedImage) => {
         const nextMarks = finalizeEligibilityChange(
           markCurrentProjectPlatformMarksManual(
             applyImportedPlatformMark(
-              projectPlatformMarksRef.current,
+              owner.read(),
               value,
               importedImage,
               selectedDiscTemplate,
@@ -134,12 +133,9 @@ export function usePlatformMarksState({
           ),
         )
 
-        projectPlatformMarksRef.current = nextMarks
-        setProjectPlatformMarks(nextMarks)
-        completePlatformMarksIfSatisfied(nextMarks)
-
-        onImported?.(nextMarks)
-        return nextMarks
+        const accepted = commit(nextMarks)
+        if (accepted) onImported?.(accepted)
+        return accepted
       },
     })
   }
@@ -149,7 +145,7 @@ export function usePlatformMarksState({
       markCurrentProjectPlatformMarksManual(
         clampProjectPlatformMarksToSafeZone(
           updatePlatformMarkSource(
-            projectPlatformMarksRef.current,
+            owner.read(),
             value,
             source,
           ),
@@ -157,23 +153,21 @@ export function usePlatformMarksState({
         ),
       ),
     )
-    setProjectPlatformMarks(nextMarks)
-    completePlatformMarksIfSatisfied(nextMarks)
+    commit(nextMarks)
   }
 
   function handlePlatformMarkThemeChange(value: PlatformMarkValue, theme: PlatformMarkTheme) {
     const nextMarks = finalizeEligibilityChange(
       markCurrentProjectPlatformMarksManual(
         updatePlatformMarkTheme(
-          projectPlatformMarksRef.current,
+          owner.read(),
           value,
           theme,
           selectedDiscTemplate,
         ),
       ),
     )
-    setProjectPlatformMarks(nextMarks)
-    completePlatformMarksIfSatisfied(nextMarks)
+    commit(nextMarks)
   }
 
   function handlePlatformMarkLayoutChange(
@@ -183,7 +177,7 @@ export function usePlatformMarksState({
   ) {
     const nextMarks = clampProjectPlatformMarksToSafeZone(
       updatePlatformMarkLayoutField(
-        projectPlatformMarksRef.current,
+        owner.read(),
         platformValue,
         field,
         layoutValue,
@@ -194,58 +188,31 @@ export function usePlatformMarksState({
     const finalMarks = field === 'enabled'
       ? finalizeEligibilityChange(manualMarks)
       : manualMarks
-    projectPlatformMarksRef.current = finalMarks
-    setProjectPlatformMarks(finalMarks)
-
-    if (field === 'enabled' && layoutValue === true) {
-      completePlatformMarksIfSatisfied(finalMarks)
-    }
+    commit(finalMarks, field === 'enabled' && layoutValue === true)
   }
 
   function handleClearPlatformMarkImage(value: PlatformMarkValue) {
     asyncWork.invalidateAll()
-    setProjectPlatformMarks((currentMarks) => {
-      const nextMarks = clampProjectPlatformMarksToSafeZone(
-        clearPlatformMarkImage(currentMarks, value),
-        selectedDiscTemplate,
-      )
-
-      return finalizeEligibilityChange(
-        markCurrentProjectPlatformMarksManual(nextMarks),
-      )
-    })
+    const next = clampProjectPlatformMarksToSafeZone(clearPlatformMarkImage(owner.read(), value), selectedDiscTemplate)
+    if (!commit(finalizeEligibilityChange(markCurrentProjectPlatformMarksManual(next)), false)) return
 
     announceStatus('Cleared custom platform mark image.')
   }
 
   function handleResetPlatformMarkLayout(value: PlatformMarkValue) {
     asyncWork.invalidateAll()
-    setProjectPlatformMarks((currentMarks) => {
-      const nextMarks = clampProjectPlatformMarksToSafeZone(
-        resetProjectPlatformMarkLayout(currentMarks, value, selectedDiscTemplate),
-        selectedDiscTemplate,
-      )
-
-      return markCurrentProjectPlatformMarksManual(nextMarks)
-    })
+    const next = clampProjectPlatformMarksToSafeZone(resetProjectPlatformMarkLayout(owner.read(), value, selectedDiscTemplate), selectedDiscTemplate)
+    if (!commit(markCurrentProjectPlatformMarksManual(next), false)) return
 
     announceStatus('Reset platform mark layout.')
   }
 
-  function applyProjectPlatformMarksEligibilityChange(
-    nextMarks: ProjectPlatformMarks,
-  ) {
-    const finalMarks = finalizeEligibilityChange(nextMarks)
-    setProjectPlatformMarks(finalMarks)
-    completePlatformMarksIfSatisfied(finalMarks)
-    return finalMarks
-  }
-
   return {
     projectPlatformMarks,
-    setProjectPlatformMarks,
-    clampProjectPlatformMarksToTemplate,
-    resetProjectPlatformMarks,
+    visiblePlatformMarks: owner.visible, platformDrag: draft,
+    platformRangeGesture: owner.disc ? platformRangeGesture : undefined,
+    handlePlatformMarkGroupVisibility: owner.disc ? setGroupVisibility : undefined,
+    resetCasePlatformSources,
     handlePlatformMarkToggle,
     handlePlatformMarkUpload,
     handlePlatformMarkSourceChange,
@@ -253,6 +220,5 @@ export function usePlatformMarksState({
     handlePlatformMarkLayoutChange,
     handleClearPlatformMarkImage,
     handleResetPlatformMarkLayout,
-    applyProjectPlatformMarksEligibilityChange,
   }
 }

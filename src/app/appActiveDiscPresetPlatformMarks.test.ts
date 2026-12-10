@@ -492,7 +492,7 @@ test('eligibility integration composes once and cannot recurse from x/y/scale up
   )
   assert.match(
     hookSource,
-    /applyActivePresetPlacement\(nextMarks\) \?\?[\s\S]*?preserveDiscPlatformMarkPlacements\([\s\S]*?projectPlatformMarksRef\.current/,
+    /applyActivePresetPlacement\(nextMarks\) \?\?[\s\S]*?preserveDiscPlatformMarkPlacements\([\s\S]*?owner\.read\(\)/,
   )
   assert.doesNotMatch(
     helperSource,

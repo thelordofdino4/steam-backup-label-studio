@@ -1,3 +1,4 @@
+import type { DeepReadonly } from '../types/deepReadonly.ts'
 import { getDefaultPlatformMarkLayoutForTemplate } from '../layout/discTemplateLayoutDefaults.ts'
 import {
   isOptionalVisualFeatureEnabled,
@@ -639,6 +640,30 @@ function getLegacyPlatformMarkLayout(
     x: baseLayout.x + offsetX,
     y: baseLayout.y + offsetY,
   }
+}
+
+export function isCompletePlatformMarks(input: unknown): input is ProjectPlatformMarks {
+  if (!input || typeof input !== 'object') return false
+  const { values, assets, inference } = input as Partial<ProjectPlatformMarks>
+  if (!Array.isArray(values) || !values.every(isPlatformMarkValue) || new Set(values).size !== values.length ||
+      !assets || typeof assets !== 'object' || Array.isArray(assets) || !values.every(key => Object.hasOwn(assets, key))) return false
+  for (const [key, asset] of Object.entries(assets)) {
+    if (!isPlatformMarkValue(key) || !asset || !isPlatformMarkTheme(asset.theme) ||
+        (asset.source !== 'placeholder' && asset.source !== 'custom') ||
+        (asset.customImageDataUrl !== null && typeof asset.customImageDataUrl !== 'string')) return false
+    const { layout, customImageSize: size } = asset
+    if (!layout || typeof layout.enabled !== 'boolean' || ![layout.x, layout.y, layout.scale].every(Number.isFinite) ||
+        (size !== null && (!size || !Number.isFinite(size.width) || !Number.isFinite(size.height)))) return false
+  }
+  return inference === undefined || (!!inference && isPlatformMarkInferenceSource(inference.source) &&
+    isPlatformMarkInferenceStatus(inference.status) && typeof inference.message === 'string' &&
+    (inference.steamAppId === null || Number.isSafeInteger(inference.steamAppId)) &&
+    Array.isArray(inference.values) && inference.values.every(isPlatformMarkValue))
+}
+
+export function readCommittedPlatformMarks(input: DeepReadonly<ProjectPlatformMarks> | undefined, template: DiscTemplate) {
+  if (isCompletePlatformMarks(input)) return input
+  return normalizeProjectPlatformMarks(structuredClone(input) as ProjectPlatformMarks | undefined, undefined, template)
 }
 
 export function normalizeProjectPlatformMarks(

@@ -160,7 +160,7 @@ type UseDiscPreviewPointerDragOptions = {
     projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   }
   mediaMark: ArtworkDragBinding<ProjectMediaMark>
-  platformMarks: StateBinding<ProjectPlatformMarks>
+  platformMarks: ArtworkDragBinding<ProjectPlatformMarks>
   technicalMarks: ArtworkDragBinding<ProjectTechnicalMarks>
 }
 
@@ -392,22 +392,21 @@ export function useDiscPreviewPointerDrag({
     },
   })
 
-  const platformMarkPointerDrag = useDiscPreviewPercentDrag<PlatformMarkDragState>(
-    discPreviewRef,
-    (dragState, draggedPoint) => {
-      platformMarks.setValue((currentMarks) => {
-        const nextMarks = updatePlatformMarkLayoutPosition(
-          currentMarks,
-          dragState.value,
-          draggedPoint,
-        )
-
-        return markProjectPlatformMarksManual(
-          clampProjectPlatformMarksToSafeZone(nextMarks, selectedDiscTemplate),
-        )
+  const platformMarkPointerDrag = usePercentPointerDrag<PlatformMarkDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(drag, point) {
+      platformMarks.update(artworkPointerKey(drag.pointerId), current => {
+        const next = updatePlatformMarkLayoutPosition(current, drag.value, point)
+        return markProjectPlatformMarksManual(clampProjectPlatformMarksToSafeZone(next, selectedDiscTemplate))
       })
     },
-  )
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) platformMarks.finish(key)
+      else platformMarks.cancel(key)
+    },
+  })
 
   const technicalMarkPointerDrag = usePercentPointerDrag<TechnicalMarkDragState>({
     applyReleasePoint: true,
@@ -584,6 +583,7 @@ export function useDiscPreviewPointerDrag({
 
   const handlePlatformMarkPointerDown = useCallback(
     (event: PointerEvent<Element>, value: PlatformMarkValue) => {
+      if (event.button !== 0 || !event.isPrimary || !platformMarks.begin(artworkPointerKey(event.pointerId))) return
       const asset = getProjectPlatformMarkAsset(platformMarks.value, value)
 
       platformMarkPointerDrag.beginPointerDrag(
@@ -598,7 +598,7 @@ export function useDiscPreviewPointerDrag({
         ),
       )
     },
-    [platformMarkPointerDrag, platformMarks.value],
+    [platformMarkPointerDrag, platformMarks],
   )
 
   const handleTechnicalMarkPointerDown = useCallback(

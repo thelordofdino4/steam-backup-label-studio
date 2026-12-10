@@ -50,7 +50,7 @@ function Owner() {
  api={
   media:useMediaMarkState({...options,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error('Unexpected Guided state')}}),
   rating:useRatingBadgeState({...options,projectMetadata:createDefaultProjectMetadata()}),
-  platform:usePlatformMarksState({...options,selectedSteamGame:null}),
+  platform:usePlatformMarksState({...options,selectedSteamGame:null,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error('Unexpected Guided state')}}),
   technical:useTechnicalMarks(options),
   logo:useProjectLogoAssets(options),
   title:useTitleArtwork({...options,steamLogoPlacement:'top'}),
