@@ -665,7 +665,7 @@ try {
     if (discTitle) {
       assert.equal(await prop(await primaryToggle('Show game logo'), 'checked'), true)
       await waitFor('decoded game logo in the Disc preview', async () => {
-        const images = await all('img[alt="Game title artwork"]')
+        const images = await all('.disc-title-artwork-layer img')
         return images.length === 1 && await prop(images[0], 'naturalWidth') === (edited ? 30 : 24) &&
           await prop(images[0], 'naturalHeight') === (edited ? 19 : 14)
       })
@@ -872,7 +872,7 @@ try {
         assert.notEqual(await output('custom-scaled'),initialPixels)
       } else {
         await click(await primaryToggle('Show game logo'))
-        await waitFor('hidden game logo', async () => (await all('img[alt="Game title artwork"]')).length === 0)
+        await waitFor('hidden game logo', async () => (await all('.disc-title-artwork-layer img')).length === 0)
         assert.notEqual(await output('hidden-custom'), expectedPixels)
         await click(await primaryToggle('Show game logo'))
         await verifySetting(true)
