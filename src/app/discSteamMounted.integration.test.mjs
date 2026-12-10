@@ -842,7 +842,7 @@ test('Disc custom rating upload started before Save As is adopted by the same co
 
 const gestureSlots = {
   technical: ['technicalMarks', 'assets', 'audio'], title: ['titleArtwork'],
-  rating: ['ratingBadge'], usk: ['ratingBadge', 'uskBadge'],
+  media: ['mediaMark'], rating: ['ratingBadge'], usk: ['ratingBadge', 'uskBadge'],
   additional: ['additionalArtwork', 'elements', 0],
 }
 function gestureRange(target, axis) {
@@ -858,6 +858,18 @@ async function readGestureState(page, path) {
 }
 
 async function openDiscArtworkGestureTarget(page, kind) {
+  if (kind === 'media') {
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Media format mark')
+    await page.getByLabel('Show media format mark', { exact: true }).check()
+    await page.locator('#media-mark-value').selectOption('dvdRom')
+    await page.locator('#media-mark-source').selectOption('custom')
+    await page.locator('#media-mark-upload').setInputFiles({
+      name: 'media.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await page.waitForFunction(url => window.readDiscHistoryProject().mediaMark.customImageDataUrl === url, newer.dataUrl)
+    return page.locator('#media-mark-source').locator('xpath=ancestor::details[1]')
+  }
   if (kind === 'rating' || kind === 'usk') {
     await revealInspectorRole(page, 'Game Info Logos')
     await requireInspectorSection(page, 'Rating badge')
@@ -910,6 +922,42 @@ async function openDiscArtworkGestureTarget(page, kind) {
   return card
 }
 
+test('Disc media format and theme changes retain the guide through package and PNG history', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route + '#extendedDiscHistory')
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    await page.getByLabel('Safe zone guide', { exact: true }).check()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Media format mark')
+    await reveal(page, 'Project File')
+    const toggle = page.getByLabel('Show media format mark', { exact: true })
+    const initial = await readGestureState(page, gestureSlots.media)
+    const baseline = await captureProjectAndPng(page, 'before')
+    await toggle.check()
+    await page.locator('#media-mark-value').selectOption('dvdRom')
+    const theme = page.locator('#media-mark-theme')
+    await theme.selectOption(await theme.inputValue() === 'dark' ? 'light' : 'dark')
+    await drain(page)
+    const after = await readGestureState(page, gestureSlots.media)
+    const changed = await captureProjectAndPng(page, 'applied')
+    assert.equal(after.slot.value, 'dvdRom')
+    assert.notEqual(changed.png.pixels, baseline.png.pixels)
+    assert.equal(after.past, initial.past + 3)
+    assert.equal(after.revision, initial.revision + 3)
+    for (const [direction, expected] of [['undo', baseline], ['redo', changed]]) {
+      for (let i = 0; i < 3; i++) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      }
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
 for (const target of ['rating', 'usk']) {
   test('Disc ' + target + ' placement preset preserves prior history in one revision', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
@@ -942,7 +990,7 @@ for (const target of ['rating', 'usk']) {
   })
 }
 
-for (const kind of ['additional', 'title', 'technical', 'rating', 'usk']) {
+for (const kind of ['additional', 'title', 'technical', 'rating', 'usk', 'media']) {
   test('a Disc ' + kind + ' artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -959,7 +1007,7 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk']) {
       }
       const initial = await read()
       const image = page.locator({
-        technical: '.disc-technical-mark-layer', title: '.disc-title-artwork',
+        media: '.disc-media-mark-layer', technical: '.disc-technical-mark-layer', title: '.disc-title-artwork',
         rating: '[aria-label="Rating badge layer"]', usk: '[aria-label="Additional USK rating badge layer"]',
         additional: '.disc-additional-artwork-layer .disc-additional-artwork',
       }[kind])
@@ -1025,7 +1073,7 @@ for (const kind of ['additional', 'title', 'technical', 'rating', 'usk']) {
   })
 }
 
-for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk']) {
+for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk', 'media']) {
   test('held Disc artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -1072,7 +1120,7 @@ for (const target of ['placement', 'frame', 'title', 'technical', 'rating', 'usk
       const stored = slotPath.reduce((value, key) => value[key], saved)
       assert.equal(value(stored), live)
       const size = target === 'rating' || target === 'usk' ? saved.ratingBadge.customImageSize :
-        target === 'technical' ? stored.customImageSize : stored.imageSize
+        target === 'technical' || target === 'media' ? stored.customImageSize : stored.imageSize
       assert.deepEqual(size.contentBounds, newer.bounds)
       assert.notEqual(applied.png.pixels, baseline.png.pixels)
       const committed = await read()
