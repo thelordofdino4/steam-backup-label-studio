@@ -40,7 +40,7 @@ export function applyDiscEditorDocumentEdit(
     if (current?.kind !== 'disc' || current.id !== basis.current.id ||
         current.revision !== basis.current.revision + (result === 'committed' ? 1 : 0) ||
         (result === 'committed' && !snapshot.discHistoryProjectionPending &&
-          (operation.kind !== 'text-content' || discTextContentNeedsProjection(basis.current.project, current.project)))) return
+          ((operation.kind !== 'text-content' && operation.kind !== 'text-appearance') || discTextContentNeedsProjection(basis.current.project, current.project)))) return
     project(current)
     applied = true
   })

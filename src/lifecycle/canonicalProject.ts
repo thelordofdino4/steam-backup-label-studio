@@ -1,4 +1,5 @@
 import { CUSTOM_TITLE_ARTWORK_SOURCE_LABEL } from '../project/projectTitleArtwork.ts'
+import { normalizeDiscTextStyle, type DiscTextStyle } from '../discText/styles.ts'
 import { DEFAULT_DISC_TEXT_SETTINGS } from '../discText/constants.ts'
 import type { DiscTextKey, DiscTextLayout } from '../discText/types.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
@@ -1035,10 +1036,10 @@ export function discArtworkMatches(candidate: Record<string, unknown>, current: 
     candidate[key] === current[key] || normalizedProjectValueMatches(candidate[key], current[key]))
 }
 
-const authoredDiscTextKeys = ['values', 'titleValue', 'htmlSources', 'markdownSources'] as const
+const authoredDiscTextKeys = ['values', 'titleValue', 'htmlSources', 'markdownSources', 'styles'] as const
 
 /** Older full callers can echo authored text. The ordinary partial editor
- * projection omits it. Neither may overwrite an accepted content revision. */
+ * projection omits it. Neither may overwrite accepted text or style. */
 export function rejoinAuthoredDiscText(input: unknown, current: CommittedDiscProject['discText'], partial: boolean) {
   const candidate = toJsonValue(input, 'project.discText')
   if (candidate !== OMIT_VALUE && !isJsonObject(candidate)) throw new TypeError('Invalid Disc text projection.')
@@ -1314,6 +1315,13 @@ export type DiscTextContentEdit = Readonly<{
   completeSlot: boolean
 }>
 
+export type DiscTextAppearanceEdit = Readonly<{
+  kind: 'text-appearance'
+  key: DiscTextKey
+  fittedLayout: DiscTextLayout
+  style?: DiscTextStyle
+}>
+
 type SavedDiscText = NonNullable<SavedDiscProject['discText']>
 
 function captureDiscTextContentFields(text: CommittedDiscProject['discText'], edit: DiscTextContentEdit): SavedDiscText {
@@ -1347,13 +1355,24 @@ function captureDiscTextContentFields(text: CommittedDiscProject['discText'], ed
 }
 
 /** Only the named text, its fitted geometry and its guided slot can change. */
-export function replaceCapturedDiscPrintedText(project: CommittedDiscProject, edit: DiscTextVisibilityEdit | DiscTextContentEdit) {
-  const { key, completeSlot } = edit
+export function replaceCapturedDiscPrintedText(project: CommittedDiscProject, edit: DiscTextVisibilityEdit | DiscTextContentEdit | DiscTextAppearanceEdit) {
+  const { key } = edit
+  const completeSlot = edit.kind === 'text-appearance' ? false : edit.completeSlot
   if (!isCommittedDiscProject(project) || !Object.hasOwn(DEFAULT_DISC_TEXT_SETTINGS, key) ||
       typeof completeSlot !== 'boolean') throw new TypeError('Invalid Disc text edit.')
   const text = project.discText
   const enabled = text?.settings?.[key] ?? DEFAULT_DISC_TEXT_SETTINGS[key]
   const changes = edit.kind === 'text-content' ? captureDiscTextContentFields(text, edit) : {}
+  if (edit.kind === 'text-appearance') {
+    if (edit.fittedLayout === undefined) throw new TypeError('Missing text placement.')
+    if (edit.style !== undefined) {
+      const fields = toJsonValue(edit.style, 'project.discText.style')
+      if (fields === OMIT_VALUE || !isJsonObject(fields)) throw new TypeError('Invalid text style.')
+      const style = normalizeDiscTextStyle(key, fields)
+      if (!normalizedProjectValueMatches(fields, style)) throw new TypeError('Invalid text style.')
+      if (!normalizedProjectValueMatches(text?.styles?.[key], style)) changes.styles = sortedFrozen({ ...text?.styles, [key]: sortedFrozen(style) })
+    }
+  }
   if (edit.kind === 'text-visibility') {
     if (typeof edit.enabled !== 'boolean' || (edit.fittedLayout !== undefined &&
         !(key === 'copyright' || key === 'title' && edit.enabled))) throw new TypeError('Invalid Disc text visibility.')

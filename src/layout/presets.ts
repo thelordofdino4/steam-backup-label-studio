@@ -1,4 +1,4 @@
-import type { DiscTextAlignment, DiscTextArcSide, DiscTextKey, DiscTextLayout, DiscTextMode } from '../discText/types'
+import type { DiscTextAlignment, DiscTextArcSide, DiscTextKey, DiscTextLayout, DiscTextLayoutNumericField, DiscTextMode } from '../discText/types'
 import { getDefaultDiscTextPointSize } from '../discText/pointSize.ts'
 
 export type RatingBadgeLayoutPreset = {
@@ -100,4 +100,47 @@ export const DISC_TEXT_LAYOUT_PRESETS: readonly DiscTextLayoutPreset[] = [
 
 export function getDiscTextLayoutPresetsForKey(key: DiscTextKey) {
   return DISC_TEXT_LAYOUT_PRESETS.filter((preset) => preset.targetKeys.includes(key))
+}
+
+export function applyDiscTextLayoutPreset({
+  key,
+  layoutPreset,
+  onDiscTextAlignmentChange,
+  onDiscTextArcSideChange,
+  onDiscTextLayoutChange,
+}: {
+  key: DiscTextKey
+  layoutPreset: DiscTextLayoutPreset
+  onDiscTextAlignmentChange: (
+    key: DiscTextKey,
+    alignment: DiscTextAlignment,
+  ) => void
+  onDiscTextArcSideChange?: (
+    key: DiscTextKey,
+    arcSide: DiscTextArcSide,
+  ) => void
+  onDiscTextLayoutChange: (
+    key: DiscTextKey,
+    field: DiscTextLayoutNumericField,
+    value: number,
+  ) => void
+}) {
+  if (typeof layoutPreset.layout.x === 'number') {
+    onDiscTextLayoutChange(key, 'x', layoutPreset.layout.x)
+  }
+  if (typeof layoutPreset.layout.y === 'number') {
+    onDiscTextLayoutChange(key, 'y', layoutPreset.layout.y)
+  }
+  if (typeof layoutPreset.layout.width === 'number') {
+    onDiscTextLayoutChange(key, 'width', layoutPreset.layout.width)
+  }
+  if (typeof layoutPreset.layout.arcDegrees === 'number') {
+    onDiscTextLayoutChange(key, 'arcDegrees', layoutPreset.layout.arcDegrees)
+  }
+  if (layoutPreset.layout.align) {
+    onDiscTextAlignmentChange(key, layoutPreset.layout.align)
+  }
+  if (layoutPreset.layout.arcSide && onDiscTextArcSideChange) {
+    onDiscTextArcSideChange(key, layoutPreset.layout.arcSide)
+  }
 }

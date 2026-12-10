@@ -44,6 +44,7 @@ function createControls(
     isHtmlSourceEnabled: false,
     key,
     layout,
+    onApplyDiscTextLayoutPreset: (_key, id) => { calls.push('layout-preset:' + id) },
     onApplyDiscTextStylePreset: (_key, presetId) => {
       calls.push(`style-preset:${presetId}`)
     },
@@ -290,10 +291,7 @@ test('disc custom option is inert and target-specific handlers stay in adapter',
   assert.deepEqual(calls, [
     'reset-style',
     'style-preset:metallic',
-    'layout:x:0',
-    'layout:y:19.5',
-    'layout:width:62',
-    'align:center',
+    'layout-preset:title-top',
     'align:right',
     'style:bold:true',
     'style:italic:true',

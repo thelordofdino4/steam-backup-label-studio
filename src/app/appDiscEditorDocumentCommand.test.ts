@@ -293,6 +293,35 @@ test('a stale compatibility capture cannot replace authored Disc content or clea
   assert.equal(read(), authored)
 })
 
+test('a printed style edit retains the pinned layout and history and rejects stale mirrors', () => {
+  const { root, read, basis, legacy, acknowledge, snapshot } = setup()
+  const prior = read()
+  const stale = legacy()
+  const saved = materializeDiscProject(prior.project)
+  const style = createDiscTextContentSelector()(saved.discText).styles.title
+  const edit = { kind: 'text-appearance' as const, key: 'title' as const, ...basis(),
+    fittedLayout: saved.discText!.layout!.title as DiscTextLayoutSettings['title'],
+    style: { ...style, color: '#aabbcc' } }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, fittedLayout: { ...edit.fittedLayout, x: NaN } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, style: { ...style, color: 'invalid' } }), 'invalid')
+  assert.equal(read(), prior)
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'committed')
+  const accepted = read()
+  assert.equal(accepted.project.discText?.styles?.title?.color, '#aabbcc')
+  assert.equal(accepted.project.discText?.layout, prior.project.discText?.layout)
+  assert.equal(accepted.project.discText?.styles?.copyright, prior.project.discText?.styles?.copyright)
+  assert.equal(accepted.project.editor, prior.project.editor)
+  assert.equal(acknowledge(), 'no-op')
+  assert.equal(root.commitDiscEditorDocumentEdit(edit), 'stale')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis() }), 'no-op')
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: prior.id, legacy: stale }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: prior.id, kind: 'disc', project: saved }), 'invalid')
+  assert.equal(read(), accepted)
+  assert.equal(snapshot().discHistory?.past.at(-1), prior.project)
+  assert.equal(root.stepDiscDocumentHistory({ ...basis(), direction: 'undo' }), 'committed')
+  assert.equal(read().project, prior.project)
+})
+
 test('the Disc content view normalizes legacy sources and reuses unaffected text across revisions', () => {
   const select = createDiscTextContentSelector()
   const project = createBlankDiscSavedProject()

@@ -87,12 +87,12 @@ type DiscBannerInput = Pick<CreateProjectSnapshotParams, 'steamLogoPlacement' | 
   'steamBannerLockupImageUrl' | 'steamBannerLockupImageSource' | 'steamBannerLockupImageSize' |
   'steamBannerLockupLayout' | 'steamBannerUseTextFallback'> & Partial<Pick<CreateProjectSnapshotParams, 'steamBannerColors'>>
 
-type DiscContentInput = 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources'
+type DiscContentInput = 'discTextValues' | 'discTextTitleValue' | 'discTextHtmlSources' | 'discTextStyles'
 export type DiscLegacyProjectProjectionParams = Omit<CreateProjectSnapshotParams, DiscBackgroundProjectionParam |
   DiscContentInput | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'exportGuides' | 'projectDiscNumberArtwork' | 'selectedDiscTemplateId' | 'customDiscTemplate' | keyof DiscBannerInput>
 export type DiscLegacyProjectProjection = Omit<SavedDiscProject, 'background' | 'export' | 'titleArtwork' |
   'additionalArtwork' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'discText'> & {
-  discText?: Omit<NonNullable<SavedDiscProject['discText']>, 'values' | 'titleValue' | 'htmlSources' | 'markdownSources'>
+  discText?: Omit<NonNullable<SavedDiscProject['discText']>, 'values' | 'titleValue' | 'htmlSources' | 'markdownSources' | 'styles'>
 }
 
 type DocumentProjectionFields = DiscBannerInput & Pick<CreateProjectSnapshotParams, DiscContentInput | 'projectTitleArtwork' | 'projectAdditionalArtwork' | 'projectDiscNumberArtwork' | 'exportGuides' | 'selectedDiscTemplateId' | 'customDiscTemplate'>
@@ -140,7 +140,6 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
     discTextSettings,
     discTextValueSources,
     discTextLayout,
-    discTextStyles,
   } = params
   const guidedLayout = createSavedDiscGuidedLayout(discGuidedWorkflow)
   return {
@@ -175,7 +174,7 @@ function projectDiscEditorFields(params: DiscLegacyProjectProjectionParams, owne
       valueSources: discTextValueSources,
       ...(owned && { titleValue: owned.discTextTitleValue, htmlSources: owned.discTextHtmlSources ?? {} }),
       layout: discTextLayout,
-      styles: discTextStyles,
+      ...(owned && { styles: owned.discTextStyles }),
     },
   }
 }

@@ -22,7 +22,6 @@ type DiscTextRestoreState = Pick<
   | 'discTextSettings'
   | 'discTextValueSources'
   | 'discTextLayout'
-  | 'discTextStyles'
 >
 
 export type ApplicationEditorAggregateApplyDependencies = Readonly<{
@@ -144,7 +143,6 @@ function applyDiscCandidate(
     discTextSettings: restored.discTextSettings,
     discTextValueSources: restored.discTextValueSources,
     discTextLayout: restored.discTextLayout,
-    discTextStyles: restored.discTextStyles,
   })
   dependencies.transientEditor.restoreActiveDiscPresetState(
     candidate.activeDiscPresetState as ActiveDiscPresetState | null,

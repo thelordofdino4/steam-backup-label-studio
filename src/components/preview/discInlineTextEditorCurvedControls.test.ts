@@ -32,6 +32,7 @@ function createCurvedControls(
     isHtmlSourceEnabled: false,
     key,
     layout,
+    onApplyDiscTextLayoutPreset: (_key, id) => { calls.push('layout-preset:' + id) },
     onApplyDiscTextStylePreset: (_key, presetId) => {
       calls.push(`style-preset:${presetId}`)
     },
@@ -92,6 +93,7 @@ test('curved disc artistic controls omit unsupported background and border group
     isHtmlSourceEnabled: false,
     key,
     layout,
+    onApplyDiscTextLayoutPreset: noop,
     onApplyDiscTextStylePreset: noop,
     onDiscTextAlignmentChange: noop,
     onDiscTextArcSideChange: noop,
@@ -157,6 +159,7 @@ test('curved disc controls expose whole-object SVG textPath controls without men
     isHtmlSourceEnabled: false,
     key,
     layout,
+    onApplyDiscTextLayoutPreset: (_key, id) => { calls.push('layout-preset:' + id) },
     onApplyDiscTextStylePreset: (_key, presetId) => {
       calls.push(`style-preset:${presetId}`)
     },

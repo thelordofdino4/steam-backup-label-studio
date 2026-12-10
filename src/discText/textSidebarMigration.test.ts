@@ -183,7 +183,7 @@ test('straight disc contextual editor still exposes migrated controls', () => {
   assert.match(editor, /preset\.layout\.mode !== 'curved'/)
   assert.match(editor, /CONTEXTUAL_TEXT_CONTROL_LABELS\.stylePreset/)
   assert.match(editor, /CONTEXTUAL_TEXT_CONTROL_LABELS\.layoutPreset/)
-  assert.match(editor, /applyDiscTextLayoutPreset/)
+  assert.match(editor, /onApplyDiscTextLayoutPreset\(key, layoutPreset\.id\)/)
   assert.match(editor, /CONTEXTUAL_TEXT_CONTROL_LABELS\.fontFamily/)
   assert.match(editor, /CONTEXTUAL_TEXT_CONTROL_LABELS\.size/)
   assert.match(editor, /CONTEXTUAL_TEXT_CONTROL_LABELS\.alignment/)

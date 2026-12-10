@@ -151,7 +151,7 @@ export function prepareDiscHistoryProjection(
         if (!previous || !next) return null
         const { layout: previousLayout, settings: previousSettings, valueSources: previousSources } = previous
         const { layout, settings, valueSources } = next
-        const projected = new Set(['layout', 'settings', 'valueSources', 'values', 'titleValue', 'htmlSources', 'markdownSources'])
+        const projected = new Set(['layout', 'settings', 'valueSources', 'values', 'titleValue', 'htmlSources', 'markdownSources', 'styles'])
         for (const field of new Set([...Object.keys(previous), ...Object.keys(next)])) {
           if (!projected.has(field) && !normalizedProjectValueMatches(Reflect.get(previous, field), Reflect.get(next, field))) return null
         }
@@ -190,7 +190,7 @@ export function prepareDiscHistoryProjection(
   }
   const guidedMayNeedRefit = plan.template || plan.game || plan.metadata || plan.discTextValueSources ||
     current.project.discText?.values !== target.discText?.values || current.project.discText?.titleValue !== target.discText?.titleValue ||
-    current.project.discText?.htmlSources !== target.discText?.htmlSources || current.project.discText?.markdownSources !== target.discText?.markdownSources
+    current.project.discText?.htmlSources !== target.discText?.htmlSources || current.project.discText?.markdownSources !== target.discText?.markdownSources || current.project.discText?.styles !== target.discText?.styles
   if (guidedMayNeedRefit || !normalizedProjectValueMatches(current.project.editor, target.editor)) {
     // Even with unchanged slot IDs, a new template invalidates the attachment.
     const workflow = restoreSavedDiscGuidedWorkflow(target.editor)
@@ -301,6 +301,7 @@ export function prepareDiscHistoryGuidedAttachment({
       logoAssets: plan.logoAssets ?? rendered.logoAssets,
       discTextSettings: plan.discTextSettings ?? rendered.discTextSettings,
       discTextLayout: plan.discTextLayout ?? rendered.discTextLayout,
+      discTextStyles: content.styles,
       discTextTitleValue: content.titleValue,
       discTextHtmlSources: content.htmlSources,
       discTextValues: content.values,
