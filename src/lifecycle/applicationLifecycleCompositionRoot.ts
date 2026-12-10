@@ -504,12 +504,12 @@ export function createApplicationLifecycleCompositionRoot(
   const discLegacyKeys = new Set([
     'schemaVersion', 'projectType', 'editor', 'title', 'savedAt', 'game',
     'metadata', 'logoAssets', 'titleArtwork',
-    'additionalArtwork', 'ratingBadge', 'mediaMark', 'platformMarks',
+    'ratingBadge', 'mediaMark', 'platformMarks',
     'technicalMarks', 'discText',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template'])
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template', 'additionalArtwork'])
   function discSteamSelectionMatches(game: unknown, session: DiscProjectSession) {
     if (!game || typeof game !== 'object') return false
     const entry = Object.getOwnPropertyDescriptor(game, 'selectedSteamGame')
@@ -519,7 +519,9 @@ export function createApplicationLifecycleCompositionRoot(
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
     if (!fields || !discSettingsMatch(fields, session.project, true) || !discSteamSelectionMatches(fields.game, session) ||
+        (Object.hasOwn(fields, 'additionalArtwork') && !normalizedProjectValueMatches(fields.additionalArtwork, session.project.additionalArtwork)) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
+    delete fields.additionalArtwork
     delete fields.template
     for (const key of discSettingKeys) delete fields[key]
     return fields
@@ -613,6 +615,7 @@ export function createApplicationLifecycleCompositionRoot(
       // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
         !savedDiscBackgroundMatches(project.background, session.project.background) || !discSteamSelectionMatches(project.game, session) ||
+        !normalizedProjectValueMatches(project.additionalArtwork, session.project.additionalArtwork) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'caseInsert' && input.expectedRevision !== undefined && input.expectedRevision !== session.revision) return 'stale-session'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
@@ -755,7 +758,7 @@ export function createApplicationLifecycleCompositionRoot(
         if (edit.kind === 'additional-artwork') {
           const project = replaceCapturedDiscAdditionalArtwork(session.project, edit.group)
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
-            'record-disc-transaction-with-projection').status
+            'record-disc-transaction').status
         }
         if (edit.kind === 'game-text-field' || edit.kind === 'primary-rating' || edit.kind === 'rating-appearance') {
           const project = edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :

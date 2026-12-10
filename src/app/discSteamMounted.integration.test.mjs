@@ -1042,13 +1042,14 @@ test('Disc repeated artwork retains the guide, element identity and active pixel
     const group = page.getByLabel('Show additional artwork', { exact: true })
     const state = () => page.evaluate(() => {
       const { past, revision } = window.readDiscHistoryDiagnostic()
-      return { past, revision, art: window.readDiscHistoryProject().additionalArtwork }
+      return { past, revision, captures: window.discLegacyCaptureCount, art: window.readDiscHistoryProject().additionalArtwork }
     })
     const history = [await state()]
     const step = async action => {
       await action()
       await drain(page)
       history.push(await state())
+      assert.equal(history.at(-1).captures, history[0].captures)
     }
     const before = await captureProjectAndPng(page, 'before')
     await step(() => group.check())

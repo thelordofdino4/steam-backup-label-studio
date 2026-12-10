@@ -1,7 +1,8 @@
+import { useDiscDocumentField } from './useDiscDocumentField.ts'
 import { useDiscAdditionalArtworkDraft } from './useDiscAdditionalArtworkDraft.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
-import { useState, type ChangeEvent } from 'react'
+import { useMemo, type ChangeEvent } from 'react'
 import {
   clampAdditionalArtworkElementLayoutToSafeZone,
   clampProjectAdditionalArtworkToSafeZone,
@@ -10,7 +11,7 @@ import { readLocalImageAsDataUrl, type LocalSteamScreenshotAsset } from '../loca
 import {
   addAdditionalArtworkElement,
   clearAdditionalArtworkElementImage,
-  createDefaultProjectAdditionalArtwork,
+  normalizeProjectAdditionalArtwork,
   getAdditionalArtworkElementImageSize,
   getAdditionalArtworkElementLayout,
   removeAdditionalArtworkElement,
@@ -26,7 +27,7 @@ import {
   type AdditionalArtworkLayoutField,
 } from '../project/projectAdditionalArtwork'
 import { applyImportedAdditionalArtwork } from '../project/projectVisualAssetImport'
-import type { ProjectAdditionalArtwork } from '../project/projectTypes'
+import type { BackgroundImageSize, ProjectAdditionalArtwork } from '../project/projectTypes'
 import { downloadSteamArtworkAsDataUrl, type SteamArtworkAsset } from '../steam/steamApi'
 import {
   downloadRemoteLogoCandidateAsDataUrl,
@@ -41,26 +42,33 @@ import {
 type UseAdditionalArtworkOptions = {
   selectedDiscTemplate: DiscTemplate
   announceStatus: (message: string) => void
-  commitCollection?: (before: ProjectAdditionalArtwork, after: ProjectAdditionalArtwork, accept: () => void) => boolean
+  finishOtherGesture?: () => boolean
 }
 
 export function useAdditionalArtwork({
   selectedDiscTemplate,
   announceStatus,
-  commitCollection,
+  finishOtherGesture,
 }: UseAdditionalArtworkOptions) {
   const asyncWork = useProjectAsyncWork()
   const { controller: draft, value: draftValue } = useDiscAdditionalArtworkDraft()
-  const [projectAdditionalArtwork, setProjectAdditionalArtwork] =
-    useState<ProjectAdditionalArtwork>(() => createDefaultProjectAdditionalArtwork())
+  const field = useDiscDocumentField('additionalArtwork')
+  const renderedRevision = field.readSession()?.revision
+  const projectAdditionalArtwork = useMemo(
+    () => normalizeProjectAdditionalArtwork(field.value, selectedDiscTemplate),
+    [field.value, selectedDiscTemplate],
+  )
 
   function editCollection(update: (current: ProjectAdditionalArtwork) => ProjectAdditionalArtwork) {
-    if (!commitCollection) {
-      setProjectAdditionalArtwork(update)
-      return true
-    }
-    const after = update(projectAdditionalArtwork)
-    return commitCollection(projectAdditionalArtwork, after, () => setProjectAdditionalArtwork(after))
+    if (finishOtherGesture && !finishOtherGesture()) return false
+    return field.edit((root, session) => {
+      if (session.revision !== renderedRevision || session.project.additionalArtwork !== field.value) return false
+      const expectedGeneration = root.getStateSnapshot().generation
+      const result = root.commitDiscEditorDocumentEdit({
+        kind: 'additional-artwork', sessionId: session.id, expectedGeneration, group: update(projectAdditionalArtwork),
+      })
+      return result === 'committed' || result === 'no-op'
+    }) ?? false
   }
 
   function beginGeometry(key: string) {
@@ -76,17 +84,6 @@ export function useAdditionalArtwork({
         : updateAdditionalArtworkElementFrameField(group, id, field, value)),
       finish: draft.finish, cancel: draft.cancel,
     }
-  }
-
-  function clampProjectAdditionalArtworkToTemplate(template: DiscTemplate) {
-    setProjectAdditionalArtwork((currentAdditionalArtwork) =>
-      clampProjectAdditionalArtworkToSafeZone(currentAdditionalArtwork, template),
-    )
-  }
-
-  function resetProjectAdditionalArtwork() {
-    asyncWork.invalidateAll()
-    setProjectAdditionalArtwork(createDefaultProjectAdditionalArtwork())
   }
 
   function handleAdditionalArtworkEnabledChange(enabled: boolean) {
@@ -106,24 +103,25 @@ export function useAdditionalArtwork({
   }
 
   const imageImport = useDiscImageImport(
-    projectAdditionalArtwork, asyncWork, 'image.disc-additional-artwork-import', announceStatus,
+    field.value, asyncWork, 'image.disc-additional-artwork-import', announceStatus,
   )
 
   function target(elementId: string) {
     return {
       lane: `image:additional:${elementId}` as const,
-      selectSize: (state: ProjectAdditionalArtwork) =>
-        state.elements.find(element => element.id === elementId)?.imageSize,
+      selectSize: (state: typeof field.value) => state?.elements?.find(element => element.id === elementId)?.imageSize,
+      acceptedSize: (size: BackgroundImageSize | null | undefined) => size,
     }
   }
 
   function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource) {
-    editCollection(current =>
+    const accepted = editCollection(current =>
       applyImportedAdditionalArtwork(current, elementId, importedImage, selectedDiscTemplate, source))
+    return accepted ? field.readField()?.elements?.find(element => element.id === elementId)?.imageSize ?? null : null
   }
 
-  function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>) {
-    return imageImport.upload({
+  async function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>) {
+    await imageImport.upload({
       ...target(elementId),
       event,
       invalidFileMessage: 'Choose an image file for additional artwork.',
@@ -136,13 +134,13 @@ export function useAdditionalArtwork({
     })
   }
 
-  function importArtworkSource(
+  async function importArtworkSource(
     elementId: string,
     initialStage: 'download' | 'read',
     load: () => Promise<string>,
     source: AdditionalArtworkImportSource,
   ) {
-    return imageImport.applySource({
+    await imageImport.applySource({
       ...target(elementId),
       initialStage,
       read: async stage => createImportedImageAssetFromDataUrl(await load(), undefined, undefined, stage),
@@ -256,9 +254,7 @@ export function useAdditionalArtwork({
     artworkRangeGesture,
     artworkDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
     projectAdditionalArtwork,
-    setProjectAdditionalArtwork,
-    clampProjectAdditionalArtworkToTemplate,
-    resetProjectAdditionalArtwork,
+    invalidateAdditionalArtworkImport: asyncWork.invalidateAll,
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,

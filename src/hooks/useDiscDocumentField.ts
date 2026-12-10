@@ -5,7 +5,7 @@ import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 
 /** Subscribe only to the persisted field this control displays. An event from
  * a replaced editor cannot commit into the new session. */
-export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'game'>(key: Key) {
+export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' | 'template' | 'steamBackupLogo' | 'game' | 'additionalArtwork'>(key: Key) {
   const runtime = useContext(ApplicationLifecycleRuntimeContext)
   if (!runtime) throw new Error('ApplicationLifecycleBoundary is required.')
   const root = runtime.root
@@ -22,5 +22,5 @@ export function useDiscDocumentField<Key extends 'export' | 'discNumberArtwork' 
     const session = readSession()
     if (session && session.id === sessionId) return write(root, session)
   }
-  return { value, edit, readField }
+  return { value, edit, readField, readSession }
 }

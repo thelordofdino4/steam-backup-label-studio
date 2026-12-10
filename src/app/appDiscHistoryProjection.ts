@@ -17,7 +17,7 @@ import type { SteamImportedGame } from '../steam/steamApi.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import type { DiscGuidedWorkflowState } from '../guidedPresets/discGuidedWorkflow.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalArtwork, ProjectAdditionalLogoAsset, ProjectLogoAssets, ProjectLogoAssetsInput,
+  BackgroundImageSize, ProjectAdditionalLogoAsset, ProjectLogoAssets, ProjectLogoAssetsInput,
   ProjectMediaMark, ProjectMetadata, ProjectPlatformMarks, ProjectRatingBadge, ProjectTechnicalMarkAsset,
   ProjectTechnicalMarks, ProjectTechnicalMarksInput, ProjectTitleArtwork,
 } from '../project/projectTypes.ts'
@@ -29,7 +29,6 @@ type DiscHistoryProjection = Readonly<{
   discTextValues?: DiscTextValues
   discTextValueSources?: DiscTextValueSources
   template?: RestorableDiscTemplateState
-  additionalArtwork?: ProjectAdditionalArtwork
   ratingBadge?: ProjectRatingBadge
   mediaMark?: ProjectMediaMark
   platformMarks?: ProjectPlatformMarks
@@ -55,7 +54,7 @@ export function prepareDiscHistoryProjection(
   const plan: { -readonly [Key in keyof DiscHistoryProjection]: DiscHistoryProjection[Key] } = {}
   for (const key of keys) {
     // These fields are selected directly from the accepted history head.
-    if (key === 'background' || key === 'export' || key === 'discNumberArtwork' || key === 'steamBackupLogo') continue
+    if (key === 'background' || key === 'export' || key === 'additionalArtwork' || key === 'discNumberArtwork' || key === 'steamBackupLogo') continue
     const before = Reflect.get(current.project, key)
     const after = Reflect.get(target, key)
     if (before === after) continue
@@ -89,15 +88,6 @@ export function prepareDiscHistoryProjection(
           if (!Object.hasOwn(discTemplates, variant) || template.customDimensions != null) return null
           plan.template = { selectedDiscTemplateId: variant }
         }
-        break
-      }
-      case 'additionalArtwork': {
-        const artwork = target.additionalArtwork
-        if (!artwork || typeof artwork.enabled !== 'boolean' || !Array.isArray(artwork.elements) ||
-          !artwork.elements.every(item => typeof item.id === 'string' && typeof item.label === 'string' &&
-            typeof item.source === 'string' && isNullableString(item.sourceId) && typeof item.sourceLabel === 'string' &&
-            isNullableString(item.imageDataUrl) && isImageSize(item.imageSize) && isPositioned(item.layout) && !!item.frame)) return null
-        plan.additionalArtwork = structuredClone(artwork) as ProjectAdditionalArtwork
         break
       }
       case 'ratingBadge': {
@@ -364,7 +354,6 @@ export function stepProjectedDiscHistory(
     setDiscTextValues?(value: DiscTextValues): void
     setDiscTextValueSources?(value: DiscTextValueSources): void
     setTemplate?(value: RestorableDiscTemplateState): void
-    setAdditionalArtwork?(value: ProjectAdditionalArtwork): void
     setRatingBadge(value: ProjectRatingBadge): void
     setMediaMark(value: ProjectMediaMark): void
     setPlatformMarks(value: ProjectPlatformMarks): void
@@ -392,8 +381,7 @@ export function stepProjectedDiscHistory(
   if (!plan || (plan.template && !editor.setTemplate) ||
       (plan.game && !editor.setGame) || (plan.metadata && !editor.setMetadata) ||
       (plan.discTextValues && !editor.setDiscTextValues) ||
-      (plan.discTextValueSources && !editor.setDiscTextValueSources) ||
-      (plan.additionalArtwork && !editor.setAdditionalArtwork)) return 'unavailable'
+      (plan.discTextValueSources && !editor.setDiscTextValueSources)) return 'unavailable'
   const applyGuided = plan.guidedWorkflow ? editor.prepareGuidedAttachment?.(plan.guidedWorkflow, target, plan, current.project) : undefined
   if (plan.guidedWorkflow && !applyGuided) return 'unavailable'
   let result: ReturnType<ApplicationLifecycleCompositionRoot['stepDiscDocumentHistory']> | undefined
@@ -410,7 +398,6 @@ export function stepProjectedDiscHistory(
     if (plan.discTextValues) editor.setDiscTextValues?.(plan.discTextValues)
     if (plan.discTextValueSources) editor.setDiscTextValueSources?.(plan.discTextValueSources)
     if (plan.template) editor.setTemplate?.(plan.template)
-    if (plan.additionalArtwork) editor.setAdditionalArtwork?.(plan.additionalArtwork)
     if (plan.ratingBadge) editor.setRatingBadge(plan.ratingBadge)
     if (plan.mediaMark) editor.setMediaMark(plan.mediaMark)
     if (plan.platformMarks) editor.setPlatformMarks(plan.platformMarks)
