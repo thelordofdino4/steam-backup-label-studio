@@ -1,4 +1,4 @@
-name: Advisory native Disc media artwork
+name: Advisory native Disc operating system marks
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,12 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-media-mark
-            source: 0c58aec82c8cae54d1c726cf04371320e4d8311a
-          - surface: cover-marks
-            source: 0c58aec82c8cae54d1c726cf04371320e4d8311a
-          - surface: spine-marks
-            source: 0c58aec82c8cae54d1c726cf04371320e4d8311a
+          - surface: disc-platform-marks
+            source: be7d82ec4e914c20fa9d4dd3bbf1bc6eb995a88a
+          - surface: tray-marks
+            source: be7d82ec4e914c20fa9d4dd3bbf1bc6eb995a88a
+          - surface: disc-suggestions
+            source: be7d82ec4e914c20fa9d4dd3bbf1bc6eb995a88a
     runs-on: windows-2022
     timeout-minutes: 42
     env:
