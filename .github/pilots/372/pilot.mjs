@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout','disc-title-source','disc-text-visibility','disc-text-content','disc-text-appearance','disc-text-gestures','disc-suggestions'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,6 +24,9 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
+const discSuggestions = surface === 'disc-suggestions'
+const legalNotice = 'Copyright 2026 Archive Fixture Studio. All rights reserved.'
+const manualNotice = 'Manual archive notice'
 const discGestures = surface === 'disc-text-gestures'
 let gestureBaseline, gestureEdited
 const discAppearance = surface === 'disc-text-appearance'
@@ -94,6 +97,14 @@ const gameFields=[
 ]
 const selectedGame={appId:920010027,title:'Archive Fixture Selection',developer:['Fixture Developer'],
   publisher:['Fixture Publisher'],genres:[],categories:[],storeUrl:'https://example.invalid/fixture',artwork:[]}
+if (discSuggestions) {
+  project.game.selectedSteamGame = { ...selectedGame, ratings: { esrb: { rating: 'm' } }, legalNotice }
+  Object.assign(project.metadata, { steamAppId: String(selectedGame.appId), ratingSystem: 'none', ratingValue: '', copyrightText: '' })
+  project.discText.settings.copyright = false
+  project.discText.values.copyright = manualNotice
+  project.discText.valueSources.copyright = 'manual'
+  project.ratingBadge.layout.enabled = false
+}
 if(gameCase||discGame){
   project.game.selectedSteamGame=selectedGame
   project.metadata.steamAppId=String(selectedGame.appId)
@@ -150,7 +161,7 @@ if (printedText) {
   project.titleArtwork.layout.enabled = false
 }
 if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
-if(discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -546,7 +557,7 @@ try {
       if(!await prop(id,'open'))await click(await named(role+'/summary'))
       await primaryToggle('Show rating badge');return
     }
-    if(discGame){await panel('Game');await panel('Additional metadata');return}
+    if(discGame||discSuggestions){await panel('Game');await panel('Additional metadata');return}
     if(discPlacement||discLockup||discPalette){await panel('Steam Branding');await one('#steam-banner-gradient-start');return}
     if(isTemplate){await panel('Template');await one('#disc-template');return}
     if(surface==='guides'){await panel('Export Options');return}
@@ -807,7 +818,32 @@ try {
     await click(await one(select+' option[value="'+value+'"]'))
     assert.equal(await prop(await one(select),'value'),value)
   }
+  async function checkSuggestionControls(ratingEnabled, legalEnabled) {
+    assert.equal(await prop(await one('#game-metadata-rating-system'),'value'), ratingEnabled ? 'ESRB' : 'none')
+    if (ratingEnabled) {
+      assert.equal(await prop(await one('#game-metadata-rating-value'),'value'),'M')
+      await one('.disc-rating-badge-layer')
+    }
+    assert.equal(await prop(await one('#game-metadata-copyright'),'value'),legalEnabled ? legalNotice : '')
+    assert.equal(await prop(await printedToggle('copyright','Legal Text'),'checked'),legalEnabled)
+    if (legalEnabled) assert.equal(await prop(await one('[data-smoke-id="disc-sidebar-mode-copyright"]'),'value'),'curved')
+  }
+  async function clearSuggestions() {
+    await appearanceMode('straight')
+    await click(await printedToggle('copyright','Legal Text'))
+    const field = await one('#game-metadata-copyright')
+    await click(field)
+    policy()
+    await cmd('POST',element(field,'value'),{text:'\uE009a\uE000\uE003'})
+    const role = '//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Info Logos"]]]'
+    if (!await prop(await named(role),'open')) await click(await named(role+'/summary'))
+    const badge = await primaryToggle('Show rating badge')
+    if (await prop(badge,'checked')) await click(badge)
+    await click(await one('#game-metadata-rating-system option[value="none"]'))
+    await checkSuggestionControls(false,false)
+  }
   async function verifySetting(edited){
+    if (discSuggestions) { await checkSuggestionControls(edited,edited); return }
     if (discGestures) {
       const values = await gestureValues()
       if (!gestureBaseline) gestureBaseline = values
@@ -1034,6 +1070,27 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (discSuggestions) {
+      if (!edited) { await clearSuggestions(); return }
+      await click(await button('Find rating/legal candidates'))
+      await waitFor('saved game rating and notice applied',async () =>
+        await prop(await one('#game-metadata-rating-system'),'value') === 'ESRB' &&
+        await prop(await one('#game-metadata-copyright'),'value') === legalNotice)
+      await verifySetting(true)
+      const combined = await output('combined-suggestions')
+      assert.notEqual(combined,original)
+      await clearSuggestions()
+      assert.equal(await output('cleared-suggestions'),original)
+      await click(await button('Apply to legal text'))
+      await checkSuggestionControls(false,true)
+      const legalPixels = await output('legal-only')
+      assert.notEqual(legalPixels,original)
+      assert.notEqual(legalPixels,combined)
+      await click(await button('Use ESRB M'))
+      await verifySetting(true)
+      assert.equal(await output('individual-suggestions'),combined)
+      return
+    }
     if (discGestures) {
       if (edited) {
         for (const [key,tab,label,fraction] of [
@@ -1595,8 +1652,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discSuggestions||discGestures||discAppearance||discContent||printedText||discTitle||discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   if (discGestures || discAppearance || discContent || printedText) printedPixels.push(original)
   await changeSetting(true)
@@ -1647,6 +1704,12 @@ try {
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
+  }else if(discSuggestions){
+    assert.equal(saved.guides.safeZone,true)
+    const fields = JSON.parse(execFileSync('python',['-c',
+      'import zipfile,json,sys; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); m=p["metadata"]; t=p["discText"]; b=p["ratingBadge"]; print(json.dumps([m["ratingSystem"],m["ratingValue"],m["copyrightText"],b["layout"]["enabled"],b["uskBadge"]["layout"]["enabled"],t["valueSources"]["copyright"],t["layout"]["copyright"]["mode"],t["settings"]["copyright"],t["values"]["copyright"],p["game"]["selectedSteamGame"]["appId"]]))',dest],{encoding:'utf8'}))
+    assert.deepEqual(fields,['ESRB','M',legalNotice,true,false,'metadata','curved',true,manualNotice,selectedGame.appId])
+    record('Portable suggestions, manual legal source and game verified',{fields})
   }else if(discGestures){
     assert.equal(saved.guides.safeZone,true)
     const text = JSON.parse(execFileSync('python',['-c',

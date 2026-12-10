@@ -1,4 +1,4 @@
-name: Advisory native Disc text gestures
+name: Advisory native Disc rating and legal suggestions
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-text-gestures
-            source: 08d365d03f0c9e271e0130e11bda1159e4ea3c4d
+          - surface: disc-suggestions
+            source: 5a21456d8e17cffa7204063af963d997027ace42
     runs-on: windows-2022
     timeout-minutes: 42
     env:
