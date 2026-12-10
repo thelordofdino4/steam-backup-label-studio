@@ -81,7 +81,7 @@ test.before(async () => {
         },
         discText: { layout: defaults.discText.layout, styles: defaults.discText.styles, getTextContent: () => '', setLayout: () => {} },
         logoAssets: binding(defaults.logoAssets), titleArtwork: binding(defaults.titleArtwork),
-        additionalArtwork: binding(defaults.additionalArtwork),
+        additionalArtwork: { value: defaults.additionalArtwork, begin: () => false, update() {}, finish() {}, cancel() {} },
         ratingBadge: { ...binding(defaults.ratingBadge), projectMetadata: defaults.metadata },
         mediaMark: binding(defaults.mediaMark), platformMarks: binding(defaults.platformMarks),
         technicalMarks: binding(defaults.technicalMarks),

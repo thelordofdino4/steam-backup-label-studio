@@ -172,6 +172,7 @@ test('repeated Disc artwork visibility retains the pinned slot, active bounds an
   slot.imageSize = { width: 3, height: 2, contentBounds: { x: 1, y: 0, width: 1, height: 1 } }
   project.additionalArtwork = group
   const root = createApplicationLifecycleCompositionRoot({
+    discHistoryLimit: 4,
     initialState: createLoadedProjectSession({ sessionId: 'art', project, currentPath: 'art.sbls', persistenceFormat: 'sbls-package-v1' }),
   })
   const before = root.getLifecycleState().activeSession
@@ -193,6 +194,20 @@ test('repeated Disc artwork visibility retains the pinned slot, active bounds an
   assert.equal(next.project.background, before.project.background)
   assert.equal(next.project.discText, before.project.discText)
   assert.equal(projectPinnedDiscSave(pinned).additionalArtwork?.enabled, true)
+  const portable = projectPinnedDiscSave(pinDiscSaveRevision(next))
+  const { background, ...legacy } = portable
+  assert.ok(background)
+  assert.equal(root.acknowledgeDiscHistoryProjection({
+    sessionId: next.id, expectedGeneration: root.getStateSnapshot().generation, projection: legacy,
+  }), 'no-op')
+  const outdated = { ...legacy, additionalArtwork: group }
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: next.id, legacy: outdated }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: next.id, kind: 'disc', project: { ...portable, additionalArtwork: group } }), 'invalid')
+  assert.equal(synchronizeActiveProjectContent(root.getLifecycleState(), {
+    sessionId: next.id, kind: 'disc', project: { ...portable, additionalArtwork: group },
+  }), root.getLifecycleState())
+  assert.equal(root.getLifecycleState().activeSession, next)
+  assert.equal(root.getStateSnapshot().discHistory?.past.length, 1)
 })
 
 test('an absent legacy Disc artwork group remains sparse after the default no-op', () => {

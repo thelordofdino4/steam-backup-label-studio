@@ -1,3 +1,4 @@
+import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
@@ -801,9 +802,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
+    visibleAdditionalArtwork, artworkRangeGesture, artworkDrag,
     projectAdditionalArtwork,
-    setProjectAdditionalArtwork,
-    resetProjectAdditionalArtwork,
+    invalidateAdditionalArtworkImport,
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
@@ -820,16 +821,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   } = useAdditionalArtwork({
     selectedDiscTemplate,
     announceStatus,
-    commitCollection(before, group, accept) {
-      if (finishBackgroundDrag().status !== 'success') return false
-      const snapshot = applicationLifecycleRoot.getStateSnapshot()
-      const session = snapshot.state.activeSession
-      const rendered = applicationCommandSnapshot.lifecycle.activeSession
-      if (session?.kind !== 'disc' || session.id !== rendered?.id || session.revision !== rendered.revision ||
-          !normalizedProjectValueMatches(before, session.project.additionalArtwork)) return false
-      return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
-        { kind: 'additional-artwork', group }, unstable_batchedUpdates, accept)
-    },
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
   })
   const {
     logoCandidateDiscovery,
@@ -937,10 +929,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       value: projectTitleArtwork,
       setValue: setProjectTitleArtwork,
     },
-    additionalArtwork: {
-      value: projectAdditionalArtwork,
-      setValue: setProjectAdditionalArtwork,
-    },
+    additionalArtwork: { value: visibleAdditionalArtwork, ...artworkDrag },
     ratingBadge: {
       projectMetadata,
       value: projectRatingBadge,
@@ -1057,7 +1046,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         projectTemplate()
         if (accepted.revision === basis.current.revision) return
         setProjectTitleArtwork(fields.titleArtwork)
-        setProjectAdditionalArtwork(fields.additionalArtwork)
         setProjectLogoAssets(fields.logoAssets)
         setProjectRatingBadge(fields.ratingBadge)
         setProjectMediaMark(fields.mediaMark)
@@ -1637,7 +1625,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     setProjectMetadata(blank?.metadata ?? createDefaultProjectMetadata())
     resetProjectLogoAssets(defaultDiscTemplate)
     resetProjectTitleArtwork(defaultDiscTemplate, 'top')
-    resetProjectAdditionalArtwork()
+    invalidateAdditionalArtworkImport()
     resetProjectRatingBadge(defaultDiscTemplate)
     resetProjectMediaMark(defaultDiscTemplate)
     resetProjectPlatformMarks()
@@ -1656,7 +1644,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetProjectMediaMark(defaultDiscTemplate)
     resetProjectPlatformMarks()
     resetProjectTechnicalMarks()
-    resetProjectAdditionalArtwork()
+    invalidateAdditionalArtworkImport()
     setActiveCaseInsertTemplatePane('cover')
     setActiveCaseInsertNavigationSurface('front')
   }
@@ -1862,7 +1850,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMetadata: discMetadata,
       projectLogoAssets,
       projectTitleArtwork,
-      projectAdditionalArtwork,
       projectRatingBadge,
       projectMediaMark,
       projectPlatformMarks,
@@ -1886,7 +1873,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       discTextValueSources,
       discTextValues,
       discManualTitle,
-      projectAdditionalArtwork,
       projectLogoAssets,
       projectMediaMark,
       discMetadata,
@@ -1941,7 +1927,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           restoreDiscGuidedWorkflow: setDiscGuidedWorkflow,
           setProjectLogoAssets,
           setProjectTitleArtwork,
-          setProjectAdditionalArtwork,
           setProjectRatingBadge,
           setProjectMediaMark,
           setProjectPlatformMarks,
@@ -2057,7 +2042,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle,
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
-                projectAdditionalArtwork,
+                projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
                 discTextValues,
                 discTextValueSources,
                 discTextHtmlSources,
@@ -2225,7 +2210,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       setDiscTextValues,
       setDiscTextValueSources,
       setTemplate: restoreDiscTemplateState,
-      setAdditionalArtwork: setProjectAdditionalArtwork,
       setRatingBadge: setProjectRatingBadge,
       setMediaMark: setProjectMediaMark,
       setPlatformMarks: setProjectPlatformMarks,
@@ -2360,7 +2344,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleResetTitleArtworkLayout,
     handleRestoreTitleArtworkDefault,
     handleTitleArtworkUpload,
-    projectAdditionalArtwork,
+    projectAdditionalArtwork: visibleAdditionalArtwork,
+    artworkRangeGesture,
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
@@ -2712,7 +2697,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         artwork={{
           logoAssets: projectLogoAssets,
           titleArtwork: projectTitleArtwork,
-          additionalArtwork: projectAdditionalArtwork,
+          additionalArtwork: visibleAdditionalArtwork,
         }}
         metadata={projectMetadata}
         marks={{

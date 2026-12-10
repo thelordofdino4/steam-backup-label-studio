@@ -358,7 +358,7 @@ test('issue 272 disc Game Title role owns visual title artwork and title text fa
   )
   assert.match(
     appSource,
-    /const artworkPanelProps: ArtworkPanelProps = \{[\s\S]*projectAdditionalArtwork,[\s\S]*handleRemoveAdditionalArtworkElement,[\s\S]*\}/,
+    /const artworkPanelProps: ArtworkPanelProps = \{[\s\S]*projectAdditionalArtwork: visibleAdditionalArtwork,[\s\S]*handleRemoveAdditionalArtworkElement,[\s\S]*\}/,
   )
   assert.match(
     appSource,

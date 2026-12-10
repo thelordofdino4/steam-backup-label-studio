@@ -58,7 +58,7 @@ export type ApplicationLifecycleRuntime = Readonly<{
   updatePngExportDependencies(
     dependencies: ApplicationPngExportRuntimeDependencies,
   ): void
-  updateDiscBackgroundContinuousEditPort(port: ApplicationCaseInsertContinuousEditPort | null): void
+  registerDiscContinuousEdit(port: ApplicationCaseInsertContinuousEditPort): () => void
   updateCaseInsertContinuousEditPort(port: ApplicationCaseInsertContinuousEditPort | null): void
   dispose(): Promise<void>
 }>
@@ -89,16 +89,23 @@ export function createApplicationLifecycleRuntime(
   let workspaceNavigationDependencies:
     ApplicationWorkspaceNavigationRuntimeDependencies | null = null
   let pngExportDependencies: ApplicationPngExportRuntimeDependencies | null = null
-  let discBackgroundContinuousEditPort: ApplicationCaseInsertContinuousEditPort | null = null
+  const discEdits = new Set<ApplicationCaseInsertContinuousEditPort>()
   let caseInsertContinuousEditPort: ApplicationCaseInsertContinuousEditPort | null = null
   let disposed = false
   const createRoot = options.createRoot ??
     createApplicationLifecycleCompositionRoot
-  const getDiscBackgroundEdit = (): ApplicationCaseInsertContinuousEditPort | null =>
-    root.getLifecycleState().visibleWorkspace === 'disc' ? discBackgroundContinuousEditPort : null
+  const discContinuousEdit: ApplicationCaseInsertContinuousEditPort = {
+    finish() {
+      for (const port of discEdits) {
+        const result = port.finish()
+        if (result.status === 'failure') return result
+      }
+      return { status: 'success', value: undefined }
+    },
+  }
   const getCurrentEditorEdit = (): ApplicationCaseInsertContinuousEditPort | null =>
     root.getLifecycleState().visibleWorkspace === 'disc'
-      ? getDiscBackgroundEdit() : caseInsertContinuousEditPort
+      ? discContinuousEdit : caseInsertContinuousEditPort
   const saveOwners = createApplicationProjectSaveCommandOwners(
     () => projectSaveDependencies,
     getCurrentEditorEdit,
@@ -166,7 +173,7 @@ export function createApplicationLifecycleRuntime(
     projectNewDependencies = null
     workspaceNavigationDependencies = null
     pngExportDependencies = null
-    discBackgroundContinuousEditPort = null
+    discEdits.clear()
     caseInsertContinuousEditPort = null
     unsubscribeAsyncWork()
     projectAsyncWork.dispose()
@@ -227,9 +234,10 @@ export function createApplicationLifecycleRuntime(
         root.refreshCommandCapabilities()
       }
     },
-    updateDiscBackgroundContinuousEditPort(port) {
+    registerDiscContinuousEdit(port) {
       if (disposed) throw new Error('The application lifecycle runtime is disposed.')
-      discBackgroundContinuousEditPort = port
+      discEdits.add(port)
+      return () => { discEdits.delete(port) }
     },
     updateCaseInsertContinuousEditPort(port) {
       if (disposed) throw new Error('The application lifecycle runtime is disposed.')

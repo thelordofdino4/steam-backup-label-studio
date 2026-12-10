@@ -211,7 +211,7 @@ test('late Disc background draft blocks final native handoff without consuming t
     draft.update('late-pointer', current => ({ ...current, scale: 1.5 }))
   } })
   const draft = createDiscBackgroundDraftBinding(h.runtime)
-  h.runtime.updateDiscBackgroundContinuousEditPort(draft)
+  h.runtime.registerDiscContinuousEdit(draft)
   const result = await h.runtime.root.dispatch('application.quit')
   assert.equal(status(result), 'failure')
   if (result.disposition === 'executed' && result.result.status === 'failure') {

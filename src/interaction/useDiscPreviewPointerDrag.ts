@@ -143,7 +143,13 @@ type UseDiscPreviewPointerDragOptions = {
   }
   logoAssets: StateBinding<ProjectLogoAssets>
   titleArtwork: StateBinding<ProjectTitleArtwork>
-  additionalArtwork: StateBinding<ProjectAdditionalArtwork>
+  additionalArtwork: {
+    value: ProjectAdditionalArtwork
+    begin(key: string): boolean
+    update(key: string, derive: (before: ProjectAdditionalArtwork) => ProjectAdditionalArtwork): void
+    finish(key: string): unknown
+    cancel(key: string): void
+  }
   ratingBadge: StateBinding<ProjectRatingBadge> & {
     projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   }
@@ -163,6 +169,7 @@ function useDiscPreviewPercentDrag<TDragState extends PercentDragState>(
   })
 }
 
+const artworkPointerKey = (pointerId: number) => `disc-artwork:${pointerId}`
 const backgroundPointerKey = (pointerId: number) => `disc-preview:${pointerId}`
 
 export function useDiscPreviewPointerDrag({
@@ -293,36 +300,25 @@ export function useDiscPreviewPointerDrag({
     },
   )
 
-  const additionalArtworkPointerDrag =
-    useDiscPreviewPercentDrag<AdditionalArtworkDragState>(
-      discPreviewRef,
-      (dragState, draggedPoint) => {
-        additionalArtwork.setValue((currentAdditionalArtwork) => {
-          const nextAdditionalArtwork = updateAdditionalArtworkElementLayoutPosition(
-            currentAdditionalArtwork,
-            dragState.elementId,
-            draggedPoint,
-          )
-          const nextLayout = clampAdditionalArtworkElementLayoutToSafeZone(
-            getAdditionalArtworkElementLayout(
-              nextAdditionalArtwork,
-              dragState.elementId,
-            ),
-            selectedDiscTemplate,
-            getAdditionalArtworkElementImageSize(
-              nextAdditionalArtwork,
-              dragState.elementId,
-            ),
-          )
-
-          return setAdditionalArtworkElementLayout(
-            nextAdditionalArtwork,
-            dragState.elementId,
-            nextLayout,
-          )
-        })
-      },
-    )
+  const additionalArtworkPointerDrag = usePercentPointerDrag<AdditionalArtworkDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(drag, point) {
+      additionalArtwork.update(artworkPointerKey(drag.pointerId), before => {
+        const next = updateAdditionalArtworkElementLayoutPosition(before, drag.elementId, point)
+        const layout = clampAdditionalArtworkElementLayoutToSafeZone(
+          getAdditionalArtworkElementLayout(next, drag.elementId), selectedDiscTemplate,
+          getAdditionalArtworkElementImageSize(next, drag.elementId),
+        )
+        return setAdditionalArtworkElementLayout(next, drag.elementId, layout)
+      })
+    },
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) additionalArtwork.finish(key)
+      else additionalArtwork.cancel(key)
+    },
+  })
 
   const ratingBadgePointerDrag = useDiscPreviewPercentDrag<RatingBadgeDragState>(
     discPreviewRef,
@@ -511,6 +507,7 @@ export function useDiscPreviewPointerDrag({
 
   const handleAdditionalArtworkPointerDown = useCallback(
     (event: PointerEvent<Element>, elementId: string) => {
+      if (!additionalArtwork.begin(artworkPointerKey(event.pointerId))) return
       const layout = getAdditionalArtworkElementLayout(
         additionalArtwork.value,
         elementId,
@@ -528,7 +525,7 @@ export function useDiscPreviewPointerDrag({
         ),
       )
     },
-    [additionalArtworkPointerDrag, additionalArtwork.value],
+    [additionalArtworkPointerDrag, additionalArtwork],
   )
 
   const handleRatingBadgePointerDown = useCallback(

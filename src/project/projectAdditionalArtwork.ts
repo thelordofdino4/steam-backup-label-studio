@@ -28,7 +28,6 @@ import type {
   BackgroundImageSize,
   ProjectAdditionalArtwork,
   ProjectAdditionalArtworkElement,
-  ProjectAdditionalArtworkInput,
 } from './projectTypes'
 import { sanitizeProjectImageAssetSourceLabel } from './projectAssetStatus.ts'
 import {
@@ -551,7 +550,7 @@ function normalizeAdditionalArtworkElement(
 }
 
 export function normalizeProjectAdditionalArtwork(
-  additionalArtwork: ProjectAdditionalArtworkInput | undefined,
+  additionalArtwork: Readonly<{ enabled?: boolean; elements?: readonly Partial<ProjectAdditionalArtworkElement>[] }> | undefined,
   selectedDiscTemplate?: DiscTemplate,
 ): ProjectAdditionalArtwork {
   const defaults = createDefaultProjectAdditionalArtwork()
