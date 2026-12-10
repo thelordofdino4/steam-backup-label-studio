@@ -78,6 +78,7 @@ import {
   normalizedProjectValueMatches,
   replaceCapturedDiscAdditionalArtwork, type DiscAdditionalArtworkEdit,
   discArtworkKeys, discArtworkMatches, replaceCapturedDiscTitleArtwork, type DiscTitleArtworkEdit,
+  replaceCapturedDiscTextVisibility, type DiscTextVisibilityEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
   discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
@@ -189,7 +190,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
-   DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit |
+   DiscTextVisibilityEdit | DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -766,8 +767,9 @@ export function createApplicationLifecycleCompositionRoot(
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction').status
         }
-        if (edit.kind === 'game-text-field' || edit.kind === 'primary-rating' || edit.kind === 'rating-appearance') {
-          const project = edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
+        if (edit.kind === 'text-visibility' || edit.kind === 'game-text-field' || edit.kind === 'primary-rating' || edit.kind === 'rating-appearance') {
+          const project = edit.kind === 'text-visibility' ? replaceCapturedDiscTextVisibility(session.project, edit) :
+            edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
             replaceCapturedDiscRating(session.project, edit)
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction-with-projection').status

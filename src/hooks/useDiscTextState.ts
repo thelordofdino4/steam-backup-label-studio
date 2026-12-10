@@ -1,4 +1,6 @@
 import { useContext, useMemo, useState } from 'react'
+import { unstable_batchedUpdates } from 'react-dom'
+import { applyDiscEditorDocumentEdit } from '../app/appDiscEditorDocumentCommand.ts'
 import { useDiscDocumentField } from './useDiscDocumentField.ts'
 import { InteractionPerformanceContext } from '../diagnostics/InteractionPerformanceContext.ts'
 import { observeInteraction } from '../diagnostics/interactionPerformanceObserver.ts'
@@ -115,6 +117,7 @@ type UseDiscTextStateOptions = {
   applyActivePresetLegalPlacement?: (
     input: DiscLegalPresetPlacementInput,
   ) => DiscTextLayoutSettings['copyright'] | null
+  finishOtherGesture?: () => boolean
   onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
 }
 
@@ -157,6 +160,7 @@ export function useDiscTextState({
   steamLogoPlacement,
   applyActivePresetTitlePlacement = ({ layout }) => layout,
   applyActivePresetLegalPlacement = ({ layout }) => layout,
+  finishOtherGesture,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseDiscTextStateOptions) {
   const [discTextSettings, setDiscTextSettings] = useState<DiscTextSettings>(
@@ -180,6 +184,8 @@ export function useDiscTextState({
   const [selectedDiscTextKey, setSelectedDiscTextKey] =
     useState<DiscTextKey | null>(null)
   const interactionObserver = useContext(InteractionPerformanceContext)
+  const textField = useDiscDocumentField('discText')
+  const renderedSession = textField.readSession()
   const numberArtwork = useDiscDocumentField('discNumberArtwork')
   const projectDiscNumberArtwork = useMemo(() => normalizeProjectDiscNumberArtwork(numberArtwork.value), [numberArtwork.value])
 
@@ -387,50 +393,41 @@ export function useDiscTextState({
     checked: boolean,
     options: { recordGuidedCompletion?: boolean } = {},
   ) {
-    const nextSettings = updateDiscTextSetting(
-      discTextSettings,
-      key,
-      checked,
-    )
-    setDiscTextSettings(nextSettings)
-
-    if (options.recordGuidedCompletion ?? true) {
-      completeDiscGuidedTextIfSatisfied(key, { settings: nextSettings })
-    }
-
-    if (key === 'copyright') {
-      const nextCopyrightLayout = applyActivePresetCopyrightLayout({
-        content: getCurrentDiscTextRenderableContent('copyright'),
-        enabled: checked,
-        layout: discTextLayout.copyright,
-      }) ?? discTextLayout.copyright
-
-      if (nextCopyrightLayout !== discTextLayout.copyright) {
-        setDiscTextLayout({
-          ...discTextLayout,
-          copyright: nextCopyrightLayout,
-        })
+    if (finishOtherGesture && !finishOtherGesture()) return false
+    return textField.edit((root, session) => {
+      if (session !== renderedSession || !root.canCommitDiscBackground()) return false
+      const basis = { current: session, expectedGeneration: root.getStateSnapshot().generation }
+      const settings = updateDiscTextSetting(discTextSettings, key, checked)
+      let fitted = discTextLayout[key]
+      if (key === 'copyright') {
+        fitted = applyActivePresetCopyrightLayout({
+          content: getCurrentDiscTextRenderableContent(key), enabled: checked, layout: fitted,
+        }) ?? fitted
+      } else if (key === 'title' && checked) {
+        fitted = applyActivePresetTitleLayout({
+          content: getCurrentDiscTextRenderableContent(key), enabled: true, layout: fitted,
+        }) ?? fitted
       }
-    } else if (key === 'title' && checked) {
-      const nextTitleLayout = applyActivePresetTitleLayout({
-        content: getCurrentDiscTextRenderableContent('title'),
-        enabled: true,
-        layout: discTextLayout.title,
-      }) ?? discTextLayout.title
-
-      if (nextTitleLayout !== discTextLayout.title) {
-        setDiscTextLayout({
-          ...discTextLayout,
-          title: nextTitleLayout,
-        })
-      }
-    }
+      const completeSlot = (options.recordGuidedCompletion ?? true) &&
+        (key === 'title' || key === 'copyright') && isDiscGuidedTextOwnerSatisfied({
+          metadata: projectMetadata,
+          discText: { settings, values: discTextValues, valueSources: discTextValueSources,
+            titleValue: discTextTitleValue, htmlSources: discTextHtmlSources },
+        }, key)
+      return applyDiscEditorDocumentEdit(root, basis, {
+        kind: 'text-visibility', key, enabled: checked, completeSlot,
+        ...(fitted !== discTextLayout[key] && { fittedLayout: fitted }),
+      }, unstable_batchedUpdates, () => {
+        setDiscTextSettings(settings)
+        if (fitted !== discTextLayout[key]) setDiscTextLayout({ ...discTextLayout, [key]: fitted })
+        if (completeSlot) onDiscGuidedSlotCompleted(key === 'title'
+          ? DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle : DISC_GUIDED_COMPLETION_SLOT_IDS.legalText)
+      })
+    }) ?? false
   }
 
   function handleDiscTextPreviewEditStart(key: DiscTextKey) {
-    if (!discTextSettings[key]) {
-      handleDiscTextToggle(key, true, { recordGuidedCompletion: false })
-    }
+    if (!discTextSettings[key] && !handleDiscTextToggle(key, true, { recordGuidedCompletion: false })) return
 
     setSelectedDiscTextKey(key)
   }

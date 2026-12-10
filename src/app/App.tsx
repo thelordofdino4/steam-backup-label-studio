@@ -619,6 +619,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectMetadata,
     selectedDiscTemplate,
     steamLogoPlacement,
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
     applyActivePresetTitlePlacement: (input) => {
       const result = applyActiveDiscPresetToTitleTextState({

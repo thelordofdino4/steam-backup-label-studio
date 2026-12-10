@@ -16,6 +16,7 @@ import { InteractionPerformanceReport } from '/src/diagnostics/InteractionPerfor
 import { createApplicationLifecycleRuntime } from '/src/app/applicationLifecycleRuntime.ts'
 import { createApplicationLifecycleCompositionRoot } from '/src/lifecycle/applicationLifecycleCompositionRoot.ts'
 import { ApplicationLifecycleRuntimeContext } from '/src/app/applicationLifecycleRuntimeContext.ts'
+import { materializeDiscProject } from '/src/lifecycle/canonicalProject.ts'
 import { createNewProjectSession } from '/src/lifecycle/projectSession.ts'
 import { createBlankDiscSavedProject } from '/src/project/blankDiscProject.ts'
 import { createDefaultProjectMetadata } from '/src/project/projectMetadata.ts'
@@ -54,6 +55,10 @@ const render=()=>root.render(createElement(StrictMode,null,createElement(Applica
 await act(async()=>render())
 await act(async()=>{
  api.text.handleDiscTextToggle('customNote',true)
+ // This isolated preview seam has no application projection effect.
+ const {state,generation}=runtime.root.getStateSnapshot()
+ const {background,...projection}=materializeDiscProject(state.activeSession.project)
+ runtime.root.acknowledgeDiscHistoryProjection({sessionId:state.activeSession.id,expectedGeneration:generation,projection})
 })
 window.interactionHarness={
  snapshot:()=>({report:observer.snapshot(),scale:api.artwork.projectTitleArtwork.layout.scale,text:api.text.discTextValues.customNote}),
