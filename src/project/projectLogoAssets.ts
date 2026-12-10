@@ -1,4 +1,4 @@
-import type { DeepReadonly } from '../lifecycle/canonicalProject.ts'
+import type { DeepReadonly } from '../types/deepReadonly.ts'
 import {
   getDefaultAdditionalLogoAssetLayoutForTemplate,
   getDefaultLogoAssetLayoutForTemplate,

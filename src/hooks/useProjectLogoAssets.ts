@@ -112,7 +112,7 @@ export function useProjectLogoAssets({
     event: ChangeEvent<HTMLInputElement>,
     additionalLogoId?: string,
   ) {
-    await imageImport.upload({
+    await imageImport.upload<ProjectLogoAssets | undefined>({
       event,
       lane: `image:logo:${logoKey}:${additionalLogoId ?? "primary"}`,
       selectSize: state => getLogoAssetSize(state, logoKey, additionalLogoId),
