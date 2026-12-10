@@ -77,6 +77,7 @@ import {
   getNormalizedProjectKind,
   normalizedProjectValueMatches,
   replaceCapturedDiscAdditionalArtwork, type DiscAdditionalArtworkEdit,
+  replaceCapturedDiscTitleArtwork, type DiscTitleArtworkEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
   discSettingKeys, discSettingsMatch, flipCapturedDiscBanner, replaceCapturedDiscSetting, type DiscSettingEdit,
 } from './canonicalProject.ts'
@@ -188,7 +189,7 @@ const discTemplateDocumentKeys = new Set([
 ])
 type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGeneration: number }> &
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
-   DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit |
+   DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -753,6 +754,11 @@ export function createApplicationLifecycleCompositionRoot(
           })
           if (prepared.status !== 'prepared') return prepared.status
           return stateStore.commitTransition(snapshot.generation, () => prepared.state,
+            'record-disc-transaction-with-projection').status
+        }
+        if (edit.kind === 'title-artwork') {
+          const project = replaceCapturedDiscTitleArtwork(session.project, edit)
+          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction-with-projection').status
         }
         if (edit.kind === 'additional-artwork') {

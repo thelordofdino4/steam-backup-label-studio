@@ -115,6 +115,14 @@ type TechnicalMarkDragState = {
   assetId?: string | null
 } & PercentDragState
 
+type ArtworkDragBinding<Value> = {
+  value: Value
+  begin(key: string): boolean
+  update(key: string, derive: (before: Value) => Value): void
+  finish(key: string): unknown
+  cancel(key: string): void
+}
+
 type StateBinding<TValue> = {
   value: TValue
   setValue: Dispatch<SetStateAction<TValue>>
@@ -142,14 +150,8 @@ type UseDiscPreviewPointerDragOptions = {
     setLayout: Dispatch<SetStateAction<DiscTextLayoutSettings>>
   }
   logoAssets: StateBinding<ProjectLogoAssets>
-  titleArtwork: StateBinding<ProjectTitleArtwork>
-  additionalArtwork: {
-    value: ProjectAdditionalArtwork
-    begin(key: string): boolean
-    update(key: string, derive: (before: ProjectAdditionalArtwork) => ProjectAdditionalArtwork): void
-    finish(key: string): unknown
-    cancel(key: string): void
-  }
+  titleArtwork: ArtworkDragBinding<ProjectTitleArtwork>
+  additionalArtwork: ArtworkDragBinding<ProjectAdditionalArtwork>
   ratingBadge: StateBinding<ProjectRatingBadge> & {
     projectMetadata: Pick<ProjectMetadata, 'ratingSystem' | 'ratingValue'>
   }
@@ -281,24 +283,22 @@ export function useDiscPreviewPointerDrag({
     },
   )
 
-  const titleArtworkPointerDrag = useDiscPreviewPercentDrag<TitleArtworkDragState>(
-    discPreviewRef,
-    (_dragState, draggedPoint) => {
-      titleArtwork.setValue((currentTitleArtwork) => {
-        const nextTitleArtwork = updateTitleArtworkLayoutPosition(
-          currentTitleArtwork,
-          draggedPoint,
-        )
-        const nextLayout = clampTitleArtworkLayoutToSafeZone(
-          nextTitleArtwork.layout,
-          selectedDiscTemplate,
-          nextTitleArtwork.imageSize,
-        )
-
-        return setTitleArtworkLayout(nextTitleArtwork, nextLayout)
+  const titleArtworkPointerDrag = usePercentPointerDrag<TitleArtworkDragState>({
+    applyReleasePoint: true,
+    getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
+    onDraggedPoint(drag, point) {
+      titleArtwork.update(artworkPointerKey(drag.pointerId), before => {
+        const next = updateTitleArtworkLayoutPosition(before, point)
+        const layout = clampTitleArtworkLayoutToSafeZone(next.layout, selectedDiscTemplate, next.imageSize)
+        return setTitleArtworkLayout(next, layout)
       })
     },
-  )
+    onDragEnd(drag, commit) {
+      const key = artworkPointerKey(drag.pointerId)
+      if (commit) titleArtwork.finish(key)
+      else titleArtwork.cancel(key)
+    },
+  })
 
   const additionalArtworkPointerDrag = usePercentPointerDrag<AdditionalArtworkDragState>({
     applyReleasePoint: true,
@@ -487,6 +487,7 @@ export function useDiscPreviewPointerDrag({
 
   const handleTitleArtworkPointerDown = useCallback(
     (event: PointerEvent<Element>) => {
+      if (!titleArtwork.begin(artworkPointerKey(event.pointerId))) return
       titleArtworkPointerDrag.beginPointerDrag(
         event,
         createPercentDragState(
@@ -499,8 +500,7 @@ export function useDiscPreviewPointerDrag({
       )
     },
     [
-      titleArtwork.value.layout.x,
-      titleArtwork.value.layout.y,
+      titleArtwork,
       titleArtworkPointerDrag,
     ],
   )

@@ -72,6 +72,49 @@ test('a Disc Title layout edit reuses both artwork references and never serializ
     ['disc.title.current', 'disc.title.default'].map(ownerId => ({ ownerId, decision: {kind: 'project-owned-data-url'} })))
 })
 
+test('Disc custom game logo replacement preserves its original Steam image and prior save pin', () => {
+  const saved = createBlankDiscSavedProject()
+  const { older, newer } = makeDiscSteamPngFixtures(3, 7)
+  const remembered = {
+    imageDataUrl: older.dataUrl, sourceLabel: 'Original Steam game logo', steamArtworkAssetId: 'steam-title',
+    imageSize: { width: older.width, height: older.height, contentBounds: older.bounds },
+  }
+  const layout = { enabled: true, x: 50, y: 25, scale: 1 }
+  saved.titleArtwork = { ...remembered, source: 'steam', layout, defaultSteamLogo: remembered }
+  const root = createApplicationLifecycleCompositionRoot({
+    discHistoryLimit: 4,
+    initialState: createLoadedProjectSession({ sessionId: 'title-source', project: saved,
+      currentPath: 'title.sbls', persistenceFormat: 'sbls-package-v1' }),
+  })
+  const session = () => {
+    const current = root.getLifecycleState().activeSession
+    assert.ok(current?.kind === 'disc')
+    return current
+  }
+  const before = session()
+  const pinned = pinDiscSaveRevision(before)
+  const update = { kind: 'title-artwork' as const, sessionId: before.id, layout, completeSlot: false,
+    expectedGeneration: root.getStateSnapshot().generation }
+  const image = { kind: 'upload' as const, url: newer.dataUrl, size: { width: newer.width, height: newer.height, contentBounds: newer.bounds } }
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...update, change: { ...image, url: 'unaccepted' } }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...update, layout: { ...layout, scale: 0 }, change: image }), 'invalid')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...update, expectedGeneration: update.expectedGeneration - 1, change: image }), 'stale')
+  assert.equal(session(), before)
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...update, change: image }), 'committed')
+  const changed = session()
+  assert.equal(changed.project.titleArtwork?.defaultSteamLogo, before.project.titleArtwork?.defaultSteamLogo)
+  assert.equal(changed.project.background, before.project.background)
+  assert.equal(changed.project.discText, before.project.discText)
+  assert.deepEqual(changed.project.titleArtwork?.imageSize?.contentBounds, newer.bounds)
+  assert.equal(projectPinnedDiscSave(pinned).titleArtwork?.imageDataUrl, older.dataUrl)
+  const { background, ...legacy } = projectPinnedDiscSave(pinDiscSaveRevision(changed))
+  assert.ok(background)
+  assert.equal(root.acknowledgeDiscHistoryProjection({ sessionId: changed.id, expectedGeneration: root.getStateSnapshot().generation, projection: legacy }), 'committed')
+  assert.equal(root.commitDiscEditorDocumentEdit({ ...update, expectedGeneration: root.getStateSnapshot().generation, change: { kind: 'restore' } }), 'committed')
+  assert.deepEqual(projectPinnedDiscSave(pinDiscSaveRevision(session())).titleArtwork, saved.titleArtwork)
+  assert.equal(root.getStateSnapshot().discHistory?.past.length, 2)
+})
+
 test('Case artwork roles deduplicate by exact source, retain prior references, and preserve portable capture', () => {
   const saved = createBlankJewelCaseSavedProject('Synthetic Case')
   const { newer: png } = makeDiscSteamPngFixtures(3, 7)

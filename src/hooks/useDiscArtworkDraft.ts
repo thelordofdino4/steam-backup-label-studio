@@ -2,18 +2,17 @@ import { useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'reac
 import { ApplicationLifecycleRuntimeContext } from '../app/applicationLifecycleRuntimeContext.ts'
 import type { ApplicationLifecycleRuntime } from '../app/applicationLifecycleRuntime.ts'
 import type { ApplicationCaseInsertContinuousEditFinishResult } from '../app/applicationCaseInsertContinuousEditPort.ts'
-import type { ProjectAdditionalArtwork } from '../project/projectTypes.ts'
 
-type Draft = {
+type Draft<Value> = {
   key: string
   sessionId: string
   revision: number
-  value: ProjectAdditionalArtwork
-  submit: (value: ProjectAdditionalArtwork) => boolean
+  value: Value
+  submit: (value: Value) => boolean
 }
 
-function createArtworkDraft(runtime: ApplicationLifecycleRuntime | null) {
-  let draft: Draft | undefined
+function createArtworkDraft<Value>(runtime: ApplicationLifecycleRuntime | null) {
+  let draft: Draft<Value> | undefined
   const listeners = new Set<() => void>()
   function notify() { for (const listener of listeners) listener() }
   function current() {
@@ -30,13 +29,13 @@ function createArtworkDraft(runtime: ApplicationLifecycleRuntime | null) {
     notify()
   }
   return {
-    begin(key: string, before: ProjectAdditionalArtwork, submit: Draft['submit']) {
+    begin(key: string, before: Value, submit: Draft<Value>['submit']) {
       const session = current()
       if (!session || live() || !runtime?.root.canCommitDiscBackground()) return false
       draft = { key, sessionId: session.id, revision: session.revision, value: before, submit }
       return true
     },
-    update(key: string, derive: (before: ProjectAdditionalArtwork) => ProjectAdditionalArtwork) {
+    update(key: string, derive: (before: Value) => Value) {
       const active = live()
       if (!active || active.key !== key) return
       const value = derive(active.value)
@@ -61,9 +60,9 @@ function createArtworkDraft(runtime: ApplicationLifecycleRuntime | null) {
   }
 }
 
-export function useDiscAdditionalArtworkDraft() {
+export function useDiscArtworkDraft<Value>() {
   const runtime = useContext(ApplicationLifecycleRuntimeContext)
-  const controller = useMemo(() => createArtworkDraft(runtime), [runtime])
+  const controller = useMemo(() => createArtworkDraft<Value>(runtime), [runtime])
   const value = useSyncExternalStore(controller.subscribe, controller.read, controller.read)
   useLayoutEffect(() => {
     if (!runtime) return

@@ -1,3 +1,4 @@
+import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField } from '../project/metadataDiscText.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
@@ -784,7 +785,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     announceStatus,
   })
   const {
-    projectTitleArtwork,
+    projectTitleArtwork, visibleTitleArtwork, titleArtworkRangeGesture, titleArtworkDrag,
     setProjectTitleArtwork,
     resetProjectTitleArtwork,
     planTitleArtworkLayoutForPlacement, acceptTitleArtworkPlacement,
@@ -799,6 +800,19 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     announceStatus,
     applyActivePresetPlacement: applyActiveTitleArtworkPresetPlacement,
     commitLayoutReset: handleDiscTitleArtworkLayoutReset,
+    commitArtwork(before, edit, accept) {
+      if (finishBackgroundDrag().status !== 'success') return false
+      const snapshot = applicationLifecycleRoot.getStateSnapshot()
+      const session = snapshot.state.activeSession
+      const rendered = applicationCommandSnapshot.lifecycle.activeSession
+      if (session?.kind !== 'disc' || session.id !== rendered?.id || session.revision !== rendered.revision ||
+          !normalizedProjectValueMatches(before, session.project.titleArtwork)) return false
+      return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
+        { kind: 'title-artwork', ...edit }, unstable_batchedUpdates, accepted => {
+          accept()
+          if (accepted.project.editor !== session.project.editor) setDiscGuidedWorkflow(restoreSavedDiscGuidedWorkflow(accepted.project.editor))
+        })
+    },
     onDiscGuidedSlotCompleted: completeActiveDiscGuidedSlot,
   })
   const {
@@ -925,10 +939,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       value: projectLogoAssets,
       setValue: setProjectLogoAssets,
     },
-    titleArtwork: {
-      value: projectTitleArtwork,
-      setValue: setProjectTitleArtwork,
-    },
+    titleArtwork: { value: visibleTitleArtwork, ...titleArtworkDrag },
     additionalArtwork: { value: visibleAdditionalArtwork, ...artworkDrag },
     ratingBadge: {
       projectMetadata,
@@ -2034,7 +2045,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 steamLogoPlacement: session.project.steamBackupLogo.placement,
                 ...readDiscBannerAppearance(session.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL),
                 projectLogoAssets,
-                projectTitleArtwork,
+                projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
                 projectMetadata,
                 projectMediaMark,
                 projectPlatformMarks,
@@ -2338,7 +2349,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         ? 'Fit edge to edge'
         : 'Fit between Steam banner and disc edge',
     handleFitBackgroundToSteamBannerOpenArea,
-    projectTitleArtwork,
+    projectTitleArtwork: visibleTitleArtwork,
+    titleArtworkRangeGesture,
     selectedDiscTemplate,
     handleTitleArtworkLayoutChange,
     handleResetTitleArtworkLayout,
@@ -2696,7 +2708,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         }}
         artwork={{
           logoAssets: projectLogoAssets,
-          titleArtwork: projectTitleArtwork,
+          titleArtwork: visibleTitleArtwork,
           additionalArtwork: visibleAdditionalArtwork,
         }}
         metadata={projectMetadata}

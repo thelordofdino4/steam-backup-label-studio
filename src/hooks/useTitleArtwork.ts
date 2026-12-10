@@ -1,3 +1,5 @@
+import { useDiscArtworkDraft } from './useDiscArtworkDraft.ts'
+import type { DiscTitleArtworkEdit } from '../lifecycle/canonicalProject.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
 import { InteractionPerformanceContext } from '../diagnostics/InteractionPerformanceContext.ts'
@@ -37,6 +39,7 @@ type UseTitleArtworkOptions = {
   applyActivePresetPlacement?: (
     titleArtwork: ProjectTitleArtwork,
   ) => ProjectTitleArtwork | null
+  commitArtwork?: (before: ProjectTitleArtwork, edit: Omit<DiscTitleArtworkEdit, 'kind'>, accept: () => void) => boolean
   commitLayoutReset?: (layout: ProjectTitleArtwork['layout']) => boolean
   onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
 }
@@ -46,6 +49,7 @@ export function useTitleArtwork({
   steamLogoPlacement,
   announceStatus,
   applyActivePresetPlacement = (titleArtwork) => titleArtwork,
+  commitArtwork,
   commitLayoutReset,
   onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseTitleArtworkOptions) {
@@ -54,6 +58,7 @@ export function useTitleArtwork({
   const [projectTitleArtwork, setProjectTitleArtwork] = useState<ProjectTitleArtwork>(() =>
     createDefaultProjectTitleArtwork(selectedDiscTemplate, steamLogoPlacement),
   )
+  const { controller: draft, value: draftValue } = useDiscArtworkDraft<ProjectTitleArtwork>()
   const projectTitleArtworkRef = useRef(projectTitleArtwork)
 
   useEffect(() => {
@@ -75,8 +80,16 @@ export function useTitleArtwork({
         projectTitleArtworkRef.current.layout,
       ),
     }
-    commitProjectTitleArtwork(fittedTitleArtwork)
     return fittedTitleArtwork
+  }
+
+  function acceptUserArtwork(artwork: ProjectTitleArtwork, change: DiscTitleArtworkEdit['change'], allowCompletion: boolean) {
+    const completeSlot = allowCompletion && isDiscGuidedTitleArtworkOwnerSatisfied(artwork)
+    if (commitArtwork) return commitArtwork(projectTitleArtworkRef.current, { change, layout: artwork.layout, completeSlot },
+      () => commitProjectTitleArtwork(artwork))
+    commitProjectTitleArtwork(artwork)
+    completeDiscGuidedSlotWhenSatisfied(onDiscGuidedSlotCompleted, DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle, completeSlot)
+    return true
   }
 
   function clampProjectTitleArtworkToTemplate(template: DiscTemplate) {
@@ -107,15 +120,21 @@ export function useTitleArtwork({
     commitProjectTitleArtwork(artwork)
   }
 
-  function handleTitleArtworkLayoutChange(
-    field: TitleArtworkLayoutField,
-    value: boolean | number,
-  ) {
-    const interaction = field === 'scale' && interactionObserver
-      ? observeInteraction(() => interactionObserver.begin('disc-title-artwork-scale')) : undefined
-    const previousScale = projectTitleArtworkRef.current.layout.scale
+  function beginGeometry(key: string) {
+    return draft.begin(key, projectTitleArtworkRef.current, value => acceptUserArtwork(value, { kind: 'layout' }, false))
+  }
+
+  function titleArtworkRangeGesture(field: 'x' | 'y' | 'scale') {
+    return {
+      begin: beginGeometry,
+      update: (key: string, value: number) => draft.update(key, current => changeLayout(current, field, value)),
+      finish: draft.finish, cancel: draft.cancel,
+    }
+  }
+
+  function changeLayout(current: ProjectTitleArtwork, field: TitleArtworkLayoutField, value: boolean | number) {
     const nextTitleArtwork = updateTitleArtworkLayoutField(
-      projectTitleArtworkRef.current,
+      current,
       field,
       value,
     )
@@ -124,28 +143,29 @@ export function useTitleArtwork({
       selectedDiscTemplate,
       nextTitleArtwork.imageSize,
     )
-    const clampedTitleArtwork = setTitleArtworkLayout(
+    return setTitleArtworkLayout(
       nextTitleArtwork,
       nextLayout,
     )
+  }
+
+  function handleTitleArtworkLayoutChange(
+    field: TitleArtworkLayoutField,
+    value: boolean | number,
+  ) {
+    const interaction = field === 'scale' && interactionObserver
+      ? observeInteraction(() => interactionObserver.begin('disc-title-artwork-scale')) : undefined
+    const previousScale = projectTitleArtworkRef.current.layout.scale
+    const clampedTitleArtwork = changeLayout(projectTitleArtworkRef.current, field, value)
     let finalTitleArtwork = clampedTitleArtwork
     if (field === 'enabled' && value === true) {
       finalTitleArtwork = applySemanticTitleArtworkChange(clampedTitleArtwork)
-    } else {
-      commitProjectTitleArtwork(clampedTitleArtwork)
     }
+    if (!acceptUserArtwork(finalTitleArtwork, { kind: 'layout' }, field === 'enabled' && value === true)) return
 
     if (interactionObserver && interaction) observeInteraction(() => interactionObserver.expect(
       interaction, finalTitleArtwork, previousScale !== finalTitleArtwork.layout.scale,
     ))
-
-    if (field === 'enabled' && value === true) {
-      completeDiscGuidedSlotWhenSatisfied(
-        onDiscGuidedSlotCompleted,
-        DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
-        isDiscGuidedTitleArtworkOwnerSatisfied(finalTitleArtwork),
-      )
-    }
   }
 
   function handleResetTitleArtworkLayout() {
@@ -166,11 +186,7 @@ export function useTitleArtwork({
         selectedDiscTemplate,
       ),
     )
-    completeDiscGuidedSlotWhenSatisfied(
-      onDiscGuidedSlotCompleted,
-      DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
-      isDiscGuidedTitleArtworkOwnerSatisfied(nextTitleArtwork),
-    )
+    if (!acceptUserArtwork(nextTitleArtwork, { kind: 'restore' }, true)) return
     announceStatus('Restored game logo to the Steam default logo.')
   }
 
@@ -196,11 +212,7 @@ export function useTitleArtwork({
             selectedDiscTemplate,
           ),
         )
-        completeDiscGuidedSlotWhenSatisfied(
-          onDiscGuidedSlotCompleted,
-          DISC_GUIDED_COMPLETION_SLOT_IDS.gameTitle,
-          isDiscGuidedTitleArtworkOwnerSatisfied(nextTitleArtwork),
-        )
+        acceptUserArtwork(nextTitleArtwork, { kind: 'upload', url: importedImage.imageDataUrl, size: importedImage.imageSize }, true)
       },
     })
   }
@@ -218,9 +230,7 @@ export function useTitleArtwork({
     const fittedTitleArtwork = titleArtworkImport.placementRefitRequired
       ? applySemanticTitleArtworkChange(titleArtworkImport.titleArtwork)
       : titleArtworkImport.titleArtwork
-    if (!titleArtworkImport.placementRefitRequired) {
-      commitProjectTitleArtwork(fittedTitleArtwork)
-    }
+    commitProjectTitleArtwork(fittedTitleArtwork)
 
     completeDiscGuidedSlotWhenSatisfied(
       onDiscGuidedSlotCompleted,
@@ -235,6 +245,9 @@ export function useTitleArtwork({
   }
 
   return {
+    visibleTitleArtwork: draftValue ?? projectTitleArtwork,
+    titleArtworkRangeGesture,
+    titleArtworkDrag: { begin: beginGeometry, update: draft.update, finish: draft.finish, cancel: draft.cancel },
     projectTitleArtwork,
     setProjectTitleArtwork,
     clampProjectTitleArtworkToTemplate,

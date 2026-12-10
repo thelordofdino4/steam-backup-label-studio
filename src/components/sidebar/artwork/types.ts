@@ -63,6 +63,7 @@ export type ArtworkPanelProps = {
   canFitBackgroundToSteamBannerOpenArea: boolean
   backgroundFitButtonLabel: string
   handleFitBackgroundToSteamBannerOpenArea: () => void
+  titleArtworkRangeGesture?: (field: 'x' | 'y' | 'scale') => EditorRangePointerGesture
   projectTitleArtwork: ProjectTitleArtwork
   selectedDiscTemplate: DiscTemplate
   handleTitleArtworkLayoutChange: (
