@@ -840,114 +840,126 @@ test('Disc custom rating upload started before Save As is adopted by the same co
   } finally { await page.close() }
 })
 
-test('a repeated Disc artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
-  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
-  try {
-    await page.goto(origin + route)
-    await page.locator('[data-smoke-id="home-new-disc"]').click()
-    await reveal(page, 'Export Options')
-    await page.getByLabel('Safe zone guide', { exact: true }).check()
-    await revealInspectorRole(page, 'Additional Artwork')
-    await page.getByLabel('Show additional artwork', { exact: true }).check()
-    await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
-    await page.locator('input[id^="additional-artwork-upload-"]').setInputFiles({
-      name: 'drag.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+async function openDiscArtworkGestureTarget(page, kind) {
+  if (kind === 'title') {
+    await revealInspectorRole(page, 'Game Title')
+    await page.getByLabel('Show game logo', { exact: true }).check()
+    await page.locator('#title-artwork-upload').setInputFiles({
+      name: 'title.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
     })
-    await page.waitForFunction(() => !!window.readDiscHistoryProject().additionalArtwork.elements[0].imageDataUrl)
-    const label = page.locator('input[id^="additional-artwork-label-"]')
-    const card = label.locator('xpath=ancestor::details[1]')
-    if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
-    await reveal(page, 'Project File')
-    const before = await captureProjectAndPng(page, 'before')
-    const read = () => page.evaluate(() => {
-      const { revision, past } = window.readDiscHistoryDiagnostic()
-      return { revision, past, layout: window.readDiscHistoryProject().additionalArtwork.elements[0].layout }
-    })
-    const initial = await read()
-    const image = page.locator('.disc-additional-artwork-layer .disc-additional-artwork')
-    async function hold() {
-      const layout = (await read()).layout
-      const options = []
-      for (const axis of ['x', 'y']) {
-        const range = card.locator('input[type="range"][id$="-' + axis + '"]')
-        const [min, max] = await range.evaluate(node => [Number(node.min), Number(node.max)])
-        for (const limit of [min, max]) options.push({ axis, left: limit - layout[axis] })
-      }
-      const room = options.sort((a, b) => Math.abs(b.left) - Math.abs(a.left))[0]
-      const disc = await page.locator('[data-smoke-id="disc-preview"]').boundingBox()
-      assert.ok(disc)
-      const roomPixels = Math.abs(room.left) * (room.axis === 'x' ? disc.width : disc.height) / 100
-      assert.ok(roomPixels >= 3, JSON.stringify({ options, roomPixels }))
-      const delta = Math.sign(room.left) * Math.min(10, Math.floor(roomPixels / 3))
-      const dx = room.axis === 'x' ? delta : 0, dy = room.axis === 'y' ? delta : 0
-      await image.scrollIntoViewIfNeeded()
-      const box = await image.boundingBox()
-      assert.ok(box && box.width > 0 && box.height > 0)
-      const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
-      await image.evaluate(node => node.addEventListener('pointerdown', event => { node.dataset.dragPointer = String(event.pointerId) }, { once: true }))
-      await page.mouse.move(x, y)
-      await page.mouse.down()
-      const pointerId = Number(await image.getAttribute('data-drag-pointer'))
-      assert.ok(pointerId > 0, 'the artwork received the real pointer')
-      await page.mouse.move(x + dx, y + dy, { steps: 3 })
-      await drain(page)
-      return { pointerId, x, y, box, dx, dy, axis: room.axis, options }
-    }
-    const first = await hold()
-    const moved = await image.boundingBox()
-    assert.ok(moved && Math.abs(moved[first.axis] - first.box[first.axis]) > 1, JSON.stringify({ first, moved, state: await read() }))
-    assert.deepEqual(await read(), initial, 'the displayed drag must not change committed geometry')
-    await image.dispatchEvent('pointerup', { pointerId: first.pointerId, clientX: first.x + 2 * first.dx, clientY: first.y + 2 * first.dy,
-      pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0 })
-    await page.mouse.up()
-    await drain(page)
-    const released = await read()
-    const finalBox = await image.boundingBox()
-    assert.ok(finalBox && Math.abs(finalBox[first.axis] - first.box[first.axis] - 2 * (moved[first.axis] - first.box[first.axis])) < 1)
-    assert.equal(released.revision, initial.revision + 1)
-    assert.equal(released.past, Math.min(initial.past + 1, 4))
-    const edited = await captureProjectAndPng(page, 'applied')
-    assert.notEqual(edited.png.pixels, before.png.pixels)
-    assert.deepEqual(edited.project.project.additionalArtwork.elements[0].layout, released.layout)
-    const second = await hold()
-    const cancelBox = await image.boundingBox()
-    assert.ok(cancelBox && Math.abs(cancelBox[second.axis] - second.box[second.axis]) >= 0.5)
-    assert.deepEqual(await read(), released)
-    await image.dispatchEvent('pointercancel', { pointerId: second.pointerId, pointerType: 'mouse', isPrimary: true })
-    await page.mouse.up()
-    await drain(page)
-    assert.deepEqual(await read(), released)
-    assert.equal((await captureProjectAndPng(page, 'shown')).png.pixels, edited.png.pixels)
-    assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
-    await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
-    assert.equal((await captureProjectAndPng(page, 'undo')).png.pixels, before.png.pixels)
-  } finally { await page.close() }
-})
+    await page.waitForFunction(url => window.readDiscHistoryProject().titleArtwork.imageDataUrl === url, newer.dataUrl)
+    return page.locator('.title-artwork-control')
+  }
+  await revealInspectorRole(page, 'Additional Artwork')
+  await page.getByLabel('Show additional artwork', { exact: true }).check()
+  await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
+  await page.locator('input[id^="additional-artwork-upload-"]').setInputFiles({
+    name: 'drag.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+  })
+  await page.waitForFunction(() => !!window.readDiscHistoryProject().additionalArtwork.elements[0].imageDataUrl)
+  const label = page.locator('input[id^="additional-artwork-label-"]')
+  const card = label.locator('xpath=ancestor::details[1]')
+  if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
+  return card
+}
 
-for (const target of ['placement', 'frame']) {
-  test('held Disc additional artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
+for (const kind of ['additional', 'title']) {
+  test('a Disc ' + kind + ' artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
       await page.goto(origin + route)
       await page.locator('[data-smoke-id="home-new-disc"]').click()
       await reveal(page, 'Export Options')
       await page.getByLabel('Safe zone guide', { exact: true }).check()
-      await revealInspectorRole(page, 'Additional Artwork')
-      await page.getByLabel('Show additional artwork', { exact: true }).check()
-      await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
-      const card = page.locator('input[id^="additional-artwork-label-"]').locator('xpath=ancestor::details[1]')
-      if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
-      await card.locator('input[type="file"]').setInputFiles({ name: 'padded.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
-      await page.waitForFunction(() => !!window.readDiscHistoryProject().additionalArtwork.elements[0].imageDataUrl)
+      const card = await openDiscArtworkGestureTarget(page, kind)
+      await reveal(page, 'Project File')
+      const before = await captureProjectAndPng(page, 'before')
+      const read = () => page.evaluate(kind => {
+        const { revision, past } = window.readDiscHistoryDiagnostic()
+        return { revision, past, layout: (kind === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0]).layout }
+      }, kind)
+      const initial = await read()
+      const image = page.locator(kind === 'title' ? '.disc-title-artwork' : '.disc-additional-artwork-layer .disc-additional-artwork')
+      async function hold() {
+        const layout = (await read()).layout
+        const options = []
+        for (const axis of ['x', 'y']) {
+          const range = card.locator('input[type="range"][id$="-' + axis + '"]')
+          const [min, max] = await range.evaluate(node => [Number(node.min), Number(node.max)])
+          const offset = kind === 'title' && axis === 'x' ? 50 : 0
+          for (const limit of [min, max]) options.push({ axis, left: limit + offset - layout[axis] })
+        }
+        const room = options.sort((a, b) => Math.abs(b.left) - Math.abs(a.left))[0]
+        const disc = await page.locator('[data-smoke-id="disc-preview"]').boundingBox()
+        assert.ok(disc)
+        const roomPixels = Math.abs(room.left) * (room.axis === 'x' ? disc.width : disc.height) / 100
+        assert.ok(roomPixels >= 3, JSON.stringify({ options, roomPixels }))
+        const delta = Math.sign(room.left) * Math.min(10, Math.floor(roomPixels / 3))
+        const dx = room.axis === 'x' ? delta : 0, dy = room.axis === 'y' ? delta : 0
+        await image.scrollIntoViewIfNeeded()
+        const box = await image.boundingBox()
+        assert.ok(box && box.width > 0 && box.height > 0)
+        const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
+        await image.evaluate(node => node.addEventListener('pointerdown', event => { node.dataset.dragPointer = String(event.pointerId) }, { once: true }))
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        const pointerId = Number(await image.getAttribute('data-drag-pointer'))
+        assert.ok(pointerId > 0, 'the artwork received the real pointer')
+        await page.mouse.move(x + dx, y + dy, { steps: 3 })
+        await drain(page)
+        return { pointerId, x, y, box, dx, dy, axis: room.axis, options }
+      }
+      const first = await hold()
+      const moved = await image.boundingBox()
+      assert.ok(moved && Math.abs(moved[first.axis] - first.box[first.axis]) > 1, JSON.stringify({ first, moved, state: await read() }))
+      assert.deepEqual(await read(), initial, 'the displayed drag must not change committed geometry')
+      await image.dispatchEvent('pointerup', { pointerId: first.pointerId, clientX: first.x + 2 * first.dx, clientY: first.y + 2 * first.dy,
+        pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0 })
+      await page.mouse.up()
+      await drain(page)
+      const released = await read()
+      const finalBox = await image.boundingBox()
+      assert.ok(finalBox && Math.abs(finalBox[first.axis] - first.box[first.axis] - 2 * (moved[first.axis] - first.box[first.axis])) < 1)
+      assert.equal(released.revision, initial.revision + 1)
+      assert.equal(released.past, Math.min(initial.past + 1, 4))
+      const edited = await captureProjectAndPng(page, 'applied')
+      assert.notEqual(edited.png.pixels, before.png.pixels)
+      const saved = edited.project.project
+      assert.deepEqual((kind === 'title' ? saved.titleArtwork : saved.additionalArtwork.elements[0]).layout, released.layout)
+      const second = await hold()
+      const cancelBox = await image.boundingBox()
+      assert.ok(cancelBox && Math.abs(cancelBox[second.axis] - second.box[second.axis]) >= 0.5)
+      assert.deepEqual(await read(), released)
+      await image.dispatchEvent('pointercancel', { pointerId: second.pointerId, pointerType: 'mouse', isPrimary: true })
+      await page.mouse.up()
+      await drain(page)
+      assert.deepEqual(await read(), released)
+      assert.equal((await captureProjectAndPng(page, 'shown')).png.pixels, edited.png.pixels)
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.equal((await captureProjectAndPng(page, 'undo')).png.pixels, before.png.pixels)
+    } finally { await page.close() }
+  })
+}
+
+for (const target of ['placement', 'frame', 'title']) {
+  test('held Disc artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await reveal(page, 'Export Options')
+      await page.getByLabel('Safe zone guide', { exact: true }).check()
+      const card = await openDiscArtworkGestureTarget(page, target)
       if (target === 'frame') await card.getByLabel('Show border/frame', { exact: true }).check()
       await reveal(page, 'Project File')
-      const slider = card.locator('input[type="range"][id$="' + (target === 'placement' ? '-scale' : '-frame-width') + '"]')
-      const value = slot => target === 'placement' ? slot.layout.scale : slot.frame.width
+      const slider = card.locator('input[type="range"][id$="' + (target === 'frame' ? '-frame-width' : '-scale') + '"]')
+      const value = slot => target === 'frame' ? slot.frame.width : slot.layout.scale
       const read = async () => {
-        const state = await page.evaluate(() => {
+        const state = await page.evaluate(target => {
           const { revision, past } = window.readDiscHistoryDiagnostic()
-          return { revision, past, slot: window.readDiscHistoryProject().additionalArtwork.elements[0] }
-        })
+          return { revision, past, slot: target === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0] }
+        }, target)
         return { revision: state.revision, past: state.past, value: value(state.slot) }
       }
       async function hold(fraction) {
@@ -975,7 +987,7 @@ for (const target of ['placement', 'frame']) {
       await page.mouse.up()
       await drain(page)
       const applied = await page.evaluate(() => { window.finishDiscHistoryOutput('applied'); return window.readDiscHistoryOutput('applied') })
-      const stored = applied.project.project.additionalArtwork.elements[0]
+      const stored = target === 'title' ? applied.project.project.titleArtwork : applied.project.project.additionalArtwork.elements[0]
       assert.equal(value(stored), live)
       assert.deepEqual(stored.imageSize.contentBounds, newer.bounds)
       assert.notEqual(applied.png.pixels, baseline.png.pixels)
