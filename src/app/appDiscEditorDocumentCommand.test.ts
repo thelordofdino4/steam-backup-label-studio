@@ -339,11 +339,14 @@ test('the Disc content view normalizes legacy sources and reuses unaffected text
   assert.equal(initial.titleValue, '')
 })
 
-for (const field of ['settings', 'valueSources'] as const) {
+for (const field of ['settings', 'valueSources', 'layout'] as const) {
   test('a delayed Disc compatibility write cannot replace accepted ' + field, () => {
     const { root, read, basis, acknowledge, snapshot } = setup()
     const initial = read()
-    const edit = field === 'settings'
+    const edit = field === 'layout'
+      ? { kind: 'text-appearance' as const, key: 'title' as const,
+          fittedLayout: { ...initial.project.discText!.layout!.title as DiscTextLayoutSettings['title'], x: 23 } }
+      : field === 'settings'
       ? { kind: 'text-visibility' as const, key: 'developer' as const, enabled: true, completeSlot: false }
       : { kind: 'text-content' as const, key: 'developer' as const, value: 'Archive', source: 'manual' as const, html: null, completeSlot: false }
     assert.equal(root.commitDiscEditorDocumentEdit({ ...basis(), ...edit }), 'committed')
