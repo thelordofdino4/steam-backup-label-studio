@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: disc-text-content
-            source: cc2477a4924b20e04afb77747ffe2e952c386e91
+            source: 48fb49f226856ea5b3d0af9b5f0e20ea3ab69caa
     runs-on: windows-2022
     timeout-minutes: 42
     env:
