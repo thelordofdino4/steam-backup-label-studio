@@ -1742,6 +1742,42 @@ for (const control of ['alignment','legal mode','layout preset','style preset'])
   })
 }
 
+test('Open preserves the fitted two-line title and straight legal text after layout and style presets', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Game')
+    await reveal(page, 'Additional metadata')
+    await page.locator('#game-title').fill('Archive fixture')
+    await page.locator('#game-metadata-copyright').fill('Copyright 2026 Archive Studio')
+    for (const [key,role] of [['title','Game Title'], ['copyright','Legal Text']]) {
+      await revealInspectorRole(page, role)
+      await page.locator('[data-smoke-id="disc-sidebar-text-' + key + '"] input[type="checkbox"]').check()
+    }
+    const title = page.locator('[data-smoke-id="disc-sidebar-text-title"]')
+    await title.getByRole('button', { name: 'Edit in preview' }).click()
+    await page.locator('[data-smoke-id="inline-text-input"]').fill('Archive label\nB')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    await page.locator('[data-smoke-id="disc-sidebar-mode-copyright"]').selectOption('straight')
+    await title.getByRole('button', { name: 'Edit in preview' }).click()
+    await page.locator('[data-smoke-id="inline-text-tab-presets"]').click()
+    await page.locator('[data-smoke-id="inline-text-select-layout-preset"]').selectOption('title-bottom')
+    await page.locator('[data-smoke-id="inline-text-select-style-preset"]').selectOption('metallic')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    await reveal(page, 'Project File')
+    const saved = (await captureProjectAndPng(page, 'applied')).project.project
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').waitFor()
+    const restored = await page.evaluate(async project => {
+      const { restoreSavedProjectState } = await import('/src/project/restoreProjectState.ts')
+      const state = await restoreSavedProjectState(project)
+      return { title: state.discTextLayout.title, copyright: state.discTextLayout.copyright }
+    }, saved)
+    assert.deepEqual(restored, { title: saved.discText.layout.title, copyright: saved.discText.layout.copyright })
+  } finally { await page.close() }
+})
+
 test('Disc number badge mode changes the document and rendered output through history', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
