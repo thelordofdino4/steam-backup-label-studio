@@ -76,7 +76,7 @@ function Owner() {
  })
  const background = useBackgroundImage({discPreviewSize:600,steamLogoPlacement:'top',announceStatus})
  const title = useTitleArtwork({selectedDiscTemplate,steamLogoPlacement:'top',announceStatus})
- const logos = useProjectLogoAssets({selectedDiscTemplate,announceStatus})
+ const logos = useProjectLogoAssets({selectedDiscTemplate,announceStatus,finishOtherGesture:()=>true,afterGuidedChange:()=>{}})
  const media = useMediaMarkState({selectedDiscTemplate,announceStatus,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error('Unexpected Guided state')}})
  const rating = useRatingBadgeState({selectedDiscTemplate,projectMetadata:metadataInput,announceStatus})
  const caseEditor = useCaseInsertTemplateEditor({editTemplateArtwork:(_pane,change)=>{setCaseState(change)},projectJewelCase:caseState,setProjectJewelCase:setCaseState,editTemplateTextContent:(_pane,_collection,_id,change)=>setCaseState(change),announceStatus})

@@ -67,7 +67,7 @@ test('closed legacy writer cannot erase a newer background; legitimate other edi
   const { background, ...legacy } = project
   assert.ok(background.imageDataUrl)
   assert.equal(root.synchronizeDiscLegacyProject({ sessionId: 'fixture',
-    legacy: { ...legacy, logoAssets: { ...project.logoAssets, developerLogoDataUrl: 'data:image/png;base64,AA==' } } }), 'synchronized')
+    legacy: { ...legacy, editor: { guidedLayout: { id: 'disc:guided-layout:classic-top-title', version: 1, completedSlotIds: [], omittedSlotIds: ['disc:guided:game-title:primary'] } } } }), 'synchronized')
   assert.equal(read().project.background, after.project.background)
   assert.equal(read().project.background.enabled, false)
   assert.equal(readDiscBackgroundAsset(read().project.background.asset), background.imageDataUrl)
@@ -196,9 +196,9 @@ test('reentrant sibling validation cannot overwrite a revision accepted during p
       const legacy = { ...project }
       Reflect.deleteProperty(legacy, 'background')
       assert.equal(root.synchronizeDiscLegacyProject({ sessionId: original.id, legacy: {
-        ...legacy, logoAssets: injectDuringCapture({ ...project.logoAssets, developerLogoDataUrl: 'data:image/png;base64,AA==' }),
+        ...legacy, editor: injectDuringCapture({ guidedLayout: { id: 'disc:guided-layout:classic-top-title', version: 1, completedSlotIds: [], omittedSlotIds: ['disc:guided:game-title:primary'] } }),
       } }), 'stale-session')
-      assert.equal(read().project.logoAssets, original.project.logoAssets)
+      assert.equal(read().project.editor, original.project.editor)
     } else {
       assert.equal(root.commitDiscBackgroundCompound({ sessionId: original.id, expectedRevision: 0,
         operation: { kind: 'visibility', enabled: false, scale: 1, offset: { x: 0, y: 0 } } },

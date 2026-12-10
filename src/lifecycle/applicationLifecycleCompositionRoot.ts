@@ -512,17 +512,19 @@ export function createApplicationLifecycleCompositionRoot(
   // Closed #372 compatibility write footprint. Unknown valid persisted fields
   // inherited from the active snapshot are not a legacy UI write target.
   const discLegacyKeys = new Set([
-    'schemaVersion', 'projectType', 'editor', 'savedAt', 'logoAssets',
+    'schemaVersion', 'projectType', 'editor', 'savedAt',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'platformMarks', 'mediaMark', 'ratingBadge', 'technicalMarks', 'template', 'discText', ...discArtworkKeys])
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discGameFields, ...discSettingKeys, 'logoAssets', 'platformMarks', 'mediaMark', 'ratingBadge', 'technicalMarks', 'template', 'discText', ...discArtworkKeys])
   function readDiscLegacyFields(input: unknown, session: DiscProjectSession) {
     const fields = readClosedDataFootprint(input, discLegacyReadKeys, discLegacyReadKeys)
     if (!fields || !discSettingsMatch(fields, session.project, true) || !discGameFieldsMatch(fields, session.project, true) ||
         !discArtworkMatches(fields, session.project, true) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
     if (!discTextProjectionMatches(fields.discText, session.project.discText)) return null
+    if (Object.hasOwn(fields, 'logoAssets') && !normalizedProjectValueMatches(fields.logoAssets, session.project.logoAssets)) return null
+    delete fields.logoAssets
     if (Object.hasOwn(fields, 'platformMarks') && !normalizedProjectValueMatches(fields.platformMarks, session.project.platformMarks)) return null
     delete fields.platformMarks
     if (Object.hasOwn(fields, 'mediaMark') && !normalizedProjectValueMatches(fields.mediaMark, session.project.mediaMark)) return null
@@ -625,7 +627,8 @@ export function createApplicationLifecycleCompositionRoot(
       // A complete compatibility projection must agree with each migrated owner.
       if (session.kind === 'disc' && (!isCapturedSavedDiscProject(project) ||
         !savedDiscBackgroundMatches(project.background, session.project.background) || !discGameFieldsMatch(project, session.project) ||
-        !normalizedProjectValueMatches(project.platformMarks, session.project.platformMarks) ||
+        !normalizedProjectValueMatches(project.logoAssets, session.project.logoAssets) ||
+          !normalizedProjectValueMatches(project.platformMarks, session.project.platformMarks) ||
         !normalizedProjectValueMatches(project.mediaMark, session.project.mediaMark) ||
         !normalizedProjectValueMatches(project.technicalMarks, session.project.technicalMarks) ||
         !discArtworkMatches(project, session.project) ||
@@ -771,7 +774,7 @@ export function createApplicationLifecycleCompositionRoot(
           return stateStore.commitTransition(snapshot.generation, () => prepared.state,
             'record-disc-transaction-with-projection').status
         }
-        if (edit.kind === 'media-mark' || edit.kind === 'platform-marks') {
+        if (edit.kind === 'media-mark' || edit.kind === 'platform-marks' || edit.kind === 'company-logos') {
           const project = replaceCapturedDiscBrandingMark(session.project, edit)
           const policy = project.editor === session.project.editor ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status

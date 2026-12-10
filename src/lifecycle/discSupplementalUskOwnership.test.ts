@@ -88,13 +88,13 @@ test('unversioned legacy projections retain both accepted layouts while allowing
     const layout = { ...original.layout, enabled: true, x: 17 }
     const uskLayout = { ...original.uskBadge.layout, enabled: true, x: 26 }
     assert.equal(root.commitDiscSupplementalUsk({ ...command(), ratingValue: '16', placement: { layout, uskLayout } }), 'committed')
-    const stale = { ...remainder, logoAssets: { ...project.logoAssets, developerLogoDataUrl: 'data:image/png;base64,AA==' } }
+    const stale = { ...remainder, editor: { guidedLayout: { id: 'disc:guided-layout:classic-top-title', version: 1, completedSlotIds: [], omittedSlotIds: ['disc:guided:game-title:primary'] } } }
     const outcome = path === 'full' ?
       root.synchronizeCurrentProject({ sessionId: 'disc', kind: 'disc', project: { ...stale, background } }) :
       root.synchronizeDiscLegacyProject({ sessionId: 'disc', legacy: stale })
     assert.equal(outcome, 'synchronized')
     const result = read().project.ratingBadge!
-    assert.equal(read().project.logoAssets?.developerLogoDataUrl, stale.logoAssets.developerLogoDataUrl)
+    assert.deepEqual(read().project.editor, stale.editor)
     assert.equal(result.uskBadge.ratingValue, '16')
     assert.deepEqual(result.layout, layout)
     assert.deepEqual(result.uskBadge.layout, uskLayout)

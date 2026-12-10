@@ -1,19 +1,16 @@
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import type { ChangeEvent } from 'react'
 import {
   clampLogoAssetLayoutToSafeZone,
-  clampProjectLogoAssetsToSafeZone,
 } from '../layout/discElementSafeZone'
-import {
-  DISC_GUIDED_COMPLETION_SLOT_IDS,
-  ignoreDiscGuidedSlotCompletion,
-  type DiscGuidedSlotCompletionHandler,
-} from '../guidedPresets/discGuidedCompletion.ts'
+import { isDiscGuidedPrimaryLogoOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
+import { useDiscBrandingMark, type DiscMarkCommitEffects } from './useDiscBrandingMark.ts'
 import { createProjectImageAssetProvenance } from '../project/projectAssetStatus'
 import {
   addAdditionalLogoAsset,
   clearLogoAsset,
+  readCommittedLogoAssets,
   createDefaultProjectLogoAssets,
   getLogoAssetLayout,
   getLogoAssetSize,
@@ -21,7 +18,6 @@ import {
   resetProjectLogoAssetLayout,
   setLogoAssetLayout,
   updateAdditionalLogoAssetLabel,
-  updateLogoAssetLayoutField,
   type LogoAssetKey,
   type LogoAssetLayoutField,
 } from '../project/projectLogoAssets'
@@ -34,40 +30,32 @@ import type {
 import type { DiscTemplate } from '../types/template'
 import { preserveDiscPointOwnerPlacement } from '../presets/discPresetOwnerPlacement.ts'
 
-type UseProjectLogoAssetsOptions = {
+type UseProjectLogoAssetsOptions = DiscMarkCommitEffects & {
   selectedDiscTemplate: DiscTemplate
   announceStatus: (message: string) => void
   applyActivePresetPlacement?: (
     logoAssets: ProjectLogoAssets,
     logoKey: LogoAssetKey,
   ) => ProjectLogoAssets | null
-  onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
 }
 
 export function useProjectLogoAssets({
   selectedDiscTemplate,
   announceStatus,
   applyActivePresetPlacement = (logoAssets) => logoAssets,
-  onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
+  finishOtherGesture, afterGuidedChange,
 }: UseProjectLogoAssetsOptions) {
   const asyncWork = useProjectAsyncWork()
-  const [projectLogoAssets, setProjectLogoAssets] = useState<ProjectLogoAssets>(() =>
-    createDefaultProjectLogoAssets(selectedDiscTemplate),
+  const owner = useDiscBrandingMark<'logoAssets', ProjectLogoAssets, LogoAssetKey>(
+    'logoAssets', selectedDiscTemplate, readCommittedLogoAssets, createDefaultProjectLogoAssets,
+    (logos, completeRole) => ({ kind: 'company-logos', logos, completeRole }), { finishOtherGesture, afterGuidedChange },
   )
-  const projectLogoAssetsRef = useRef(projectLogoAssets)
-
-  useEffect(() => {
-    projectLogoAssetsRef.current = projectLogoAssets
-  }, [projectLogoAssets])
-
-  function commitProjectLogoAssets(logoAssets: ProjectLogoAssets) {
-    projectLogoAssetsRef.current = logoAssets
-    setProjectLogoAssets(logoAssets)
-  }
+  const { current: projectLogoAssets, read, commit, gesture } = owner
 
   function applySemanticPrimaryLogoChange(
     logoAssets: ProjectLogoAssets,
     logoKey: LogoAssetKey,
+    complete = false,
   ) {
     const fittedLogoAssets = applyActivePresetPlacement(
       logoAssets,
@@ -77,18 +65,17 @@ export function useProjectLogoAssets({
           ...logoAssets,
           developerLogoLayout: preserveDiscPointOwnerPlacement(
             logoAssets.developerLogoLayout,
-            projectLogoAssetsRef.current.developerLogoLayout,
+            read().developerLogoLayout,
           ),
         }
       : {
           ...logoAssets,
           publisherLogoLayout: preserveDiscPointOwnerPlacement(
             logoAssets.publisherLogoLayout,
-            projectLogoAssetsRef.current.publisherLogoLayout,
+            read().publisherLogoLayout,
           ),
         })
-    commitProjectLogoAssets(fittedLogoAssets)
-    return fittedLogoAssets
+    return commit(fittedLogoAssets, complete && isDiscGuidedPrimaryLogoOwnerSatisfied(fittedLogoAssets, logoKey) ? logoKey : false)
   }
 
   function applyLogoAssetImport(
@@ -98,7 +85,7 @@ export function useProjectLogoAssets({
     additionalLogoId?: string,
   ) {
     const nextLogoAssets = applyImportedLogoAsset(
-      projectLogoAssetsRef.current,
+      read(),
       logoKey,
       importedImage,
       selectedDiscTemplate,
@@ -107,22 +94,15 @@ export function useProjectLogoAssets({
     )
 
     if (additionalLogoId) {
-      commitProjectLogoAssets(nextLogoAssets)
-      return nextLogoAssets
+      return commit(nextLogoAssets)
     }
 
-    return applySemanticPrimaryLogoChange(nextLogoAssets, logoKey)
-  }
-
-  function clampProjectLogoAssetsToTemplate(template: DiscTemplate) {
-    setProjectLogoAssets((currentLogoAssets) =>
-      clampProjectLogoAssetsToSafeZone(currentLogoAssets, template),
-    )
+    return applySemanticPrimaryLogoChange(nextLogoAssets, logoKey, true)
   }
 
   function resetProjectLogoAssets(template: DiscTemplate = selectedDiscTemplate) {
     asyncWork.invalidateAll()
-    setProjectLogoAssets(createDefaultProjectLogoAssets(template))
+    owner.resetCaseSource(template)
   }
 
   const imageImport = useDiscImageImport(projectLogoAssets, asyncWork, 'image.disc-logo-import', announceStatus)
@@ -132,14 +112,15 @@ export function useProjectLogoAssets({
     event: ChangeEvent<HTMLInputElement>,
     additionalLogoId?: string,
   ) {
-    return imageImport.upload({
+    await imageImport.upload<ProjectLogoAssets | undefined>({
       event,
       lane: `image:logo:${logoKey}:${additionalLogoId ?? "primary"}`,
       selectSize: state => getLogoAssetSize(state, logoKey, additionalLogoId),
+      acceptedSize: result => result && getLogoAssetSize(result, logoKey, additionalLogoId),
       invalidFileMessage: 'Choose an image file for the logo asset.',
       successMessage: file => `Using ${file.name} as the ${additionalLogoId ? `additional ${logoKey}` : logoKey} logo.`,
       apply: (importedImage, file) => {
-        applyLogoAssetImport(
+        return applyLogoAssetImport(
           logoKey,
           importedImage,
           createProjectImageAssetProvenance({
@@ -148,61 +129,36 @@ export function useProjectLogoAssets({
           }),
           additionalLogoId,
         )
-
-        if (!additionalLogoId) {
-          onDiscGuidedSlotCompleted(
-            logoKey === 'developer'
-              ? DISC_GUIDED_COMPLETION_SLOT_IDS.developerLogo
-              : DISC_GUIDED_COMPLETION_SLOT_IDS.publisherLogo,
-          )
-        }
       },
     })
   }
 
-  function handleLogoAssetLayoutChange(
-    logoKey: LogoAssetKey,
-    field: LogoAssetLayoutField,
-    value: boolean | number,
-    additionalLogoId?: string,
-  ) {
-    const nextLogoAssets = updateLogoAssetLayoutField(
-        projectLogoAssetsRef.current,
-        logoKey,
-        field,
-        value,
-        additionalLogoId,
-      )
-    const nextLayout = clampLogoAssetLayoutToSafeZone(
-      getLogoAssetLayout(nextLogoAssets, logoKey, additionalLogoId),
-      selectedDiscTemplate,
-      getLogoAssetSize(nextLogoAssets, logoKey, additionalLogoId),
-    )
-    const clampedLogoAssets = setLogoAssetLayout(
-      nextLogoAssets,
-      logoKey,
-      nextLayout,
-      additionalLogoId,
-    )
-    if (!additionalLogoId && field === 'enabled' && value === true) {
-      applySemanticPrimaryLogoChange(clampedLogoAssets, logoKey)
-    } else {
-      commitProjectLogoAssets(clampedLogoAssets)
-    }
+  function changeLayout(before: ProjectLogoAssets, logoKey: LogoAssetKey,
+    patch: Partial<ProjectLogoAssets['developerLogoLayout']>, additionalLogoId?: string) {
+    const layout = { ...getLogoAssetLayout(before, logoKey, additionalLogoId), ...patch }
+    const clamped = clampLogoAssetLayoutToSafeZone(layout, selectedDiscTemplate, getLogoAssetSize(before, logoKey, additionalLogoId))
+    return setLogoAssetLayout(before, logoKey, clamped, additionalLogoId)
+  }
 
-    if (!additionalLogoId && field === 'enabled' && value === true) {
-      onDiscGuidedSlotCompleted(
-        logoKey === 'developer'
-          ? DISC_GUIDED_COMPLETION_SLOT_IDS.developerLogo
-          : DISC_GUIDED_COMPLETION_SLOT_IDS.publisherLogo,
-      )
-    }
+  function handleLogoAssetLayoutChange(logoKey: LogoAssetKey, field: LogoAssetLayoutField, value: boolean | number, additionalLogoId?: string) {
+    const logos = changeLayout(read(), logoKey, { [field]: value }, additionalLogoId)
+    if (!additionalLogoId && field === 'enabled' && value === true) return applySemanticPrimaryLogoChange(logos, logoKey, true)
+    return commit(logos)
+  }
+
+  function handleLogoAssetAlignment(logoKey: LogoAssetKey, point: { x: number; y: number }, additionalLogoId?: string) {
+    return commit(changeLayout(read(), logoKey, point, additionalLogoId))
+  }
+
+  function logoRangeGesture(logoKey: LogoAssetKey, field: 'scale' | 'x' | 'y', additionalLogoId?: string) {
+    return { begin: gesture.begin, finish: gesture.finish, cancel: gesture.cancel,
+      update: (key: string, value: number) => gesture.update(key, before => changeLayout(before, logoKey, { [field]: value }, additionalLogoId)) }
   }
 
   function handleClearLogoAsset(logoKey: LogoAssetKey, additionalLogoId?: string) {
     asyncWork.invalidateAll()
     const nextLogoAssets = clearLogoAsset(
-      projectLogoAssetsRef.current,
+      read(),
       logoKey,
       additionalLogoId,
     )
@@ -218,7 +174,7 @@ export function useProjectLogoAssets({
       additionalLogoId,
     )
     if (additionalLogoId) {
-      commitProjectLogoAssets(clampedLogoAssets)
+      commit(clampedLogoAssets)
     } else {
       applySemanticPrimaryLogoChange(clampedLogoAssets, logoKey)
     }
@@ -228,29 +184,26 @@ export function useProjectLogoAssets({
 
   function handleResetLogoAssetLayout(logoKey: LogoAssetKey, additionalLogoId?: string) {
     asyncWork.invalidateAll()
-    setProjectLogoAssets((currentLogoAssets) => {
-      const nextLogoAssets = resetProjectLogoAssetLayout(
-        currentLogoAssets,
-        logoKey,
-        selectedDiscTemplate,
-        additionalLogoId,
-      )
-      const nextLayout = clampLogoAssetLayoutToSafeZone(
-        getLogoAssetLayout(nextLogoAssets, logoKey, additionalLogoId),
-        selectedDiscTemplate,
-        getLogoAssetSize(nextLogoAssets, logoKey, additionalLogoId),
-      )
+    const currentLogoAssets = read()
+    const nextLogoAssets = resetProjectLogoAssetLayout(
+      currentLogoAssets,
+      logoKey,
+      selectedDiscTemplate,
+      additionalLogoId,
+    )
+    const nextLayout = clampLogoAssetLayoutToSafeZone(
+      getLogoAssetLayout(nextLogoAssets, logoKey, additionalLogoId),
+      selectedDiscTemplate,
+      getLogoAssetSize(nextLogoAssets, logoKey, additionalLogoId),
+    )
 
-      return setLogoAssetLayout(nextLogoAssets, logoKey, nextLayout, additionalLogoId)
-    })
+    commit(setLogoAssetLayout(nextLogoAssets, logoKey, nextLayout, additionalLogoId))
 
     announceStatus(`Reset ${additionalLogoId ? `additional ${logoKey}` : logoKey} logo layout.`)
   }
 
   function handleAddAdditionalLogoAsset(logoKey: LogoAssetKey) {
-    setProjectLogoAssets((currentLogoAssets) =>
-      addAdditionalLogoAsset(currentLogoAssets, logoKey, selectedDiscTemplate),
-    )
+    commit(addAdditionalLogoAsset(read(), logoKey, selectedDiscTemplate))
     announceStatus(`Added an additional ${logoKey} logo.`)
   }
 
@@ -259,9 +212,7 @@ export function useProjectLogoAssets({
     additionalLogoId: string,
   ) {
     asyncWork.invalidateAll()
-    setProjectLogoAssets((currentLogoAssets) =>
-      removeAdditionalLogoAsset(currentLogoAssets, logoKey, additionalLogoId),
-    )
+    commit(removeAdditionalLogoAsset(read(), logoKey, additionalLogoId))
     announceStatus(`Deleted an additional ${logoKey} logo.`)
   }
 
@@ -270,21 +221,13 @@ export function useProjectLogoAssets({
     additionalLogoId: string,
     label: string,
   ) {
-    setProjectLogoAssets((currentLogoAssets) =>
-      updateAdditionalLogoAssetLabel(
-        currentLogoAssets,
-        logoKey,
-        additionalLogoId,
-        label,
-      ),
-    )
+    commit(updateAdditionalLogoAssetLabel(read(), logoKey, additionalLogoId, label))
   }
 
   return {
     projectLogoAssets,
-    setProjectLogoAssets,
+    visibleLogoAssets: owner.visible, logoDrag: gesture, logoRangeGesture, handleLogoAssetAlignment,
     applyLogoAssetImport,
-    clampProjectLogoAssetsToTemplate,
     resetProjectLogoAssets,
     handleLogoAssetUpload,
     handleLogoAssetLayoutChange,

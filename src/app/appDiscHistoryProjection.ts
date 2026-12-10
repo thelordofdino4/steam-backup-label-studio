@@ -1,3 +1,4 @@
+import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
 import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
 import { readCommittedMediaMark } from '../project/projectMediaMark.ts'
 import { readCommittedRatingBadge } from '../project/projectRatingBadge.ts'
@@ -13,14 +14,13 @@ import {
 } from './appRegisteredDiscPresetApplication.ts'
 import type { ActiveDiscPresetState } from '../presets/discPresetTargetedApplication.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { isCommittedDiscProject, discTextProjectionMatches, normalizedProjectValueMatches, type DeepReadonly } from '../lifecycle/canonicalProject.ts'
+import { isCommittedDiscProject, discTextProjectionMatches, normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import type { DiscGuidedWorkflowState } from '../guidedPresets/discGuidedWorkflow.ts'
 import type {
-  BackgroundImageSize, ProjectAdditionalLogoAsset, ProjectLogoAssets, ProjectLogoAssetsInput,
   ProjectMetadata,
   ProjectTitleArtwork,
 } from '../project/projectTypes.ts'
@@ -29,7 +29,6 @@ type DiscHistoryProjection = Readonly<{
   /** Background already renders directly from the accepted lifecycle snapshot. */
   template?: RestorableDiscTemplateState
   titleArtwork?: ProjectTitleArtwork
-  logoAssets?: ProjectLogoAssets
   guidedWorkflow?: DiscGuidedWorkflowState
   discTextLayout?: DiscTextLayoutSettings
 }>
@@ -85,13 +84,7 @@ export function prepareDiscHistoryProjection(
       case 'ratingBadge': break
       case 'mediaMark': break
       case 'platformMarks': break
-      case 'logoAssets': {
-        // Clone only the affected aggregate, never the document or its background.
-        const assets = target.logoAssets
-        if (!isCompleteLogoAssets(assets)) return null
-        plan.logoAssets = structuredClone(assets)
-        break
-      }
+      case 'logoAssets': break
       case 'technicalMarks': break
       case 'editor': break
       case 'discText': break
@@ -121,35 +114,6 @@ export function readDiscHistoryTemplate(
     discTemplates[template.selectedDiscTemplateId]
 }
 
-function isNullableString(value: unknown): value is string | null {
-  return value === null || typeof value === 'string'
-}
-
-function isImageSize(value: unknown): value is BackgroundImageSize | null {
-  return value === null || (typeof value === 'object' &&
-    Number.isFinite(Reflect.get(value, 'width')) && Number.isFinite(Reflect.get(value, 'height')))
-}
-
-function isPositioned(layout: { x: number; y: number; scale: number; enabled: boolean } | undefined) {
-  return !!layout && typeof layout.enabled === 'boolean' &&
-    [layout.x, layout.y, layout.scale].every(Number.isFinite)
-}
-
-function isCompleteAdditionalLogo(asset: Partial<ProjectAdditionalLogoAsset> | undefined): asset is ProjectAdditionalLogoAsset {
-  return !!asset && typeof asset.id === 'string' && typeof asset.label === 'string' &&
-    isNullableString(asset.imageDataUrl) && isImageSize(asset.imageSize) && isPositioned(asset.layout)
-}
-
-function isCompleteLogoAssets(assets: DeepReadonly<ProjectLogoAssetsInput> | undefined): assets is ProjectLogoAssets {
-  return !!assets &&
-    isNullableString(assets.developerLogoDataUrl) && isNullableString(assets.publisherLogoDataUrl) &&
-    assets.developerLogoSource !== undefined && assets.publisherLogoSource !== undefined &&
-    isImageSize(assets.developerLogoSize) && isImageSize(assets.publisherLogoSize) &&
-    isPositioned(assets.developerLogoLayout) && isPositioned(assets.publisherLogoLayout) &&
-    Array.isArray(assets.additionalDeveloperLogos) && assets.additionalDeveloperLogos.every(isCompleteAdditionalLogo) &&
-    Array.isArray(assets.additionalPublisherLogos) && assets.additionalPublisherLogos.every(isCompleteAdditionalLogo)
-}
-
 /** Rebuild the fitted Guided attachment from accepted owner values, not Open.
  * Unchanged needed owners may come from the mounted editor only if its captured
  * projection still matches the source revision. A blank destination clears the
@@ -166,10 +130,6 @@ export function prepareDiscHistoryGuidedAttachment({
   template: DiscTemplate
 }>): Readonly<{ workflow: DiscGuidedWorkflowState; attachment: ActiveDiscPresetState | null }> | null {
   if (!workflow.activeLayout) return Object.freeze({ workflow, attachment: null })
-  const verifiedRenderKeys = [
-    'logoAssets',
-  ] as const
-  if (!verifiedRenderKeys.every(key => normalizedProjectValueMatches(renderProjection[key], current[key]))) return null
   if (!discTextProjectionMatches(renderProjection.discText, current.discText)) return null
   const content = createDiscTextContentSelector()(target.discText, target.game.selectedSteamGame?.appId, target.metadata)
   const attachment = reconstructActiveDiscPresetState({
@@ -180,7 +140,7 @@ export function prepareDiscHistoryGuidedAttachment({
       ratingBadge: readCommittedRatingBadge(target.ratingBadge, template, target.metadata),
       mediaMark: readCommittedMediaMark(target.mediaMark, template),
       platformMarks: readCommittedPlatformMarks(target.platformMarks, template),
-      logoAssets: plan.logoAssets ?? rendered.logoAssets,
+      logoAssets: readCommittedLogoAssets(target.logoAssets, template),
       discTextSettings: content.settings,
       discTextLayout: plan.discTextLayout ?? readCommittedDiscTextLayout(target.discText?.layout, target.steamBackupLogo.placement, template),
       discTextStyles: content.styles,
@@ -212,7 +172,6 @@ export function stepProjectedDiscHistory(
   editor: Readonly<{
     batch(apply: () => void): void
     setTemplate?(value: RestorableDiscTemplateState): void
-    setLogoAssets(value: ProjectLogoAssets): void
     /** Prepare both persisted slots and their runtime attachment from target. */
     prepareGuidedAttachment?(
       workflow: DiscGuidedWorkflowState, target: DiscProjectSession['project'],
@@ -242,7 +201,6 @@ export function stepProjectedDiscHistory(
         session.revision !== current.revision + 1 || session.project !== target ||
         !accepted.discHistoryProjectionPending) return
     if (plan.template) editor.setTemplate?.(plan.template)
-    if (plan.logoAssets) editor.setLogoAssets(plan.logoAssets)
     applyGuided?.()
   })
   if (!result) throw new Error('The history editor batch must run synchronously.')

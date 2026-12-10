@@ -33,7 +33,6 @@ export type ApplicationEditorAggregateApplyDependencies = Readonly<{
   discProject: Readonly<{
     restoreDiscGuidedWorkflow:
       ValueSetter<RestoredProjectState['discGuidedWorkflow']>
-    setProjectLogoAssets: ValueSetter<RestoredProjectState['projectLogoAssets']>
     restoreDiscTemplateState: ValueSetter<RestoredProjectState['template']>
   }>
   transientEditor: Readonly<{
@@ -108,7 +107,6 @@ function applyDiscCandidate(
   dependencies.discProject.restoreDiscGuidedWorkflow(
     restored.discGuidedWorkflow,
   )
-  dependencies.discProject.setProjectLogoAssets(restored.projectLogoAssets)
   dependencies.transientEditor.clearDiscArtworkSelection()
   dependencies.transientEditor.clearDiscLocalScreenshotResults()
   dependencies.discProject.restoreDiscTemplateState(restored.template)

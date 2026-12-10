@@ -705,3 +705,27 @@ The mounted group and custom PC cases passed with earlier history, cancellation 
 The corrected preset check and platform history cases passed in the broad run. One existing asynchronous right-spine upload case failed in browser setup loading its local page with ERR_NO_BUFFER_SPACE before the replacement assertion. Run the asynchronous import suite alone on the same source and compare its retired-session cases.
 
 All 70 asynchronous replacement/import tests passed together on the same platform-mark source, including the right-spine case.
+
+### Disc developer and publisher logos (#372)
+
+From Home choose a new Disc, enable Safe zone guide, expand Company Logos and Developer / publisher logos. Enable Developer, upload a transparent fixture, add an additional logo and rename it. Compare the original and edited package and rendered PNG through four Undo and Redo steps. Use the generated stable logo ID when checking repeat edit and restore.
+
+The first mounted run reached both Save and PNG checkpoints and stopped in the test reader. The package transport receipt wraps project content under its project key beside its asset table. Read the nested package field before evaluating history and repeat the same controls.
+
+The corrected reader verified the additional label, transparent image bounds and changed PNG. After all four logo edits the editor had zero Undo entries instead of five including the earlier guide. The logo hook still writes its mounted group and the whole-project synchronization installs it. Move primary and repeat edits into the Disc transaction owner, keep geometry drafts until release and export the pinned revision. Recheck the same controls and the separate Case sources.
+
+On the first document-owned candidate, the four edits and prior guide were present. Undo moved to the correct head but its projection acknowledgment timed out. The compatibility merge still dropped the logo group as a legacy write before comparing it with the accepted head. Keep the group in the authoritative document and only verify old callers that echo it. Repeat Undo/Redo, then hold and cancel the primary and repeat logo preview drags and scale sliders.
+
+The primary editor now restores the guide and all four company-logo edits through Undo and Redo. The older Open-baseline test still constructed its comparison object from the retired logo setter. Read this field from the accepted opened document alongside the other owned branding fields, then compare the same full fixtures and file contents.
+
+Both primary and repeated custom studio logos now retain their transparent content bounds, previous guide and full edit history. All six focused mounted cases passed, including preview cancellation, the last release point, held-scale Save, and the independent Case Tray logo.
+
+A navigation ownership test expected the old shorthand logo prop. The company panel now receives the document-selected preview (including the in-progress pointer draft). Check that binding and keep the existing role, primary and repeated control assertions.
+
+The broad run found stale preset and compatibility tests still expecting a logo ref or submitting new logos through the legacy path. Verify the existing semantic fit, reentrancy and retained sibling behavior against the document reads and the remaining Guided adapter. The upload diagnostic also compared pre-capture image dimensions by reference: compare its receipt to the accepted image dimensions and check success, replacement and failure in the isolated import harness.
+
+The 133 affected tests passed together, including newest/stale logo imports, stored-image success reporting, preset fit and reentrant compatibility checks. All 59 targeted document, history, Open, restore and Guided tests also passed.
+
+The final broad run passed the company and Case cases. Its title revision-change check lost its browser execution context to navigation while reading the diagnostic; it did not report a wrong image. Source/build activity overlapped that run. Repeat the complete async import suite with the checkout held fixed and verify title replacement and stale feedback.
+
+All 70 async import tests passed in isolation on the fixed checkout, including the title revision-change case. The production build, lint, cycle and documentation checks passed.

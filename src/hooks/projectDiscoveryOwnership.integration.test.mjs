@@ -48,7 +48,7 @@ window.discoveryResult = (kind,label) => {
 function Owner() {
  const params={selectedSteamGame:null,projectMetadata:metadata,announceStatus}
  const logo=useLogoAssetDiscovery({...params,selectedDiscTemplate:discTemplates.standardPrintableDisc,
-   setProjectLogoAssets:()=>{throw new Error('Unexpected project mutation')}})
+   applyLogoAssetImport:()=>{throw new Error('Unexpected project mutation')}})
  const web=useWebArtworkDiscovery({...params,applyBackgroundImageImport:()=>{throw new Error('Unexpected project mutation')}})
  const assistance=useSteamMetadataAssistance(params)
  api={logo,web,assistance}

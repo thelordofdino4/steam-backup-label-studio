@@ -52,6 +52,7 @@ function LogoAssetControlBody({
   logoCandidateDiscovery,
   handleFindLogoCandidates,
   handleApplyLogoCandidate,
+  logoRangeGesture, handleLogoAssetAlignment,
   handleLogoAssetLayoutChange,
   handleClearLogoAsset,
   handleResetLogoAssetLayout,
@@ -62,6 +63,7 @@ function LogoAssetControlBody({
   | 'logoCandidateDiscovery'
   | 'handleFindLogoCandidates'
   | 'handleApplyLogoCandidate'
+  | 'logoRangeGesture' | 'handleLogoAssetAlignment'
   | 'handleLogoAssetLayoutChange'
   | 'handleClearLogoAsset'
   | 'handleResetLogoAssetLayout'
@@ -111,6 +113,7 @@ function LogoAssetControlBody({
           max: scaleControlRange.max,
           step: 0.01,
           value: layout.scale,
+          pointerGesture: logoRangeGesture?.(logoKey, 'scale', additionalLogoId),
           onChange: (value) => updateLayout('scale', value),
         },
         {
@@ -120,6 +123,7 @@ function LogoAssetControlBody({
           max: sliderRanges.x.max,
           step: 0.1,
           value: layout.x,
+          pointerGesture: logoRangeGesture?.(logoKey, 'x', additionalLogoId),
           onChange: (value) => updateLayout('x', value),
         },
         {
@@ -129,6 +133,7 @@ function LogoAssetControlBody({
           max: sliderRanges.y.max,
           step: 0.1,
           value: layout.y,
+          pointerGesture: logoRangeGesture?.(logoKey, 'y', additionalLogoId),
           onChange: (value) => updateLayout('y', value),
         },
       ]}
@@ -141,8 +146,11 @@ function LogoAssetControlBody({
         handleLogoAssetUpload(logoKey, event, additionalLogoId)}
       uploadControlRef={uploadControlRef}
       onApplyAlignmentPreset={(preset) => {
-        updateLayout('x', preset.x)
-        updateLayout('y', preset.y)
+        if (handleLogoAssetAlignment) handleLogoAssetAlignment(logoKey, preset, additionalLogoId)
+        else {
+          updateLayout('x', preset.x)
+          updateLayout('y', preset.y)
+        }
       }}
       onResetLayout={() =>
         handleResetLogoAssetLayout(logoKey, additionalLogoId)}
@@ -167,6 +175,7 @@ function AdditionalLogoAssetControls({
   | 'logoCandidateDiscovery'
   | 'handleFindLogoCandidates'
   | 'handleApplyLogoCandidate'
+  | 'logoRangeGesture' | 'handleLogoAssetAlignment'
   | 'handleLogoAssetLayoutChange'
   | 'handleClearLogoAsset'
   | 'handleResetLogoAssetLayout'
@@ -240,6 +249,7 @@ export function LogoAssetControls({
   | 'logoCandidateDiscovery'
   | 'handleFindLogoCandidates'
   | 'handleApplyLogoCandidate'
+  | 'logoRangeGesture' | 'handleLogoAssetAlignment'
   | 'handleLogoAssetLayoutChange'
   | 'handleClearLogoAsset'
   | 'handleResetLogoAssetLayout'

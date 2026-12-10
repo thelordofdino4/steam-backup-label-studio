@@ -468,7 +468,7 @@ test('issue 272 Company Logos role owns developer and publisher logo controls', 
   )
   assert.match(
     appSource,
-    /const brandingPanelProps: BrandingPanelProps = \{[\s\S]*projectLogoAssets,[\s\S]*handleRemoveAdditionalLogoAsset,[\s\S]*\}/,
+    /const brandingPanelProps: BrandingPanelProps = \{[\s\S]*projectLogoAssets: visibleLogoAssets,[\s\S]*handleRemoveAdditionalLogoAsset,[\s\S]*\}/,
   )
   assert.match(
     appSource,

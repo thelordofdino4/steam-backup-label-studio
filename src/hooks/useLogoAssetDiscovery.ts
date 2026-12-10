@@ -2,13 +2,7 @@ import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useApplicationDiagnostics } from './useApplicationDiagnostics.ts'
 import { startArtworkWorkflow } from '../diagnostics/artworkWorkflowDiagnostics.ts'
 import type { ProjectAsyncRequest } from '../lifecycle/projectAsyncWork.ts'
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
-import {
-  DISC_GUIDED_COMPLETION_SLOT_IDS,
-  ignoreDiscGuidedSlotCompletion,
-  type DiscGuidedSlotCompletionHandler,
-} from '../guidedPresets/discGuidedCompletion.ts'
-import { applyImportedLogoAsset } from '../project/projectVisualAssetImport'
+import { useCallback, useState } from 'react'
 import type { LogoAssetKey } from '../project/projectLogoAssets'
 import type {
   ProjectImageAssetProvenance,
@@ -22,7 +16,6 @@ import {
 } from '../steam/steamLogoCandidates'
 import { importRemoteLogoCandidateAsset } from '../steam/steamLogoCandidateImport'
 import type { SteamImportedGame } from '../steam/steamApi'
-import type { DiscTemplate } from '../types/template'
 import type { ImportedImageAsset } from '../utils/importedImageAsset'
 
 export type LogoCandidateDiscoverySlot = {
@@ -44,16 +37,13 @@ export type LogoCandidateDiscoveryState = Record<LogoAssetKey, LogoCandidateDisc
 type UseLogoAssetDiscoveryParams = {
   selectedSteamGame: SteamImportedGame | null
   projectMetadata: ProjectMetadata
-  selectedDiscTemplate: DiscTemplate
-  setProjectLogoAssets: Dispatch<SetStateAction<ProjectLogoAssets>>
-  applyLogoAssetImport?: (
+  applyLogoAssetImport: (
     logoKey: LogoAssetKey,
     importedImage: ImportedImageAsset,
     imageSource: ProjectImageAssetProvenance | null,
     additionalLogoId?: string,
-  ) => ProjectLogoAssets
+  ) => ProjectLogoAssets | undefined
   announceStatus: (message: string) => void
-  onDiscGuidedSlotCompleted?: DiscGuidedSlotCompletionHandler
 }
 
 const EMPTY_DISCOVERY_SLOT: LogoCandidateDiscoverySlot = {
@@ -93,11 +83,8 @@ function getLogoEntityLabel(
 export function useLogoAssetDiscovery({
   selectedSteamGame,
   projectMetadata,
-  selectedDiscTemplate,
-  setProjectLogoAssets,
   applyLogoAssetImport,
   announceStatus,
-  onDiscGuidedSlotCompleted = ignoreDiscGuidedSlotCompletion,
 }: UseLogoAssetDiscoveryParams) {
   const asyncWork = useProjectAsyncWork()
   const { observeArtworkWorkflow } = useApplicationDiagnostics()
@@ -201,36 +188,14 @@ export function useLogoAssetDiscovery({
       const { importedImage, imageSource } =
         await importRemoteLogoCandidateAsset(candidate, observation.stage)
       observation.stage('apply')
+      let applied = false
       const accepted = asyncWork.commit(request, () => {
 
-        if (applyLogoAssetImport) {
-          applyLogoAssetImport(
-            logoKey,
-            importedImage,
-            imageSource,
-            additionalLogoId,
-          )
-        } else {
-          setProjectLogoAssets((currentLogoAssets) =>
-            applyImportedLogoAsset(
-              currentLogoAssets,
-              logoKey,
-              importedImage,
-              selectedDiscTemplate,
-              imageSource,
-              additionalLogoId,
-            ),
-          )
+        if (!applyLogoAssetImport(logoKey, importedImage, imageSource, additionalLogoId)) {
+          updateSlot(logoKey, slot => ({ ...slot, isApplying: false, pendingApply: undefined }))
+          return
         }
-
-        if (!additionalLogoId) {
-          onDiscGuidedSlotCompleted(
-            logoKey === 'developer'
-              ? DISC_GUIDED_COMPLETION_SLOT_IDS.developerLogo
-              : DISC_GUIDED_COMPLETION_SLOT_IDS.publisherLogo,
-          )
-        }
-
+        applied = true
         updateSlot(logoKey, (slot) => ({
           ...slot,
           isApplying: false,
@@ -241,7 +206,7 @@ export function useLogoAssetDiscovery({
         )
 
       })
-      observation.finish(accepted)
+      observation.finish(accepted && applied)
     } catch {
       const accepted = asyncWork.publish(request, () => {
         const message = observation.failureMessage()
@@ -258,10 +223,7 @@ export function useLogoAssetDiscovery({
   }, [asyncWork,
     announceStatus,
     applyLogoAssetImport,
-    onDiscGuidedSlotCompleted,
     observeArtworkWorkflow,
-    selectedDiscTemplate,
-    setProjectLogoAssets,
     updateSlot,
   ])
 

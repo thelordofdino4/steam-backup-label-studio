@@ -1,3 +1,4 @@
+import { addAdditionalLogoAsset, updateAdditionalLogoAssetLabel } from '../project/projectLogoAssets.ts'
 import { ProjectArtworkReference } from '../image/projectArtworkReference.ts'
 import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechnicalMarks.ts'
 import assert from 'node:assert/strict'
@@ -522,4 +523,33 @@ test('platform inference and source ownership reject stale echoes and retain the
   assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'disc', project: original }), 'invalid')
   assert.equal(root.commitDiscEditorDocumentEdit({ ...edit, ...basis(), marks: { ...marks, values: ['pc','pc'] } }), 'invalid')
   assert.equal(snapshot().discHistory?.past.at(-1), first.project)
+})
+
+test('Disc company logos retain the pinned repeat and alpha image when renamed or rejected', () => {
+  const { root, read, basis, snapshot } = setup()
+  const before = read()
+  const old = materializeDiscProject(before.project)
+  const first = addAdditionalLogoAsset(old.logoAssets as ProjectLogoAssets, 'publisher')
+  const slot = first.additionalPublisherLogos[0]
+  const logos = { ...first, additionalPublisherLogos: [{ ...slot, imageDataUrl: 'data:image/png;base64,AA==',
+    imageSize: { width: 8, height: 5, contentBounds: { x: 2, y: 1, width: 4, height: 3 } } }] }
+  const edit = (value: ProjectLogoAssets) => root.commitDiscEditorDocumentEdit({
+    ...basis(), kind: 'company-logos', logos: value, completeRole: false,
+  })
+  assert.equal(edit(logos), 'committed')
+  const firstHead = read()
+  const pin = pinDiscSaveRevision(firstHead)
+  const reference = () => ProjectArtworkReference.forProperty(read().project.logoAssets!.additionalPublisherLogos![0], 'imageDataUrl')
+  const handle = reference()
+  assert.ok(handle)
+  assert.equal(edit(updateAdditionalLogoAssetLabel(logos, 'publisher', slot.id, 'Second publisher')), 'committed')
+  assert.equal(reference(), handle)
+  assert.deepEqual(projectPinnedDiscSave(pin).logoAssets, logos)
+  const repeated = logos.additionalPublisherLogos[0]
+  assert.equal(edit({ ...logos, additionalPublisherLogos: [repeated, repeated] }), 'invalid')
+  const { background, ...legacy } = old
+  assert.ok(background)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: before.id, legacy }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: before.id, kind: 'disc', project: old }), 'invalid')
+  assert.equal(snapshot().discHistory?.past.at(-1), firstHead.project)
 })

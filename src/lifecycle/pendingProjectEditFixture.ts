@@ -1,4 +1,3 @@
-import { addAdditionalLogoAsset, normalizeProjectLogoAssets, updateAdditionalLogoAssetLabel } from '../project/projectLogoAssets.ts'
 import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import type { SavedProject } from '../project/projectTypes.ts'
 
@@ -12,16 +11,14 @@ export function withPendingEditorChange(project: SavedProject, value: string): S
       metadata: { ...normalizeProjectMetadata(project.metadata, project.title), title: value },
     }
   }
-  const logos = normalizeProjectLogoAssets(project.logoAssets)
-  const withSlot = logos.additionalDeveloperLogos.length ? logos : addAdditionalLogoAsset(logos, 'developer')
-  const id = withSlot.additionalDeveloperLogos.at(-1)!.id
-  return { ...project, logoAssets: updateAdditionalLogoAssetLabel(withSlot, 'developer', id, value) }
+  const layout = project.editor?.guidedLayout ?? { id: 'centered-logo-archive', version: 1, omittedSlotIds: [], completedSlotIds: [] }
+  return { ...project, editor: { guidedLayout: { ...layout, omittedSlotIds: [value] } } }
 }
 
 export function pendingEditorValue(project: Readonly<{
   projectType?: 'disc' | 'caseInsert'
   title: string
-  logoAssets?: { additionalDeveloperLogos?: readonly { label?: string }[] }
+  editor?: { guidedLayout?: { omittedSlotIds?: readonly string[] } }
 }>) {
-  return project.projectType === 'caseInsert' ? project.title : project.logoAssets?.additionalDeveloperLogos?.at(-1)?.label
+  return project.projectType === 'caseInsert' ? project.title : project.editor?.guidedLayout?.omittedSlotIds?.at(-1)
 }
