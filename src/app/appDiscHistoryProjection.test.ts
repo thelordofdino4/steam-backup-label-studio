@@ -6,13 +6,12 @@ import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechni
 import { createSavedDiscGuidedLayout } from '../project/projectGuidedWorkflow.ts'
 import { createDefaultProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
 import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
-import type { ProjectLogoAssets, ProjectMediaMark, ProjectPlatformMarks, ProjectTechnicalMarks } from '../project/projectTypes.ts'
+import type { ProjectLogoAssets, ProjectMediaMark, ProjectPlatformMarks } from '../project/projectTypes.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { prepareDiscHistoryProjection, stepProjectedDiscHistory } from './appDiscHistoryProjection.ts'
 
 const noTitleOrTextWrites = {
   setLogoAssets() { assert.fail('Unexpected logo assets write') },
-  setTechnicalMarks() { assert.fail('Unexpected technical marks write') },
 }
 
 const noMediaOrPlatformWrites = {
@@ -270,7 +269,6 @@ test('logo/technical owners and exact Guided slots restore together; missing att
   }, { kind: 'preset', fields: { logoAssets, technicalMarks }, guidedLayout }), 'committed')
   const edited = read()
   let mirrorLogo: ProjectLogoAssets | undefined
-  let mirrorTechnical: ProjectTechnicalMarks | undefined
   let mirrorGuided: ReturnType<typeof createSavedDiscGuidedLayout> | undefined
   let batchDepth = 0
   const editor = {
@@ -278,7 +276,6 @@ test('logo/technical owners and exact Guided slots restore together; missing att
     batch(apply: () => void) { batchDepth++; apply(); batchDepth-- },
     setRatingBadge() { assert.fail('Unchanged rating must not be written') },
     setLogoAssets(value: ProjectLogoAssets) { assert.equal(batchDepth, 1); mirrorLogo = value },
-    setTechnicalMarks(value: ProjectTechnicalMarks) { assert.equal(batchDepth, 1); mirrorTechnical = value },
   }
   assert.equal(stepProjectedDiscHistory(root, 'undo', editor), 'unavailable')
   assert.equal(read(), edited)
@@ -292,17 +289,17 @@ test('logo/technical owners and exact Guided slots restore together; missing att
   } }
   assert.equal(stepProjectedDiscHistory(root, 'undo', preparedEditor), 'committed')
   assert.deepEqual(mirrorLogo, before.project.logoAssets)
-  assert.deepEqual(mirrorTechnical, before.project.technicalMarks)
+  assert.equal(read().project.technicalMarks, before.project.technicalMarks)
   assert.equal(mirrorGuided, null)
   const { background, editor: omittedEditor, ...legacy } = edited.project
   void background
   assert.equal(omittedEditor?.guidedLayout?.id, guidedLayout.id)
   assert.equal(root.acknowledgeDiscHistoryProjection({ ...basis(),
-    projection: { ...legacy, logoAssets: mirrorLogo, technicalMarks: mirrorTechnical } as DiscLegacyProjectProjection,
+    projection: { ...legacy, logoAssets: mirrorLogo, technicalMarks: read().project.technicalMarks } as DiscLegacyProjectProjection,
   }), 'committed')
   assert.equal(stepProjectedDiscHistory(root, 'redo', preparedEditor), 'committed')
   assert.equal(read().project, edited.project)
   assert.deepEqual(mirrorLogo, logoAssets)
-  assert.deepEqual(mirrorTechnical, technicalMarks)
+  assert.deepEqual(read().project.technicalMarks, technicalMarks)
   assert.deepEqual(mirrorGuided, guidedLayout)
 })

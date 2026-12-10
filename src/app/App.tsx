@@ -1,3 +1,4 @@
+import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts'
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
@@ -765,8 +766,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   })
   const {
     projectTechnicalMarks,
-    setProjectTechnicalMarks,
-    resetProjectTechnicalMarks,
+    visibleTechnicalMarks, technicalMarkRangeGesture, technicalMarkDrag, setGroupVisibility: handleTechnicalMarkGroupVisibility,
+    resetCaseTechnicalSources,
     handleTechnicalMarkToggle,
     handleTechnicalMarkUpload,
     handleTechnicalMarkSourceChange,
@@ -778,6 +779,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleRemoveTechnicalMarkAsset,
   } = useTechnicalMarks({
     selectedDiscTemplate,
+    finishOtherGesture: () => finishBackgroundDrag().status === 'success',
     announceStatus,
   })
   const {
@@ -936,10 +938,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       value: projectPlatformMarks,
       setValue: setProjectPlatformMarks,
     },
-    technicalMarks: {
-      value: projectTechnicalMarks,
-      setValue: setProjectTechnicalMarks,
-    },
+    technicalMarks: { value: visibleTechnicalMarks, ...technicalMarkDrag },
   })
   const {
     cancelCaseInsertPreviewPointerDrag,
@@ -1042,7 +1041,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         setProjectRatingBadge(fields.ratingBadge)
         setProjectMediaMark(fields.mediaMark)
         setProjectPlatformMarks(fields.platformMarks)
-        setProjectTechnicalMarks(fields.technicalMarks)
         if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
       })
   }
@@ -1161,7 +1159,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             break
           case 'mediaMark': if (mirror.presetField('mediaMark')) setProjectMediaMark(owners.mediaMark); break
           case 'platformMarks': if (mirror.presetField('platformMarks')) setProjectPlatformMarks(owners.platformMarks); break
-          case 'technicalMarks': if (mirror.presetField('technicalMarks')) setProjectTechnicalMarks(owners.technicalMarks); break
         }
       }
       if (mirror.guided) setDiscGuidedWorkflow(guided)
@@ -1540,7 +1537,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetProjectRatingBadge(defaultDiscTemplate)
     resetProjectMediaMark(defaultDiscTemplate)
     resetProjectPlatformMarks()
-    resetProjectTechnicalMarks()
+    resetCaseTechnicalSources()
     resetSteamImportState()
     resetLocalSteamScreenshotSearch()
   }
@@ -1553,7 +1550,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     resetProjectRatingBadge(defaultDiscTemplate)
     resetProjectMediaMark(defaultDiscTemplate)
     resetProjectPlatformMarks()
-    resetProjectTechnicalMarks()
+    resetCaseTechnicalSources()
     invalidateAdditionalArtworkImport()
     setActiveCaseInsertTemplatePane('cover')
     setActiveCaseInsertNavigationSurface('front')
@@ -1746,7 +1743,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectRatingBadge,
       projectMediaMark,
       projectPlatformMarks,
-      projectTechnicalMarks,
     }) : null,
     [
       activeWorkspace,
@@ -1755,7 +1751,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       projectMediaMark,
       projectPlatformMarks,
       projectRatingBadge,
-      projectTechnicalMarks,
     ],
   )
 
@@ -1800,7 +1795,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           setProjectRatingBadge,
           setProjectMediaMark,
           setProjectPlatformMarks,
-          setProjectTechnicalMarks,
           restoreDiscTemplateState,
         },
         transientEditor: {
@@ -1915,7 +1909,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 projectMetadata: metadata,
                 projectMediaMark,
                 projectPlatformMarks,
-                projectTechnicalMarks,
+                projectTechnicalMarks: readCommittedTechnicalMarks(session.project.technicalMarks, template.selectedDiscTemplate),
                 exportGuides: readDiscExportGuides(session.project.export),
                 resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, metadata, content.valueSources),
                 projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
@@ -2085,7 +2079,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       setMediaMark: setProjectMediaMark,
       setPlatformMarks: setProjectPlatformMarks,
       setLogoAssets: setProjectLogoAssets,
-      setTechnicalMarks: setProjectTechnicalMarks,
       prepareGuidedAttachment(workflow, target, plan, current) {
         const projection = captureLegacyDiscProject()
         if (!projection || !normalizedProjectValueMatches(documentTemplate, current.template)) return null
@@ -2245,7 +2238,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     projectRatingBadge,
     projectMediaMark,
     projectPlatformMarks,
-    projectTechnicalMarks,
+    projectTechnicalMarks: visibleTechnicalMarks,
     selectedDiscTemplate,
     handleProjectMetadataChange,
     handleProjectMetadataFieldsChange: handleDisplayedMetadataFieldsChange,
@@ -2291,6 +2284,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handlePlatformMarkLayoutChange,
     handleClearPlatformMarkImage,
     handleResetPlatformMarkLayout,
+    handleTechnicalMarkGroupVisibility, technicalMarkRangeGesture,
     handleTechnicalMarkToggle,
     handleTechnicalMarkUpload,
     handleTechnicalMarkSourceChange,
@@ -2573,7 +2567,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           ratingBadge: projectRatingBadge,
           mediaMark: projectMediaMark,
           platformMarks: projectPlatformMarks,
-          technicalMarks: projectTechnicalMarks,
+          technicalMarks: visibleTechnicalMarks,
         }}
         discText={{
           settings: discTextSettings,

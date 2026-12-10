@@ -1,3 +1,4 @@
+import type { DeepReadonly } from '../types/deepReadonly.ts'
 import { getDefaultTechnicalMarkLayoutForTemplate } from '../layout/discTemplateLayoutDefaults.ts'
 import {
   isOptionalVisualFeatureEnabled,
@@ -589,7 +590,7 @@ function normalizeTechnicalMarkLayout(
 
 function normalizeTechnicalMarkAsset(
   value: TechnicalMarkValue,
-  asset: Partial<ProjectTechnicalMarkAsset> | undefined,
+  asset: DeepReadonly<Partial<ProjectTechnicalMarkAsset>> | undefined,
   selectedDiscTemplate?: DiscTemplate,
   fallbackId?: string,
 ): ProjectTechnicalMarkAsset {
@@ -622,7 +623,7 @@ function normalizeTechnicalMarkAsset(
 
 function normalizeAdditionalTechnicalMarkAssets(
   value: TechnicalMarkValue,
-  assets: Array<Partial<ProjectTechnicalMarkAsset>> | undefined,
+  assets: readonly DeepReadonly<Partial<ProjectTechnicalMarkAsset>>[] | undefined,
   selectedDiscTemplate?: DiscTemplate,
 ) {
   if (!Array.isArray(assets)) {
@@ -638,8 +639,44 @@ function normalizeAdditionalTechnicalMarkAssets(
     ))
 }
 
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function completeTechnicalAsset(asset: unknown) {
+  if (!record(asset) || typeof asset.label !== 'string' ||
+      (asset.source !== 'placeholder' && asset.source !== 'custom') ||
+      (asset.customImageDataUrl !== null && typeof asset.customImageDataUrl !== 'string')) return false
+  const { layout, customImageSize: size } = asset
+  return record(layout) && typeof layout.enabled === 'boolean' &&
+    [layout.x, layout.y, layout.scale].every(Number.isFinite) &&
+    (size === null || (record(size) && Number.isFinite(size.width) && Number.isFinite(size.height)))
+}
+
+export function isCompleteTechnicalMarks(marks: unknown): marks is ProjectTechnicalMarks {
+  if (!record(marks) || !Array.isArray(marks.values) || !record(marks.assets) ||
+      !marks.values.every(isTechnicalMarkValue) || new Set(marks.values).size !== marks.values.length ||
+      !Object.entries(marks.assets).every(([key, asset]) => isTechnicalMarkValue(key) && completeTechnicalAsset(asset))) return false
+  const { assets, additionalAssets } = marks
+  if (!marks.values.every(value => Object.hasOwn(assets, value))) return false
+  if (additionalAssets === undefined) return true
+  if (!record(additionalAssets)) return false
+  const ids = new Set<string>()
+  return Object.entries(additionalAssets).every(([key, entries]) => isTechnicalMarkValue(key) && Array.isArray(entries) &&
+    entries.every(asset => {
+      if (!completeTechnicalAsset(asset) || typeof asset.id !== 'string' || !asset.id || ids.has(asset.id)) return false
+      ids.add(asset.id)
+      return true
+    }))
+}
+
+/** Open already normalizes sparse records. Keep complete document artwork and its measured size by identity. */
+export function readCommittedTechnicalMarks(marks: DeepReadonly<ProjectTechnicalMarksInput> | undefined, template: DiscTemplate) {
+  return isCompleteTechnicalMarks(marks) ? marks : normalizeProjectTechnicalMarks(marks, template)
+}
+
 export function normalizeProjectTechnicalMarks(
-  technicalMarks: ProjectTechnicalMarksInput | undefined,
+  technicalMarks: DeepReadonly<ProjectTechnicalMarksInput> | undefined,
   selectedDiscTemplate?: DiscTemplate,
 ): ProjectTechnicalMarks {
   const defaults = createDefaultProjectTechnicalMarks()

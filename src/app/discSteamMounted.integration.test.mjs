@@ -841,6 +841,19 @@ test('Disc custom rating upload started before Save As is adopted by the same co
 })
 
 async function openDiscArtworkGestureTarget(page, kind) {
+  if (kind === 'technical') {
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Technical marks')
+    await page.getByLabel('Show technical marks', { exact: true }).check()
+    const card = page.locator('#technical-mark-label-audio').locator('xpath=ancestor::details[1]')
+    if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
+    await card.locator('#technical-mark-source-audio').selectOption('custom')
+    await card.locator('#technical-mark-upload-audio').setInputFiles({
+      name: 'audio.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await page.waitForFunction(url => window.readDiscHistoryProject().technicalMarks.assets.audio.customImageDataUrl === url, newer.dataUrl)
+    return card
+  }
   if (kind === 'title') {
     await revealInspectorRole(page, 'Game Title')
     await page.getByLabel('Show game logo', { exact: true }).check()
@@ -863,7 +876,7 @@ async function openDiscArtworkGestureTarget(page, kind) {
   return card
 }
 
-for (const kind of ['additional', 'title']) {
+for (const kind of ['additional', 'title', 'technical']) {
   test('a Disc ' + kind + ' artwork preview drag commits its release point once and cancellation preserves pixels', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -876,15 +889,15 @@ for (const kind of ['additional', 'title']) {
       const before = await captureProjectAndPng(page, 'before')
       const read = () => page.evaluate(kind => {
         const { revision, past } = window.readDiscHistoryDiagnostic()
-        return { revision, past, layout: (kind === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0]).layout }
+        return { revision, past, layout: (kind === 'technical' ? window.readDiscHistoryProject().technicalMarks.assets.audio : kind === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0]).layout }
       }, kind)
       const initial = await read()
-      const image = page.locator(kind === 'title' ? '.disc-title-artwork' : '.disc-additional-artwork-layer .disc-additional-artwork')
+      const image = page.locator(kind === 'technical' ? '.disc-technical-mark-layer' : kind === 'title' ? '.disc-title-artwork' : '.disc-additional-artwork-layer .disc-additional-artwork')
       async function hold() {
         const layout = (await read()).layout
         const options = []
         for (const axis of ['x', 'y']) {
-          const range = card.locator('input[type="range"][id$="-' + axis + '"]')
+          const range = card.locator(kind === 'technical' ? '#technical-mark-'+axis+'-audio' : 'input[type="range"][id$="-' + axis + '"]')
           const [min, max] = await range.evaluate(node => [Number(node.min), Number(node.max)])
           const offset = kind === 'title' && axis === 'x' ? 50 : 0
           for (const limit of [min, max]) options.push({ axis, left: limit + offset - layout[axis] })
@@ -925,7 +938,7 @@ for (const kind of ['additional', 'title']) {
       const edited = await captureProjectAndPng(page, 'applied')
       assert.notEqual(edited.png.pixels, before.png.pixels)
       const saved = edited.project.project
-      assert.deepEqual((kind === 'title' ? saved.titleArtwork : saved.additionalArtwork.elements[0]).layout, released.layout)
+      assert.deepEqual((kind === 'technical' ? saved.technicalMarks.assets.audio : kind === 'title' ? saved.titleArtwork : saved.additionalArtwork.elements[0]).layout, released.layout)
       const second = await hold()
       const cancelBox = await image.boundingBox()
       assert.ok(cancelBox && Math.abs(cancelBox[second.axis] - second.box[second.axis]) >= 0.5)
@@ -942,7 +955,7 @@ for (const kind of ['additional', 'title']) {
   })
 }
 
-for (const target of ['placement', 'frame', 'title']) {
+for (const target of ['placement', 'frame', 'title', 'technical']) {
   test('held Disc artwork ' + target + ' reaches Save and export once and can be cancelled', { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
     try {
@@ -953,12 +966,12 @@ for (const target of ['placement', 'frame', 'title']) {
       const card = await openDiscArtworkGestureTarget(page, target)
       if (target === 'frame') await card.getByLabel('Show border/frame', { exact: true }).check()
       await reveal(page, 'Project File')
-      const slider = card.locator('input[type="range"][id$="' + (target === 'frame' ? '-frame-width' : '-scale') + '"]')
+      const slider = card.locator(target === 'technical' ? '#technical-mark-scale-audio' : 'input[type="range"][id$="' + (target === 'frame' ? '-frame-width' : '-scale') + '"]')
       const value = slot => target === 'frame' ? slot.frame.width : slot.layout.scale
       const read = async () => {
         const state = await page.evaluate(target => {
           const { revision, past } = window.readDiscHistoryDiagnostic()
-          return { revision, past, slot: target === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0] }
+          return { revision, past, slot: target === 'technical' ? window.readDiscHistoryProject().technicalMarks.assets.audio : target === 'title' ? window.readDiscHistoryProject().titleArtwork : window.readDiscHistoryProject().additionalArtwork.elements[0] }
         }, target)
         return { revision: state.revision, past: state.past, value: value(state.slot) }
       }
@@ -987,9 +1000,9 @@ for (const target of ['placement', 'frame', 'title']) {
       await page.mouse.up()
       await drain(page)
       const applied = await page.evaluate(() => { window.finishDiscHistoryOutput('applied'); return window.readDiscHistoryOutput('applied') })
-      const stored = target === 'title' ? applied.project.project.titleArtwork : applied.project.project.additionalArtwork.elements[0]
+      const stored = target === 'technical' ? applied.project.project.technicalMarks.assets.audio : target === 'title' ? applied.project.project.titleArtwork : applied.project.project.additionalArtwork.elements[0]
       assert.equal(value(stored), live)
-      assert.deepEqual(stored.imageSize.contentBounds, newer.bounds)
+      assert.deepEqual((target === 'technical' ? stored.customImageSize : stored.imageSize).contentBounds, newer.bounds)
       assert.notEqual(applied.png.pixels, baseline.png.pixels)
       const committed = await read()
       assert.deepEqual(committed, { revision: before.revision + 1, past: Math.min(4, before.past + 1), value: live })
@@ -1218,7 +1231,7 @@ test('Disc rating artwork and supplemental USK controls keep distinct revisions 
 test('Disc technical marks retain earlier history across group visibility and repeated assets', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
-    await page.goto(origin + route)
+    await page.goto(origin + route + '#extendedDiscHistory')
     await page.locator('[data-smoke-id="home-new-disc"]').click()
     await reveal(page, 'Export Options')
     const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })

@@ -24,6 +24,7 @@ import type { BrandingPanelProps } from './types'
 type TechnicalMarkSetupControlsProps = Pick<
   BrandingPanelProps,
   | 'projectTechnicalMarks'
+  | 'handleTechnicalMarkGroupVisibility'
   | 'handleTechnicalMarkToggle'
   | 'handleTechnicalMarkUpload'
   | 'handleTechnicalMarkSourceChange'
@@ -64,6 +65,7 @@ function AddTechnicalMarkAssetButton({
 export function TechnicalMarkSetupControls({
   projectTechnicalMarks,
   handleTechnicalMarkToggle,
+  handleTechnicalMarkGroupVisibility,
   handleTechnicalMarkUpload,
   handleTechnicalMarkSourceChange,
   handleTechnicalMarkLayoutChange,
@@ -81,6 +83,11 @@ export function TechnicalMarkSetupControls({
   const currentLabel = enabledValues.length > 0 ? enabledValues.map(getTechnicalMarkLabel).join(', ') : 'None selected'
 
   const toggleEnabled = (enabled: boolean) => {
+    if (handleTechnicalMarkGroupVisibility) {
+      if (!enabled) setRememberedValues(getTechnicalMarkValuesForRemember(projectTechnicalMarks))
+      handleTechnicalMarkGroupVisibility(enabled, rememberedValues)
+      return
+    }
     if (enabled) {
       const valuesToRestore = getTechnicalMarkValuesForRestore(projectTechnicalMarks, rememberedValues)
       valuesToRestore.forEach((value) => projectTechnicalMarks.values.includes(value) ? handleTechnicalMarkLayoutChange(value, 'enabled', true) : handleTechnicalMarkToggle(value, true))
@@ -203,11 +210,14 @@ export function TechnicalMarkControls({
   selectedDiscTemplate,
   handleTechnicalMarkLayoutChange,
   handleResetTechnicalMarkLayout,
+  technicalMarkRangeGesture,
   ...props
 }: Pick<
   BrandingPanelProps,
   | 'projectTechnicalMarks'
   | 'selectedDiscTemplate'
+  | 'technicalMarkRangeGesture'
+  | 'handleTechnicalMarkGroupVisibility'
   | 'handleTechnicalMarkToggle'
   | 'handleTechnicalMarkUpload'
   | 'handleTechnicalMarkSourceChange'
@@ -234,6 +244,7 @@ export function TechnicalMarkControls({
           <>
             <EditorStackedRangeField
               id={`technical-mark-scale-${elementId}`}
+              pointerGesture={technicalMarkRangeGesture?.(value, 'scale', assetId)}
               label="Scale"
               min={0.25}
               max={2}
@@ -256,6 +267,7 @@ export function TechnicalMarkControls({
             />
             <EditorStackedRangeField
               id={`technical-mark-x-${elementId}`}
+              pointerGesture={technicalMarkRangeGesture?.(value, 'x', assetId)}
               label="X position"
               min={sliderRanges.x.min}
               max={sliderRanges.x.max}
@@ -268,6 +280,7 @@ export function TechnicalMarkControls({
             />
             <EditorStackedRangeField
               id={`technical-mark-y-${elementId}`}
+              pointerGesture={technicalMarkRangeGesture?.(value, 'y', assetId)}
               label="Y position"
               min={sliderRanges.y.min}
               max={sliderRanges.y.max}

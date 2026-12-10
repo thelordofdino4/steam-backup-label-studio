@@ -1,3 +1,4 @@
+import type { EditorRangePointerGesture } from '../../editor/EditorRangeField.tsx'
 import type { ChangeEvent } from 'react'
 import type { SteamLogoPlacement } from '../../../discText/index'
 import type { LogoCandidateDiscoveryState } from '../../../hooks/useLogoAssetDiscovery'
@@ -124,6 +125,8 @@ export type BrandingPanelProps = {
   ) => void
   handleClearPlatformMarkImage: (value: PlatformMarkValue) => void
   handleResetPlatformMarkLayout: (value: PlatformMarkValue) => void
+  handleTechnicalMarkGroupVisibility?: (enabled: boolean, remembered: TechnicalMarkValue[]) => void
+  technicalMarkRangeGesture?: (value: TechnicalMarkValue, field: 'scale' | 'x' | 'y', assetId?: string | null) => EditorRangePointerGesture
   handleTechnicalMarkToggle: (value: TechnicalMarkValue, enabled: boolean) => void
   handleTechnicalMarkUpload: (
     value: TechnicalMarkValue,
