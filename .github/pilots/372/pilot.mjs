@@ -746,8 +746,22 @@ try {
       const handle = label === 'move'
       const target = handle ? await one('[data-smoke-id="inline-text-move-handle"]') : await rangeId(label)
       if (!handle) {
-        policy()
-        await cmd('POST',element(target,'value'),{text:'\uE000',value:['\uE000']})
+        const clip = await cmd('POST','/execute/sync',{script:
+          'const row=arguments[0].closest(".contextual-text-ribbon-control-row"); const r=row.getBoundingClientRect(); return {left:r.left,right:r.right,y:r.top+r.height/2}',args:[{[elementId]:target}]})
+        const bounds = await rect(target)
+        if (bounds.x < clip.left || bounds.x + bounds.width > clip.right) {
+          const x = Math.round((clip.left+clip.right)/2), y = Math.round(clip.y)
+          const deltaX = Math.round(bounds.x + bounds.width/2 - x)
+          record('Revealing clipped ribbon range with horizontal wheel',{key,label,deltaX})
+          policy()
+          await cmd('POST','/actions',{actions:[{type:'wheel',id:'ribbon-wheel',actions:[
+            {type:'scroll',origin:'viewport',x,y,deltaX,deltaY:0,duration:250},
+          ]}]})
+          await waitFor('fully visible '+label+' range',async () => {
+            const current = await rect(target)
+            return current.x >= clip.left && current.x+current.width <= clip.right
+          })
+        }
       }
       const box = await rect(target)
       const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2)
