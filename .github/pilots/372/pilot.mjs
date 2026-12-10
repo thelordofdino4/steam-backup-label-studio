@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork','disc-repeat-layout'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,7 +24,9 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
-const discRepeat = surface === 'disc-repeat-artwork'
+const discRepeatLayout = surface === 'disc-repeat-layout'
+const discRepeat = discRepeatLayout || surface === 'disc-repeat-artwork'
+let repeatGeometry
 let repeatId
 let scaledRating, customRatingPixels, uskDefaultPixels
 const discPalette=surface==='disc-palette'
@@ -408,6 +410,50 @@ try {
   }
   const repeatLabel = 'Portable Disc artwork'
   const repeatGroup = () => primaryToggle('Show additional artwork')
+  async function readRepeatGeometry() {
+    const prefix = '#additional-artwork-' + repeatId
+    const layer = await one('.disc-additional-artwork-layer .disc-additional-artwork')
+    const position = await cmd('POST','/execute/sync',{script:'return [parseFloat(arguments[0].style.left),parseFloat(arguments[0].style.top)]',args:[{[elementId]:layer}]})
+    const frame = await named('//input[starts-with(@id,"additional-artwork-label-")]/ancestor::details[1]//label[normalize-space(.)="Show border/frame"]/input')
+    return { position, scale:Number(await prop(await one(prefix+'-scale'),'value')), frame:await prop(frame,'checked'),
+      width:Number(await prop(await one(prefix+'-frame-width'),'value')) }
+  }
+  async function changeRepeatGeometry() {
+    const prefix = '#additional-artwork-' + repeatId
+    const scale = await one(prefix+'-scale')
+    const initialScale = Number(await prop(scale,'value'))
+    const baseline = await output('before-geometry')
+    policy(); await cmd('POST',element(scale,'value'),{text:'\uE011',value:['\uE011']})
+    assert(Number(await prop(scale,'value')) < initialScale)
+    const frame = await named('//input[starts-with(@id,"additional-artwork-label-")]/ancestor::details[1]//label[normalize-space(.)="Show border/frame"]/input')
+    await click(frame)
+    const width = await one(prefix+'-frame-width')
+    const initialWidth = Number(await prop(width,'value'))
+    policy(); await cmd('POST',element(width,'value'),{text:'\uE010',value:['\uE010']})
+    assert(Number(await prop(width,'value')) > initialWidth)
+    const styled = await output('scaled-framed')
+    assert.notEqual(styled,baseline)
+    const layer = await one('.disc-additional-artwork-layer .disc-additional-artwork')
+    const box = await rect(layer), x = Math.round(box.x+box.width/2), y = Math.round(box.y+box.height/2)
+    const actualHit = await cmd('POST','/execute/sync',{script:'return document.elementFromPoint(arguments[1],arguments[2])?.closest(".disc-additional-artwork")===arguments[0]',args:[{[elementId]:layer},x,y]})
+    assert(actualHit, 'The displayed additional artwork must own the pointer target')
+    const initial = await readRepeatGeometry()
+    const disc = await rect(await one('[data-smoke-id="disc-preview"]'))
+    const room = []
+    for(const [i,axis] of ['x','y'].entries()) {
+      const control=await one(prefix+'-'+axis)
+      for(const limit of ['min','max'])room.push({axis, pixels:(Number(await prop(control,limit))-initial.position[i])*(axis==='x'?disc.width:disc.height)/100})
+    }
+    const best = room.sort((a,b)=>Math.abs(b.pixels)-Math.abs(a.pixels))[0]
+    assert(Math.abs(best.pixels)>=6)
+    const delta = Math.sign(best.pixels)*Math.min(15,Math.floor(Math.abs(best.pixels)/3))
+    await movePointer('repeat-pointer', [{type:'pointerMove',origin:'viewport',x,y},{type:'pointerDown',button:0},
+      {type:'pointerMove',origin:'viewport',x:x+(best.axis==='x'?delta:0),y:y+(best.axis==='y'?delta:0),duration:240},{type:'pointerUp',button:0}])
+    repeatGeometry = await readRepeatGeometry()
+    assert(Math.abs(repeatGeometry.position[best.axis==='x'?0:1]-initial.position[best.axis==='x'?0:1])>0.1)
+    assert.notEqual(await output('dragged-framed'), styled)
+    record('Disc scale, frame and preview movement verified',{initial,repeatGeometry})
+  }
   async function repeatCard() {
     const card = '//input[starts-with(@id,"additional-artwork-label-")]/ancestor::details[1]'
     if (!await prop(await named(card), 'open')) await click(await named(card + '/summary'))
@@ -612,6 +658,7 @@ try {
           return images.length === 1 && await prop(images[0], 'naturalWidth') === 30 && await prop(images[0], 'naturalHeight') === 19
         })
       } else assert.equal((await all('.disc-additional-artwork-layer')).length, 0)
+      if (edited && repeatGeometry) assert.deepEqual(await readRepeatGeometry(),repeatGeometry)
       record('Repeated Disc artwork control and preview verified', { edited, repeatId })
       return
     }
@@ -797,6 +844,7 @@ try {
         const file = await one('input[id^="additional-artwork-upload-"]')
         policy(); await cmd('POST',element(file,'value'),{text:screenshotPath})
         await verifySetting(true)
+        if(discRepeatLayout)await changeRepeatGeometry()
       } else {
         await click(await repeatGroup())
         await verifySetting(false)
@@ -1282,6 +1330,13 @@ try {
     const size = archive.slots[0][3]
     assert.deepEqual([size.width,size.height,size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     assert.equal(archive.copies,1)
+    if (discRepeatLayout) {
+      const geometry = JSON.parse(execFileSync('python',['-c','import json,zipfile,sys; s=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["additionalArtwork"]["elements"][0]; print(json.dumps([s["layout"],s["frame"]]))',dest],{encoding:'utf8'}))
+      const [layout,frame] = geometry
+      assert.equal(layout.scale,repeatGeometry.scale);assert.equal(frame.enabled,true);assert.equal(frame.width,repeatGeometry.width)
+      assert(Math.abs(layout.x-repeatGeometry.position[0])<0.001 && Math.abs(layout.y-repeatGeometry.position[1])<0.001)
+      record('Portable Disc frame, scale and final drag position verified',{geometry})
+    }
     record('Portable repeated Disc artwork, stable ID, one image and active bounds verified',{archive})
   }else if(discRatingArt){
     assert.equal(saved.guides.safeZone,true)
