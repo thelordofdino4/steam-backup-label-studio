@@ -2603,20 +2603,18 @@ native Tauri workflow acceptance remains unperformed.
 
 ### 15.3 Source-Of-Truth State
 
-Runtime feature-owner state remains source of truth while editing. After each
-committed React update, a focused application adapter synchronizes one complete
-normalized Disc or Case aggregate into the lifecycle session. Canonically equal
-content is a state/revision/publication no-op; a real change preserves session
-identity, recognized persistence format, selected path, clean baseline, and
-route while incrementing revision once. Save captures immutable `R` from this
-lifecycle-owned current project. After commit, it adopts `R` as baseline without
-recapturing editor state, so an in-flight `R+1` remains current and dirty.
-The same committed-render boundary synchronizes exact Disc or Case
-Front/Back/Spine navigation into session-only `lastEditorRoute`; identical,
-stale-session, and wrong-kind requests are no-ops, and route changes never
-alter project revision or dirty comparison. Return Home retains that state;
-Resume projects it back into the React shell without reading or restoring a
-project.
+The active lifecycle session owns the committed Disc or Case document. Each
+editor reads the accepted field and submits a typed edit. A real change
+advances the revision once and preserves the session, path and clean baseline.
+Save pins the accepted revision before opening the dialog and adopts it as the
+baseline on success. An edit accepted while the write is pending stays dirty.
+
+The navigation adapter publishes Disc or Case Front/Back/Spine navigation to
+`lastEditorRoute`. Navigation does not change the document revision or dirty
+state. Return Home retains the exact surface for Resume. Case Save records
+the admitted route's portable pane hint (Front opens Cover Sheet, Back and
+Spine open Tray Card), as specified by the project file format.
+
 Production Open accepts content-recognized legacy JSON or package input. The
 package crate, recognizer, native decode command, raw decode port, and package
 staging entry own no active session: the lifecycle Open owner alone adopts the
@@ -3232,7 +3230,7 @@ Close Window/Quit reuse the lifecycle guard, Save owner, revision authorization 
 
 ### Committed editor state and revision boundaries (#372)
 
-An active Disc or Case session owns its persisted document. Editors select the accepted field and commit a typed edit against the current session and revision. A held range or preview drag keeps its own temporary value. Release or an output command accepts that value once; cancellation discards it. Save pins the accepted document, and PNG export selects from that same revision. New and Open build and validate the destination before replacing the active session.
+An active Disc or Case session owns its persisted document. Editors select the accepted field and commit a typed edit against the current session and revision. A held range or preview drag keeps its own temporary value. Release or an output command accepts that value once. Cancellation discards it. Save pins the accepted document, and PNG export selects from that same revision. New and Open build and validate the destination before replacing the active session.
 
 Disc Guided progress is the document's optional editor field. The mounted workflow selects it on New, Open, preset application, import and history. The resolved preset attachment, picker selection, inactive custom template dimensions and uncommitted input remain local to the editor. A post-commit render acknowledgment validates the session, exact document and generation before releasing commands that need the new view.
 

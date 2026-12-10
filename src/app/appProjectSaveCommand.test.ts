@@ -336,6 +336,42 @@ test('direct Save uses the lifecycle-owned project without an editor capture por
   }
 })
 
+test('Case Save As pins the portable pane while navigation stays outside document history', async () => {
+  for (const surface of ['front', 'back', 'spine'] as const) {
+    const project = createBlankJewelCaseSavedProject('Pane selection')
+    const initial = stateFor(project, 'sbls-package-v1', 'original.sbls')
+    const later = surface === 'front' ? 'back' : 'front'
+    const harness = createHarness({
+      state: initial,
+      dialogResult: 'copy.sbls',
+      write: async () => {
+        assert.equal(navigate(later), 'synchronized')
+        return { status: 'success' }
+      },
+    })
+    function navigate(target: typeof surface) {
+      return harness.root.synchronizeCurrentEditorRoute({
+        kind: 'caseInsert', sessionId: 'stable-session',
+        route: { workspace: 'caseInsert', surface: target },
+      })
+    }
+    navigate(surface)
+    const admitted = harness.root.getLifecycleState().activeSession
+    assert.equal(admitted?.revision, initial.activeSession?.revision)
+    assert.equal(selectIsActiveProjectDirty(harness.root.getLifecycleState()), false)
+    const result = await harness.root.dispatch('project.save-as')
+    assert.equal(result.disposition === 'executed' && result.result.status, 'success')
+    const saved = harness.writeCalls[0].normalizedProject
+    assert.equal(saved.projectType, 'caseInsert')
+    if (saved.projectType !== 'caseInsert') throw new Error('Expected Case save')
+    assert.equal(saved.editor?.activeCaseInsertTemplatePane, surface === 'front' ? 'cover' : 'tray')
+    const current = harness.root.getLifecycleState().activeSession
+    assert.deepEqual(current?.lastEditorRoute, { workspace: 'caseInsert', surface: later })
+    assert.equal(current?.revision, admitted?.revision)
+    assert.equal(selectIsActiveProjectDirty(harness.root.getLifecycleState()), false)
+  }
+})
+
 test('Case Save preserves lifecycle-owned reserved artwork viewport and asset evidence in the package write input', async () => {
   const imageDataUrl = 'data:image/png;base64,YXJ0d29yay1ieXRlcw=='
   const project = createBlankJewelCaseSavedProject('Viewport Save')

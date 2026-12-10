@@ -1,3 +1,4 @@
+import { getCaseInsertNavigationRoute } from '../editor/editorNavigationShell.ts'
 import { imageImportFailureMessage } from '../image/importedImagePolicy.ts'
 import {
   commandFailed,
@@ -19,9 +20,6 @@ import {
   projectPinnedDiscSave,
   type ApplicationLifecycleState,
 } from '../lifecycle/projectSession.ts'
-import {
-  captureNormalizedProjectSnapshot,
-} from '../lifecycle/canonicalProject.ts'
 import type { SavedProject } from '../project/projectTypes.ts'
 import {
   createCaseInsertProjectSaveSnapshot,
@@ -165,13 +163,18 @@ async function runSave(
       persistedProject = projectPinnedDiscSave(pin)
       adoptWrittenRevision = (state, path) => adoptPinnedDiscSave(state, pin, path)
     } else {
-      const writtenProject = captureNormalizedProjectSnapshot(
-        session.project as unknown as SavedProject,
-      )
-      persistedProject = createCaseInsertProjectSaveSnapshot(
-        writtenProject as Extract<typeof writtenProject, Readonly<{ projectType: 'caseInsert' }>>,
+      const writtenProject = session.project
+      const saved = createCaseInsertProjectSaveSnapshot(
+        writtenProject,
         session.caseInsertPresetApplication,
       )
+      saved.editor = {
+        ...saved.editor,
+        activeCaseInsertTemplatePane: getCaseInsertNavigationRoute(
+          session.lastEditorRoute.surface,
+        ).caseInsertPane,
+      }
+      persistedProject = saved
       adoptWrittenRevision = (state, path) => adoptSavedProjectBaseline(state, {
         acceptedSnapshot: writtenProject as unknown as SavedProject,
         currentPath: path,

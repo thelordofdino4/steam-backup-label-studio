@@ -3464,6 +3464,7 @@ test('Case tray guide pair commits as one edit and survives Save, PNG and histor
     const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
     assert.equal(await trim.isChecked(), false)
     const before = await captureProjectAndPng(page, 'before')
+    assert.equal(before.project.project.editor?.activeCaseInsertTemplatePane, 'tray', 'the saved package must reopen on the selected Tray Card')
     const read = () => page.evaluate(() => ({ history: window.readCaseSteamDiagnostic(), captures: window.discLegacyCaptureCount }))
     const start = await read()
     await trim.check()

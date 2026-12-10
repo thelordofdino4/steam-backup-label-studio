@@ -745,3 +745,11 @@ The Case PNG adapter still read an active Case view independently of the revisio
 The Case export unit test explicitly required its former zero-argument adapter. Verify instead that the command passes the exact active Case session and revision once. Preserve the existing canceled-dialog result and single-capture assertion.
 
 All 87 focused document/Guided/Open/PNG command tests passed, as did the complete mounted Classic history, Disc guide Save/PNG/history and Case Tray guide Save/PNG/history sequences. The initial full suite had retained the old zero-argument Case export assertion; it now confirms the accepted Case head reaches output once.
+
+### Saved Case pane (#372)
+
+Open a new Case, change Template from Cover Sheet to Tray Card and save. The project file specification says the saved coarse pane should restore Tray Card on fresh Open. Navigation itself must leave history and dirty state unchanged. Check the saved package editor field before enabling the Tray trim guide; compare the same saved field through guide Undo/Redo.
+
+The mounted Tray Card route failed at the first Save: the stored editor.activeCaseInsertTemplatePane was cover after selecting Tray Card. The committed session route is separate from document edits, but Case Save copied the pane last present in the opened project. Project the admitted route to the portable Cover Sheet or Tray Card hint at the save boundary, before the dialog or asynchronous write. Verify the same route, a concurrent navigation during Save, and a fresh native Open before switching panes.
+
+The mounted Tray guide test passed with the saved Tray hint, one history step, matching Save and PNG through Undo/Redo. All 21 Save command tests passed, including Front, Back and Spine, later navigation during the write, and a clean unchanged document revision. The full mounted and hosted standalone checks exercise separate runtime boundaries.
