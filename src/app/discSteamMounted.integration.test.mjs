@@ -1682,6 +1682,81 @@ test('Disc HTML source and the plain custom note both survive a history round tr
   } finally { await page.close() }
 })
 
+for (const [key,role,field,label] of [['title','Game Title','x','X'], ['copyright','Legal Text','arcDegrees','Arc']]) {
+  test('held Disc text range preserves history and reaches Save and PNG once for ' + field, { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await reveal(page, 'Game')
+      await reveal(page, 'Additional metadata')
+      await page.locator(key === 'title' ? '#game-title' : '#game-metadata-copyright').fill('Archive Studio Edition')
+      await reveal(page, 'Export Options')
+      const guide = page.getByLabel('Safe zone guide', { exact: true })
+      await guide.check()
+      await revealInspectorRole(page, role)
+      const row = page.locator('[data-smoke-id="disc-sidebar-text-' + key + '"]')
+      await row.getByRole('checkbox').check()
+      await reveal(page, 'Project File')
+      const before = await captureProjectAndPng(page, 'before')
+      await row.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-tab-utilities"]').click()
+      const slider = page.getByRole('slider', { name: label, exact: true })
+      const read = () => page.evaluate(([key,field]) => {
+        const { revision, past } = window.readDiscHistoryDiagnostic()
+        return { revision, past, value: window.readDiscHistoryProject().discText.layout[key][field] }
+      }, [key,field])
+      const initial = await read()
+      async function hold(fraction) {
+        await slider.scrollIntoViewIfNeeded()
+        const box = await slider.boundingBox()
+        assert.ok(box)
+        const y = box.y + box.height / 2
+        await page.mouse.move(box.x + box.width / 2, y)
+        await page.mouse.down()
+        await page.mouse.move(box.x + box.width * fraction, y, { steps: 5 })
+        await drain(page)
+        return Number(await slider.inputValue())
+      }
+      const value = await hold(0.67)
+      assert.notEqual(value, initial.value)
+      assert.deepEqual(await read(), initial, 'the accepted document must stay pinned while the range is held')
+      await page.evaluate(() => window.armDiscHistoryOutput('applied'))
+      for (const [button,part] of [['Save Project','project'],['Export PNG','png']]) {
+        await page.getByRole('button', { name: button, exact: true }).press('Enter')
+        await page.waitForFunction(part => !!window.readDiscHistoryOutput('applied')?.[part], part)
+      }
+      await page.mouse.up()
+      await drain(page)
+      const applied = await page.evaluate(() => {
+        window.finishDiscHistoryOutput('applied')
+        return window.readDiscHistoryOutput('applied')
+      })
+      assert.equal(applied.project.project.discText.layout[key][field], value)
+      assert.notEqual(applied.png.pixels, before.png.pixels)
+      const committed = { revision: initial.revision + 1, past: Math.min(4, initial.past + 1), value }
+      assert.deepEqual(await read(), committed)
+      await slider.evaluate(node => node.addEventListener('pointerdown', event => { node.dataset.activePointer = String(event.pointerId) }, { once: true }))
+      assert.notEqual(await hold(0.34), value)
+      await slider.evaluate(node => {
+        const pointerId = Number(node.dataset.activePointer)
+        if (!Number.isInteger(pointerId) || pointerId <= 0) throw Error('Missing pointer id')
+        node.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId }))
+      })
+      await page.mouse.up()
+      await drain(page)
+      assert.deepEqual(await read(), committed)
+      assert.equal(Number(await slider.inputValue()), value)
+      assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      assert.equal(await guide.isChecked(), true)
+      const undone = await captureProjectAndPng(page, 'undo')
+      assert.deepEqual(undone.project, before.project)
+      assert.equal(undone.png.pixels, before.png.pixels)
+    } finally { await page.close() }
+  })
+}
+
 for (const control of ['alignment','legal mode','layout preset','style preset']) {
   test('Disc printed text appearance preserves earlier history for ' + control, { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
