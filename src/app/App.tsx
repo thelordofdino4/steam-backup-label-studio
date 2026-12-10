@@ -820,6 +820,16 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   } = useAdditionalArtwork({
     selectedDiscTemplate,
     announceStatus,
+    commitCollection(before, group, accept) {
+      if (finishBackgroundDrag().status !== 'success') return false
+      const snapshot = applicationLifecycleRoot.getStateSnapshot()
+      const session = snapshot.state.activeSession
+      const rendered = applicationCommandSnapshot.lifecycle.activeSession
+      if (session?.kind !== 'disc' || session.id !== rendered?.id || session.revision !== rendered.revision ||
+          !normalizedProjectValueMatches(before, session.project.additionalArtwork)) return false
+      return applyDiscEditorDocumentEdit(applicationLifecycleRoot, { current: session, expectedGeneration: snapshot.generation },
+        { kind: 'additional-artwork', group }, unstable_batchedUpdates, accept)
+    },
   })
   const {
     logoCandidateDiscovery,
