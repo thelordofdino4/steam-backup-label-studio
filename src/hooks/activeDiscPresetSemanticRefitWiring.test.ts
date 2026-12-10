@@ -221,8 +221,11 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
     getFunctionSource(discTextSource, 'handleDiscTextToggle'),
     /key === 'title' && checked[\s\S]*?applyActivePresetTitleLayout\(\{/,
   )
+  for (const handler of ['handleDiscTextStyleChange', 'discTextStyleRangeGesture']) {
+    assert.match(getFunctionSource(discTextSource, handler), /planStyleChange\(/)
+  }
   assert.match(
-    getFunctionSource(discTextSource, 'handleDiscTextStyleChange'),
+    getFunctionSource(discTextSource, 'planStyleChange'),
     /didDiscTextPresetFitStyleChange\([\s\S]*?key === 'title' && presetFitStyleChanged[\s\S]*?applyActivePresetTitleLayout\(\{/,
   )
   assert.match(
@@ -230,7 +233,7 @@ test('Title and Legal content/style semantics refit without hijacking manual lay
     /key === 'title' \|\| key === 'copyright'[\s\S]*?areDiscPresetFitStylesEquivalent\([\s\S]*?areDiscTextStylesMeasurementEquivalent\(/,
   )
   assert.match(
-    getFunctionSource(discTextSource, 'handleDiscTextStyleChange'),
+    getFunctionSource(discTextSource, 'planStyleChange'),
     /key === 'copyright' && presetFitStyleChanged[\s\S]*?applyActivePresetCopyrightLayout\(\{/,
   )
   assert.match(
