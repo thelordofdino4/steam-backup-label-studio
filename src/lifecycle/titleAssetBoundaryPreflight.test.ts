@@ -110,6 +110,13 @@ test('Disc custom game logo replacement preserves its original Steam image and p
   const { background, ...legacy } = projectPinnedDiscSave(pinDiscSaveRevision(changed))
   assert.ok(background)
   assert.equal(root.acknowledgeDiscHistoryProjection({ sessionId: changed.id, expectedGeneration: root.getStateSnapshot().generation, projection: legacy }), 'committed')
+  const oldProject = projectPinnedDiscSave(pinned)
+  const { background: previousBackground, ...oldLegacy } = oldProject
+  assert.ok(previousBackground)
+  assert.equal(root.synchronizeDiscLegacyProject({ sessionId: changed.id, legacy: oldLegacy }), 'invalid')
+  assert.equal(root.synchronizeCurrentProject({ sessionId: changed.id, kind: 'disc', project: oldProject }), 'invalid')
+  assert.equal(session(), changed)
+  assert.equal(root.getStateSnapshot().discHistory?.past.length, 1)
   assert.equal(root.commitDiscEditorDocumentEdit({ ...update, expectedGeneration: root.getStateSnapshot().generation, change: { kind: 'restore' } }), 'committed')
   assert.deepEqual(projectPinnedDiscSave(pinDiscSaveRevision(session())).titleArtwork, saved.titleArtwork)
   assert.equal(root.getStateSnapshot().discHistory?.past.length, 2)
