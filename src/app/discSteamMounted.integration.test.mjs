@@ -1215,6 +1215,66 @@ test('Disc rating artwork and supplemental USK controls keep distinct revisions 
   } finally { await page.close() }
 })
 
+test('Disc technical marks retain earlier history across group visibility and repeated assets', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    const guide = page.getByRole('checkbox', { name: 'Safe zone guide', exact: true })
+    await guide.check()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Technical marks')
+    await reveal(page, 'Project File')
+    const group = page.getByLabel('Show technical marks', { exact: true })
+    const state = () => page.evaluate(() => {
+      const { past, revision } = window.readDiscHistoryDiagnostic()
+      return { past, revision, captures: window.discLegacyCaptureCount, marks: window.readDiscHistoryProject().technicalMarks }
+    })
+    const history = [await state()]
+    const step = async action => {
+      await action()
+      await drain(page)
+      history.push(await state())
+    }
+    const before = await captureProjectAndPng(page, 'before')
+    await step(() => group.check())
+    const openCard = async id => {
+      const card = page.locator('#technical-mark-label-' + id).locator('xpath=ancestor::details[1]')
+      if (!await card.evaluate(element => element.open)) await card.locator(':scope > summary').click()
+    }
+    await openCard('audio')
+    await step(() => page.getByRole('button', { name: 'Add another audio technical mark', exact: true }).click())
+    const id = history.at(-1).marks.additionalAssets.audio[0].id
+    await openCard(id)
+    await step(() => page.locator('#technical-mark-label-' + id).fill('Archive audio'))
+    await step(() => group.uncheck())
+    const hidden = history.at(-1).marks
+    assert.equal(hidden.assets.audio.layout.enabled, false)
+    assert.equal(hidden.additionalAssets.audio[0].layout.enabled, false)
+    assert.equal(hidden.additionalAssets.audio[0].label, 'Archive audio')
+    await step(() => group.check())
+    const edited = await captureProjectAndPng(page, 'applied')
+    assert.notEqual(edited.png.pixels, before.png.pixels)
+    assert.deepEqual(history.map(s => s.past), history.map((_, i) => i + 1))
+    assert.deepEqual(history.map(s => s.revision), history.map((_, i) => history[0].revision + i))
+    assert.ok(history.every(s => s.captures === history[0].captures))
+    for (const direction of ['undo', 'redo']) {
+      const states = direction === 'undo' ? history.slice(0, -1).reverse() : history.slice(1)
+      for (const expected of states) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+        assert.deepEqual((await state()).marks, expected.marks)
+        assert.equal(await guide.isChecked(), true)
+      }
+      const restored = await captureProjectAndPng(page, direction)
+      const expected = direction === 'undo' ? before : edited
+      assert.deepEqual(restored.project, expected.project)
+      assert.equal(restored.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
 for (const edit of ['system and value', 'scale and Reset']) test('Disc primary rating ' + edit + ' keeps prior history and output', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
