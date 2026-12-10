@@ -10,7 +10,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const surface = process.env.MATRIX_SURFACE
-assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art'].includes(surface))
+assert(['guides','badge','case','template-baseline','template-candidate','list-baseline','list-candidate','block-cover','block-tray','spine-content','screenshots','cover-artwork','primary-artwork','spine-artwork','spine-primary','cover-company','tray-company','spine-company','cover-banner','spine-banner','cover-marks','tray-marks','spine-marks','cover-rating','spine-placement','avoid-cover','avoid-tray','avoid-spine','avoid-list','style-cover','style-tray','style-spine','style-list','width-cover','width-tray','width-spine','width-list','game-fields','disc-palette','disc-lockup','disc-placement','disc-game','disc-rating','disc-rating-art','disc-repeat-artwork'].includes(surface))
 const isTemplate=surface.startsWith('template-')
 const isList=surface.startsWith('list-')
 const isBlock=surface.startsWith('block-')
@@ -24,6 +24,8 @@ const gameCase=surface==='game-fields'
 const discGame=surface==='disc-game'
 const discRating=surface==='disc-rating'
 const discRatingArt=surface==='disc-rating-art'
+const discRepeat = surface === 'disc-repeat-artwork'
+let repeatId
 let scaledRating, customRatingPixels, uskDefaultPixels
 const discPalette=surface==='disc-palette'
 const discLockup=surface==='disc-lockup'
@@ -96,7 +98,8 @@ if(discPalette){
   project.steamBackupLogo.bannerColors=Object.fromEntries(paletteFields.map(([field,,,authored])=>[field,authored]))
 }
 if(!isCase)project.export={guideMode:'safeZone'}
-if(discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
+if(discRepeat)project.additionalArtwork = { enabled: false, elements: [] }
+if(discRepeat||discRating||discRatingArt)project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
 if(discGame){
   project.export={guides:{centerHole:false,outerEdge:false,printableArea:false,safeZone:false}}
   project.titleArtwork.layout.enabled=false
@@ -113,7 +116,7 @@ if(surface==='badge'){
   project.discNumberArtwork={mode:'text',badgeSet:'starterRing'}
 }
 let screenshotBytes, screenshotPath
-if(discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
+if(discRepeat||discRatingArt||discLockup||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating) {
   const {makeDiscSteamPngFixtures}=await import(pathToFileURL(resolve('src/app/testing/discSteamPngFixtures.mjs')))
   screenshotBytes=Buffer.from(makeDiscSteamPngFixtures(1,2).newer.bytes)
   screenshotPath=join(folder,'disposable-screenshot.png')
@@ -403,7 +406,20 @@ try {
     record('Decoded exported RGBA',{name,width:measured[0],height:measured[1],digest:measured[2]})
     return measured[2]
   }
+  const repeatLabel = 'Portable Disc artwork'
+  const repeatGroup = () => primaryToggle('Show additional artwork')
+  async function repeatCard() {
+    const card = '//input[starts-with(@id,"additional-artwork-label-")]/ancestor::details[1]'
+    if (!await prop(await named(card), 'open')) await click(await named(card + '/summary'))
+    return one('input[id^="additional-artwork-label-"]')
+  }
   async function openControl(){
+    if (discRepeat) {
+      const group = '//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Additional Artwork"]]]'
+      if (!await prop(await named(group), 'open')) await click(await named(group + '/summary'))
+      await repeatGroup()
+      return
+    }
     if(discRating||discRatingArt){
       const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Info Logos"]]]'
       const id=await named(role)
@@ -585,6 +601,20 @@ try {
     await click(await one('#'+side+'-spine-title-orientation option[value="'+angle+'"]'))
   }
   async function verifySetting(edited){
+    if (discRepeat) {
+      assert.equal(await prop(await repeatGroup(), 'checked'), edited)
+      if (edited) {
+        const field = await repeatCard()
+        assert.equal(await prop(field, 'value'), repeatLabel)
+        assert.equal(await prop(field, 'id'), 'additional-artwork-label-' + repeatId)
+        await waitFor('decoded repeated Disc artwork', async () => {
+          const images = await all('.disc-additional-artwork-layer img')
+          return images.length === 1 && await prop(images[0], 'naturalWidth') === 30 && await prop(images[0], 'naturalHeight') === 19
+        })
+      } else assert.equal((await all('.disc-additional-artwork-layer')).length, 0)
+      record('Repeated Disc artwork control and preview verified', { edited, repeatId })
+      return
+    }
     if(discRatingArt){
       assert.equal(await prop(await primaryToggle('Show rating badge'),'checked'),edited)
       if(edited){
@@ -755,7 +785,33 @@ try {
       await shot('visible-number-badge',badge)
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
-  async function changeSetting(edited){
+  async function changeSetting(edited, expectedPixels){
+    if (discRepeat) {
+      if (edited) {
+        await click(await repeatGroup())
+        await click(await button('Add artwork element'))
+        const label = await repeatCard()
+        repeatId = (await prop(label, 'id')).slice('additional-artwork-label-'.length)
+        assert(repeatId)
+        policy(); await cmd('POST',element(label,'value'),{text:'\uE009a\uE000'+repeatLabel})
+        const file = await one('input[id^="additional-artwork-upload-"]')
+        policy(); await cmd('POST',element(file,'value'),{text:screenshotPath})
+        await verifySetting(true)
+      } else {
+        await click(await repeatGroup())
+        await verifySetting(false)
+        assert.equal(await output('group-hidden'), original)
+        await click(await repeatGroup())
+        await verifySetting(true)
+        assert.equal(await output('group-shown'), expectedPixels)
+        await click(await one('button[aria-label="Delete artwork 1"]'))
+        assert.equal((await all('input[id^="additional-artwork-label-"]')).length,0)
+        assert.equal((await all('.disc-additional-artwork-layer')).length,0)
+        await click(await repeatGroup())
+        await verifySetting(false)
+      }
+      return
+    }
     if(discRatingArt){
       const additional=()=>primaryToggle('Show additional USK badge')
       if(edited){
@@ -1166,8 +1222,8 @@ try {
     await verifySetting(edited)
   }
   await openControl();await verifySetting(false)
-  if(discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
-  if(discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
+  if(discRepeat||discRatingArt||discRating||discGame||gameCase||placement||avoidance)await panel('Export Options')
+  if(discRepeat||discRatingArt||discRating||discGame||gameCase||avoidance||placement||isList||isScreens||primaryArt||spineArt||spinePrimary||company||spineCompany||banner||marks||rating){assert.equal(await readGuide(),false);await click(await checkbox());assert.equal(await readGuide(),true)}
   const original=await output('original')
   await changeSetting(true)
   const edited=await output('edited');assert.notEqual(edited,original)
@@ -1216,6 +1272,17 @@ try {
       'import json,zipfile,sys; b=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["steamBackupLogo"]; print(json.dumps([b["placement"],b["bannerColors"]]))',dest],{encoding:'utf8'}))
     assert.deepEqual(banner,['top',Object.fromEntries(paletteFields.map(([key,,original])=>[key,original]))])
     record('Portable Disc banner palette and placement verified',{banner})
+  }else if(discRepeat){
+    assert.equal(saved.guides.safeZone,true)
+    const archive = JSON.parse(execFileSync('python',['-c',
+      'import json,hashlib,zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); g=json.loads(z.read("project.json"))["additionalArtwork"]; print(json.dumps(dict(enabled=g["enabled"],slots=[[s["id"],s["label"],s["layout"]["enabled"],s["imageSize"]] for s in g["elements"]],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
+    assert.equal(archive.enabled,true)
+    assert.equal(archive.slots.length,1)
+    assert.deepEqual(archive.slots[0].slice(0,3),[repeatId,repeatLabel,true])
+    const size = archive.slots[0][3]
+    assert.deepEqual([size.width,size.height,size.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
+    assert.equal(archive.copies,1)
+    record('Portable repeated Disc artwork, stable ID, one image and active bounds verified',{archive})
   }else if(discRatingArt){
     assert.equal(saved.guides.safeZone,true)
     const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); b=p["ratingBadge"]; u=b["uskBadge"]; print(json.dumps(dict(primary=[p["metadata"]["ratingSystem"],p["metadata"]["ratingValue"],b["source"],b["layout"]["enabled"]],size=b["customImageSize"],usk=[u["ratingValue"],u["layout"]["enabled"],u["layout"]["scale"]],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
@@ -1386,7 +1453,7 @@ try {
     record('Reopened manual title in the active pane',{pane:blockPane,value:blockMarker})
   }
   assert.equal(await output('reopened'),edited)
-  await changeSetting(false)
+  await changeSetting(false, edited)
   assert.equal(await output('restored'),original)
   assert.equal(sha(readFileSync(dest)),packageHash)
   record('Reopened selection and restored pixels verified',{surface})

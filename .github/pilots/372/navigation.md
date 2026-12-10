@@ -68,3 +68,5 @@ The product head advanced only to split an incorrect root test expectation: a bu
 The Windows pilot reached built-in PEGI and exported its pixels, then WebDriver rejected the upload path as non-string. The pilot fixture initializer omitted disc-rating-art, so screenshotPath was undefined and the product had received no upload. Include rating artwork in disposable PNG generation and limit the Case slot assertion to Case fixtures. Repeat the same controls and native round trip on a82a2f51.
 
 Verify the identical corrected PNG fixture against df5a47a5. The sole change since a82a2f51 updates the preset wiring test to check both semantic fitting paths and manual geometry.
+
+Disc repeated artwork uses a disposable blank collection and the Additional Artwork inspector. Enable the group, add one element, expand the generated card, edit its label and upload the padded PNG through its file control. Check stable ID, dimensions, visible preview, portable asset and RGBA before and after native Open. Hide/show then delete the slot and verify the corresponding PNGs.
