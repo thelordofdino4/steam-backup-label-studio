@@ -1,5 +1,5 @@
 import type { ApplicationLifecycleCompositionRoot as Root } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import { normalizedProjectValueMatches, discTextProjectionMatches, discTextContentNeedsProjection } from '../lifecycle/canonicalProject.ts'
+import { normalizedProjectValueMatches, discTextProjectionMatches } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import type { DiscLegacyProjectProjection } from '../project/createProjectSnapshot.ts'
 
@@ -27,7 +27,7 @@ export function applyDiscEditorDocumentEdit(
   root: Root, basis: { current: DiscProjectSession; expectedGeneration: number },
   operation: DiscEditorDocumentOperation,
   batch: (apply: () => void) => void,
-  project: (accepted: DiscProjectSession) => void,
+  project?: (accepted: DiscProjectSession) => void,
 ): boolean {
   let applied = false
   batch(() => {
@@ -40,8 +40,8 @@ export function applyDiscEditorDocumentEdit(
     if (current?.kind !== 'disc' || current.id !== basis.current.id ||
         current.revision !== basis.current.revision + (result === 'committed' ? 1 : 0) ||
         (result === 'committed' && !snapshot.discHistoryProjectionPending &&
-          ((operation.kind !== 'text-content' && operation.kind !== 'text-appearance' && operation.kind !== 'text-visibility') || discTextContentNeedsProjection(basis.current.project, current.project)))) return
-    project(current)
+          ((operation.kind !== 'text-content' && operation.kind !== 'text-appearance' && operation.kind !== 'text-visibility') || basis.current.project.editor !== current.project.editor))) return
+    project?.(current)
     applied = true
   })
   return applied

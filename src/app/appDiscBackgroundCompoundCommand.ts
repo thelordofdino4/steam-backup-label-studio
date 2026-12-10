@@ -11,8 +11,6 @@ type DirectPresetMirrorField = Exclude<keyof DiscPresetSiblingFields, 'discText'
 export type DiscBackgroundCompoundMirrorScope = Readonly<{
   currentInteraction: boolean
   presetField(field: DirectPresetMirrorField): boolean
-  discTextLayout: boolean
-  discTextSettings: boolean
   primaryRatingLayout: boolean
   supplementalRatingLayout: boolean
   guided: boolean
@@ -47,10 +45,6 @@ export function commitPreparedDiscBackgroundCompound(
       currentInteraction,
       presetField: field => !!fields && Object.hasOwn(fields, field) &&
         matches(fields[field], current.project[field]),
-      discTextLayout: fields?.discText?.layout !== undefined &&
-        matches(fields.discText.layout, current.project.discText?.layout),
-      discTextSettings: fields?.discText?.settings !== undefined &&
-        matches(fields.discText.settings, current.project.discText?.settings),
       primaryRatingLayout: fields?.ratingBadge !== undefined &&
         matchesRating(fields.ratingBadge.layout, current.project.ratingBadge?.layout),
       supplementalRatingLayout: fields?.ratingBadge !== undefined &&

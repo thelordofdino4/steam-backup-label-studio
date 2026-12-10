@@ -1,4 +1,4 @@
-import { createDiscTextContentSelector } from '../discText/committedContent.ts'
+import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { discTemplates, type RestorableDiscTemplateState } from '../templates/discTemplateStateModel.ts'
@@ -11,8 +11,7 @@ import type { ActiveDiscPresetState } from '../presets/discPresetTargetedApplica
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import { isCommittedDiscProject, discTextProjectionMatches, normalizedProjectValueMatches, type DeepReadonly } from '../lifecycle/canonicalProject.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
-import { DISC_TEXT_KEYS } from '../discText/constants.ts'
-import type { DiscTextLayout, DiscTextLayoutSettings } from '../discText/types.ts'
+import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
 import { createSavedDiscGuidedLayout, restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
@@ -142,34 +141,14 @@ export function prepareDiscHistoryProjection(
         break
       }
       case 'editor': break
-      case 'discText': {
-        const previous = current.project.discText
-        const next = target.discText
-        if (!previous || !next) return null
-        const previousLayout = previous.layout
-        const layout = next.layout
-        const projected = new Set(['layout', 'settings', 'valueSources', 'values', 'titleValue', 'htmlSources', 'markdownSources', 'styles'])
-        for (const field of new Set([...Object.keys(previous), ...Object.keys(next)])) {
-          if (!projected.has(field) && !normalizedProjectValueMatches(Reflect.get(previous, field), Reflect.get(next, field))) return null
-        }
-        if (!normalizedProjectValueMatches(previousLayout, layout)) {
-          if (!layout) return null
-          const nextLayout = { ...layout }
-          for (const key of DISC_TEXT_KEYS) {
-            const item = layout[key]
-            if (!isCompleteTextLayout(item)) return null
-            nextLayout[key] = { ...item }
-          }
-          plan.discTextLayout = nextLayout as DiscTextLayoutSettings
-        }
-        break
-      }
+      case 'discText': break
       default:
         return null
     }
   }
   const guidedMayNeedRefit = plan.template || plan.game || plan.metadata ||
     current.project.discText?.valueSources !== target.discText?.valueSources || current.project.discText?.settings !== target.discText?.settings ||
+    current.project.discText?.layout !== target.discText?.layout ||
     current.project.discText?.values !== target.discText?.values || current.project.discText?.titleValue !== target.discText?.titleValue ||
     current.project.discText?.htmlSources !== target.discText?.htmlSources || current.project.discText?.markdownSources !== target.discText?.markdownSources || current.project.discText?.styles !== target.discText?.styles
   if (guidedMayNeedRefit || !normalizedProjectValueMatches(current.project.editor, target.editor)) {
@@ -230,15 +209,6 @@ function isCompleteTechnicalMarks(marks: DeepReadonly<ProjectTechnicalMarksInput
       Object.values(marks.additionalAssets).every(entries => Array.isArray(entries) && entries.every(isCompleteTechnicalAsset))))
 }
 
-function isCompleteTextLayout(layout: Partial<DiscTextLayout> | undefined): layout is DiscTextLayout {
-  return !!layout && [layout.x, layout.y, layout.width, layout.scale, layout.fontSizePt, layout.arcDegrees]
-    .every(Number.isFinite) &&
-    (layout.align === 'left' || layout.align === 'center' || layout.align === 'right') &&
-    (layout.mode === 'straight' || layout.mode === 'curved') &&
-    (layout.arcSide === 'top' || layout.arcSide === 'bottom') &&
-    typeof layout.avoidVisualElements === 'boolean'
-}
-
 function cloneImageSize(size: BackgroundImageSize): BackgroundImageSize
 function cloneImageSize(size: BackgroundImageSize | null): BackgroundImageSize | null
 function cloneImageSize(size: BackgroundImageSize | null): BackgroundImageSize | null {
@@ -281,7 +251,7 @@ export function prepareDiscHistoryGuidedAttachment({
       platformMarks: plan.platformMarks ?? rendered.platformMarks,
       logoAssets: plan.logoAssets ?? rendered.logoAssets,
       discTextSettings: content.settings,
-      discTextLayout: plan.discTextLayout ?? rendered.discTextLayout,
+      discTextLayout: plan.discTextLayout ?? readCommittedDiscTextLayout(target.discText?.layout, target.steamBackupLogo.placement, template),
       discTextStyles: content.styles,
       discTextTitleValue: content.titleValue,
       discTextHtmlSources: content.htmlSources,
@@ -322,7 +292,6 @@ export function stepProjectedDiscHistory(
       workflow: DiscGuidedWorkflowState, target: DiscProjectSession['project'],
       plan: DiscHistoryProjection, current: DiscProjectSession['project'],
     ): (() => void) | null
-    setDiscTextLayout(value: DiscTextLayoutSettings): void
   }>,
 ): ReturnType<ApplicationLifecycleCompositionRoot['stepDiscDocumentHistory']> {
   const basis = root.getStateSnapshot()
@@ -355,7 +324,6 @@ export function stepProjectedDiscHistory(
     if (plan.platformMarks) editor.setPlatformMarks(plan.platformMarks)
     if (plan.logoAssets) editor.setLogoAssets(plan.logoAssets)
     if (plan.technicalMarks) editor.setTechnicalMarks(plan.technicalMarks)
-    if (plan.discTextLayout) editor.setDiscTextLayout(plan.discTextLayout)
     applyGuided?.()
   })
   if (!result) throw new Error('The history editor batch must run synchronously.')

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createDiscTextContentSelector } from '../discText/committedContent.ts'
+import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
 import { normalizeCustomDiscTemplate } from '../disc/geometry.ts'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import { materializeDiscProject, replaceCapturedDiscPrintedText } from '../lifecycle/canonicalProject.ts'
 import { createLoadedProjectSession, pinDiscSaveRevision, projectPinnedDiscSave, synchronizeActiveProjectContent } from '../lifecycle/projectSession.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
-import { createDefaultDiscTemplateState } from '../templates/discTemplateStateModel.ts'
+import { createDefaultDiscTemplateState, getSelectedDiscTemplate } from '../templates/discTemplateStateModel.ts'
 import type { DiscTextLayoutSettings } from '../discText/types.ts'
 import type {
   ProjectAdditionalArtwork, ProjectLogoAssets, ProjectTechnicalMarks, ProjectTitleArtwork,
@@ -339,11 +339,14 @@ test('the Disc content view normalizes legacy sources and reuses unaffected text
   assert.equal(initial.titleValue, '')
 })
 
-for (const field of ['settings', 'valueSources'] as const) {
+for (const field of ['settings', 'valueSources', 'layout'] as const) {
   test('a delayed Disc compatibility write cannot replace accepted ' + field, () => {
     const { root, read, basis, acknowledge, snapshot } = setup()
     const initial = read()
-    const edit = field === 'settings'
+    const edit = field === 'layout'
+      ? { kind: 'text-appearance' as const, key: 'title' as const,
+          fittedLayout: { ...initial.project.discText!.layout!.title as DiscTextLayoutSettings['title'], x: 23 } }
+      : field === 'settings'
       ? { kind: 'text-visibility' as const, key: 'developer' as const, enabled: true, completeSlot: false }
       : { kind: 'text-content' as const, key: 'developer' as const, value: 'Archive', source: 'manual' as const, html: null, completeSlot: false }
     assert.equal(root.commitDiscEditorDocumentEdit({ ...basis(), ...edit }), 'committed')
@@ -375,4 +378,17 @@ test('sparse Disc bindings infer legacy manual content and preserve explicit cho
   const matched = select(text, undefined, { ...metadata, developer: 'Old studio' })
   assert.equal(matched.valueSources.developer, 'metadata')
   assert.equal(matched.settings, first.settings)
+})
+
+test('Disc geometry keeps complete accepted coordinates and resolves sparse legacy leaves', () => {
+  const template = getSelectedDiscTemplate(createDefaultDiscTemplateState())
+  const saved = createBlankDiscSavedProject().discText!.layout!
+  const complete = readCommittedDiscTextLayout(saved, 'top', template)
+  assert.equal(complete, saved)
+  const sparse = readCommittedDiscTextLayout({ title: { x: 0, y: 83.625 }, copyright: { arcDegrees: 81 } }, 'top', template)
+  assert.equal(sparse.title.x, 0)
+  assert.equal(sparse.title.y, 83.625)
+  assert.equal(sparse.copyright.arcDegrees, 81)
+  assert.equal(sparse.copyright.mode, 'curved')
+  assert.equal(sparse.developer.fontSizePt, complete.developer.fontSizePt)
 })

@@ -319,19 +319,6 @@ export function getSatisfiedDiscGuidedSlotIdsForMetadataAction(
   return completedSlotIds
 }
 
-export function completeDiscGuidedSlotsForMetadataAction(
-  onDiscGuidedSlotCompleted: DiscGuidedSlotCompletionHandler,
-  state: DiscGuidedSlotState,
-  affectedFields: readonly (keyof ProjectMetadata)[],
-) {
-  for (const slotId of getSatisfiedDiscGuidedSlotIdsForMetadataAction(
-    state,
-    affectedFields,
-  )) {
-    onDiscGuidedSlotCompleted(slotId)
-  }
-}
-
 export function completeDiscGuidedRatingBadgeAction(
   onDiscGuidedSlotCompleted: DiscGuidedSlotCompletionHandler,
   metadata: Pick<ProjectMetadata, 'ratingSystem'>,

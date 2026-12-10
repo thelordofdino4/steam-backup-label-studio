@@ -78,7 +78,7 @@ import {
   normalizedProjectValueMatches,
   replaceCapturedDiscAdditionalArtwork, type DiscAdditionalArtworkEdit,
   discArtworkKeys, discArtworkMatches, replaceCapturedDiscTitleArtwork, type DiscTitleArtworkEdit,
-  rejoinAuthoredDiscText, discTextContentNeedsProjection,
+  discTextProjectionMatches,
   replaceCapturedDiscMetadataSuggestions, type DiscMetadataSuggestionsEdit,
   replaceCapturedDiscPrintedText, type DiscTextContentEdit, type DiscTextVisibilityEdit, type DiscTextAppearanceEdit,
   replaceCapturedDiscGameTextField, type DiscGameTextFieldEdit, replaceCapturedDiscRating, type DiscPrimaryRatingEdit, type DiscRatingAppearanceEdit,
@@ -509,11 +509,11 @@ export function createApplicationLifecycleCompositionRoot(
     'schemaVersion', 'projectType', 'editor', 'title', 'savedAt', 'game',
     'metadata', 'logoAssets',
     'ratingBadge', 'mediaMark', 'platformMarks',
-    'technicalMarks', 'discText',
+    'technicalMarks',
   ])
 
   // Older callers may echo document-owned settings. Verify them before accepting legacy fields.
-  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template', ...discArtworkKeys])
+  const discLegacyReadKeys = new Set([...discLegacyKeys, ...discSettingKeys, 'template', 'discText', ...discArtworkKeys])
   function discSteamSelectionMatches(game: unknown, session: DiscProjectSession) {
     if (!game || typeof game !== 'object') return false
     const entry = Object.getOwnPropertyDescriptor(game, 'selectedSteamGame')
@@ -525,8 +525,8 @@ export function createApplicationLifecycleCompositionRoot(
     if (!fields || !discSettingsMatch(fields, session.project, true) || !discSteamSelectionMatches(fields.game, session) ||
         !discArtworkMatches(fields, session.project, true) ||
         (Object.hasOwn(fields, 'template') && !normalizedProjectValueMatches(fields.template, session.project.template))) return null
-    const text = rejoinAuthoredDiscText(fields.discText, session.project.discText, true)
-    if (text !== undefined) fields.discText = text
+    if (!discTextProjectionMatches(fields.discText, session.project.discText)) return null
+    delete fields.discText
     for (const key of discArtworkKeys) delete fields[key]
     delete fields.template
     for (const key of discSettingKeys) delete fields[key]
@@ -624,7 +624,7 @@ export function createApplicationLifecycleCompositionRoot(
         !discArtworkMatches(project, session.project) ||
         !discSettingsMatch(project, session.project) || !normalizedProjectValueMatches(project.template, session.project.template))) return 'invalid'
       if (session.kind === 'disc' && isCapturedSavedDiscProject(project)) {
-        rejoinAuthoredDiscText(project.discText, session.project.discText, false)
+        if (!normalizedProjectValueMatches(project.discText, session.project.discText)) return 'invalid'
       }
       if (session.kind === 'caseInsert' && input.expectedRevision !== undefined && input.expectedRevision !== session.revision) return 'stale-session'
       if (session.kind === 'caseInsert' && (project.projectType !== 'caseInsert' ||
@@ -783,7 +783,7 @@ export function createApplicationLifecycleCompositionRoot(
           const project = edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' ? replaceCapturedDiscPrintedText(session.project, edit) :
             edit.kind === 'game-text-field' ? replaceCapturedDiscGameTextField(session.project, edit) :
             replaceCapturedDiscRating(session.project, edit)
-          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance' || edit.kind === 'text-visibility') && !discTextContentNeedsProjection(session.project, project)
+          const policy = (edit.kind === 'text-content' || edit.kind === 'text-appearance' || edit.kind === 'text-visibility') && session.project.editor === project.editor
             ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
           return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }
