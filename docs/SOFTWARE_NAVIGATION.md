@@ -705,3 +705,11 @@ The mounted group and custom PC cases passed with earlier history, cancellation 
 The corrected preset check and platform history cases passed in the broad run. One existing asynchronous right-spine upload case failed in browser setup loading its local page with ERR_NO_BUFFER_SPACE before the replacement assertion. Run the asynchronous import suite alone on the same source and compare its retired-session cases.
 
 All 70 asynchronous replacement/import tests passed together on the same platform-mark source, including the right-spine case.
+
+### Disc developer and publisher logos (#372)
+
+From Home choose a new Disc, enable Safe zone guide, expand Company Logos and Developer / publisher logos. Enable Developer, upload a transparent fixture, add an additional logo and rename it. Compare the original and edited package and rendered PNG through four Undo and Redo steps. Use the generated stable logo ID when checking repeat edit and restore.
+
+The first mounted run reached both Save and PNG checkpoints and stopped in the test reader. The package transport receipt wraps project content under its project key beside its asset table. Read the nested package field before evaluating history and repeat the same controls.
+
+The corrected reader verified the additional label, transparent image bounds and changed PNG. After all four logo edits the editor had zero Undo entries instead of five including the earlier guide. The logo hook still writes its mounted group and the whole-project synchronization installs it. Move primary and repeat edits into the Disc transaction owner, keep geometry drafts until release and export the pinned revision. Recheck the same controls and the separate Case sources.

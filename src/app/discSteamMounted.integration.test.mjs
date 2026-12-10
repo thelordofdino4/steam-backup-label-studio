@@ -935,6 +935,46 @@ async function openDiscArtworkGestureTarget(page, kind) {
   return card
 }
 
+test('Disc company logo edits keep the earlier guide and repeated logo identity through Undo and Redo', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route + '#extendedDiscHistory')
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Export Options')
+    await page.getByLabel('Safe zone guide', { exact: true }).check()
+    await revealInspectorRole(page, 'Company Logos')
+    await requireInspectorSection(page, 'Developer / publisher logos')
+    await reveal(page, 'Project File')
+    const start = await captureProjectAndPng(page, 'before')
+    const before = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    await page.getByLabel('Show developer logo', { exact: true }).check()
+    const card = page.locator('.logo-asset-card').filter({ has: page.locator('#developer-logo-upload') })
+    await card.locator('#developer-logo-upload').setInputFiles({ name: 'developer.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+    await page.waitForFunction(url => window.readDiscHistoryProject().logoAssets.developerLogoDataUrl === url, newer.dataUrl)
+    await card.getByRole('button', { name: 'Add additional logo', exact: true }).click()
+    const label = page.locator('#developer-additional-logo-1-label')
+    const repeat = label.locator('xpath=ancestor::details[1]')
+    if (!await repeat.evaluate(node => node.open)) await repeat.locator(':scope > summary').click()
+    await label.fill('Second studio')
+    await drain(page)
+    const changed = await captureProjectAndPng(page, 'applied')
+    const after = await page.evaluate(() => window.readDiscHistoryDiagnostic())
+    assert.equal(changed.project.project.logoAssets.additionalDeveloperLogos[0].label, 'Second studio')
+    assert.deepEqual(changed.project.project.logoAssets.developerLogoSize.contentBounds, newer.bounds)
+    assert.notEqual(changed.png.pixels, start.png.pixels)
+    assert.equal(after.past, before.past + 4)
+    for (const [direction, expected] of [['undo', start], ['redo', changed]]) {
+      for (let index = 0; index < 4; index++) {
+        assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+        await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      }
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
 test('Disc operating system group preserves both marks and the earlier guide through Undo and Redo', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
