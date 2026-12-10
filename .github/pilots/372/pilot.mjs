@@ -27,6 +27,7 @@ const discRatingArt=surface==='disc-rating-art'
 const discTitle = surface === 'disc-title-source'
 const discRepeatLayout = surface === 'disc-repeat-layout'
 const discRepeat = discRepeatLayout || surface === 'disc-repeat-artwork'
+let titleScale, originalTitleScale
 let repeatGeometry
 let repeatId
 let scaledRating, customRatingPixels, uskDefaultPixels
@@ -861,6 +862,14 @@ try {
       if (edited) {
         const file = await one('#title-artwork-upload')
         policy(); await cmd('POST', element(file,'value'), { text: screenshotPath })
+        await verifySetting(true)
+        const initialPixels = await output('custom-before-scale')
+        const scale = await one('#title-artwork-scale')
+        originalTitleScale = Number(await prop(scale,'value'))
+        policy(); await cmd('POST',element(scale,'value'),{text:'\uE014',value:['\uE014']})
+        titleScale = Number(await prop(scale,'value'))
+        assert(titleScale > originalTitleScale)
+        assert.notEqual(await output('custom-scaled'),initialPixels)
       } else {
         await click(await primaryToggle('Show game logo'))
         await waitFor('hidden game logo', async () => (await all('img[alt="Game title artwork"]')).length === 0)
@@ -868,6 +877,10 @@ try {
         await click(await primaryToggle('Show game logo'))
         await verifySetting(true)
         assert.equal(await output('shown-custom'), expectedPixels)
+        const scale = await one('#title-artwork-scale')
+        assert.equal(Number(await prop(scale,'value')),titleScale)
+        policy(); await cmd('POST',element(scale,'value'),{text:'\uE012',value:['\uE012']})
+        assert.equal(Number(await prop(scale,'value')),originalTitleScale)
         await click(await button('Restore Steam default game logo'))
       }
       await verifySetting(edited)
@@ -1190,6 +1203,10 @@ try {
         await spineImages(2)
         assert.equal(await output('right-shown'),leftDefaultPixels)
         await click(await mirror())
+        const scale = await one('#title-artwork-scale')
+        assert.equal(Number(await prop(scale,'value')),titleScale)
+        policy(); await cmd('POST',element(scale,'value'),{text:'\uE012',value:['\uE012']})
+        assert.equal(Number(await prop(scale,'value')),originalTitleScale)
         await click(await button('Restore Steam default game logo'))
         await click(await sideToggle('Show background image',1))
       }
@@ -1363,9 +1380,9 @@ try {
   }else if(discTitle){
     assert.equal(saved.guides.safeZone, true)
     const archive = JSON.parse(execFileSync('python', ['-c',
-      'import json,zipfile,sys,hashlib; z=zipfile.ZipFile(sys.argv[1]); t=json.loads(z.read("project.json"))["titleArtwork"]; d=t["defaultSteamLogo"]; print(json.dumps([t["source"],t["layout"]["enabled"],t["imageSize"],d["steamArtworkAssetId"],d["imageSize"],sum(hashlib.sha256(z.read(k)).hexdigest()==sys.argv[2] for k in z.namelist())]))', dest, sha(screenshotBytes)], {encoding:'utf8'}))
-    const [source, enabled, current, defaultId, remembered, copies] = archive
-    assert.deepEqual([source,enabled,defaultId,copies], ['custom',true,'synthetic-steam-title',1])
+      'import json,zipfile,sys,hashlib; z=zipfile.ZipFile(sys.argv[1]); t=json.loads(z.read("project.json"))["titleArtwork"]; d=t["defaultSteamLogo"]; print(json.dumps([t["source"],t["layout"],t["imageSize"],d["steamArtworkAssetId"],d["imageSize"],sum(hashlib.sha256(z.read(k)).hexdigest()==sys.argv[2] for k in z.namelist())]))', dest, sha(screenshotBytes)], {encoding:'utf8'}))
+    const [source, layout, current, defaultId, remembered, copies] = archive
+    assert.deepEqual([source,layout.enabled,layout.scale,defaultId,copies], ['custom',true,titleScale,'synthetic-steam-title',1])
     assert.deepEqual([current.width,current.height,current.contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     assert.deepEqual([remembered.width,remembered.height,remembered.contentBounds],[24,14,{x:3,y:2,width:10,height:5}])
     record('Verified portable custom Disc game logo and remembered Steam image', { archive })
@@ -1559,6 +1576,29 @@ try {
   assert.equal(await output('reopened'),edited)
   await changeSetting(false, edited)
   assert.equal(await output('restored'),original)
+  if (discTitle) {
+    const selector='.disc-title-artwork-layer .disc-title-artwork'
+    const layer=await one(selector)
+    const screen=await rect(layer), x=Math.round(screen.x+screen.width/2), y=Math.round(screen.y+screen.height/2)
+    const hit=await cmd('POST','/execute/sync',{script:'return document.elementFromPoint(arguments[1],arguments[2])?.closest(".disc-title-artwork")===arguments[0]',args:[{[elementId]:layer},x,y]})
+    assert(hit,'The visible game logo must own the pointer')
+    const ranges=[]
+    const disc=await rect(await one('[data-smoke-id="disc-preview"]'))
+    for (const axis of ['x','y']) {
+      const slider=await one('#title-artwork-'+axis), current=Number(await prop(slider,'value'))
+      for(const limit of ['min','max'])ranges.push({axis,space:(Number(await prop(slider,limit))-current)*(axis==='x'?disc.width:disc.height)/100})
+    }
+    const best=ranges.sort((a,b)=>Math.abs(b.space)-Math.abs(a.space))[0]
+    assert(Math.abs(best.space)>=6)
+    const delta=Math.sign(best.space)*Math.min(15,Math.floor(Math.abs(best.space)/3))
+    await movePointer('game-logo-pointer',[{type:'pointerMove',origin:'viewport',x,y},{type:'pointerDown',button:0},
+      {type:'pointerMove',origin:'viewport',x:x+(best.axis==='x'?delta:0),y:y+(best.axis==='y'?delta:0),duration:240},{type:'pointerUp',button:0}])
+    const end=await rect(await one(selector))
+    assert(Math.abs(end[best.axis]-screen[best.axis])>1)
+    assert.notEqual(await output('dragged-steam-title'),original)
+    record('Verified actual game logo preview drag and changed RGBA',{axis:best.axis, movement:end[best.axis]-screen[best.axis]})
+  }
+
   assert.equal(sha(readFileSync(dest)),packageHash)
   record('Reopened selection and restored pixels verified',{surface})
   assert.equal(sha(readFileSync(fixture)),hash)

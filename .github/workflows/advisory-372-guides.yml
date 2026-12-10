@@ -1,4 +1,4 @@
-name: Advisory native Disc artwork placement and frame
+name: Advisory native Disc game logo edits
 on:
   push:
     branches: [pilot/372-document-native]
@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: disc-repeat-layout
-            source: 3d027608fb8f1356c4f0c681c66f5da720aef702
+          - surface: disc-title-source
+            source: fc4cd49d1416db56550373c4f38acb21c3eb144c
     runs-on: windows-2022
     timeout-minutes: 42
     env:

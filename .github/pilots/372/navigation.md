@@ -76,3 +76,5 @@ From exact #486 Home, open the disposable Disc with the synthetic Steam selectio
 Disc repeated artwork placement uses the named range controls and the actual additional artwork layer. Change scale, enable the slot border and change its width. Read the slider limits and visible target bounds, then drag in the permitted direction. Compare the native package, reopened preview and decoded exports across both geometry changes, group visibility and deletion.
 
 Disc Game Title uses a disposable project with a visible synthetic 24 by 14 remembered Steam logo and the separate 30 by 19 custom PNG. Enable the Safe zone guide, open the Game Title inspector and upload the custom logo. Save and reopen the package, check both source bounds and the actual preview. Hide and reshow the custom logo, restore the Steam default and compare the decoded exports.
+
+For the title gesture candidate, change Scale by one normal keyboard step before Save, then verify the exact stored and reopened scale. Restore the original scale and Steam logo, compare the original RGBA and use the admitted pointer on the rendered logo to verify movement and a changed export.
