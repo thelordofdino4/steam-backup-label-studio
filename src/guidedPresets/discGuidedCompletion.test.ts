@@ -371,9 +371,11 @@ test('completion architecture has no reactive, DOM, preset-definition, or App sl
     (appSource.match(
       /onDiscGuidedSlotCompleted:\s*completeActiveDiscGuidedSlot/g,
     ) ?? []).length,
-    7,
+    6,
   )
-  // Background supplies the eighth owner through a compound document commit;
+  const documentSource = readFileSync('src/lifecycle/canonicalProject.ts','utf8')
+  assert.match(documentSource, /completeCapturedDiscSlot\(project\.editor, DISC_GUIDED_COMPLETION_SLOT_IDS\.mediaFormatMark\)/)
+  // Media and Background include completion in their document commits;
   // App still has no slot-specific applicability policy.
   assert.match(appSource, /prepareGuidedCompletion\(slotId, session\)/)
   assert.match(ownerSources, /prepareGuidedCompletion\?\.\(\s*DISC_GUIDED_COMPLETION_SLOT_IDS\.backgroundImage, session\)/)

@@ -77,7 +77,7 @@ function Owner() {
  const background = useBackgroundImage({discPreviewSize:600,steamLogoPlacement:'top',announceStatus})
  const title = useTitleArtwork({selectedDiscTemplate,steamLogoPlacement:'top',announceStatus})
  const logos = useProjectLogoAssets({selectedDiscTemplate,announceStatus})
- const media = useMediaMarkState({selectedDiscTemplate,announceStatus})
+ const media = useMediaMarkState({selectedDiscTemplate,announceStatus,finishOtherGesture:()=>true,afterGuidedChange:()=>{throw Error('Unexpected Guided state')}})
  const rating = useRatingBadgeState({selectedDiscTemplate,projectMetadata:metadataInput,announceStatus})
  const caseEditor = useCaseInsertTemplateEditor({editTemplateArtwork:(_pane,change)=>{setCaseState(change)},projectJewelCase:caseState,setProjectJewelCase:setCaseState,editTemplateTextContent:(_pane,_collection,_id,change)=>setCaseState(change),announceStatus})
  const spine = useJewelCaseSpineEditor({editSpineArtwork:(_side,change)=>{setCaseState(change)},editSpineTitlePlacement:(_side,change)=>setCaseState(change),editSpineText:(_target,change)=>setCaseState(change),setSpineMirrored:mirrored=>{setCaseState(state=>({...state,spine:{...state.spine,mirrored}}));return true},projectJewelCase:caseState,setProjectJewelCase:setCaseState,announceStatus})
