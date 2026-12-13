@@ -698,11 +698,21 @@ function getRatingBadgePlaceholderAsset(
   }
 }
 
-/** Package v1 stores registered Case rating artwork by identity on all four surfaces. */
-export function getRegisteredCaseRatingAsset(source: ProjectImageAssetProvenance | null | undefined) {
+/** Package v1 stores registered Case rating and media artwork by identity on all four surfaces. */
+export function getRegisteredCaseMarkAsset(source: ProjectImageAssetProvenance | null | undefined) {
   if (!source || (source.source !== 'built-in' && source.source !== 'placeholder') ||
       typeof source.sourceId !== 'string') return null
-  const [role, system, value] = source.sourceId.split(':')
+  const parts = source.sourceId.split(':')
+  if (parts[0] === 'case-media') {
+    const [, media, theme] = parts
+    if (parts.length !== 3 || !Object.hasOwn(MEDIA_MARK_PLACEHOLDER_IMAGE_URLS, media) ||
+        (theme !== 'light' && theme !== 'dark')) return null
+    return {
+      id: media === 'bluRay' ? 'media:bluRay' : `media:${media}:${theme}`,
+      imageUrl: getMediaMarkPlaceholderImageUrl(media as MediaMarkValue, theme),
+    }
+  }
+  const [role, system, value] = parts
   if (role !== 'case-rating' || (system !== 'ESRB' && system !== 'PEGI' && system !== 'USK')) return null
   const catalogue = { ESRB: ESRB_RATING_BADGE_IMAGE_URLS, PEGI: PEGI_RATING_BADGE_IMAGE_URLS, USK: USK_RATING_BADGE_IMAGE_URLS }
   if (!Object.hasOwn(catalogue[system], value)) return null

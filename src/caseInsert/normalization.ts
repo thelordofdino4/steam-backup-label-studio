@@ -1,4 +1,4 @@
-import { getRegisteredCaseRatingAsset } from '../assets/assetManifest.ts'
+import { getRegisteredCaseMarkAsset } from '../assets/assetManifest.ts'
 import {
   DEFAULT_CASE_INSERT_TEMPLATE_TYPE,
   type SupportedCaseInsertTemplateType,
@@ -287,7 +287,7 @@ function normalizeCaseInsertImageSlot(
   value: unknown,
   defaults: ProjectCaseInsertImageSlot,
   options: {
-    restoreRatingArtwork?: boolean
+    restoreMarkArtwork?: boolean
     supportsSteamDefaultLogo?: boolean
     reservedArtworkViewportOwner?: CaseInsertReservedArtworkViewportOwner
   } = {},
@@ -330,7 +330,7 @@ function normalizeCaseInsertImageSlot(
     ),
     label: normalizeString(record.label, defaults.label),
     enabled: normalizeBoolean(record.enabled, defaults.enabled),
-    imageDataUrl: imageDataUrl ?? (options.restoreRatingArtwork ? getRegisteredCaseRatingAsset(imageSource)?.imageUrl ?? null : null),
+    imageDataUrl: imageDataUrl ?? (options.restoreMarkArtwork ? getRegisteredCaseMarkAsset(imageSource)?.imageUrl ?? null : null),
     imageSource,
     imageSize: normalizeImageSize(record.imageSize) ?? defaults.imageSize,
     defaultSteamLogo,
@@ -347,7 +347,7 @@ function normalizeCaseInsertImageSlotArray(
   labelPrefix: string,
   defaults: ProjectCaseInsertImageSlot[] = [],
   options: Readonly<{
-    restoreRatingArtwork?: boolean
+    restoreMarkArtwork?: boolean
     reservedArtworkViewportOwner?: CaseInsertReservedArtworkViewportOwner
   }> = {},
 ) {
@@ -647,7 +647,7 @@ function normalizeCaseInsertSurfaceState(
       `${idPrefix}-mark`,
       `${labelPrefix} mark`,
       defaults.markSlots,
-      { restoreRatingArtwork: true },
+      { restoreMarkArtwork: true },
     ),
     textBlocks: normalizeCaseInsertTextBlockArray(
       record.textBlocks ?? record.text,
@@ -824,7 +824,7 @@ function normalizeJewelCaseSpineSideState(
       `${idPrefix}-mark`,
       'Mark',
       defaults.markSlots,
-      { restoreRatingArtwork: true },
+      { restoreMarkArtwork: true },
     ),
     title: normalizeCaseInsertTextBlock(record.title ?? record.titleText, defaults.title),
     textBlocks: normalizeCaseInsertTextBlockArray(
