@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { EditorInspectorDepthContext } from './editorInspectorContext'
 import type {
   CaseInsertNavigationSurfaceId,
@@ -42,45 +42,62 @@ export function CaseInsertSurfaceTabs({
     supportedSurfaceIds,
   )
 
-  if (surfaceItems.length <= 1) {
-    return null
+  function navigateWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const index = surfaceItems.findIndex(item => item.active)
+    let nextIndex: number
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = (index + 1) % surfaceItems.length
+        break
+      case 'ArrowLeft':
+        nextIndex = (index + surfaceItems.length - 1) % surfaceItems.length
+        break
+      case 'Home':
+        nextIndex = 0
+        break
+      case 'End':
+        nextIndex = surfaceItems.length - 1
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    const next = surfaceItems[nextIndex]
+    const tab = event.currentTarget.querySelector<HTMLButtonElement>(`#case-surface-${next.id}`)
+    tab?.focus({ preventScroll: true })
+    onSurfaceChange(next.id)
   }
 
-  const tabList = (
-    <div
-      className="case-insert-surface-tabs"
-      role="tablist"
-      aria-label="Case insert surfaces"
-      data-smoke-id={EDITOR_NAVIGATION_SHELL_SMOKE_IDS.caseInsertSurfaceTabs}
-    >
-      {surfaceItems.map((surface) => (
-        <button
-          className={`case-insert-surface-tab${
-            surface.active ? ' is-active' : ''
-          }`}
-          data-smoke-id={surface.smokeId}
-          type="button"
-          role="tab"
-          aria-selected={surface.active}
-          key={surface.id}
-          onClick={() => onSurfaceChange(surface.id)}
-        >
-          {surface.label}
-        </button>
-      ))}
-    </div>
-  )
-
-  if (!trailingAction) {
-    return tabList
-  }
+  if (!surfaceItems.length) return null
 
   return (
     <div className="case-insert-surface-tabs-shell">
-      {tabList}
-      <div className="case-insert-surface-tabs-action">
-        {trailingAction}
+      <div
+        className="case-insert-surface-tabs"
+        role="tablist"
+        aria-label="Case insert surfaces"
+        data-smoke-id={EDITOR_NAVIGATION_SHELL_SMOKE_IDS.caseInsertSurfaceTabs}
+        onKeyDown={navigateWithKeyboard}
+      >
+        {surfaceItems.map((surface) => (
+          <button
+            className={`case-insert-surface-tab${surface.active ? ' is-active' : ''}`}
+            data-smoke-id={surface.smokeId}
+            id={`case-surface-${surface.id}`}
+            type="button"
+            role="tab"
+            aria-selected={surface.active}
+            aria-controls="case-surface-controls"
+            tabIndex={surface.active ? 0 : -1}
+            key={surface.id}
+            onClick={() => onSurfaceChange(surface.id)}
+          >
+            {surface.label}
+          </button>
+        ))}
       </div>
+      {trailingAction}
     </div>
   )
 }

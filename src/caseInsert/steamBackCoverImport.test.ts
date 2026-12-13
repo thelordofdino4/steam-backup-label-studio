@@ -172,7 +172,7 @@ for (const enabled of [false, true]) {
     if (enabled) {
       assert.equal(result.statusMessage, 'Steam back-cover text: 5 enabled, 0 hidden. Existing visibility settings were preserved.')
     } else {
-      assert.equal(result.statusMessage, 'Steam back-cover text: 0 enabled, 5 hidden. Choose Tray Card in Template, then Back. Enable text under Game Description Text, Feature Bullets / Callouts, System Requirements, Legal Info.')
+      assert.equal(result.statusMessage, 'Steam back-cover text: 0 enabled, 5 hidden. Choose Back. Enable text under Game Description Text, Feature Bullets / Callouts, System Requirements, Legal Info.')
     }
     const repeated = prepareImport(result.caseInsert)
     assert.deepEqual(repeated.caseInsert, result.caseInsert)
@@ -192,7 +192,7 @@ test('mixed visibility guides only to sections with non-empty hidden Steam text'
   getTrayTextBlock(source, 'tray-description').enabled = true
   getTrayTextList(source, 'tray-feature-bullets').enabled = true
   const result = prepareImport(source)
-  assert.equal(result.statusMessage, 'Steam back-cover text: 2 enabled, 3 hidden. Choose Tray Card in Template, then Back. Enable text under System Requirements, Legal Info.')
+  assert.equal(result.statusMessage, 'Steam back-cover text: 2 enabled, 3 hidden. Choose Back. Enable text under System Requirements, Legal Info.')
 })
 
 test('preserved manual overrides are not falsely reported as imported hidden content', () => {

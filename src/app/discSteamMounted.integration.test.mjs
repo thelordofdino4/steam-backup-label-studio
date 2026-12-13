@@ -2682,9 +2682,7 @@ for (const surface of ['cover', 'tray', 'spine']) {
         await page.goto(origin + route)
         await page.locator('[data-smoke-id="home-new-case-insert"]').click()
         const pane = surface === 'cover' ? 'cover' : 'tray'
-        await reveal(page, 'Template')
-        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption(pane)
-        if (surface === 'spine') await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+        await page.getByRole('tab', { name: surface === 'spine' ? 'Spine' : pane === 'cover' ? 'Front' : 'Back', exact: true }).click()
         await revealInspectorRole(page, surface === 'spine' ? 'Company Logo' : 'Company Logos')
         await reveal(page, 'Project File')
         const checkbox = page.getByRole('checkbox', { name: 'Show developer logo', exact: true })
@@ -2782,13 +2780,56 @@ for (const surface of ['cover', 'tray', 'spine']) {
     })
 }
 
+test('Case surface tabs retain keyboard focus across sheets and the separate Mirror action', async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    const list = page.getByRole('tablist', { name: 'Case insert surfaces' })
+    const tab = name => list.getByRole('tab', { name, exact: true })
+    const mirror = page.locator('[data-smoke-id="case-spine-mirror-toggle"]')
+    const assertSelected = async (name, focused = true) => {
+      assert.deepEqual(await list.getByRole('tab').allTextContents(), ['Front', 'Back', 'Spine'])
+      assert.equal(await list.getByRole('tab', { selected: true }).textContent(), name)
+      assert.equal(await list.locator('[tabindex="0"]').textContent(), name)
+      assert.equal(await page.getByRole('tabpanel', { name, exact: true }).count(), 1)
+      if (focused) assert.equal(await tab(name).evaluate(el => el === document.activeElement), true)
+    }
+    await assertSelected('Front', false)
+    await tab('Back').click()
+    await assertSelected('Back')
+    await page.keyboard.press('ArrowRight')
+    await assertSelected('Spine')
+    assert.equal(await mirror.count(), 1)
+    assert.equal(await list.locator('[aria-pressed]').count(), 0)
+    assert.equal(await tab('Spine').evaluate(el => el.matches(':focus-visible')), true)
+    await page.keyboard.press('Tab')
+    assert.equal(await mirror.evaluate(el => el === document.activeElement), true)
+    await assertSelected('Spine', false)
+    await page.keyboard.press('Shift+Tab')
+    await assertSelected('Spine')
+    await page.keyboard.press('ArrowLeft')
+    await assertSelected('Back')
+    assert.equal(await mirror.count(), 0)
+    for (const [key, name] of [['End', 'Spine'], ['ArrowRight', 'Front'], ['ArrowLeft', 'Spine'], ['Home', 'Front']]) {
+      await page.keyboard.press(key)
+      await assertSelected(name)
+    }
+    await reveal(page, 'Template')
+    const metrics = page.locator('.template-metrics')
+    assert.match(await metrics.innerText(), /Cover Sheet/)
+    assert.equal(await metrics.locator('xpath=ancestor::details[1]').getByRole('combobox').count(), 0)
+    await tab('Spine').click()
+    assert.match(await metrics.innerText(), /Tray Card/)
+  } finally { await page.close() }
+})
+
 test('paired spine developer logos add one history entry and preserve earlier edits', { timeout: 75_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await page.getByRole('tab', { name: 'Spine', exact: true }).click()
@@ -2873,8 +2914,7 @@ test('Tray company logos preserve the guide Undo through a primary toggle and an
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await revealInspectorRole(page, 'Company Logos')
@@ -2952,8 +2992,7 @@ test('linked spine background and logo visibility are independent undoable edits
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await page.getByRole('tab', { name: 'Spine', exact: true }).click()
@@ -2991,8 +3030,7 @@ test('mirrored spine artwork preserves the guide and both side-specific slot IDs
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await page.getByRole('tab', { name: 'Spine', exact: true }).click()
@@ -3095,8 +3133,7 @@ test('Case background and title visibility preserve an earlier trim guide', { ti
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     const read = () => page.evaluate(() => {
@@ -3134,8 +3171,7 @@ test('Tray screenshot controls preserve the preceding guide edit and slot identi
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await revealInspectorRole(page, 'Screenshots')
@@ -3244,8 +3280,7 @@ test(`Save and export finish a held ${target} slider once and cancellation disca
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     const screenshot = target === 'screenshot'
     const role = screenshot ? 'Screenshots' : 'Game Title'
     await revealInspectorRole(page, role)
@@ -3329,8 +3364,7 @@ test('removed or replaced screenshot slots reject an older decoded upload', { ti
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await revealInspectorRole(page, 'Screenshots')
     await page.getByRole('checkbox', { name: 'Show screenshots' }).check()
     const add = page.getByRole('button', { name: 'Add screenshot/supporting art' })
@@ -3359,8 +3393,7 @@ test('Tray feature bullets preserve the preceding guide edit and remain undoable
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
     await trim.check()
@@ -3421,8 +3454,7 @@ test('typing in an empty Tray list preserves spaces and starts a second item', {
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await revealInspectorRole(page, 'Feature Bullets / Callouts')
     const list = page.locator('[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]')
     await list.getByRole('checkbox', { name: 'Feature bullets', exact: true }).check()
@@ -3452,12 +3484,10 @@ for (const pane of ['cover', 'tray']) {
     try {
       await page.goto(origin + route)
       await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-      await reveal(page, 'Template')
-      const selector = page.locator('[data-smoke-id="case-template-pane-select"]')
-      await selector.selectOption('tray')
+      await page.getByRole('tab', { name: 'Back', exact: true }).click()
       await reveal(page, 'Export Options')
       await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
-      await selector.selectOption(pane)
+      await page.getByRole('tab', { name: pane === 'cover' ? 'Front' : 'Back', exact: true }).click()
       await revealInspectorRole(page, 'Game Title')
       const card = page.locator('[data-smoke-id="case-sidebar-text-block-' + pane + '-' + pane + '-title-text"]')
       const enabled = card.getByRole('checkbox', { name: 'Game title', exact: true })
@@ -3512,8 +3542,7 @@ test('mirrored and independent spine edits preserve the earlier guide and opposi
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await page.getByRole('tab', { name: 'Spine', exact: true }).click()
@@ -3610,8 +3639,7 @@ test('Case tray guide pair commits as one edit and survives Save, PNG and histor
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await reveal(page, 'Project File')
     const trim = page.getByRole('checkbox', { name: 'Show trim bounds', exact: true })
@@ -3675,7 +3703,7 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
       return state && !state.pending && state.revision === prior + 1 && state.project.game.selectedSteamGame?.appId === appId
     }, { appId: newer.id, prior: before.revision }, { timeout: 12_000 })
     const guidance = page.locator('.preview-toast-stack .preview-toast-description')
-      .filter({ hasText: /Steam back-cover text: 0 enabled, 1 hidden\. Choose Tray Card in Template, then Back/ })
+      .filter({ hasText: /Steam back-cover text: 0 enabled, 1 hidden\. Choose Back/ })
     await guidance.waitFor({ timeout: 5_000 })
     const width = await guidance.evaluate(el => ({ visible: el.clientWidth, content: el.scrollWidth }))
     assert.ok(width.content <= width.visible + 1,
@@ -3890,8 +3918,6 @@ for (const surface of ['cover', 'spine']) {
       await reveal(page, 'Export Options')
       await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
       if (surface === 'spine') {
-        await reveal(page, 'Template')
-        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
         await page.getByRole('tab', { name: 'Spine', exact: true }).click()
       }
       await reveal(page, 'Steam Branding')
@@ -3972,9 +3998,7 @@ for (const surface of ['cover', 'tray', 'spine']) {
       await page.goto(origin + route)
       await page.locator('[data-smoke-id="home-new-case-insert"]').click()
       if (surface !== 'cover') {
-        await reveal(page, 'Template')
-        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
-        if (surface === 'spine') await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+        await page.getByRole('tab', { name: surface === 'spine' ? 'Spine' : 'Back', exact: true }).click()
       }
       await reveal(page, 'Export Options')
       await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
@@ -4099,8 +4123,7 @@ test('linked and independent spine title orientations retain guide history', { t
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-case-insert"]').click()
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
     await reveal(page, 'Export Options')
     await page.getByRole('checkbox', { name: 'Show trim bounds', exact: true }).check()
     await page.getByRole('tab', { name: 'Spine', exact: true }).click()
@@ -4190,8 +4213,7 @@ async function openCaseTextHistoryTarget(page, target) {
   await page.goto(origin + route)
   await page.locator('[data-smoke-id="home-new-case-insert"]').click()
   if (target !== 'cover') {
-    await reveal(page, 'Template')
-    await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption('tray')
+    await page.getByRole('tab', { name: 'Back', exact: true }).click()
   }
   await reveal(page, 'Project File')
   await reveal(page, 'Export Options')

@@ -317,7 +317,7 @@ Primary entry selectors:
 - `preview-viewport`
 - `preview-viewport-stage`
 - `preview-viewport-controls`
-- `case-template-pane-select`
+- `case-insert-surface-tab-front`, `case-insert-surface-tab-back`, `case-insert-surface-tab-spine`
 - `case-preview-cover`
 - `case-preview-tray`
 - `disc-preview`

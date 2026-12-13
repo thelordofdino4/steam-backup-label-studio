@@ -35,10 +35,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { unstable_batchedUpdates } from 'react-dom'
-import {
-  normalizeCaseInsertNavigationSurfaceForPane,
-  type CaseInsertTemplatePaneId,
-} from '../caseInsert/templateSurfaces'
+import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces'
 import { clampProjectRatingBadgeToSafeZone } from '../layout/discElementSafeZone'
 import '../styles/App.css'
 import '../styles/layoutFix.css'
@@ -1486,18 +1483,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     setActiveCaseInsertTemplatePane(route.caseInsertPane)
   }
 
-  function handleActiveCaseInsertTemplatePaneChange(
-    paneId: CaseInsertTemplatePaneId,
-  ) {
-    setActiveCaseInsertTemplatePane(paneId)
-    setActiveCaseInsertNavigationSurface(
-      normalizeCaseInsertNavigationSurfaceForPane(
-        paneId,
-        activeCaseInsertNavigationSurface,
-      ),
-    )
-  }
-
   async function dispatchApplicationCommand(commandId: ApplicationCommandId) {
     const result = await applicationLifecycleRoot.dispatch(commandId)
     publishApplicationCommandFeedback(result, {
@@ -2263,7 +2248,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         exportPngDisabled={exportPngDisabled}
         onExportGuideToggle={handleCaseInsertExportGuideToggle}
         onNavigationSurfaceChange={handleCaseInsertNavigationSurfaceChange}
-        onActiveTemplatePaneChange={handleActiveCaseInsertTemplatePaneChange}
         onSelectedTextTargetChange={setSelectedCaseInsertTextTarget}
         onTextTargetValueChange={handleCaseInsertPreviewTextValueChange}
         onTextTargetEditComplete={handleCaseInsertPreviewTextEditComplete}

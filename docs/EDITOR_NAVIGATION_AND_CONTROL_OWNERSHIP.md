@@ -86,7 +86,7 @@ Verified baseline summary:
 - Project File controls are duplicated as presentation in Disc and Case shells, with Home exposing New Disc, New Case Insert, and Load Project.
 - Disc and Case Export Options control persisted guide inclusion. Immediate PNG export is currently exposed in Project File.
 - Game search state is transient; importing a selected result and applying metadata mutate project content. Current stale-request and import-feedback gaps are tracked.
-- Disc template geometry and layout-preset application have focused owners. The current Case “Template” selector actually switches Cover Sheet/Tray Card navigation panes.
+- Disc template geometry and layout-preset application have focused owners. Case surface tabs select the pane and editing surface together. Template reports the physical sheet and dimensions.
 - Disc guided focus is already typed and semantic, opens ancestors through callbacks, avoids DOM queries, and reports one-time consumption; its catalog is Disc-role-specific rather than an application-wide destination contract.
 - The stable contextual text ribbon is an app-shell presentation adapter. Selected preview text remains the editing and rendering owner.
 - Preview zoom, pan, and Guide Legend expansion are transient app-shell state and do not affect export or project dirty state.
@@ -321,7 +321,7 @@ These areas are navigable but are not navigation owners:
 - **Export**: guide inclusion is project configuration; immediate export is a focused workflow. Exact preflight/conditional-confirmation/destination/render/write ordering is owned by [`EXPORT_WORKFLOW_CONTRACT.md`](EXPORT_WORKFLOW_CONTRACT.md), with #302 as the focused ordering implementation issue.
 - **Game**: query/results/status are transient workflow state; importing and explicit candidate application delegate typed mutations to established project/feature owners. Exact search generation, immutable planning, atomic apply, metadata-operation, Disc/Case mapping, and #304/#310 semantics are owned by [`GAME_SEARCH_IMPORT_AND_METADATA_WORKFLOW_CONTRACT.md`](GAME_SEARCH_IMPORT_AND_METADATA_WORKFLOW_CONTRACT.md).
 - **Disc Template**: template choice, raw custom-dimension validation, immutable impact planning, atomic apply, and recovery belong to the Disc geometry workflow in [`DISC_TEMPLATE_AND_PHYSICAL_GEOMETRY_WORKFLOW_CONTRACT.md`](DISC_TEMPLATE_AND_PHYSICAL_GEOMETRY_WORKFLOW_CONTRACT.md). This reference still owns the control classification, exact destination/control IDs, adapters, and focus routing. Invalid/recoverable behavior is grounded in #307/#311.
-- **Case Template**: the supported case template type is project content, while the current Cover Sheet/Tray Card selector is navigation. They must not share an ambiguous target operation.
+- **Case Template**: the supported case template type is project content, while Front, Back, and Spine navigate the supported surfaces. Back and Spine share the physical Tray Card.
 - **Layout Presets**: selecting a candidate is transient; applying it is an explicit domain workflow that updates existing feature owners. A destination may focus Apply but never invoke it.
 - **Guided Progress**: omission/completion are persisted workflow state; guide visibility and placeholder availability are projections. Guided navigation never changes owner content, placement, omission, or completion.
 - **Guided Start**: #17 must compose lifecycle commands, project configuration, preset/guided workflows, and typed destinations. It must not own duplicate New/Open logic or use panel order as a routing API.

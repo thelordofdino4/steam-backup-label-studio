@@ -254,14 +254,11 @@ test('case insert pane changes map back to shell surfaces', () => {
   assert.equal(getCaseInsertNavigationSurfaceForPane('tray'), 'back')
 })
 
-test('case insert pane changes normalize shell surface support in App', () => {
+test('Case tabs adopt the physical pane and surface from the same route', () => {
   const appSource = readFileSync('src/app/App.tsx', 'utf8')
-
-  assert.match(appSource, /normalizeCaseInsertNavigationSurfaceForPane/)
-  assert.match(
-    appSource,
-    /setActiveCaseInsertNavigationSurface\(\s*normalizeCaseInsertNavigationSurfaceForPane\(\s*paneId,\s*activeCaseInsertNavigationSurface,\s*\),\s*\)/,
-  )
+  assert.match(appSource, /getCaseInsertNavigationRoute\(surfaceId\)/)
+  assert.match(appSource, /setActiveCaseInsertNavigationSurface\(route.navigationSurfaceId\)/)
+  assert.match(appSource, /setActiveCaseInsertTemplatePane\(route.caseInsertPane\)/)
 })
 
 test('issue 271 shell keeps existing editor controls reachable', () => {

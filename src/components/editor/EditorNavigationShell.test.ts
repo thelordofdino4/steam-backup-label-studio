@@ -10,7 +10,7 @@ const shellSource = readFileSync(
   'utf8',
 )
 
-test('case insert surface tabs hide one-tab tablists', () => {
+test('case insert surface tabs keep the sole supported destination visible', () => {
   const oneSurfaceItem = getCaseInsertNavigationSurfaceTabItems('front', [
     'front',
   ])
@@ -26,7 +26,7 @@ test('case insert surface tabs hide one-tab tablists', () => {
   )
   assert.match(
     shellSource,
-    /if \(surfaceItems\.length <= 1\) \{\s*return null\s*\}/,
+    /if \(!surfaceItems\.length\) return null/,
   )
 })
 

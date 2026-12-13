@@ -4,7 +4,6 @@ import type {
   ProjectJewelCaseState,
 } from '../project/projectTypes.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
-import { getCaseInsertTemplatePaneLabel } from './templateSurfaces.ts'
 import { getEditorNavigationRoleSurface } from '../editor/editorNavigationShell.ts'
 import {
   getImportedTrayTextLayout,
@@ -61,7 +60,7 @@ export function getSteamBackCoverImportStatus(caseInsert: ProjectJewelCaseState)
   }
   const summary = `Steam back-cover text: ${enabled} enabled, ${hidden} hidden.`
   return hidden > 0
-    ? `${summary} Choose ${getCaseInsertTemplatePaneLabel('tray')} in Template, then ${surface.label}. Enable text under ${hiddenSections.join(', ')}.`
+    ? `${summary} Choose ${surface.label}. Enable text under ${hiddenSections.join(', ')}.`
     : `${summary} Existing visibility settings were preserved.`
 }
 

@@ -1,8 +1,7 @@
 import type { MouseEvent, RefObject } from 'react'
 import {
-  CASE_INSERT_TEMPLATE_PANES,
   getCaseInsertTemplatePaneConfig,
-  getCaseInsertSupportedNavigationSurfacesForPane,
+  getCaseInsertFormatNavigationSurfaces,
   type CaseInsertTemplatePaneId,
 } from '../../caseInsert/templateSurfaces'
 import {
@@ -168,7 +167,6 @@ export type CaseInsertEditorShellProps = {
   onNavigationSurfaceChange: (
     surfaceId: CaseInsertNavigationSurfaceId,
   ) => void
-  onActiveTemplatePaneChange: (paneId: CaseInsertTemplatePaneId) => void
   onSelectedTextTargetChange: (
     target: CaseInsertPreviewTextTarget | null,
   ) => void
@@ -234,7 +232,6 @@ function CaseInsertProjectPanel({
   | 'caseInsertPresetPresentation'
   | 'statusToasts'
   | 'onNavigationSurfaceChange'
-  | 'onActiveTemplatePaneChange'
   | 'onSelectedTextTargetChange'
   | 'onTextTargetValueChange'
   | 'onTextTargetEditComplete'
@@ -371,47 +368,29 @@ function CaseInsertSpineMirrorToggle({
 function CaseInsertTemplatePanel({
   caseInsert,
   activeTemplatePane,
-  onActiveTemplatePaneChange,
 }: {
   caseInsert: ProjectJewelCaseState
   activeTemplatePane: CaseInsertTemplatePaneId
-  onActiveTemplatePaneChange: (paneId: CaseInsertTemplatePaneId) => void
 }) {
   const activeTemplate = getSurfaceMetrics(activeTemplatePane, caseInsert)
 
   return (
     <EditorPanel title="Template">
-        <label className="field-label" htmlFor="case-insert-active-template">
-          Case insert template
-        </label>
-        <select
-          id="case-insert-active-template"
-          data-smoke-id="case-template-pane-select"
-          value={activeTemplatePane}
-          onChange={(event) =>
-            onActiveTemplatePaneChange(
-              event.target.value as CaseInsertTemplatePaneId,
-            )}
-        >
-          {CASE_INSERT_TEMPLATE_PANES.map((pane) => (
-            <option key={pane.id} value={pane.id}>{pane.label}</option>
-          ))}
-        </select>
-        {activeTemplate ? (
-          <dl className="template-metrics">
-            <div>
-              <dt>{activeTemplate.label}</dt>
-              <dd>
-                {activeTemplate.widthMm.toFixed(1)} ×{' '}
-                {activeTemplate.heightMm.toFixed(1)} mm
-              </dd>
-            </div>
-            <div>
-              <dt>Export size</dt>
-              <dd>{activeTemplate.widthPx} × {activeTemplate.heightPx} px</dd>
-            </div>
-          </dl>
-        ) : null}
+      {activeTemplate ? (
+        <dl className="template-metrics">
+          <div>
+            <dt>{activeTemplate.label}</dt>
+            <dd>
+              {activeTemplate.widthMm.toFixed(1)} ×{' '}
+              {activeTemplate.heightMm.toFixed(1)} mm
+            </dd>
+          </div>
+          <div>
+            <dt>Export size</dt>
+            <dd>{activeTemplate.widthPx} × {activeTemplate.heightPx} px</dd>
+          </div>
+        </dl>
+      ) : null}
     </EditorPanel>
   )
 }
@@ -444,7 +423,6 @@ export function CaseInsertEditorShell({
   exportPngDisabled,
   onExportGuideToggle,
   onNavigationSurfaceChange,
-  onActiveTemplatePaneChange,
   onSelectedTextTargetChange,
   onTextTargetValueChange,
   onTextTargetEditComplete,
@@ -454,7 +432,7 @@ export function CaseInsertEditorShell({
   const setupSidebarPanels =
     getCaseInsertSidebarSetupPanels(activeTemplatePane)
   const supportedNavigationSurfaces =
-    getCaseInsertSupportedNavigationSurfacesForPane(activeTemplatePane)
+    getCaseInsertFormatNavigationSurfaces(getCaseInsertTemplate(caseInsert.templateType))
   const roleSectionItems =
     getEditorNavigationShellRoleSectionItems(activeNavigationSurface)
 
@@ -502,7 +480,6 @@ export function CaseInsertEditorShell({
             key={panel.id}
             caseInsert={caseInsert}
             activeTemplatePane={activeTemplatePane}
-            onActiveTemplatePaneChange={onActiveTemplatePaneChange}
           />
         )
       case 'layoutPresets':
@@ -595,246 +572,252 @@ export function CaseInsertEditorShell({
 
         {setupSidebarPanels.map(renderCaseInsertSidebarPanel)}
 
-        {renderCaseInsertSteamBrandingPanel()}
+        <div
+          id="case-surface-controls"
+          role="tabpanel"
+          aria-labelledby={`case-surface-${activeNavigationSurface}`}
+        >
+          {renderCaseInsertSteamBrandingPanel()}
 
-        {roleSectionItems.map((section) => (
-          <EditorNavigationRolePanel
-            key={section.id}
-            label={section.label}
-            smokeId={section.smokeId}
-          >
-            {section.id === 'background-artwork' ? (
-              <CaseInsertTemplateBackgroundArtworkControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'game-title' ? (
-              <CaseInsertTemplateGameTitleControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'spine-background-artwork' ? (
-              <CaseInsertSpineBackgroundArtworkControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'vertical-game-logo-title' ? (
-              <CaseInsertSpineGameTitleControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'game-info-logos' &&
-              activeNavigationSurface === 'spine' ? (
-              <CaseInsertSpineGameInfoLogoControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'additional-artwork' &&
-              activeNavigationSurface === 'front' ? (
-              <CaseInsertTemplateAdditionalArtworkControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'additional-artwork' &&
-              activeNavigationSurface === 'spine' ? (
-              <CaseInsertSpineAdditionalArtworkControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'additional-text' &&
-              activeNavigationSurface === 'spine' ? (
-              <CaseInsertSpineAdditionalTextControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'additional-text' ? (
-              <CaseInsertTemplateAdditionalTextControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'company-logos' ? (
-              <CaseInsertTemplateCompanyLogoControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'game-info-logos' ? (
-              <CaseInsertTemplateGameInfoLogoControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'screenshots' ? (
-              <CaseInsertTemplateScreenshotsControls
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'game-description-text' ? (
-              <CaseInsertTemplateGameDescriptionTextControls
-                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'feature-bullets-callouts' ? (
-              <CaseInsertTemplateFeatureBulletsControls
-                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'system-requirements' ? (
-              <CaseInsertTemplateSystemRequirementsControls
-                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'company-logo' ? (
-              <CaseInsertSpineCompanyLogoControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'optional-media-format-type' ? (
-              <CaseInsertSpineOptionalMediaFormatTypeControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'legal-info' &&
-              activeNavigationSurface === 'spine' ? (
-              <CaseInsertSpineLegalInfoControls
-                spine={caseInsert.spine}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={spineEditor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : section.id === 'legal-info' ? (
-              <CaseInsertTemplateLegalInfoControls
-                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
-                paneId={activeTemplatePane}
-                templateState={activeTemplateState}
-                projectMetadata={brandingSources.projectMetadata}
-                actions={editor}
-                imageSources={imageSources}
-                getBrandingControls={getBrandingControls}
-                logoCandidateDiscovery={logoCandidateDiscovery}
-                handleFindLogoCandidates={handleFindLogoCandidates}
-                onSelectedTextTargetChange={onSelectedTextTargetChange}
-              />
-            ) : null}
-          </EditorNavigationRolePanel>
-        ))}
+          {roleSectionItems.map((section) => (
+            <EditorNavigationRolePanel
+              key={section.id}
+              label={section.label}
+              smokeId={section.smokeId}
+            >
+              {section.id === 'background-artwork' ? (
+                <CaseInsertTemplateBackgroundArtworkControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'game-title' ? (
+                <CaseInsertTemplateGameTitleControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'spine-background-artwork' ? (
+                <CaseInsertSpineBackgroundArtworkControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'vertical-game-logo-title' ? (
+                <CaseInsertSpineGameTitleControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'game-info-logos' &&
+                activeNavigationSurface === 'spine' ? (
+                <CaseInsertSpineGameInfoLogoControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'additional-artwork' &&
+                activeNavigationSurface === 'front' ? (
+                <CaseInsertTemplateAdditionalArtworkControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'additional-artwork' &&
+                activeNavigationSurface === 'spine' ? (
+                <CaseInsertSpineAdditionalArtworkControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'additional-text' &&
+                activeNavigationSurface === 'spine' ? (
+                <CaseInsertSpineAdditionalTextControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'additional-text' ? (
+                <CaseInsertTemplateAdditionalTextControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'company-logos' ? (
+                <CaseInsertTemplateCompanyLogoControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'game-info-logos' ? (
+                <CaseInsertTemplateGameInfoLogoControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'screenshots' ? (
+                <CaseInsertTemplateScreenshotsControls
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'game-description-text' ? (
+                <CaseInsertTemplateGameDescriptionTextControls
+                  copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'feature-bullets-callouts' ? (
+                <CaseInsertTemplateFeatureBulletsControls
+                  copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'system-requirements' ? (
+                <CaseInsertTemplateSystemRequirementsControls
+                  copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'company-logo' ? (
+                <CaseInsertSpineCompanyLogoControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'optional-media-format-type' ? (
+                <CaseInsertSpineOptionalMediaFormatTypeControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'legal-info' &&
+                activeNavigationSurface === 'spine' ? (
+                <CaseInsertSpineLegalInfoControls
+                  spine={caseInsert.spine}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={spineEditor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : section.id === 'legal-info' ? (
+                <CaseInsertTemplateLegalInfoControls
+                  copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
+                  paneId={activeTemplatePane}
+                  templateState={activeTemplateState}
+                  projectMetadata={brandingSources.projectMetadata}
+                  actions={editor}
+                  imageSources={imageSources}
+                  getBrandingControls={getBrandingControls}
+                  logoCandidateDiscovery={logoCandidateDiscovery}
+                  handleFindLogoCandidates={handleFindLogoCandidates}
+                  onSelectedTextTargetChange={onSelectedTextTargetChange}
+                />
+              ) : null}
+            </EditorNavigationRolePanel>
+          ))}
+        </div>
       </aside>
 
       <CaseInsertPreview
