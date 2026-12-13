@@ -11,13 +11,15 @@ jobs:
       matrix:
         include:
           - surface: structured
-            source: d5084e29ea67c51d9afc330b2558436c23fbb291
+            source: a6896fb9d4fad297fdf88bdaecfc215efc00fa51
           - surface: preset
-            source: d5084e29ea67c51d9afc330b2558436c23fbb291
+            source: a6896fb9d4fad297fdf88bdaecfc215efc00fa51
+          - surface: controls
+            source: a6896fb9d4fad297fdf88bdaecfc215efc00fa51
           - surface: live-warframe
-            source: d5084e29ea67c51d9afc330b2558436c23fbb291
+            source: a6896fb9d4fad297fdf88bdaecfc215efc00fa51
           - surface: disc
-            source: d5084e29ea67c51d9afc330b2558436c23fbb291
+            source: a6896fb9d4fad297fdf88bdaecfc215efc00fa51
     runs-on: windows-2022
     timeout-minutes: 42
     env:

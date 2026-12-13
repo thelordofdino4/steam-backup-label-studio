@@ -250,10 +250,10 @@ try {
     await click(await button('Main Menu'));await one('#home-title');await openHome(path)
     const next=await capture(target,'reopened');assert.equal(next.digest,digest)
   }
-  if(scenario==='structured'||scenario==='preset'){
+  if(['structured','preset','controls'].includes(scenario)){
     const fixture=join(folder,'imported-'+scenario+'.json')
     const branch=resolve('../harness/.github/pilots/149/fixtures')
-    writeFileSync(fixture,gunzipSync(readFileSync(join(branch,scenario+'.gz'))))
+    writeFileSync(fixture,gunzipSync(readFileSync(join(branch,(scenario==='controls'?'preset':scenario)+'.gz'))))
     await openHome(fixture)
     const start=await capture('tray','opened')
     if(scenario==='structured'){
@@ -265,6 +265,35 @@ try {
       }
       assert.equal(start.geometry.objects.filter(o=>o.id.includes(':artworkSlots:')).length,3)
     }
+    if(scenario==='controls'){
+      const view=()=>execDOM('return {w:innerWidth,h:innerHeight,dpr:devicePixelRatio}')
+      const initial=await view()
+      const key='#tray-artworkSlots-tray-artwork-2-2-upload'
+      const editable=preview('tray')+' [data-preview-editable-id="case:tray:artworkSlots:tray-artwork-2"]'
+      for(const [width,height] of [[initial.w,initial.h],[900,650]]){
+        const now=await view()
+        if(now.w!==width || now.h!==height){
+          policy();execFileSync('powershell.exe',['-NoProfile','-File',resolve('../harness/.github/pilots/149/resize.ps1'),String(mainHwnd),String(appPid),String((width-now.w)*now.dpr),String((height-now.h)*now.dpr)])
+          await waitFor('native client size '+width,async()=>Math.abs((await view()).w-width)<=1)
+        }
+        for(const f of ['x','y','scale']){
+          const id=await field(key+'-local-file-'+f)
+          policy();await execDOM('arguments[0].scrollIntoView({block:"center",behavior:"instant"})',[ref(id)])
+          const observed=async()=>execDOM('const [el,host]=arguments,side=el.closest(".sidebar"),card=el.closest(".repeated-visual-card"),b=card.getBoundingClientRect(),r=el.getBoundingClientRect(),sr=side.getBoundingClientRect(),h=host.getBoundingClientRect();return {value:el.value,scroll:side.scrollTop,track:[r.x,r.width],y:r.y+r.height/2,box:[h.x,h.y,h.width,h.height],overflow:[...card.querySelectorAll("button,input:not([type=file]),select")].filter(c=>c.getClientRects().length).filter(c=>{const q=c.getBoundingClientRect();return q.x<b.x-1||q.right>Math.min(b.right,sr.left+side.clientWidth)+1}).map(e=>e.id||e.tagName)}',[ref(id),ref(await one(editable))])
+          const before=await observed(),[left,w]=before.track,y=Math.round(before.y)
+          const x=Math.round(left+w*.5),end=Math.round(left+w*(width>900?.72:.32))
+          const hit=await execDOM('return document.elementFromPoint(arguments[1],arguments[2])===arguments[0]',[ref(id),x,y]);assert(hit)
+          await execDOM('const [el,h]=arguments;let prev=h.getBoundingClientRect().toJSON();window.samples149=[];const listener=()=>{const t=performance.now();requestAnimationFrame(()=>{const b=h.getBoundingClientRect().toJSON();if(b.x!==prev.x||b.y!==prev.y||b.width!==prev.width){window.samples149.push(performance.now()-t);prev=b}})};el.addEventListener("input",listener);el.addEventListener("pointerup",()=>el.removeEventListener("input",listener),{once:true})',[ref(id),ref(await one(editable))])
+          await movePointer('range',[{type:'pointerMove',origin:'viewport',x,y},{type:'pointerDown',button:0},{type:'pointerMove',origin:'viewport',x:end,y,duration:180}])
+          const held=await observed();await movePointer('range',[{type:'pointerUp',button:0}]);const after=await observed()
+          const samples=await execDOM('return window.samples149')
+          record('Native slider held and released',{view:await view(),f,before,held,after,samples})
+          assert.deepEqual(after.track,before.track);assert.equal(after.scroll,before.scroll);assert.deepEqual(after.overflow,[])
+          assert.notEqual(after.value,before.value);assert.notDeepEqual(held.box,before.box);assert.deepEqual(held.box,after.box)
+        }
+      }
+      const changed=await capture('tray','six-drags');await roundTrip('tray',changed.digest)
+    } else {
     const selector='input[type=file][id*="tray-artwork-2"]',base='#tray-artworkSlots-tray-artwork-2-2-upload'
     const fileInput=await field(selector)
     const frames=o=>o.geometry.objects.find(x=>x.id==='case:tray:artworkSlots:tray-artwork-2').xywh
@@ -287,6 +316,7 @@ try {
     await openParents(toggle);await click(toggle)
     const shown=await capture('tray','shown');assert.equal(shown.digest,moved.digest)
     await roundTrip('tray',shown.digest)
+    }
   } else {
     const disc=scenario==='disc'
     await click(await one('[data-smoke-id="'+(disc?'home-new-disc':'home-new-case-insert')+'"]'))
@@ -307,6 +337,21 @@ try {
         await openParents(checkbox);if(!await prop(checkbox,'checked'))await click(checkbox)
       }
       await capture('tray','enabled-text')
+      const enableLabel=async label=>{
+        const id=await named('//label[normalize-space(.)="'+label+'"]/input[@type="checkbox"]')
+        await openParents(id);if(!await prop(id,'checked'))await click(id)
+      }
+      await enableLabel('Show screenshots')
+      const synthetic=JSON.parse(gunzipSync(readFileSync(resolve('../harness/.github/pilots/149/fixtures/structured.gz'))))
+      for(const [index,slot] of synthetic.caseInsert.templates.tray.artworkSlots.entries()){
+        const add=await button('Add screenshot/supporting art');await openParents(add);await click(add)
+        const file=join(folder,'shot-'+index+'.png');writeFileSync(file,Buffer.from(slot.imageDataUrl.split(',')[1],'base64'))
+        const input=await field('input[type=file][id*="tray-artwork-'+(index+1)+'"]')
+        policy();await cmd('POST',element(input,'value'),{text:file})
+        await one(preview('tray')+' [data-preview-editable-id="case:tray:artworkSlots:tray-artwork-'+(index+1)+'"]')
+      }
+      for(const name of ['Show media format mark','Show operating system marks','Show developer logo','Show publisher logo'])await enableLabel(name)
+      await capture('tray','live-composed')
       await pane('cover');await panel('Case Layout Presets')
       await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
       await click(await named('//details[summary/span[normalize-space(.)="Case Layout Presets"]]//button[normalize-space(.)="Apply"]'))
