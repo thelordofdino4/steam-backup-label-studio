@@ -1616,7 +1616,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           if (!basis || basis.current.id !== request.sessionId ||
               basis.current.revision !== request.contentRevision || importedState.importedGame.appId !== appId) return 'declined' as const
           const plan = planCaseSteamDocumentImport({
-            current: { caseInsert: readProjectJewelCase(), savedAt: basis.current.project.savedAt,
+            current: { caseInsert: readProjectJewelCase(), game: basis.current.project.game, savedAt: basis.current.project.savedAt,
               editor: { activeCaseInsertTemplatePane } },
             importedGame: importedState.importedGame,
             titleArtworkSeed: caseInsertTitleArtworkSeed,

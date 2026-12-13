@@ -1,5 +1,6 @@
 import type { ProjectCaseInsertTextSource } from '../project/projectTypes.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
+import { CASE_INSERT_TEXT_LIST_MAX_LINES } from './textLayout.ts'
 import { createFittedSteamBackCoverCopy } from './backCoverCopyFit.ts'
 import {
   estimateCaseInsertTextFit, getCaseInsertTextReadabilityWarnings,
@@ -28,7 +29,7 @@ export type BackCoverCopyAssessment =
       warnings: readonly string[]
     }>
 
-function assess(
+export function assessBackCoverCopy(
   text: string,
   target: BackCoverCopyReviewTarget | undefined,
   label: string,
@@ -54,32 +55,32 @@ function assess(
 
 function currentReview(target: BackCoverCopyReviewTarget | undefined, label: string, role: CaseInsertTextReadabilityRole) {
   return target ? Object.freeze({ id: target.id, text: target.text, source: target.source,
-    assessment: assess(target.text, target, label, role),
+    assessment: assessBackCoverCopy(target.text, target, label, role),
   }) : null
 }
 
 /**
  * Read-only review preparation, not a Game import plan or commit authorization.
- * No variant is selected. Consumers must re-plan/review against current session
- * state before any future application through the Game atomic commit owner.
+ * No variant is selected. The Back editor binds its choices to the current
+ * session and revision before applying one through the Case text command.
  */
 export function createBackCoverCopyFitReview(
   importedGame: SteamImportedGame,
   targets: BackCoverCopyReviewTargets,
   options: Readonly<{ legalText?: string }> = {},
 ) {
-  const copy = createFittedSteamBackCoverCopy(importedGame, options)
+  const copy = createFittedSteamBackCoverCopy(importedGame, { ...options, featureLimit: CASE_INSERT_TEXT_LIST_MAX_LINES })
   const description = Object.freeze({
     current: currentReview(targets.description, 'Description', 'description'),
     variants: Object.freeze(copy.descriptionVariants.map(variant => Object.freeze({
       ...variant,
-      assessment: assess(variant.text, targets.description, 'Description', 'description'),
+      assessment: assessBackCoverCopy(variant.text, targets.description, 'Description', 'description'),
     }))),
   })
   const bulletPrefixes = copy.featureBullets.map((_, index) => {
     const items = Object.freeze(copy.featureBullets.slice(0, index + 1))
     return Object.freeze({ items, omittedCount: copy.featureBullets.length - items.length,
-      assessment: assess(items.map(item => `- ${item}`).join('\n'), targets.features, 'Feature bullets', 'features'),
+      assessment: assessBackCoverCopy(items.map(item => `- ${item}`).join('\n'), targets.features, 'Feature bullets', 'features'),
     })
   })
   const features = Object.freeze({
@@ -89,7 +90,7 @@ export function createBackCoverCopyFitReview(
   })
   function textReview(key: 'minimumRequirements' | 'recommendedRequirements' | 'legalText', label: string, role: CaseInsertTextReadabilityRole) {
     return Object.freeze({ current: currentReview(targets[key], label, role), candidate: Object.freeze({
-      text: copy[key], assessment: assess(copy[key], targets[key], label, role),
+      text: copy[key], assessment: assessBackCoverCopy(copy[key], targets[key], label, role),
     }) })
   }
   return Object.freeze({

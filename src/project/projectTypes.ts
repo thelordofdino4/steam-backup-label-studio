@@ -435,7 +435,7 @@ export type ProjectCaseInsertImageSlot = {
   reservedArtworkViewport?: ProjectCaseInsertReservedArtworkViewport | null
 }
 
-export type ProjectCaseInsertTextSource = 'manual' | 'metadata' | 'steam'
+export type ProjectCaseInsertTextSource = 'manual' | 'metadata' | 'steam' | 'steam-selected'
 
 export type ProjectCaseInsertTextAlign = 'left' | 'center' | 'right'
 

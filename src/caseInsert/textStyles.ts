@@ -262,6 +262,8 @@ export function getCaseInsertTextSourceLabel(
   source: ProjectCaseInsertTextSource,
 ) {
   switch (source) {
+    case 'steam-selected':
+      return 'Using selected Steam copy'
     case 'steam':
       return 'Using Steam import text'
     case 'metadata':

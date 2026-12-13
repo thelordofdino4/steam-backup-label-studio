@@ -748,6 +748,7 @@ export function CaseInsertEditorShell({
               />
             ) : section.id === 'game-description-text' ? (
               <CaseInsertTemplateGameDescriptionTextControls
+                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
                 paneId={activeTemplatePane}
                 templateState={activeTemplateState}
                 projectMetadata={brandingSources.projectMetadata}
@@ -760,6 +761,7 @@ export function CaseInsertEditorShell({
               />
             ) : section.id === 'feature-bullets-callouts' ? (
               <CaseInsertTemplateFeatureBulletsControls
+                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
                 paneId={activeTemplatePane}
                 templateState={activeTemplateState}
                 projectMetadata={brandingSources.projectMetadata}
@@ -772,6 +774,7 @@ export function CaseInsertEditorShell({
               />
             ) : section.id === 'system-requirements' ? (
               <CaseInsertTemplateSystemRequirementsControls
+                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
                 paneId={activeTemplatePane}
                 templateState={activeTemplateState}
                 projectMetadata={brandingSources.projectMetadata}
@@ -818,6 +821,7 @@ export function CaseInsertEditorShell({
               />
             ) : section.id === 'legal-info' ? (
               <CaseInsertTemplateLegalInfoControls
+                copyFitSources={activeTemplatePane === 'tray' && imageSources.selectedSteamGame ? brandingSources : undefined}
                 paneId={activeTemplatePane}
                 templateState={activeTemplateState}
                 projectMetadata={brandingSources.projectMetadata}

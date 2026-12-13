@@ -123,7 +123,7 @@ function normalizeCaseInsertTextSource(
   value: unknown,
   fallback: ProjectCaseInsertTextSource,
 ): ProjectCaseInsertTextSource {
-  return value === 'manual' || value === 'metadata' || value === 'steam'
+  return value === 'manual' || value === 'metadata' || value === 'steam' || value === 'steam-selected'
     ? value
     : fallback
 }

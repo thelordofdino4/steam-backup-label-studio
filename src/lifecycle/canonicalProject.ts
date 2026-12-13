@@ -430,7 +430,7 @@ export function caseDocumentOwnersMatch(previous: NormalizedCaseInsertProject, n
 }
 
 function validTextSource(next: DeepReadonly<CaseTextListContent | CaseTextBlockContent>) {
-  return typeof next.enabled === 'boolean' && typeof next.avoidVisualElements === 'boolean' && ['manual', 'metadata', 'steam'].includes(next.source) &&
+  return typeof next.enabled === 'boolean' && typeof next.avoidVisualElements === 'boolean' && ['manual', 'metadata', 'steam', 'steam-selected'].includes(next.source) &&
     (next.contentMode === undefined || ['plain', 'html', 'markdown'].includes(next.contentMode)) &&
     (next.htmlSource === undefined || typeof next.htmlSource === 'string') &&
     (next.markdownSource === undefined || typeof next.markdownSource === 'string')

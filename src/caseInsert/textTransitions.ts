@@ -202,6 +202,7 @@ export function setCaseInsertTextListItems(
 ): ProjectCaseInsertTextList {
   return {
     ...textList,
+    source: 'manual',
     items: normalizeTextListItems(items, textList.items),
   }
 }
@@ -293,6 +294,7 @@ export function addCaseInsertTextListItem(
 ): ProjectCaseInsertTextList {
   return {
     ...textList,
+    source: 'manual',
     enabled: true,
     items: [...textList.items, value],
   }
@@ -309,6 +311,7 @@ export function updateCaseInsertTextListItem(
 
   return {
     ...textList,
+    source: 'manual',
     items: textList.items.map((item, currentIndex) =>
       currentIndex === index ? value : item,
     ),
@@ -325,6 +328,7 @@ export function removeCaseInsertTextListItem(
 
   return {
     ...textList,
+    source: 'manual',
     items: textList.items.filter((_, currentIndex) => currentIndex !== index),
   }
 }

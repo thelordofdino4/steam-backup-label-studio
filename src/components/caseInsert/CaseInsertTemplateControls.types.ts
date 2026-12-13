@@ -15,6 +15,7 @@ import type { CaseInsertBrandingSetupControlsProps } from './CaseInsertBrandingS
 import type { CaseInsertImageSourceCatalog } from './CaseInsertImageSourceControls'
 
 export type CaseInsertTemplateControlsProps = {
+  copyFitSources?: import('../../caseInsert/brandingSlotSources').CaseInsertBrandingSourceCatalog
   paneId: CaseInsertTemplatePaneId
   templateState: ProjectCaseInsertSurfaceState
   projectMetadata: ProjectMetadata

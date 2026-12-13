@@ -675,3 +675,5 @@ package v1 authorizes no such union.
 - Keep user-facing documentation clear that the active jewel case project path
   exists, while jewel case alpha remains incomplete until #126/#149 finish-line
   work is explicitly completed.
+
+Case Tray description and feature text can use the source `steam-selected` for copy explicitly accepted in Back. The existing value/items fields store the exact accepted wording. The original Steam aggregate remains in `game.selectedSteamGame`. Ordinary imports keep `steam` and authored overrides use `manual`. Review choices and fit estimates are transient.

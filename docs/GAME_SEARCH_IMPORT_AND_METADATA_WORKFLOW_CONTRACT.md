@@ -328,7 +328,7 @@ Existing project metadata
 
 ## 12. Case text visibility and copy/layout boundaries
 
-**CURRENT FACT —** The #181 preparation exposes a read-only [copy-fit review](CASE_BACK_COPY_FIT_REVIEW.md) using existing generated variants and preflight estimates. It has no selected variant, mutation authority, production chooser or apply integration. Section 17's planning/atomic-apply order remains unchanged.
+**CURRENT FACT —** After import, the [Back editor](CASE_BACK_COPY_FIT_REVIEW.md) offers explicit per-target selection using the checked Case document commands. Its copy preparation remains read-only. The proposed rich Game workflow below can consume the same candidates during pre-import planning.
 
 **TARGET REQUIREMENT —** For [#310](https://github.com/thelordofdino4/steam-backup-label-studio/issues/310), any selected non-empty Case text value accepted in an import plan must be visibly rendered after successful apply. The plan must include the minimum necessary `enable` impact for that exact text owner.
 
