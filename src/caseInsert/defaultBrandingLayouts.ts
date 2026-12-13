@@ -39,9 +39,9 @@ export const CASE_INSERT_TRAY_MARK_LAYOUTS = {
 
 export const CASE_INSERT_SPINE_MARK_LAYOUTS = {
   platform: { scale: 0.78, x: 50, y: 80, rotation: 0 },
-  media: { scale: 0.78, x: 50, y: 86, rotation: 0 },
-  technical: { scale: 0.78, x: 50, y: 92, rotation: 0 },
-  rating: { scale: 0.78, x: 50, y: 98, rotation: 0 },
+  media: { scale: 0.78, x: 50, y: 85, rotation: 0 },
+  technical: { scale: 0.78, x: 50, y: 89.5, rotation: 0 },
+  rating: { scale: 0.78, x: 50, y: 94, rotation: 0 },
 } satisfies Record<CaseInsertMarkLayerKind, ProjectCaseInsertLayout>
 
 export function getCaseInsertTemplateMarkDefaultLayout(

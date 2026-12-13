@@ -21,6 +21,7 @@ import {
 } from './brandingMarkTargetSourcesFixtures.ts'
 import {
   getCaseInsertTargetBrandingSources,
+  createDefaultCaseMediaMarkSource,
   getCaseInsertTargetMediaMark,
   getCaseInsertTargetPlatformMarkSyncRequest,
   getCaseInsertTargetPlatformMarks,
@@ -351,4 +352,15 @@ test('case insert target upload projection merges uploaded technical primary and
     projectedAdditional.additionalAssets?.audio?.[0]?.customImageDataUrl,
     'data:image/png;base64,uploaded-additional',
   )
+})
+
+test('new Case media marks default to dark and respect existing target themes', () => {
+  const sources = createBrandingSources({ projectMediaMark: createDefaultCaseMediaMarkSource(selectedDiscTemplate) })
+  const blank = { markSlots: [] }
+  assert.equal(getCaseInsertTargetMediaMark(blank, sources).theme, 'dark')
+  for (const theme of ['light', 'dark']) {
+    const target = { markSlots: [createMarkSlot(`case-media:dataDisc:${theme}`, false)] }
+    assert.equal(getCaseInsertTargetMediaMark(target, sources).theme, theme)
+    assert.equal(getCaseInsertTargetMediaMark(target, sources).layout.enabled, false)
+  }
 })

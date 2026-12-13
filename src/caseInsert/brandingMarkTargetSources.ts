@@ -1,5 +1,7 @@
 import {
+  createDefaultProjectMediaMark,
   updateMediaMarkLayoutField,
+  updateMediaMarkTheme,
 } from '../project/projectMediaMark.ts'
 import {
   getProjectPlatformMarkAsset,
@@ -67,6 +69,10 @@ export function getCaseInsertTargetRatingBadge(
   }
 }
 
+export function createDefaultCaseMediaMarkSource(template: DiscTemplate) {
+  return updateMediaMarkTheme(createDefaultProjectMediaMark(template), 'dark')
+}
+
 export function getCaseInsertTargetMediaMark(
   targetState: CaseInsertBrandingMarkTargetState,
   brandingSources: CaseInsertBrandingSourceCatalog,
@@ -77,11 +83,12 @@ export function getCaseInsertTargetMediaMark(
     brandingSources,
   )
 
-  return updateMediaMarkLayoutField(
-    brandingSources.projectMediaMark,
-    'enabled',
-    enabled,
-  )
+  const mediaMark = brandingSources.projectMediaMark
+  const prefix = `case-media:${mediaMark.value}:`
+  const stored = targetState.markSlots.find(slot => slot.imageSource?.sourceId?.startsWith(prefix))
+  const theme = stored?.imageSource?.sourceId?.slice(prefix.length)
+  const selected = theme === 'light' || theme === 'dark' ? updateMediaMarkTheme(mediaMark, theme) : mediaMark
+  return updateMediaMarkLayoutField(selected, 'enabled', enabled)
 }
 
 export function getCaseInsertTargetPlatformMarks(

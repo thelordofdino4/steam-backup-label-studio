@@ -1,3 +1,4 @@
+import { createDefaultCaseMediaMarkSource } from '../caseInsert/brandingMarkTargetSources.ts'
 import { useDiscBrandingMark, type DiscMarkCommitEffects } from './useDiscBrandingMark.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
 import { useDiscImageImport } from './useDiscImageImport.ts'
@@ -8,7 +9,6 @@ import {
 } from '../guidedPresets/discGuidedCompletion.ts'
 import {
   clearMediaMarkImage,
-  createDefaultProjectMediaMark,
   resetProjectMediaMarkLayout,
   readCommittedMediaMark, updateMediaMarkLayoutField,
   updateMediaMarkSource,
@@ -51,7 +51,7 @@ export function useMediaMarkState({
   finishOtherGesture,
 }: UseMediaMarkStateOptions) {
   const asyncWork = useProjectAsyncWork()
-  const owner = useDiscBrandingMark('mediaMark', selectedDiscTemplate, readCommittedMediaMark, createDefaultProjectMediaMark,
+  const owner = useDiscBrandingMark('mediaMark', selectedDiscTemplate, readCommittedMediaMark, createDefaultCaseMediaMarkSource,
     (mark, completeSlot) => ({ kind: 'media-mark', mark, completeSlot }), { finishOtherGesture })
   const { current: projectMediaMark, read: readMark, commit, gesture: draft } = owner
   function mediaRangeGesture(field: MediaMarkLayoutField) {
