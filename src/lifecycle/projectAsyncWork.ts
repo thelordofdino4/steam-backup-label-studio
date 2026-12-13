@@ -44,9 +44,8 @@ export interface ProjectAsyncWork {
 
 /**
  * Owns pending request authority only; it never stores editable project data.
- * The lifecycle session/revision remains authoritative until #366 replaces
- * the commit adapter. A synchronous commit retires competing old-revision
- * requests even before React's committed-render synchronization runs.
+ * Prepared callbacks use the checked document owner synchronously. Retiring
+ * competing requests here also covers the interval before React renders.
  */
 export function createProjectAsyncWork(
   getState: () => ApplicationLifecycleStateSnapshot,

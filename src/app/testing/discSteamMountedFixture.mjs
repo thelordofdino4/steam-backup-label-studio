@@ -177,6 +177,8 @@ window.stepCaseHistoryDiagnostic = direction => {
   if (direction !== 'undo' && direction !== 'redo') throw Error('Expected Undo or Redo')
   return stepCaseHistory?.(direction)
 }
+window.readArtworkOutcomes = id => lifecycleRuntime.diagnostics.snapshot().records
+  .filter(record => record.workflowId === id).map(record => record.status)
 window.readDiscBannerImport = () => lifecycleRuntime.diagnostics.snapshot().records
   .filter(record => record.workflowId === 'image.disc-banner-import').at(-1)
 window.readCaseArtworkImport = () => lifecycleRuntime.diagnostics.snapshot().records

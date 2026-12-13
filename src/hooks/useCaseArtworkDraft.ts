@@ -75,10 +75,17 @@ function spineDraftGroups(spine: NormalizedCaseInsertProject['caseInsert']['spin
   return groups
 }
 
-function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
+function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot, retireAsyncWork: () => void) {
   let draft: Draft | null = null
   const listeners = new Set<() => void>()
-  const notify = () => { for (const listener of listeners) listener() }
+  let changed = false
+  function notify() {
+    if (draft && !changed) {
+      changed = true
+      retireAsyncWork()
+    }
+    for (const listener of listeners) listener()
+  }
   function current() {
     const state = root.getLifecycleState()
     return state.visibleWorkspace === 'caseInsert' && state.activeSession?.kind === 'caseInsert' ? state.activeSession : null
@@ -90,6 +97,7 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
   function cancel(key?: string) {
     if (!draft || (key !== undefined && key !== draft.key)) return
     draft = null
+    changed = false
     notify()
   }
   function finish(key?: string): ApplicationCaseInsertContinuousEditFinishResult {
@@ -240,7 +248,7 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
       }
       notify()
     },
-    finish, cancel, read: live,
+    finish, cancel, read: live, hasPendingChanges: () => changed && !!live(),
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     observe() { if (draft && !live()) cancel() },
   }
@@ -262,8 +270,8 @@ export function createCaseBannerRangeGesture(controller: CaseArtworkDraft, targe
     finish: controller.finish, cancel: controller.cancel }
 }
 
-export function useCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot) {
-  const controller = useMemo(() => createCaseArtworkDraft(root), [root])
+export function useCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot, retireAsyncWork: () => void) {
+  const controller = useMemo(() => createCaseArtworkDraft(root, retireAsyncWork), [root, retireAsyncWork])
   useLayoutEffect(() => {
     const unsubscribe = root.subscribe(controller.observe)
     return () => { unsubscribe(); controller.cancel() }

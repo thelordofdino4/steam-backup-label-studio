@@ -13,6 +13,7 @@ export type ApplicationCaseInsertContinuousEditFinishResult = Extract<
  * only this narrow boundary before they capture authoritative project state.
  */
 export type ApplicationCaseInsertContinuousEditPort = Readonly<{
+  hasPendingChanges?(): boolean
   finish(): ApplicationCaseInsertContinuousEditFinishResult
 }>
 

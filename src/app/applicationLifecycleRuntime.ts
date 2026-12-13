@@ -95,6 +95,10 @@ export function createApplicationLifecycleRuntime(
   const createRoot = options.createRoot ??
     createApplicationLifecycleCompositionRoot
   const discContinuousEdit: ApplicationCaseInsertContinuousEditPort = {
+    hasPendingChanges: () => {
+      for (const port of discEdits) if (port.hasPendingChanges?.()) return true
+      return false
+    },
     finish() {
       for (const port of discEdits) {
         const result = port.finish()
@@ -161,7 +165,8 @@ export function createApplicationLifecycleRuntime(
   })
 
   const projectAsyncWork = createProjectAsyncWork(root.getStateSnapshot, {
-    canAcceptWork: () => !disposed && !terminationRuntime.isHandoffPending(),
+    canAcceptWork: () => !disposed && !terminationRuntime.isHandoffPending() &&
+      !getCurrentEditorEdit()?.hasPendingChanges?.(),
   })
   const unsubscribeAsyncWork = root.subscribe(() => projectAsyncWork.observeLifecycle())
 
