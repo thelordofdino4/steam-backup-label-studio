@@ -1,7 +1,7 @@
-name: Advisory native package Open measurements
+name: Paired same-host native Open comparison
 on:
   push:
-    branches: [pilot/369-native-open]
+    branches: [pilot/369-paired-open]
 permissions:
   contents: read
 jobs:
@@ -9,11 +9,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: ['4e3e4280dd142391136fd817864decf5a6717978', 'e97235f2f2dd39557a78218fd4f3126f8b6a4ce6']
+        order: [baseline-first, candidate-first]
     runs-on: windows-2022
-    timeout-minutes: 42
+    timeout-minutes: 65
     env:
-      TESTED_COMMIT: ${{ matrix.source }}
+      BASE_SHA: 4e3e4280dd142391136fd817864decf5a6717978
+      CANDIDATE_SHA: e97235f2f2dd39557a78218fd4f3126f8b6a4ce6
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,27 +30,47 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: ${{ env.TESTED_COMMIT }}
-          path: app
+          ref: ${{ env.BASE_SHA }}
+          path: app-base
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: app-candidate
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app/src-tauri -> target
+          workspaces: app-base/src-tauri -> target
           shared-key: advisory-454-release
-      - name: Build standalone from tested pull request source
-        working-directory: app
+      - name: Build the two exact release executables and prepare one shared fixture corpus
         run: |
-          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
-          npm ci --no-audit --no-fund
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npm run tauri -- build --no-bundle -- --locked
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Generate matched packages and measure release codec and Open staging
-        working-directory: app
-        run: ../harness/.github/pilots/369/prepare-fixtures.ps1
+          $root = $PWD.Path
+          $env:CARGO_TARGET_DIR = Join-Path $root 'app-base/src-tauri/target'
+          foreach ($phase in @('base','candidate')) {
+            Push-Location (Join-Path $root "app-$phase")
+            $expected = if ($phase -eq 'base') { $env:BASE_SHA } else { $env:CANDIDATE_SHA }
+            if ((git rev-parse HEAD) -ne $expected) { throw 'Wrong source' }
+            npm ci --no-audit --no-fund
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            npm run tauri -- build --no-bundle -- --locked
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $saved = Join-Path $env:RUNNER_TEMP ("369-paired-" + $phase + ".exe")
+            Copy-Item -LiteralPath (Join-Path $env:CARGO_TARGET_DIR 'release/app.exe') -Destination $saved
+            Write-Output "$phase $expected $((Get-FileHash -LiteralPath $saved).Hash)"
+            if ($phase -eq 'base') {
+              & ../harness/.github/pilots/369/prepare-fixtures.ps1
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            }
+            Pop-Location
+          }
+          foreach ($phase in @('base','candidate')) {
+            $release = Join-Path $root "app-$phase/src-tauri/target/release"
+            New-Item -ItemType Directory -Force $release | Out-Null
+            Copy-Item -LiteralPath (Join-Path $env:RUNNER_TEMP ("369-paired-" + $phase + ".exe")) -Destination (Join-Path $release 'app.exe') -Force
+          }
       - id: prepare
         name: Prepare hosted Windows drivers
         env:
@@ -67,26 +88,35 @@ jobs:
           if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
           [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Measure package Open from Home in the exact standalone
-        working-directory: app
+      - name: Measure matched Opens sequentially with identical fixture bytes
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
+          TRIAL_ORDER: ${{ matrix.order }}
         run: |
-          Get-Content ../harness/.github/pilots/369/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
-          Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
-          Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
+          $phases = if ($env:TRIAL_ORDER -eq 'baseline-first') { @('base','candidate') } else { @('candidate','base') }
           $failed = @()
-          foreach ($fixture in @('disc-small','disc-large','case-large')) {
-            $env:MATRIX_SURFACE=$fixture
-            Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
-            node ../harness/.github/pilots/369/pilot.mjs
-            if ($LASTEXITCODE) { $failed += $fixture }
+          foreach ($phase in $phases) {
+            Push-Location "app-$phase"
+            $env:PAIRED_PHASE=$phase
+            $env:TESTED_COMMIT = if ($phase -eq 'base') { $env:BASE_SHA } else { $env:CANDIDATE_SHA }
+            if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong checkout' }
+            $reference=Get-FileHash (Join-Path $env:RUNNER_TEMP ("369-paired-" + $phase + ".exe"))
+            if ((Get-FileHash 'src-tauri/target/release/app.exe').Hash -ne $reference.Hash) { throw 'Wrong executable' }
+            Get-Content ../harness/.github/pilots/369/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+            foreach ($fixture in @('disc-small','disc-large','case-large')) {
+              $env:MATRIX_SURFACE=$fixture
+              Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+              Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
+              node ../harness/.github/pilots/369/pilot.mjs
+              if ($LASTEXITCODE) { $failed += "$phase/$fixture" }
+            }
+            Pop-Location
           }
-          if ($failed.Length) { throw ('Failed independent scenarios: ' + ($failed -join ', ')) }
+          if ($failed.Length) {throw ('Failed independent scenarios: '+($failed -join ', '))}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-369-${{ env.TESTED_COMMIT }}
+          name: paired-369-${{ matrix.order }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14

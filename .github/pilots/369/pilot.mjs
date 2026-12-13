@@ -12,8 +12,8 @@ assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 const scenario=process.env.MATRIX_SURFACE
 const disc=scenario.startsWith('disc-')
-const evidence=resolve('../evidence',scenario)
-const folder=join(process.env.RUNNER_TEMP,'open369-'+scenario)
+const evidence=resolve('../evidence',process.env.PAIRED_PHASE || '',scenario)
+const folder=join(process.env.RUNNER_TEMP,'open369-'+(process.env.PAIRED_PHASE || '')+scenario)
 mkdirSync(evidence,{recursive:true});mkdirSync(folder)
 const exe=resolve('src-tauri/target/release/app.exe')
 const sha=b=>createHash('sha256').update(b).digest('hex')
@@ -248,7 +248,11 @@ try {
     assert(overlapPing.length,'Missing native ping samples')
     const transport=browser.resources.filter(r=>scope(r.start,r.end)).at(-1)
     const busy=browser.busy.filter(entry=>entry.start+entry.ms>=start && entry.start<=observed)
-    const metrics={i,busy,warmup:i===0,dialogConfirmToPreviewDomMs:end-start,confirmToDriverObservationMs:observed-start,
+    const inResource=transport?overlapPing.filter(([a,b])=>a>=transport.start && b<=transport.end):[]
+    const afterResource=transport?overlapPing.filter(([a,b])=>a>=transport.end && b<=observed):[]
+    const maxPing=rows=>rows.length?Math.max(...rows.map(([a,b])=>b-a)):null
+    const metrics={i,busy,confirmEpochMs:start,previewEpochMs:end,transport,peakNativePingDuringResourceMs:maxPing(inResource),
+      peakNativePingAfterResourceMs:maxPing(afterResource),warmup:i===0,dialogConfirmToPreviewDomMs:end-start,confirmToDriverObservationMs:observed-start,
       resourceMs:transport?transport.end-transport.start:null,resourceEndToPreviewDomMs:transport?end-transport.end:null,
       privateBeforeMiB:previous[2]/1048576,sampledPeakPrivateMiB:Math.max(...mem.map(r=>r[2]))/1048576,memorySamples:mem.length,
       minProcessCount:Math.min(...mem.map(r=>r[1])),maxNativePingMs:Math.max(...overlapPing.map(([a,b])=>b-a)),
@@ -261,6 +265,9 @@ try {
   await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
   const pixels=JSON.parse(execFileSync('python',['-c','from PIL import Image; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps(dict(size=im.size,rgba=hashlib.sha256(im.tobytes()).hexdigest())))',join(folder,'benchmark-export.png')],{encoding:'utf8'}))
   assert.equal(sha(readFileSync(path)),expectedHash)
+  if(process.env.PAIRED_PHASE) {
+    record('Completed',{scenario,pixels})
+  } else {
   const oracle=(...args)=>execFileSync('python',[resolve('../harness/.github/pilots/369/parity.py'),...args],{encoding:'utf8'})
   const image=join(folder,'marker.png')
   oracle('create',image)
@@ -327,6 +334,7 @@ try {
     await editedExport('screenshot-background')
   }
   record('Completed',{scenario,pixels,edited,reopened})
+  }
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})
   if(session){try{await shot('stopped');record('Observed WebView text',{text:(await visibleText()).slice(0,4800)})}catch{}}
