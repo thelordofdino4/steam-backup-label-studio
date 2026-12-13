@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: dense
-            source: 59d57bf1fe84926717776417d9403108ed0c173a
+            source: ce97e99ca827f74d38372df0f75f7a7eaa2a4476
     runs-on: windows-2022
     timeout-minutes: 42
     env:
