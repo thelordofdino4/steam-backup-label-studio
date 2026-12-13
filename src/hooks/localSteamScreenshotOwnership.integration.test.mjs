@@ -88,7 +88,7 @@ window.screenshotHarness={
    const canvas=document.createElement('canvas');canvas.width=4;canvas.height=4
    const context=canvas.getContext('2d');context.fillStyle='red';context.fillRect(0,0,4,4)
    const bytes=Array.from(atob(canvas.toDataURL('image/png').split(',')[1]),value=>value.charCodeAt(0))
-   request.resolve({content_type:'image/png',bytes})
+   request.resolve(Uint8Array.from([...bytes, 0, ...new TextEncoder().encode('image/png')]).buffer)
   }
   await request.completion
  })},

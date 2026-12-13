@@ -83,6 +83,10 @@ fn project_package_performance_baseline() {
                     "/caseInsert/templates/cover/titleArtwork/imageDataUrl",
                 ]
             };
+            let image_url = input.pointer(owners[0]).unwrap().as_str().unwrap();
+            let (validate_image_ms, _) = measure(|| {
+                sbls_package_codec::validate_imported_image(image_url).unwrap()
+            });
             for owner in owners {
                 assert!(input.pointer(owner).and_then(|value| value.as_str())
                     .is_some_and(|value| value.starts_with("data:image/bmp;base64,")),
@@ -106,6 +110,7 @@ fn project_package_performance_baseline() {
             let headers = headers_for(&destination);
             let body = InvokeBody::Raw(bytes);
             let (save_ms, _) = measure(|| encode_and_write_request(&headers, &body).unwrap());
+            let (read_ms, _) = measure(|| project_binary_io::read(&destination).unwrap());
             let (open_ms, response) = measure(|| {
                 decode_request_with(
                     &headers,
@@ -123,7 +128,7 @@ fn project_package_performance_baseline() {
                 "id": id, "packageBytes": package.len(), "hydratedJsonBytes": hydrated.len(),
                 "timingMs": { "parseFrame": framing_ms, "codecEncode": encode_ms,
                     "codecDecode": decode_ms, "nativeSaveWithAtomicWrite": save_ms,
-                    "nativeOpenWithReadDecode": open_ms },
+                    "validateImage": validate_image_ms, "fileRead": read_ms, "nativeOpenWithReadDecode": open_ms },
             }));
         }
     }

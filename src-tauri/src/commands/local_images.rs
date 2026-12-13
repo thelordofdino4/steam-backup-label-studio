@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::types::DownloadedArtwork;
+use super::types::artwork_response;
 
 pub(crate) fn image_content_type_for_path(path: &Path) -> Option<&'static str> {
     let extension = path.extension()?.to_str()?.to_lowercase();
@@ -16,7 +16,7 @@ pub(crate) fn image_content_type_for_path(path: &Path) -> Option<&'static str> {
 }
 
 #[tauri::command]
-pub(crate) fn read_local_image_file(path: String) -> Result<DownloadedArtwork, String> {
+pub(crate) fn read_local_image_file(path: String) -> Result<tauri::ipc::Response, String> {
     let path = PathBuf::from(path);
 
     if !path.is_file() {
@@ -29,8 +29,5 @@ pub(crate) fn read_local_image_file(path: String) -> Result<DownloadedArtwork, S
 
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
 
-    Ok(DownloadedArtwork {
-        content_type,
-        bytes,
-    })
+    Ok(artwork_response(bytes, &content_type))
 }

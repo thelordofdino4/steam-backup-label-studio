@@ -328,6 +328,14 @@ export function getImageContentBoundsFromLoadedImage(
   )
 }
 
+export function inspectArtworkPixels(imageData: ImageData, alphaThreshold = IMAGE_CONTENT_ALPHA_THRESHOLD): BackgroundImageSize {
+  const bounds = findImageDataContentBounds(imageData, alphaThreshold)
+  return withDetectedImageContentMetadata(
+    { width: imageData.width, height: imageData.height }, bounds,
+    findImageDataContentShape(imageData, bounds, { alphaThreshold }),
+  )
+}
+
 export function createImageSizeWithDetectedContentBounds(
   image: CanvasImageSource & LoadedImageSize,
   alphaThreshold = IMAGE_CONTENT_ALPHA_THRESHOLD,
@@ -348,13 +356,7 @@ export function createImageSizeWithDetectedContentBounds(
     context.drawImage(image, 0, 0, imageSize.width, imageSize.height)
 
     const imageData = context.getImageData(0, 0, imageSize.width, imageSize.height)
-    const bounds = findImageDataContentBounds(imageData, alphaThreshold)
-
-    return withDetectedImageContentMetadata(
-      imageSize,
-      bounds,
-      findImageDataContentShape(imageData, bounds, { alphaThreshold }),
-    )
+    return inspectArtworkPixels(imageData, alphaThreshold)
   } catch {
     return imageSize
   }

@@ -115,7 +115,7 @@ window.discImports={
   await act(async()=>{
    const r=remote[index]
    if(fail)r.reject('C:/private/file.png token=private-token')
-   else r.resolve({content_type:'image/png',bytes:[...png('blue')]})
+   else r.resolve(Uint8Array.from([...png('blue'), 0, ...new TextEncoder().encode('image/png')]).buffer)
    await r.completion
   })
  },

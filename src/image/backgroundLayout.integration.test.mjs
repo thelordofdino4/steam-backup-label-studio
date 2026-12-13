@@ -282,3 +282,88 @@ test('legacy missing image metadata retains loaded-size export fallback', async 
   await mount({ imageSize: null, scale: 1, offset: { x: 0, y: 0 } })
   assert.deepEqual((await draw()).calls, [[-197, 3, 800, 400]])
 })
+
+test('large artwork imports retain exact active pixels and shapes through the worker', async () => {
+  const workers = []
+  const observe = worker => workers.push(worker.url())
+  page.on('worker', observe)
+  try {
+    const result = await page.evaluate(async () => {
+      const { inspectArtwork } = await import('/src/image/inspectArtwork.ts')
+      const { createImageSizeWithDetectedContentBounds: inspectInline } = await import('/src/image/imageContentBounds.ts')
+      const { loadImage } = await import('/src/export/canvasImage.ts')
+      async function fixture(width, offset) {
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = width
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#359576'
+        ctx.fillRect(offset, 12, width / 3, width / 2)
+        ctx.clearRect(offset + 10, 24, 30, 42)
+        ctx.fillStyle = 'rgba(200,20,100,0.02)'
+        ctx.fillRect(width - 18, width - 22, 7, 9)
+        return loadImage(canvas.toDataURL('image/png'))
+      }
+      const small = await fixture(100, 8)
+      const large = await Promise.all([fixture(1060, 32), fixture(1100, 160)])
+      const control = await inspectArtwork(small)
+      const expected = large.map(image => inspectInline(image))
+      const getContext = HTMLCanvasElement.prototype.getContext
+      let inlineReads = 0
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        if (this.width >= 1060) inlineReads++
+        return getContext.apply(this, args)
+      }
+      try {
+        return { small: control, expected, actual: await Promise.all(large.map(inspectArtwork)), inlineReads }
+      } finally { HTMLCanvasElement.prototype.getContext = getContext }
+    })
+    assert.equal(result.small.width, 100)
+    assert.ok(workers.some(url => url.includes('inspectArtwork.worker')))
+    assert.equal(result.inlineReads, 0)
+    assert.deepEqual(result.actual, result.expected)
+    assert.notDeepEqual(result.actual[0].contentBounds, result.actual[1].contentBounds)
+  } finally { page.off('worker', observe) }
+})
+
+test('typed-array and FileReader artwork encoders preserve the selected byte window', async () => {
+  const actual = await page.evaluate(async () => {
+    const { bytesToBase64 } = await import('/src/utils/bytesToBase64.ts')
+    const view = new Uint8Array([19, 0, 255, 0, 137, 20]).subarray(1, 5)
+    const supported = await bytesToBase64(view)
+    Object.defineProperty(view, 'toBase64', { value: undefined })
+    return [supported, await bytesToBase64(view), await bytesToBase64(new Uint8Array())]
+  })
+  assert.deepEqual(actual, ['AP8AiQ==', 'AP8AiQ==', ''])
+})
+
+test('Case Open prepares large immutable artwork identities once and preserves the synchronous assignment identity', async () => {
+  const workers = []
+  const observe = worker => workers.push(worker.url())
+  page.on('worker', observe)
+  try {
+    const result = await page.evaluate(async () => {
+      const { createBlankJewelCaseSavedProject, normalizeSavedCaseInsertProject } = await import('/src/project/caseInsertProjectAdapters.ts')
+      const { captureNormalizedProjectSnapshot } = await import('/src/lifecycle/canonicalProject.ts')
+      const { prepareCaseOpenArtworkDigests, validateCapturedCasePresetAggregate } = await import('/src/caseInsert/presetAggregateIdentity.ts')
+      const make = () => {
+        const saved = createBlankJewelCaseSavedProject()
+        const source = 'data:image/png;base64,' + 'ABCD'.repeat(550000)
+        saved.caseInsert.templates.cover.background.imageDataUrl = source
+        saved.caseInsert.templates.cover.titleArtwork.imageDataUrl = source
+        return captureNormalizedProjectSnapshot(normalizeSavedCaseInsertProject(saved))
+      }
+      const before = validateCapturedCasePresetAggregate(make())
+      const staged = make()
+      await prepareCaseOpenArtworkDigests(staged)
+      await prepareCaseOpenArtworkDigests(staged)
+      const after = validateCapturedCasePresetAggregate(staged)
+      return [before.ok && before.aggregateContentIdentity, after.ok && after.aggregateContentIdentity]
+    })
+    assert.equal(typeof result[0], 'string')
+    assert.equal(result[0], result[1])
+    assert.equal(workers.filter(url => url.includes('caseInsertPresetIdentityDigest.worker')).length, 1)
+  } finally {
+    page.off('worker', observe)
+  }
+})

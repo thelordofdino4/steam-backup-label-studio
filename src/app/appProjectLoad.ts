@@ -1,3 +1,4 @@
+import { prepareCaseOpenArtworkDigests } from '../caseInsert/presetAggregateIdentity.ts'
 import { DiscBackgroundRaster, type DiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import { legacyImageFormatWarning } from '../package/legacyImageFormatWarning.ts'
 import {
@@ -13,7 +14,7 @@ import type {
 import {
   captureNormalizedProjectSnapshot,
   isCapturedSavedDiscProject,
-  getNormalizedProjectKind,
+  isCapturedCaseProject,
   type DeepReadonly,
   type NormalizedPersistableProject,
 } from '../lifecycle/canonicalProject.ts'
@@ -397,11 +398,11 @@ async function stageDiscProject(
   }
 }
 
-function stageCaseInsertProject(
+async function stageCaseInsertProject(
   selectedPath: string,
   project: SavedCaseInsertProject,
   params: StageProjectOpenContentsParams,
-): ApplicationCommandResult<StagedProjectOpenCandidate> {
+): Promise<ApplicationCommandResult<StagedProjectOpenCandidate>> {
   try {
     const normalizedProject = normalizeSavedCaseInsertProject(project)
     const restoredProject = restoreCaseInsertProjectState(normalizedProject)
@@ -416,15 +417,13 @@ function stageCaseInsertProject(
       ...normalizedProject,
       caseInsert,
     })
-    if (getNormalizedProjectKind(acceptedProject) !== 'caseInsert') {
+    if (!isCapturedCaseProject(acceptedProject)) {
       throw new Error('Normalized Case project kind was not retained.')
     }
+    await prepareCaseOpenArtworkDigests(acceptedProject)
     const recovery = prepareCaseInsertPresetProjectRecovery({
       persistedState: project.caseInsertLayoutPreset,
-      project: acceptedProject as Extract<
-        typeof acceptedProject,
-        Readonly<{ projectType: 'caseInsert' }>
-      >,
+      project: acceptedProject,
       catalog: params.caseInsertPresetCatalog ?? CASE_INSERT_PRESET_CATALOG,
     })
     if (!recovery.ok) {

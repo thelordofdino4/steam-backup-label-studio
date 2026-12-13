@@ -152,7 +152,7 @@ window.discSteamTransportFixture = Object.freeze({
     const bytes = fixturePngBytes.get(id)
     if (!request || !bytes) throw Error('Expected a requested fixture PNG')
     pending.delete(id)
-    request.resolve({ bytes, content_type: 'image/png' })
+    request.resolve(Uint8Array.from([...bytes, 0, ...new TextEncoder().encode('image/png')]).buffer)
   },
 })
 `
@@ -204,7 +204,8 @@ test.before(async () => {
         if (id === '@tauri-apps/api/core' && (caller?.endsWith('/src/tauri/projectPackageWrite.ts') ||
             caller?.endsWith('/src/tauri/pngFile.ts'))) return fixtureOutputCoreModule
         if (id === '@tauri-apps/plugin-dialog' && caller?.endsWith('/src/app/App.tsx')) return fixtureOutputDialogModule
-        if (id === '@tauri-apps/api/core' && caller?.endsWith('/src/steam/steamApi.ts')) return steamModule
+        if (id === '@tauri-apps/api/core' && (caller?.endsWith('/src/steam/steamApi.ts') ||
+            caller?.endsWith('/src/tauri/artworkResponse.ts'))) return steamModule
         if (id === '@tauri-apps/api/core' && caller?.endsWith('/src/tauri/importedImageValidation.ts')) return imageValidationModule
         if (id === '../steam/steamTitleArtworkImport' && caller?.endsWith('/src/hooks/useTitleArtwork.ts')) return titleArtworkProbeModule
         if (caller?.endsWith('/src/app/App.tsx')) {
