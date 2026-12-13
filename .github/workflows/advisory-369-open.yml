@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 65
     env:
       BASE_SHA: 4e3e4280dd142391136fd817864decf5a6717978
-      CANDIDATE_SHA: e97235f2f2dd39557a78218fd4f3126f8b6a4ce6
+      CANDIDATE_SHA: f39377d84f4b6521dff09aff8424212544296a62
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,6 +37,12 @@ jobs:
           persist-credentials: false
           ref: ${{ env.CANDIDATE_SHA }}
           path: app-candidate
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: e53da2e2ce286be7c0529c274be4940bfa8cc6d5
+          sparse-checkout: .github/pilots/367
+          path: async-harness
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -92,6 +98,7 @@ jobs:
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           TRIAL_ORDER: ${{ matrix.order }}
+          CHECK_SAVED_OUTPUT: yes
         run: |
           $phases = if ($env:TRIAL_ORDER -eq 'baseline-first') { @('base','candidate') } else { @('candidate','base') }
           $failed = @()
@@ -113,6 +120,20 @@ jobs:
             Pop-Location
           }
           if ($failed.Length) {throw ('Failed independent scenarios: '+($failed -join ', '))}
+      - name: Verify rejected and overlapping image work in the exact candidate
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        working-directory: app-candidate
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TRIAL_ORDER: ${{ matrix.order }}
+        run: |
+          $env:TESTED_COMMIT=$env:CANDIDATE_SHA
+          $env:MATRIX_SURFACE=if ($env:TRIAL_ORDER -eq 'baseline-first') { 'disc' } else { 'case' }
+          Get-Content ../async-harness/.github/pilots/367/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+          Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
+          node ../async-harness/.github/pilots/367/pilot.mjs
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

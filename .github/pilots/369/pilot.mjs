@@ -265,7 +265,7 @@ try {
   await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
   const pixels=JSON.parse(execFileSync('python',['-c','from PIL import Image; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps(dict(size=im.size,rgba=hashlib.sha256(im.tobytes()).hexdigest())))',join(folder,'benchmark-export.png')],{encoding:'utf8'}))
   assert.equal(sha(readFileSync(path)),expectedHash)
-  if(process.env.PAIRED_PHASE) {
+  if(!process.env.CHECK_SAVED_OUTPUT && process.env.PAIRED_PHASE) {
     record('Completed',{scenario,pixels})
   } else {
   const oracle=(...args)=>execFileSync('python',[resolve('../harness/.github/pilots/369/parity.py'),...args],{encoding:'utf8'})
@@ -303,7 +303,7 @@ try {
   assert.equal(sha(readFileSync(join(fixtureFolder,'native-output.sbls'))),expectedHash)
   if(scenario==='disc-small') {
     const catalog=JSON.parse(readFileSync(join(fixtureFolder,'project.json'),'utf8'))
-    const appId=987653691
+    const appId=process.env.PAIRED_PHASE==='candidate'?987653692:987653691
     catalog.game.selectedSteamGame={appId,title:'Offline screenshot fixture',developer:[],publisher:[],genres:[],categories:[],
       storeUrl:'https://store.steampowered.com/app/'+appId+'/',artwork:[]}
     const legacy=join(folder,'screenshot-source.json');writeFileSync(legacy,JSON.stringify(catalog))
@@ -322,8 +322,12 @@ try {
     }
     const checkbox=await reveal('//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]')
     if(!await prop(checkbox,'checked'))await click(checkbox)
-    const local='//details[summary/span[normalize-space(.)="Local Steam screenshots"]]'
-    await click(await reveal(local+'//button[normalize-space(.)="Find local Steam screenshots"]'))
+    const find=await waitFor('visible Find local Steam screenshots button',async()=>{
+      const buttons=await runScript('return [...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Find local Steam screenshots" && b.getClientRects().length && !b.disabled)')
+      assert(buttons.length<=1,'Multiple visible screenshot search buttons')
+      return buttons[0]?.[elementId]
+    })
+    await click(find)
     await click(await one('button[aria-label^="Local Steam screenshot previews."]'))
     await click(await one('[data-image-candidate-item="true"]'))
     const expected='data:image/png;base64,'+readFileSync(image).toString('base64')
