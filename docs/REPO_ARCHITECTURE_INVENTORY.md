@@ -1157,46 +1157,7 @@ save/load, UI, catalog, renderer, Tauri, or runtime owner. Production catalog
 composition remains separate. Project persistence saves and restores an
 explicit attachment without invoking this adoption boundary.
 
-`src/lifecycle/caseInsertPresetSessionApplicationCommand.ts` now owns the
-bounded application-command/store installation bridge. The three exact Case
-preset operation IDs share the existing registry, dispatcher, capability
-projection, typed command results/feedback, and a new exclusive
-`project.mutation` busy scope. Each command accepts only one complete pure
-authorization snapshot and runs the pure full-session compare-and-swap inside
-one lifecycle-store generation-CAS transition. Success installs the complete
-aggregate-plus-companion successor once and returns the existing receipt;
-stale session/revision, replay, wrong operation, invalid input, busy conflict,
-or store failure changes nothing, and busy cleanup is guaranteed. This adds no
-planner/transition rerun, second store, catalog composition, UI/App/editor invocation,
-schema, persistence, preview, or export connection.
-
-`src/app/appCaseInsertPresetWorkflow.ts` now owns the presentation-neutral
-application sequence that consumes those existing boundaries. It reads the
-authoritative active Case session, exposes recovered attachment/status and
-customization without rewriting them, requires an explicit exact selection,
-and returns immutable Apply/Reapply/Detach review artifacts. A complete review
-decision is rebound to the exact session, content revision, application
-revision, application-state identity, assignment snapshot, operation, plan, and
-selected preset before the owner coordinates the existing pure transition,
-adoption, lifecycle authorization, and one exact registered command dispatch.
-It owns no second store or persisted workflow state, never constructs or
-installs a successor session, and leaves command busy/CAS/feedback behavior to
-the existing command layer. Detach is independent of catalog availability. The
-owner consumes the injected production catalog but does not construct it.
-
-`src/app/caseInsertPresetPresentationController.ts` owns the only transient
-selection/review/pending/notice/focus presentation state above that application
-owner. `src/components/caseInsert/CaseInsertLayoutPresetsPanel.tsx` is one live
-accessible panel independently ordered after Template in the Case setup sidebar
-and moved, never duplicated, through the shared `WorkflowPresentationOutlet`.
-It starts from “Choose a preset”, offers only complete-preset first Apply,
-requires explicit Reapply policy for customized fields, reports exact recovered
-status, and keeps Detach usable without catalog resolution. App constructs the
-production workflow owner/controller once against the existing lifecycle root.
-The exact typed destination is `workflow.case-layout-presets` /
-`area.layout-presets.case` / `owner.case-layout-presets` /
-`control.case-layout-presets.selector`, and
-`menu.tools.case-layout-presets` is reveal/focus-only with no accelerator.
+The Case preset panel offers an explicit exact selection and one Apply button. The single `case.layoutPreset.apply` command stages a pure recipe and installs changed layout through the ordinary Case document transaction and Undo history. Saved historical configuration is validated at Save/Open. The transition inventory and exact geometry are in [the Case preset contract](CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md).
 
 `src/presets/builtins/jewelCaseEssentialsCasePreset.ts` retains immutable
 definition-format-1 revision 1 under canonical ID
@@ -1222,7 +1183,7 @@ omitted-revision resolution, `list()`, and the one selector option use revision
 2. Catalog population has no automatic action. Focused definition, catalog,
 workflow, lifecycle, persistence, and integration tests prove the exact hashes,
 deep immutability, safe geometry, reviewed creation/deferred or resolved
-clipping, atomic Apply, unowned-content preservation, exact-revision Reapply,
+clipping, atomic Apply, unowned-content preservation, historical exact revisions,
 exact Save/Open recovery, no automatic revision upgrade, and catalog-independent
 zero-write Detach. No Game/import/Open/menu auto-application or renderer/export
 path was added; the project schema remains `0.4.0`, package format remains `1`,
@@ -1332,8 +1293,7 @@ Key files:
 - `src/lifecycle/caseInsertPresetSessionApplicationCommand.test.ts`
 - `src/app/appCaseInsertPresetWorkflow.ts`
 - `src/app/appCaseInsertPresetWorkflow.test.ts`
-- `src/app/caseInsertPresetPresentationController.ts`
-- `src/app/caseInsertPresetPresentationController.test.ts`
+- `src/presets/caseInsertPresetRecipe.ts`
 - `src/project/caseInsertPresetProjectPersistenceTypes.ts`
 - `src/project/caseInsertPresetProjectPersistence.ts`
 - `src/project/caseInsertPresetProjectPersistence.test.ts`
@@ -1519,22 +1479,7 @@ Risks:
   revalidates the complete CAS chain, and returns one coherent successor plus
   deterministic receipt or a typed inert failure. These pure owners have no
   React/store, renderer, filesystem, Tauri, persistence, or commit dependency.
-  A focused lifecycle session-application owner now represents canonical
-  session-only attachment metadata beside the sole aggregate at
-  `project.caseInsert`, with a distinct application revision/identity and
-  unattached revision-zero New/Open state. The pure lifecycle adoption adapter
-  retains one complete source/successor authorization, reaudits it, and performs
-  a full-session compare-and-swap that returns one atomic successor session plus
-  the existing receipt. The focused command/store bridge installs that complete
-  authorized successor once under `project.mutation`. The populated one-
-  identity/two-revision catalog has no automatic effect. A focused application workflow
-  owner performs explicit-selection and reviewed Apply/Reapply/Detach
-  orchestration through those exact owners; one transient controller and one
-  live Case sidebar/shared-host panel invoke that owner without copying its
-  authorization decisions.
-  Schema `0.4.0` and the existing Save/Open path now
-  persist and atomically recover the explicit attachment/application state
-  without replaying any preset operation.
+The Case preset panel offers an explicit exact selection and one Apply button. The single `case.layoutPreset.apply` command stages a pure recipe and installs changed layout through the ordinary Case document transaction and Undo history. Saved historical configuration is validated at Save/Open. The transition inventory and exact geometry are in [the Case preset contract](CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md).
 
 ## Text Systems
 

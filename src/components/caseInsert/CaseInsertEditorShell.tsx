@@ -109,8 +109,8 @@ import {
 import { GamePanel, type GamePanelProps } from '../sidebar/GamePanel'
 import { CaseInsertLayoutPresetsPanel } from './CaseInsertLayoutPresetsPanel'
 import type {
-  CaseInsertPresetPresentationController,
-} from '../../app/caseInsertPresetPresentationController'
+  CasePresetControls,
+} from '../../app/appCaseInsertPresetWorkflow'
 import { EditorPanel } from '../editor/EditorPanel'
 import {
   WorkflowPresentationOutlet,
@@ -151,7 +151,7 @@ export type CaseInsertEditorShellProps = {
   logoCandidateDiscovery: LogoCandidateDiscoveryState
   handleFindLogoCandidates: (logoKey: LogoAssetKey) => void | Promise<void>
   gamePanelProps: GamePanelProps
-  caseInsertPresetPresentation: CaseInsertPresetPresentationController
+  caseInsertPresetPresentation: CasePresetControls
   projectStatus: string
   statusToasts: PreviewToast[]
   onMainMenu: () => void
@@ -512,6 +512,7 @@ export function CaseInsertEditorShell({
             workflowId="workflow.case-layout-presets"
           >
             <CaseInsertLayoutPresetsPanel
+              key={caseInsertPresetPresentation.sessionId}
               controller={caseInsertPresetPresentation}
             />
           </WorkflowPresentationOutlet>

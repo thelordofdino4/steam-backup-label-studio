@@ -640,13 +640,7 @@ the project-kind-specific guide configuration owner. File `Export PNG…`
 executes `export.png` against one immutable request and never toggles guide
 settings.
 
-**CURRENT FACT / TARGET REQUIREMENT —** Case Layout Presets consumes
-`case.layoutPreset.select`, `case.layoutPreset.plan`,
-`case.layoutPreset.apply`, `case.layoutPreset.reapply`, and
-`case.layoutPreset.detach` through the focused application workflow owner. The
-launcher itself only reveals and focuses the existing panel; it never selects,
-plans, applies, reapplies, detaches, substitutes a catalog definition, or
-changes a Case surface.
+Case Layout Presets reveals and focuses the selector. Selection stays local. The Apply button invokes `case.layoutPreset.apply` with the current session and revision.
 
 ## 9. Window menu
 

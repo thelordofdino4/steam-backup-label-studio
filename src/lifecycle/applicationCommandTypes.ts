@@ -16,8 +16,6 @@ export type ApplicationLifecycleCommandId =
 
 export const CASE_INSERT_PRESET_APPLICATION_COMMAND_IDS = Object.freeze([
   'case.layoutPreset.apply',
-  'case.layoutPreset.reapply',
-  'case.layoutPreset.detach',
 ] as const)
 
 export type CaseInsertPresetApplicationCommandId =

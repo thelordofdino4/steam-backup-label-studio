@@ -3717,7 +3717,7 @@ test('Case Steam import publishes game, artwork, and back-cover in one accepted 
   } finally { await page.close() }
 })
 
-test('Case Apply and Detach are separate history steps with exact content and attachment', { timeout: 120_000 }, async () => {
+test('Case preset Apply is one history step and repeat preserves the accepted revision', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
     await page.route('**/*', request => {
@@ -3735,44 +3735,24 @@ test('Case Apply and Detach are separate history steps with exact content and at
     }, { past, future, attached }, { timeout: 12_000 })
     await settle(0, 0, false)
     const before = await read()
-    const confirmReview = async operation => {
-      const label = operation === 'Apply' ? 'Review complete preset' : 'Review Detach'
-      await page.getByRole('button', { name: label, exact: true }).click()
-      const review = page.getByRole('region', { name: label, exact: true })
-      await review.waitFor({ timeout: 6_000 })
-      for (const checkbox of await review.getByRole('checkbox').all()) await checkbox.check()
-      await review.getByRole('button', { name: 'Confirm ' + operation, exact: true }).click({ timeout: 6_000 })
-    }
     const selector = page.locator('#case-layout-preset-selector')
     await selector.selectOption({ label: 'Jewel Case Essentials (revision 2)' })
-    await confirmReview('Apply')
-    await settle(1, 0, true)
+    const button = page.getByRole('button', {name:'Apply', exact:true})
+    await button.click()
+    await settle(1, 0, false)
     const applied = await read()
     assert.equal(applied.revision, before.revision + 1)
-    assert.equal(applied.applicationRevision, before.applicationRevision + 1)
     assert.notDeepEqual(applied.project.caseInsert, before.project.caseInsert)
-    await confirmReview('Detach')
-    await settle(2, 0, false)
-    const detached = await read()
-    assert.equal(detached.revision, applied.revision)
-    assert.equal(detached.applicationRevision, applied.applicationRevision + 1)
-    assert.deepEqual(detached.project, applied.project)
-    let previous = detached
-    const step = async (direction, expected, past, future, contentChanged) => {
-      assert.equal(await page.evaluate(direction => window.stepCaseHistoryDiagnostic(direction), direction), 'committed')
-      await settle(past, future, expected.attached)
-      const observed = await read()
-      assert.deepEqual(observed.project, expected.project)
-      assert.equal(observed.applicationRevision, previous.applicationRevision + 1)
-      assert.equal(observed.revision, previous.revision + (contentChanged ? 1 : 0))
-      const label = expected.attached ? 'Attached' : 'Detached'
-      await page.getByText(label, { exact: true }).waitFor({ timeout: 6_000 })
-      previous = observed
+    assert.equal(await page.getByRole('button', {name:/Review|Reapply|Detach/}).count(),0)
+    await button.click()
+    await page.getByText('The layout already matches this preset.', {exact:true}).waitFor()
+    await settle(1,0,false)
+    assert.equal((await read()).revision,applied.revision)
+    for (const [direction,expected,past,future] of [['undo',before,0,1],['redo',applied,1,0]]) {
+      assert.equal(await page.evaluate(dir=>window.stepCaseHistoryDiagnostic(dir),direction),'committed')
+      await settle(past,future,false)
+      assert.deepEqual((await read()).project,expected.project)
     }
-    await step('undo', applied, 1, 1, false)
-    await step('undo', before, 0, 2, true)
-    await step('redo', applied, 1, 1, true)
-    await step('redo', detached, 2, 0, false)
   } finally { await page.close() }
 })
 
