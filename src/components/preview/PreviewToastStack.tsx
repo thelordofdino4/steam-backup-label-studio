@@ -4,6 +4,7 @@ export type PreviewToast = {
   kind: string
   actionLabel: string
   description: string
+  wrapDescription?: boolean
   iconUrl: string
 }
 
@@ -27,7 +28,9 @@ export function PreviewToastStack({ statusToasts }: PreviewToastStackProps) {
             className="preview-toast-icon"
             src={toast.iconUrl}
           />
-          <span className="preview-toast-description">{toast.description}</span>
+          <span className={toast.wrapDescription ? 'preview-toast-description is-wrapped' : 'preview-toast-description'}>
+            {toast.description}
+          </span>
         </div>
       ))}
     </div>

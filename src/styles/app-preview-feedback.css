@@ -67,6 +67,11 @@
   white-space: nowrap;
 }
 
+.preview-toast-description.is-wrapped {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .preview-toast-action {
   color: #11100d;
   text-transform: uppercase;
