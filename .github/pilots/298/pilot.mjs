@@ -11,11 +11,12 @@ assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 
 const scenario=process.env.MATRIX_SURFACE
-const evidence=resolve('../evidence',scenario),folder=join(process.env.RUNNER_TEMP,'case298-input')
+const group=process.env.INPUT_GROUP
+const evidence=resolve('../evidence',scenario,group),folder=join(process.env.RUNNER_TEMP,'input298-'+scenario+'-'+group)
 mkdirSync(evidence,{recursive:true});mkdirSync(folder)
 const exe=resolve('src-tauri/target/release/app.exe')
 const sha=b=>createHash('sha256').update(b).digest('hex')
-const receipt={source:process.env.TESTED_COMMIT,scenario,executableSha256:sha(readFileSync(exe)),events:[]}
+const receipt={source:process.env.TESTED_COMMIT,scenario,group,executableSha256:sha(readFileSync(exe)),events:[]}
 function record(event, details = {}) {
   receipt.events.push({ event, ...details })
   writeFileSync(join(evidence, 'receipt.json'), JSON.stringify(receipt, null, 2))
@@ -287,6 +288,7 @@ try {
       await ownSpace(mirror,'Spine Tab to Mirror',1,async()=>{const value=await prop(mirror,'ariaPressed');assert.notEqual(value,initial);return {initial,value}})
     }
     await panel('Game')
+    await panel('Additional metadata')
     const input=await one('#game-title');await click(input)
     const initial=await prop(input,'value')
     await ownSpace(input,'Game title input',0,async()=>{const value=await prop(input,'value');assert.equal(value.length,initial.length+1);assert(value.includes(' '));return {extraCharacters:value.length-initial.length}})
@@ -297,7 +299,7 @@ try {
     record('Enter activates focused rail button once',{before:before.zoom,after:after.zoom})
     await rail(fit);assert.equal((await state()).zoom,100)
   }
-  async function camera(){
+  async function wheelZoom(){
     const p=await stagePoint();await move(p.x,p.y)
     const start=(await state()).last
     await down(CTRL)
@@ -307,16 +309,29 @@ try {
     assert.equal(wheel.ctrl,true,'trusted wheel should carry Ctrl')
     const zoomed=await waitFor('camera zoomed',async()=>{const v=await state();return v.zoom>100 && v})
     record('Ctrl+wheel zoom',{wheel,zoom:zoomed.zoom})
+  }
+  async function camera(){
+    await showRail()
+    const plus=await one(zoomIn)
+    for(let i=0;i<10;i++)await click(plus)
     const q=await arm(),b=await state()
     await pointer('pointerDown',0);assert((await state()).panning)
     const size=await exec('return [innerWidth,innerHeight]')
-    const nx=q.x+((q.x+55<size[0])?45:-45),ny=q.y+((q.y+47<size[1])?38:-38)
+    const destination=(p,v)=>{
+      const b=v.bounds,z=v.zoom/100,dx=Math.max(0,b.cw*z-b.vw)/2,dy=Math.max(0,b.ch*z-b.vh)
+      const axis=(pos,value,min,max,extent)=>{
+        const positive=Math.min(90,max-value,extent-pos-3),negative=Math.min(90,value-min,pos-3)
+        return Math.round(pos+(positive>=negative?Math.max(0,positive):-Math.max(0,negative)))
+      }
+      return [axis(p.x,v.x,-dx,dx,size[0]),axis(p.y,v.y,-dy,0,size[1])]
+    }
+    const [nx,ny]=destination(q,b)
     await move(nx,ny);const d=await state();assert(d.panning && (b.x!==d.x||b.y!==d.y),'primary drag moved camera')
     await pointer('pointerUp',0);await up(S);const e=await state();assert(!e.armed&&!e.panning)
     record('Space plus primary drag and keyup cleanup',{origin:q,before:b,drag:d,end:e})
     const mid=await stagePoint();await move(mid.x,mid.y);await pointer('pointerDown',1)
     const m=await state();assert(m.panning&&!m.armed)
-    const mx=mid.x+(mid.x+52<size[0]?45:-45),my=mid.y+(mid.y+44<size[1]?35:-35)
+    const [mx,my]=destination(mid,m)
     await move(mx,my);await pointer('pointerUp',1)
     const me=await state();assert(!me.panning && (m.x!==me.x||m.y!==me.y))
     record('Middle drag',{before:m,after:me})
@@ -369,10 +384,14 @@ try {
   }
   for(const [w,h] of [[900,650],[1000,720],[1920,1009]]){
     await resize(w,h);await newEditor(scenario)
-    await controls(scenario);await camera()
-    if(scenario==='disc')await guided()
-    await blurCheck();await shot(scenario+'-'+w+'-verified')
-    record('Matrix cell passed',{editor:scenario,w,h})
+    if(group==='controls')await controls(scenario)
+    else if(group==='pan')await camera()
+    else if(group==='wheel')await wheelZoom()
+    else if(group==='guided')await guided()
+    else if(group==='blur')await blurCheck()
+    else throw Error('Unexpected native input group')
+    await shot(scenario+'-'+group+'-'+w+'-verified')
+    record('Matrix cell passed',{editor:scenario,group,w,h})
     await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
   }
   record('Completed',{scenario})

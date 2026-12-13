@@ -44,7 +44,15 @@ jobs:
         with:
           workspaces: app/src-tauri -> target
           shared-key: advisory-454-release
+      - uses: actions/cache/restore@v4
+        id: binary
+        with:
+          path: |
+            app/src-tauri/target/release/app.exe
+            app/verified-exe.sha256
+          key: input298-v1-${{ runner.os }}-${{ matrix.surface }}-${{ matrix.source }}
       - name: Build standalone from pinned product source
+        if: steps.binary.outputs.cache-hit != 'true'
         working-directory: app
         run: |
           if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
@@ -52,6 +60,19 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run tauri -- build --no-bundle -- --locked
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          (Get-FileHash src-tauri/target/release/app.exe -Algorithm SHA256).Hash | Set-Content verified-exe.sha256
+      - uses: actions/cache/save@v4
+        if: steps.binary.outputs.cache-hit != 'true'
+        with:
+          path: |
+            app/src-tauri/target/release/app.exe
+            app/verified-exe.sha256
+          key: input298-v1-${{ runner.os }}-${{ matrix.surface }}-${{ matrix.source }}
+      - name: Verify checkout and release image
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected product checkout' }
+          if ((Get-FileHash src-tauri/target/release/app.exe -Algorithm SHA256).Hash -ne (Get-Content verified-exe.sha256)) { throw 'Unexpected release binary' }
       - id: prepare
         name: Prepare hosted Windows drivers
         env:
@@ -77,7 +98,17 @@ jobs:
           Get-Content ../harness/.github/pilots/298/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
           Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
-          node ../harness/.github/pilots/298/pilot.mjs
+          $groups = @('controls','pan','wheel','blur')
+          if ($env:MATRIX_SURFACE -eq 'disc') { $groups += 'guided' }
+          $failed = $false
+          foreach ($group in $groups) {
+            $env:INPUT_GROUP = $group
+            Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+            node ../harness/.github/pilots/298/pilot.mjs
+            if ($LASTEXITCODE) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
