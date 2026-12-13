@@ -31,10 +31,10 @@ const CASE_INSERT_COVER_MARK_LAYOUTS = {
 } satisfies Record<CaseInsertMarkLayerKind, ProjectCaseInsertLayout>
 
 export const CASE_INSERT_TRAY_MARK_LAYOUTS = {
-  rating: { scale: 0.66, x: 88, y: 86, rotation: 0 },
-  media: { scale: 0.66, x: 70, y: 91, rotation: 0 },
-  platform: { scale: 0.66, x: 52, y: 91, rotation: 0 },
-  technical: { scale: 0.66, x: 34, y: 91, rotation: 0 },
+  rating: { scale: 0.66, x: 88, y: 8, rotation: 0 },
+  media: { scale: 0.66, x: 70, y: 8, rotation: 0 },
+  platform: { scale: 0.66, x: 52, y: 8, rotation: 0 },
+  technical: { scale: 0.66, x: 34, y: 8, rotation: 0 },
 } satisfies Record<CaseInsertMarkLayerKind, ProjectCaseInsertLayout>
 
 export const CASE_INSERT_SPINE_MARK_LAYOUTS = {

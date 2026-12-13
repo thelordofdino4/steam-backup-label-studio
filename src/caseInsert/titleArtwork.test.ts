@@ -301,3 +301,23 @@ test('case insert game logo Steam default survives save and load', async () => {
     'Steam CDN logo',
   )
 })
+
+test('re-import keeps manually placed and hidden custom logos and authored spine title visibility', async () => {
+  const seed = await createSteamCaseInsertTitleArtworkSeed(
+    createSteamGame([steamLogoAsset]), { createSteamArtworkImage: async () => createImage() },
+  )
+  const state = applySteamCaseInsertTitleArtworkSeedToProject(createDefaultProjectJewelCaseState('Portal 2'), seed)
+  const surfaces = [state.templates.cover, state.templates.tray, state.spine.left, state.spine.right]
+  for (const surface of surfaces) {
+    const slot = setCustomCaseInsertTitleArtworkImage(surface.titleArtwork, createImage('data:image/png;base64,custom'))
+    surface.titleArtwork = { ...slot, enabled: false, layout: { ...slot.layout, x: 46, y: 38 } }
+  }
+  state.spine.left.title.enabled = true
+  const applied = applySteamCaseInsertTitleArtworkSeedToProject(state, seed)
+  const updated = [applied.templates.cover, applied.templates.tray, applied.spine.left, applied.spine.right]
+  updated.forEach((surface, index) => {
+    assert.deepEqual(surface.titleArtwork, surfaces[index].titleArtwork)
+    assert.ok(canRestoreCaseInsertTitleArtworkDefaultSteamLogo(surface.titleArtwork))
+  })
+  assert.equal(applied.spine.left.title.enabled, true)
+})

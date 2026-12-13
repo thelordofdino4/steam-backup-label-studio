@@ -11,6 +11,7 @@ import {
 } from './templateSurfaces.ts'
 import {
   CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+  CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT,
   CASE_INSERT_TRAY_DEFAULT_DISC_TEXT_LAYOUTS,
   CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS,
   CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS,
@@ -51,9 +52,6 @@ import {
   getCaseInsertDiscTextKeys,
   type CaseInsertTextSurfaceId,
 } from './textContent.ts'
-import {
-  DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
-} from './textSizing.ts'
 import type { DiscTextKey } from '../discText/types.ts'
 
 export const DEFAULT_CASE_INSERT_PROJECT_TITLE = 'Untitled Jewel Case Insert'
@@ -236,13 +234,7 @@ const SPINE_DISC_TEXT_LAYOUTS: Record<
   title: {
     enabled: true,
     align: 'center',
-    layout: {
-      scale: 1,
-      fontSizePt: DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
-      width: 90,
-      x: 50,
-      y: 50,
-    },
+    layout: CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT,
   },
   subtitle: {
     align: 'center',

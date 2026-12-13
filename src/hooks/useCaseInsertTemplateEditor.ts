@@ -25,6 +25,8 @@ import {
   setCaseInsertImageSlotEnabled,
   setCaseInsertImageSlotImage,
   updateCaseInsertImageSlotFit,
+  updateCaseArtworkCrop,
+  type CaseArtworkCropField,
   updateCaseInsertImageSlotFrameField,
   updateCaseInsertImageSlotLayoutField,
   updateCaseInsertImageSlotLayoutPosition,
@@ -935,6 +937,10 @@ export function useCaseInsertTemplateEditor({
       artworkRangeGesture(pane, { slotId: id, collection: 'logoSlots' }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
     getArtworkLayoutGesture: (pane: CaseInsertTemplatePaneId, id: string, field: keyof ProjectCaseInsertLayout) =>
       artworkRangeGesture(pane, { slotId: id }, (slot, value) => updateCaseInsertImageSlotLayoutField(slot, field, value)),
+    handleArtworkCropChange: (pane: CaseInsertTemplatePaneId, id: string, field: CaseArtworkCropField, value: number) =>
+      updateGroupedImageSlot(pane, 'artworkSlots', id, slot => updateCaseArtworkCrop(slot, field, value)),
+    getArtworkCropGesture: (pane: CaseInsertTemplatePaneId, id: string, field: CaseArtworkCropField) =>
+      artworkRangeGesture(pane, { slotId: id }, (slot, value) => updateCaseArtworkCrop(slot, field, value)),
     getArtworkFrameGesture: (pane: CaseInsertTemplatePaneId, id: string, field: AdditionalArtworkFrameField) =>
       artworkRangeGesture(pane, { slotId: id }, (slot, value) => updateCaseInsertImageSlotFrameField(slot, field, value)),
     handleGroupedImageSlotFrameChange,

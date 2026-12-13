@@ -23,9 +23,6 @@ import {
 import {
   createSteamArtworkCaseInsertImageSlotImage,
 } from './imageSlotSourceImport.ts'
-import {
-  CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
-} from './defaultImportLayouts.ts'
 import { imageSizesWithContentBoundsMatch } from '../image/imageContentBounds.ts'
 
 export type CaseInsertTitleArtworkImportStatus =
@@ -237,12 +234,20 @@ export function applySteamCaseInsertTitleArtworkSeedToSlot(
   seed: CaseInsertTitleArtworkImportSeed,
 ): ProjectCaseInsertImageSlot {
   if (seed.status === 'seeded') {
-    return setCaseInsertTitleArtworkSteamImage(
+    if (isCustomCaseInsertTitleArtwork(slot) ||
+        (slot.imageDataUrl && slot.defaultSteamLogo && canRestoreCaseInsertTitleArtworkDefaultSteamLogo(slot))) {
+      return {
+        ...slot,
+        defaultSteamLogo: createCaseInsertTitleArtworkDefaultSteamLogo(seed.image, seed.steamArtworkAsset),
+      }
+    }
+    const seeded = setCaseInsertTitleArtworkSteamImage(
       slot,
       seed.image,
       seed.steamArtworkAsset,
       { rememberAsDefault: true },
     )
+    return slot.defaultSteamLogo ? { ...seeded, enabled: slot.enabled } : seeded
   }
 
   const slotWithoutDefault = clearCaseInsertTitleArtworkDefaultSteamLogo(slot)
@@ -258,20 +263,8 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
 ): ProjectJewelCaseState {
   const applySeed = (slot: ProjectCaseInsertImageSlot) =>
     applySteamCaseInsertTitleArtworkSeedToSlot(slot, seed)
-  const applySpineSeed = (slot: ProjectCaseInsertImageSlot) => {
-    const seededSlot = applySeed(slot)
-
-    return seed.status === 'seeded'
-      ? {
-          ...seededSlot,
-          layout: {
-            ...seededSlot.layout,
-            ...CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
-          },
-        }
-      : seededSlot
-  }
-  const hideSpineTitleForImportedLogo = seed.status === 'seeded'
+  const shouldHideInitialSpineTitle = (slot: ProjectCaseInsertImageSlot) =>
+    seed.status === 'seeded' && !slot.defaultSteamLogo && !slot.imageDataUrl
 
   return {
     ...caseInsert,
@@ -290,15 +283,15 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
       ...caseInsert.spine,
       left: {
         ...caseInsert.spine.left,
-        titleArtwork: applySpineSeed(caseInsert.spine.left.titleArtwork),
-        title: hideSpineTitleForImportedLogo
+        titleArtwork: applySeed(caseInsert.spine.left.titleArtwork),
+        title: shouldHideInitialSpineTitle(caseInsert.spine.left.titleArtwork)
           ? { ...caseInsert.spine.left.title, enabled: false }
           : caseInsert.spine.left.title,
       },
       right: {
         ...caseInsert.spine.right,
-        titleArtwork: applySpineSeed(caseInsert.spine.right.titleArtwork),
-        title: hideSpineTitleForImportedLogo
+        titleArtwork: applySeed(caseInsert.spine.right.titleArtwork),
+        title: shouldHideInitialSpineTitle(caseInsert.spine.right.titleArtwork)
           ? { ...caseInsert.spine.right.title, enabled: false }
           : caseInsert.spine.right.title,
       },

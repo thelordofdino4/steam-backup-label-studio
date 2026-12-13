@@ -17,6 +17,7 @@ import type {
 import { EditorArtworkFrameControls } from '../editor/EditorArtworkFrameControls'
 import { EditorFeaturePanel } from '../editor/EditorPanel'
 import { OptionalFeatureSection } from '../editor/OptionalFeatureSection'
+import { CaseInsertArtworkViewportControls } from './CaseInsertArtworkViewportControls'
 import { PlusIcon } from '../sidebar/PanelIcons'
 import { RepeatedVisualElementCard } from '../sidebar/RepeatedVisualElementCard'
 import {
@@ -375,6 +376,7 @@ function GroupedImageSlotControls({
       />
       {slotKey === 'artworkSlots' ? (
         <>
+          <CaseInsertArtworkViewportControls paneId={paneId} slot={slot} uploadId={uploadId} actions={actions} />
           <CaseInsertImageSlotStatusCard
             slot={slot}
             emptyHint="No image is selected yet. Upload a local image or use an imported artwork source."

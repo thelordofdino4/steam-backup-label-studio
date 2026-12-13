@@ -783,3 +783,17 @@ The additional cancel-then-complete check first reused the prior PNG in the same
 ### Large package Open measurements (#369)
 
 Start each standalone at Home. Choose Load Project, verify the selected disposable package in the owned Windows Open dialog, and confirm it. Observe the editor preview. For repeat Opens, expand Project File and verify it is open before choosing Main Menu. The first trial completed its Disc-small warm-up but found the Main Menu button inside that collapsed panel. The corrected route uses its visible summary. Use an untimed native PNG export after the measured Opens to check output. For a Save round trip, apply a known Game Title image, Save Project, then open that package from Home and export again. Keep the original generated fixtures separate from writable copies.
+
+### Structured Case import (#149)
+
+The first deterministic Case import opened Game, selected the fixture result, applied Jewel Case Essentials revision 2 and enabled Screenshots. It stopped waiting for the second slot's file input. The saved slots were disabled and the visible inspector showed Show artwork 2. The repeated-card component only renders the source controls after that individual toggle is enabled. Enable Show artwork 2 as well as Show screenshots before choosing its source. The observed state supplies no evidence of a failed upload.
+
+Enabling both checkboxes exposed the real file control and the import completed. Test X, Y and Scale at the initial and minimum supported window widths. A first default-width X gesture ended at its existing value on the short track and left the revision unchanged. Use separated thumb positions and verify an actual value change, stable width and scroll, and one revision on release.
+
+When testing the composed Tray, enable Game Info Logos independently of Company Logos. In the imported fixture, the optional PC and media marks occupied y=404 to 450 and crossed the legal text beginning at y=434 in a 620 by 485 preview. Check the dedicated top branding row after changing the initial mark layout, then inspect both mirrored spines on the same tray. Re-import after moving, hiding and replacing game logos also replaced the uploaded image in the title-artwork seed owner. Verify preserved source, placement and explicit visibility, with the incoming Steam logo still available to restore.
+
+The longer X movement still left the first value at 50 while Y, Scale and the later X edit committed. The earlier diagnostic only checked rectangle visibility, so it did not establish whether the first pointer reached the slider. Center each range in the scrollable inspector, verify the pointer hit target with elementFromPoint, and record the delivered input values before interpreting a commit.
+
+The centered first X slider received values 58.5, 67 and 75.5, yet the document stayed at 50. Its preceding crop number field commits during typing and again on blur; focus transfers after the sibling range has begun its pointer gesture. Suppress the redundant blur write only for values already committed by the number field. Keep explicit live-input/final-commit handlers intact. Repeat the same number-to-range transition and assert each release advances one revision.
+
+The corrected repeat committed all six X/Y/Scale gestures once on release, including the first X (50 to 75.5). During the drags the document revision stayed fixed. The three control widths and sidebar scroll positions remained stable at both tested widths. The revised Tray placed the marks at y=30 to 76, clear of the legal copy.

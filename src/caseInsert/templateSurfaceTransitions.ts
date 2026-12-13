@@ -12,6 +12,10 @@ import {
   createRepeatedArtworkSlotId,
   getNextRepeatedArtworkSlotNumber,
 } from '../editor/repeatedArtwork.ts'
+import {
+  CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_FORMAT_VERSION,
+  CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_KIND,
+} from './artworkViewportState.ts'
 import { createDefaultCaseInsertImageSlot } from './defaults.ts'
 import {
   CASE_INSERT_COVER_DEVELOPER_LOGO_LAYOUT,
@@ -164,7 +168,7 @@ export function createCaseInsertTemplateImageSlot(
     ? createRepeatedArtworkLabel(index)
     : `${config.labelPrefix} ${index}`
 
-  return createDefaultCaseInsertImageSlot(
+  const slot = createDefaultCaseInsertImageSlot(
     id,
     label,
     {
@@ -173,6 +177,27 @@ export function createCaseInsertTemplateImageSlot(
       layout: config.defaultLayout,
     },
   )
+  // The three default Tray screenshot positions leave the imported copy above
+  // and the two requirements columns below. Additional freeform art retains
+  // its existing placement behavior.
+  const centerX = [17, 50, 83][index - 1]
+  if (paneId !== 'tray' || slotKey !== 'artworkSlots' || centerX === undefined) return slot
+  return {
+    ...slot,
+    fit: 'cover',
+    layout: { ...slot.layout, x: centerX, y: 55 },
+    reservedArtworkViewport: {
+      kind: CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_KIND,
+      formatVersion: CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_FORMAT_VERSION,
+      templateId: 'jewelCase',
+      templateRevision: null,
+      coordinateBasis: 'backPanelSafe',
+      widthPercent: 26,
+      heightPercent: 16,
+      focalPosition: { xPercent: 50, yPercent: 50 },
+      zoom: 1,
+    },
+  }
 }
 
 export function updateProjectCaseInsertTemplate(

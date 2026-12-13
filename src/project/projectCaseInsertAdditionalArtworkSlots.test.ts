@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { updateCaseArtworkCrop, updateCaseInsertImageSlotFit } from '../caseInsert/imageSlotTransitions.ts'
 import test from 'node:test'
 import {
   getFeatureVisibleRepeatedArtworkItems,
@@ -289,4 +290,31 @@ test('case additional artwork slots use shared labels, frames, and save/load beh
     ),
     [],
   )
+})
+
+test('new Tray screenshots keep independent fixed frames through replacement, crop and Save/Open', () => {
+  let state = createDefaultProjectJewelCaseState('Portable screenshot trial')
+  for (let i = 0; i < 3; i++) state = addCaseInsertTemplateImageSlot(state, 'tray', 'artworkSlots')
+  const slots = state.templates.tray.artworkSlots
+  assert.deepEqual(slots.map(s => [s.layout.x, s.layout.y]), [[17, 55], [50, 55], [83, 55]])
+  const selected = slots[1]!
+  assert.deepEqual(slots.map(s => s.reservedArtworkViewport?.widthPercent), [26, 26, 26])
+  assert.equal(selected.reservedArtworkViewport?.heightPercent, 16)
+  const zoomed = updateCaseArtworkCrop(updateCaseInsertImageSlotFit(selected, 'crop'), 'zoom', 2)
+  const panned = updateCaseArtworkCrop(zoomed, 'xPercent', 25)
+  assert.equal(updateCaseArtworkCrop(panned, 'yPercent', 101), panned)
+  const replace = (source: string) => ({
+    imageDataUrl: source, imageSize: { width: 1, height: 1 },
+    imageSource: { source: 'uploaded' as const, sourceId: null, sourceLabel: 'Screenshot', sourceUrl: null },
+  })
+  const first = replace('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4IycCAALoAQ/G7AmPAAAAAElFTkSuQmCC')
+  const second = replace('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQiToLAAHBATwZ4s1uAAAAAElFTkSuQmCC')
+  const edited = setCaseInsertImageSlotImage(setCaseInsertImageSlotImage(panned, first), second)
+  assert.deepEqual(edited.layout, selected.layout)
+  assert.deepEqual(edited.reservedArtworkViewport, {
+    ...selected.reservedArtworkViewport, focalPosition: { xPercent: 25, yPercent: 50 }, zoom: 2,
+  })
+  state = updateCaseInsertTemplateImageSlotInGroup(state, 'tray', 'artworkSlots', edited.id, () => edited)
+  const saved = createCaseInsertProjectSnapshot({ caseInsert: state, manualGameTitle: 'Portable screenshot trial' })
+  assert.deepEqual(restoreCaseInsertProjectState(saved).caseInsert.templates.tray.artworkSlots, state.templates.tray.artworkSlots)
 })

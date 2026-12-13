@@ -25,9 +25,7 @@ import type {
   ProjectJewelCaseState,
   ProjectJewelCaseSpineSideState,
 } from '../project/projectTypes.ts'
-import {
-  DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
-} from './textSizing.ts'
+import { CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT } from './defaultImportLayouts.ts'
 
 type SpineTitleUpdater = (
   title: ProjectCaseInsertTextBlock,
@@ -40,19 +38,11 @@ type SpineTextBlockUpdater = (
 
 export const defaultSpineTitleLayouts: Record<JewelCaseSpineSide, ProjectCaseInsertLayout> = {
   left: {
-    scale: 1,
-    fontSizePt: DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
-    width: 90,
-    x: 50,
-    y: 50,
+    ...CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT,
     rotation: -90,
   },
   right: {
-    scale: 1,
-    fontSizePt: DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
-    width: 90,
-    x: 50,
-    y: 50,
+    ...CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT,
     rotation: 90,
   },
 }
