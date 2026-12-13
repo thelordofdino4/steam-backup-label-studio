@@ -1,7 +1,7 @@
-name: Paired same-host native Open comparison
+name: Confirm safe native Save and settled artwork preview
 on:
   push:
-    branches: [pilot/369-paired-open]
+    branches: [pilot/369-save-parity]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        order: [baseline-first, candidate-first]
+        order: [baseline-first]
     runs-on: windows-2022
     timeout-minutes: 65
     env:
@@ -110,7 +110,7 @@ jobs:
             $reference=Get-FileHash (Join-Path $env:RUNNER_TEMP ("369-paired-" + $phase + ".exe"))
             if ((Get-FileHash 'src-tauri/target/release/app.exe').Hash -ne $reference.Hash) { throw 'Wrong executable' }
             Get-Content ../harness/.github/pilots/369/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
-            foreach ($fixture in @('disc-small','disc-large','case-large')) {
+            foreach ($fixture in @('disc-small','disc-large')) {
               $env:MATRIX_SURFACE=$fixture
               Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
               Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
@@ -120,24 +120,10 @@ jobs:
             Pop-Location
           }
           if ($failed.Length) {throw ('Failed independent scenarios: '+($failed -join ', '))}
-      - name: Verify rejected and overlapping image work in the exact candidate
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        working-directory: app-candidate
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          TRIAL_ORDER: ${{ matrix.order }}
-        run: |
-          $env:TESTED_COMMIT=$env:CANDIDATE_SHA
-          $env:MATRIX_SURFACE=if ($env:TRIAL_ORDER -eq 'baseline-first') { 'disc' } else { 'case' }
-          Get-Content ../async-harness/.github/pilots/367/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
-          Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
-          Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
-          node ../async-harness/.github/pilots/367/pilot.mjs
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: paired-369-${{ matrix.order }}
+          name: settled-369-${{ matrix.order }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14

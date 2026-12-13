@@ -207,7 +207,7 @@ try {
     await win('POST',target+'/value',{value:['\uE007']})
     return start
   }
-  for(let i=0;i<=5;i++){
+  for(let i=0;i<1;i++){
     await one('#home-title')
     await runScript(`
       window.__openObservation?.stop(); performance.clearResourceTimings(); performance.setResourceTimingBufferSize(2000);
@@ -259,7 +259,6 @@ try {
       completedNativePings:pings.length,timeoutCount:overlapPing.filter(r=>!r[2]).length,webTimerSamples:ticks.length,
       maxWebTimerGapMs:ticks.length?Math.max(...ticks):null}
     record('Open measurement',metrics)
-    if(i<5){await panel('Project File');await click(await button('Main Menu'));await one('#home-title');await sleep(700)}
   }
   await shot('editor-preview',await one(selector))
   await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
@@ -287,7 +286,12 @@ try {
   await shown()
   await panel('Project File')
   await click(await button('Save Project'))
-  await waitFor('atomic Save to original fixture copy',()=>sha(readFileSync(path))!==expectedHash,30000)
+  await waitFor('Save feedback from the active project',async()=>{
+    const body=await visibleText()
+    if(/could not be replaced safely/i.test(body)) throw Error('Safe replacement was refused before the observer read the destination')
+    return /project saved\./i.test(body)
+  },30000)
+  assert.notEqual(sha(readFileSync(path)),expectedHash)
   record('Saved native package with exact uploaded bytes and detected content bounds',JSON.parse(oracle('package',path,image)))
   const editedExport=async name=>{
     await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
@@ -334,6 +338,7 @@ try {
     await waitFor('local screenshot decoded in the Disc background',()=>runScript(
       'return [...document.querySelectorAll(".background-image-layer img")].some(img=>img.src===arguments[0] && img.naturalWidth===1400)',[expected]))
     record('Local Steam screenshot discovered, selected and decoded as byte-identical artwork in preview',{rawBytes:readFileSync(image).length,sha256:sha(readFileSync(image))})
+    await waitFor('transient preview notifications to expire',async()=>(await all('.preview-toast-stack .preview-toast-description')).length===0,15000)
     await shot('local-screenshot-preview',await one(selector))
     await editedExport('screenshot-background')
   }
