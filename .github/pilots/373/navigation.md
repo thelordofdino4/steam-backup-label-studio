@@ -1,0 +1,2 @@
+
+Hosted #373. Read SOFTWARE_NAVIGATION.md before each planned action. Start at standalone Home and verify the WebView screenshot and executable identity. Open the disposable Case fixture through the owned file picker. Use Template, Game Title, Case Layout Presets and Project File. Choose the displayed Jewel Case Essentials revision 2 option and click Apply. Compare Cover and Tray preview markers with the production PNG, repeat after moving the fixed logo through its visible X control, then Save and fresh Open. Stop on unexpected state.

@@ -1,0 +1,89 @@
+name: Advisory native Case preset Apply and round trip
+on:
+  push:
+    branches: [pilot/373-case-preset-native]
+permissions:
+  contents: read
+jobs:
+  layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - surface: occupied
+            source: 094bfda439e67c0ac79b02231183e5e6760de673
+          - surface: historical-r1
+            source: 094bfda439e67c0ac79b02231183e5e6760de673
+          - surface: historical-r2
+            source: 094bfda439e67c0ac79b02231183e5e6760de673
+    runs-on: windows-2022
+    timeout-minutes: 42
+    env:
+      TESTED_COMMIT: ${{ matrix.source }}
+      MATRIX_SURFACE: ${{ matrix.surface }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/pilots/373
+          path: harness
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          path: prior
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.source }}
+          path: app
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build standalone from tested pull request source
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Unexpected source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - id: prepare
+        name: Prepare hosted Windows drivers
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The shared probe reports File name only in Save As. Use the same
+          # ValuePattern read for the owned Open dialog on this disposable runner.
+          $probe = './prior/.github/pilots/360/WindowProbe.cs'
+          $code = [IO.File]::ReadAllText((Resolve-Path $probe))
+          $old = 'if (modal && title == "Save As")'
+          if ($code.Split($old).Length -ne 2) { throw 'Unexpected WindowProbe source' }
+          [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old, 'if (modal && (title == "Save As" || title == "Open"))'))
+          & ./prior/.github/pilots/360/prepare.ps1
+      - name: Verify stored fields and pixels through native Save, Open and export
+        working-directory: app
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          Get-Content ../harness/.github/pilots/373/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
+          Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
+          Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
+          node ../harness/.github/pilots/373/pilot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-373-${{ matrix.surface }}-${{ matrix.source }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
