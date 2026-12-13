@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { gunzipSync } from 'node:zlib'
 import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync } from 'node:fs'
@@ -10,7 +11,7 @@ assert.equal(process.env.GITHUB_ACTIONS, 'true')
 assert.equal(process.env.PILOT_HOST_TYPE, 'github-hosted')
 
 
-const scenario='live-warframe'
+const scenario=process.env.MATRIX_SURFACE
 const evidence=resolve('../evidence',scenario),folder=join(process.env.RUNNER_TEMP,'case149-live')
 mkdirSync(evidence,{recursive:true});mkdirSync(folder)
 const exe=resolve('src-tauri/target/release/app.exe')
@@ -204,36 +205,114 @@ try {
   await prepareWindowsKeys();assert(winSession)
 
 
-  await click(await one('[data-smoke-id="home-new-case-insert"]'))
   const preview = p=>'[data-smoke-id="case-preview-'+p+'"]'
-  await one(preview('cover')); await panel('Game')
-  const input=await one('#game-search')
-  policy();await cmd('POST',element(input,'value'),{text:'Warframe'})
-  await click(await button('Search Steam'))
-  const result=await waitFor('Warframe App ID 230410 in search results',async()=>{
-    for(const id of await all('.search-result-button'))if((await txt(id)).includes('App ID 230410'))return id
-    return false
-  },60000)
-  await click(result)
-  await waitFor('accepted Warframe import',async()=>{for(const id of await all('.selected-game-card'))if((await txt(id)).includes('230410'))return true;return false},120000)
-  record('Selected Warframe via Steam search',{label:await txt(await one('.selected-game-card h3'))})
-  await panel('Template')
-  const pane=async target=>{if(await prop(await one('[data-smoke-id="case-template-pane-select"]'),'value')!==target)await click(await one('[data-smoke-id="case-template-pane-select"] option[value="'+target+'"]')); await one(preview(target))}
+  const pane=async target=>{
+    await panel('Template')
+    if(await prop(await one('[data-smoke-id="case-template-pane-select"]'),'value')!==target)
+      await click(await one('[data-smoke-id="case-template-pane-select"] option[value="'+target+'"]'))
+    return one(preview(target))
+  }
+  const execDOM=(script,args=[])=>cmd('POST','/execute/sync',{script,args})
+  const ref=id=>({[elementId]:id})
+  const quiet=()=>waitFor('preview ready',async()=>(await all('.preview-toast-stack .preview-toast-description')).length===0,20000)
   const capture=async(target,name)=>{
-    await pane(target)
-    await waitFor('transient notes clear',async()=>(await all('.preview-toast-stack .preview-toast-description')).length===0,20000)
-    const root=await one(preview(target))
-    const geometry=await cmd('POST','/execute/sync',{script:
-      'const q=arguments[0],r=q.getBoundingClientRect();return {size:[r.width,r.height],objects:[...q.querySelectorAll("[data-preview-editable-id]")].map(e=>{const b=e.getBoundingClientRect();return {id:e.dataset.previewEditableId,label:e.dataset.previewEditableLabel,xywh:[b.x-r.x,b.y-r.y,b.width,b.height],text:e.innerText?.slice(0,110),image:(e.tagName==="IMG"?e:e.querySelector("img"))?.naturalWidth}})}',args:[{[elementId]:root}]})
+    const root=target==='disc'?await one('[data-smoke-id="disc-preview"]'):await pane(target)
+    await quiet()
+    const geometry=await execDOM('const q=arguments[0],r=q.getBoundingClientRect();return {size:[r.width,r.height],objects:[...q.querySelectorAll("[data-preview-editable-id]")].map(e=>{const b=e.getBoundingClientRect();return {id:e.dataset.previewEditableId,label:e.dataset.previewEditableLabel,xywh:[b.x-r.x,b.y-r.y,b.width,b.height],text:e.innerText?.slice(0,110),image:(e.tagName==="IMG"?e:e.querySelector("img"))?.naturalWidth}})}',[ref(root)])
     record('Preview geometry',{target,name,geometry})
     await shot(name+'-'+target+'-preview',root)
     await panel('Project File');await click(await button('Export PNG'));await acceptExport(name+'-'+target)
+    const file=join(folder,name+'-'+target+'.png')
+    const decoded=JSON.parse(execFileSync('python',['-c','from PIL import Image;import hashlib,json,sys;im=Image.open(sys.argv[1]).convert("RGBA");print(json.dumps(dict(digest=hashlib.sha256(im.tobytes()).hexdigest(),size=im.size)))',file],{encoding:'utf8'}))
+    record('Decoded portable PNG',{name,target,...decoded})
+    return {geometry,digest:decoded.digest}
   }
-  for(const p of ['cover','tray'])await capture(p,'import')
-  await pane('cover');await panel('Case Layout Presets')
-  await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
-  await click(await named('//details[summary/span[normalize-space(.)="Case Layout Presets"]]//button[normalize-space(.)="Apply"]'))
-  for(const p of ['cover','tray']) await capture(p,'applied')
+  const enterPath=async(dlg,path)=>{
+    assert.equal(dlg.focusName.replace(/:$/,''),'File name')
+    const target=await nativeFocused(dlg);policy()
+    await win('POST',target+'/value',{value:['\uE009','a','\uE000',...path]})
+    const observed=await dialogIs([dlg.dialog]);assert.equal(observed.dialogHex,dlg.dialogHex);assert.equal(observed.fileName,path)
+    policy();await win('POST',target+'/value',{value:['\uE007']});await inApp()
+  }
+  const openHome=async path=>{await click(await one('[data-smoke-id="home-load-project"]'));await enterPath(await dialogIs(['Open']),path)}
+  const openParents=async id=>{
+    const summaries=await execDOM('let e=arguments[0],a=[];while(e=e.parentElement)if(e.matches("details:not([open])"))a.unshift(e.querySelector(":scope > summary"));return a',[ref(id)])
+    for(const summary of summaries)await click(summary[elementId])
+  }
+  const field=async selector=>{const id=await one(selector);await openParents(id);return id}
+  const num=async (selector,value)=>{const id=await field(selector);await click(id);await selectWord();policy();await cmd('POST',element(id,'value'),{text:String(value)});await tap('\uE007');assert.equal(Number(await prop(id,'value')),value)}
+  const roundTrip=async(target,digest)=>{
+    await panel('Project File');await click(await button('Save Project'))
+    const path=join(folder,'saved-'+scenario+'.sbls')
+    await enterPath(await dialogIs(['Save As']),path)
+    await waitFor('saved package',()=>existsSync(path)&&readFileSync(path).length>0)
+    record('Saved native package',{bytes:readFileSync(path).length})
+    await click(await button('Main Menu'));await one('#home-title');await openHome(path)
+    const next=await capture(target,'reopened');assert.equal(next.digest,digest)
+  }
+  if(scenario==='structured'||scenario==='preset'){
+    const fixture=join(folder,'imported-'+scenario+'.json')
+    const branch=resolve('../harness/.github/pilots/149/fixtures')
+    writeFileSync(fixture,gunzipSync(readFileSync(join(branch,scenario+'.gz'))))
+    await openHome(fixture)
+    const start=await capture('tray','opened')
+    if(scenario==='structured'){
+      for(const side of ['left','right']){
+        const objects=start.geometry.objects.filter(o=>o.id.startsWith('case:spine:'+side+':'))
+        assert(objects.some(o=>o.id.endsWith(':title')&&o.text))
+        assert(objects.some(o=>o.id.endsWith(':titleArtwork')&&o.image))
+        assert(objects.some(o=>o.id.endsWith('-auto-media'))&&objects.some(o=>o.id.endsWith('-auto-platform-pc')))
+      }
+      assert.equal(start.geometry.objects.filter(o=>o.id.includes(':artworkSlots:')).length,3)
+    }
+    const selector='input[type=file][id*="tray-artwork-2"]',base='#tray-artworkSlots-tray-artwork-2-2-upload'
+    const fileInput=await field(selector)
+    const frames=o=>o.geometry.objects.find(x=>x.id==='case:tray:artworkSlots:tray-artwork-2').xywh
+    const frame=frames(start)
+    const pattern=join(folder,'stripes.png')
+    execFileSync('python',['-c','from PIL import Image,ImageDraw;import sys;im=Image.new("RGB",(240,90),(11,190,25));d=ImageDraw.Draw(im);d.rectangle((0,0,79,89),fill=(230,31,24));d.rectangle((160,0,239,89),fill=(39,74,220));im.save(sys.argv[1])',pattern])
+    policy();await cmd('POST',element(fileInput,'value'),{text:pattern})
+    const active=preview('tray')+' [data-preview-editable-id="case:tray:artworkSlots:tray-artwork-2"]'
+    await waitFor('replacement pixels decoded',async()=>await execDOM('let e=arguments[0];return (e.matches("img")?e:e.querySelector("img"))?.naturalWidth===240',[ref(await one(active))]))
+    const fit=async value=>{await field(base+'-fit');await click(await one(base+'-fit option[value="'+value+'"]'))}
+    await fit('contain');const contained=await capture('tray','contain');assert.deepEqual(frames(contained),frame)
+    await fit('cover');const covered=await capture('tray','cover');assert.deepEqual(frames(covered),frame);assert.notEqual(covered.digest,contained.digest)
+    await fit('crop');await num(base+'-crop-zoom-number',2);await num(base+'-crop-xPercent-number',25)
+    const cropped=await capture('tray','crop');assert.deepEqual(frames(cropped),frame);assert.notEqual(cropped.digest,covered.digest)
+    const movedField=base+'-local-file-x-number'
+    await num(movedField,54);const moved=await capture('tray','moved');assert.notEqual(moved.digest,cropped.digest)
+    const toggle=await named('//label[normalize-space(.)="Show artwork 2"]/input[@type="checkbox"]')
+    await openParents(toggle);await click(toggle)
+    const hidden=await capture('tray','hidden');assert(!hidden.geometry.objects.some(x=>x.id==='case:tray:artworkSlots:tray-artwork-2'))
+    await openParents(toggle);await click(toggle)
+    const shown=await capture('tray','shown');assert.equal(shown.digest,moved.digest)
+    await roundTrip('tray',shown.digest)
+  } else {
+    const disc=scenario==='disc'
+    await click(await one('[data-smoke-id="'+(disc?'home-new-disc':'home-new-case-insert')+'"]'))
+    await one(disc?'[data-smoke-id="disc-preview"]':preview('cover'));await panel('Game')
+    const input=await one('#game-search');policy();await cmd('POST',element(input,'value'),{text:'Warframe'});await click(await button('Search Steam'))
+    const result=await waitFor('live Warframe App ID 230410',async()=>{for(const id of await all('.search-result-button'))if((await txt(id)).includes('App ID 230410'))return id;return false},60000)
+    await click(result)
+    await waitFor('accepted Warframe',async()=>{for(const id of await all('.selected-game-card'))if((await txt(id)).includes('230410'))return true;return false},120000)
+    record('Selected real Warframe from Steam',{title:await txt(await one('.selected-game-card h3'))})
+    if(disc){
+      const a=await capture('disc','import')
+      await roundTrip('disc',a.digest)
+    }else{
+      for(const target of ['cover','tray'])await capture(target,'import')
+      for(const [type,id] of [['block','tray-description'],['list','tray-feature-bullets'],['block','tray-minimum-requirements'],['block','tray-recommended-requirements'],['block','tray-copyright-text']]){
+        const q='[data-smoke-id="case-sidebar-text-'+type+'-tray-'+id+'"] input[type=checkbox]'
+        const checkbox=await waitFor('text visibility '+id,async()=>(await all(q))[0])
+        await openParents(checkbox);if(!await prop(checkbox,'checked'))await click(checkbox)
+      }
+      await capture('tray','enabled-text')
+      await pane('cover');await panel('Case Layout Presets')
+      await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
+      await click(await named('//details[summary/span[normalize-space(.)="Case Layout Presets"]]//button[normalize-space(.)="Apply"]'))
+      for(const target of ['cover','tray'])await capture(target,'applied')
+    }
+  }
   record('Completed',{scenario})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})

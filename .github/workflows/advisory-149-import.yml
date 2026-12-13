@@ -10,8 +10,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - surface: structured
+            source: d5084e29ea67c51d9afc330b2558436c23fbb291
+          - surface: preset
+            source: d5084e29ea67c51d9afc330b2558436c23fbb291
           - surface: live-warframe
-            source: 83a08774a6c7f55457f3bd1642f5bdd47145bc59
+            source: d5084e29ea67c51d9afc330b2558436c23fbb291
+          - surface: disc
+            source: d5084e29ea67c51d9afc330b2558436c23fbb291
     runs-on: windows-2022
     timeout-minutes: 42
     env:
