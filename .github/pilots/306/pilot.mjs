@@ -221,10 +221,23 @@ try {
     record('Native window and embedded viewport',{requested:[w,h],window:result,viewport,dpr})
     assert.deepEqual(viewport,[w,h])
   }
+  async function newProject(id,arrival){
+    await click(await one('[data-smoke-id="'+id+'"]'))
+    const state=await waitFor('new editor or retained disposable replacement',async()=>{
+      if((await all('[role="dialog"][aria-labelledby="project-replacement-title"]')).length)return 'replacement'
+      if((await all(arrival)).length)return 'opened'
+    })
+    if(state==='replacement'){
+      assert.equal(await txt(await one('#project-replacement-title')),'Save changes before continuing?')
+      await click(await named('//div[@role="dialog" and @aria-labelledby="project-replacement-title"]//button[normalize-space(.)="Discard Changes"]'))
+      record('Explicitly discarded retained runner fixture before opening a new project',{id})
+    }
+    await one(arrival)
+  }
   const setup=['Project File','Export Options','Template','Case Layout Presets','Game']
   for(const [w,h] of [[900,650],[1000,720],[1920,1009]]){
     await resize(w,h)
-    await click(await one('[data-smoke-id="home-new-case-insert"]'))
+    await newProject('home-new-case-insert','.case-insert-sidebar')
     const front=await selected('Front',false)
     assert(!front.templateOpen)
     assert.deepEqual(front.setup,setup)
@@ -281,7 +294,7 @@ try {
     }
     await click(await button('Main Menu'));await one('#home-title')
   }
-  await click(await one('[data-smoke-id="home-new-disc"]'));await one('[data-smoke-id="disc-preview"]')
+  await newProject('home-new-disc','[data-smoke-id="disc-preview"]')
   assert.equal((await all('.case-insert-surface-tabs-shell')).length,0)
   await panel('Project File');await button('Save Project')
   record('Disc editor control',{preview:true,caseTabs:0,projectFile:true})
