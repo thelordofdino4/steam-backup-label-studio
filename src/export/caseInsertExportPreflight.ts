@@ -1,3 +1,4 @@
+import { getRenderableLogoSlot } from '../caseInsert/brandingLogoSlots.ts'
 import {
   createCaseInsertPngExportLayout,
 } from '../caseInsert/exportLayout.ts'
@@ -324,7 +325,7 @@ function getCoverSlotWarnings(
       ...getRenderedLogoSlotWarnings({
         slot,
         label: slot.label,
-        rect: getJewelCaseFrontImageSlotPreviewRect(slot, layout, 'logo'),
+        rect: getJewelCaseFrontImageSlotPreviewRect(getRenderableLogoSlot(slot), layout, 'logo'),
         safeBounds,
         edge: { regionLabel: 'cover safe zone' },
       }),
@@ -402,7 +403,7 @@ function getTraySlotWarnings(
       ...getRenderedLogoSlotWarnings({
         slot,
         label: slot.label,
-        rect: getJewelCaseBackImageSlotPreviewRect(slot, layout, 'logo'),
+        rect: getJewelCaseBackImageSlotPreviewRect(getRenderableLogoSlot(slot), layout, 'logo'),
         safeBounds,
         edge: { regionLabel: 'back panel safe zone' },
       }),
@@ -669,7 +670,7 @@ function getSpineSideWarnings(
         label: `${label} ${slot.label}`,
         layout: getJewelCaseSpineImageSlotPreviewLayout(
           side,
-          slot,
+          getRenderableLogoSlot(slot),
           layout,
           'logo',
         ),

@@ -5,7 +5,7 @@ import {
   isCaseInsertMarkSlotVisible,
 } from '../caseInsert/brandingVisibility'
 import {
-  getCaseInsertLogoSlotRenderInfo,
+  getRenderableLogoSlot,
 } from '../caseInsert/brandingLogoSlots'
 import {
   getCaseInsertTextEffectiveFontWeight,
@@ -250,16 +250,14 @@ async function drawSpineSide(
         .map((slot) => [slot, 'mark'] as const),
     ),
   ] as const) {
-    const logoRenderInfo = role === 'logo'
-      ? getCaseInsertLogoSlotRenderInfo(slot)
-      : null
+    const renderSlot = role === 'logo' ? getRenderableLogoSlot(slot) : slot
     const artifact = createBoxPositionedImageRenderArtifact({
-      imageDataUrl: logoRenderInfo?.imageDataUrl ?? slot.imageDataUrl,
-      imageSize: logoRenderInfo?.imageSize ?? slot.imageSize,
+      imageDataUrl: renderSlot.imageDataUrl,
+      imageSize: renderSlot.imageSize,
       label: slot.label,
       box: getJewelCaseSpineImageSlotPreviewLayout(
         side,
-        slot,
+        renderSlot,
         layout,
         role,
       ),

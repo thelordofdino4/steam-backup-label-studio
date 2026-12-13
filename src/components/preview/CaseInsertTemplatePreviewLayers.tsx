@@ -10,7 +10,7 @@ import {
   isCaseInsertMarkSlotVisible,
 } from '../../caseInsert/brandingVisibility'
 import {
-  getCaseInsertLogoSlotRenderInfo,
+  getRenderableLogoSlot,
 } from '../../caseInsert/brandingLogoSlots'
 import {
   partitionCaseInsertArtworkViewportSlots,
@@ -139,27 +139,23 @@ function CaseInsertTemplateImageSlot({
     if (viewportResult.status !== 'legacy') return null
   }
 
+  const renderSlot = group === 'logo' ? getRenderableLogoSlot(slot) : slot
   const rect = paneId === 'cover'
     ? getJewelCaseFrontImageSlotPreviewRect(
-        slot,
+        renderSlot,
         layout,
         group === 'titleArtwork' ? 'titleArtwork' :
           group === 'artwork' ? 'calloutArtwork' : group,
       )
     : getJewelCaseBackImageSlotPreviewRect(
-        slot,
+        renderSlot,
         layout,
         group === 'artwork' ? 'artwork' : group === 'mark' ? 'mark' : 'logo',
       )
 
-  const logoRenderInfo = group === 'logo'
-    ? getCaseInsertLogoSlotRenderInfo(slot)
-    : null
-  const imageDataUrl = logoRenderInfo?.imageDataUrl ?? slot.imageDataUrl
-  const imageSize = logoRenderInfo?.imageSize ?? slot.imageSize
   const artifact = createRectPositionedImageRenderArtifact({
-    imageDataUrl,
-    imageSize,
+    imageDataUrl: renderSlot.imageDataUrl,
+    imageSize: renderSlot.imageSize,
     label: slot.label,
     alt: '',
     rect,
@@ -195,7 +191,7 @@ function CaseInsertTemplateImageSlot({
           alt=""
           className="case-insert-template-framed-artwork-image"
           draggable={false}
-          imageSize={imageSize}
+          imageSize={artifact.imageSize}
           src={artifact.imageDataUrl}
         />
         <CaseInsertImageSlotFrame slot={slot} />

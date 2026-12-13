@@ -1,3 +1,4 @@
+import { getRenderableLogoSlot } from '../caseInsert/brandingLogoSlots.ts'
 import { getCenteredRectLayoutSliderRanges, type CaseInsertLayoutSliderRanges } from '../layout/caseInsertElementSafeZone.ts'
 import type { CaseInsertPreviewLayout } from '../layout/caseInsertPreviewLayout.ts'
 import type { JewelCasePixelRect, JewelCaseSpineSideId } from '../layout/jewelCaseLayout.ts'
@@ -36,6 +37,7 @@ export function getLegacySpineImageDragPlacement(
   role: JewelCaseSpineOverlayRole,
 ) {
   const region = getJewelCaseSpineSafeBounds(side, layout)
-  const box = getJewelCaseSpineImageSlotPreviewLayout(side, slot, layout, role)
+  const renderSlot = role === 'logo' ? getRenderableLogoSlot(slot) : slot
+  const box = getJewelCaseSpineImageSlotPreviewLayout(side, renderSlot, layout, role)
   return region && box ? getCaseInsertBoxDragPlacement(region, box.boundingRect, box.center) : null
 }

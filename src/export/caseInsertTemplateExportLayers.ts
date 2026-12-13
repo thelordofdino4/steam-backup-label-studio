@@ -2,7 +2,7 @@ import {
   type CaseInsertBrandingSourceCatalog,
 } from '../caseInsert/brandingSlotSources'
 import {
-  getCaseInsertLogoSlotRenderInfo,
+  getRenderableLogoSlot,
 } from '../caseInsert/brandingLogoSlots'
 import {
   isCaseInsertMarkSlotVisible,
@@ -157,17 +157,15 @@ async function drawTemplateImageSlot(
     return
   }
 
-  const logoRenderInfo = group === 'logo'
-    ? getCaseInsertLogoSlotRenderInfo(slot)
-    : null
+  const renderSlot = group === 'logo' ? getRenderableLogoSlot(slot) : slot
 
   await drawImageArtifactInRect(
     context,
     createRectPositionedImageRenderArtifact({
-      imageDataUrl: logoRenderInfo?.imageDataUrl ?? slot.imageDataUrl,
-      imageSize: logoRenderInfo?.imageSize ?? slot.imageSize,
+      imageDataUrl: renderSlot.imageDataUrl,
+      imageSize: renderSlot.imageSize,
       label: slot.label,
-      rect: getTemplateImageSlotRect(paneId, slot, layout, group),
+      rect: getTemplateImageSlotRect(paneId, renderSlot, layout, group),
     }),
   )
 }
