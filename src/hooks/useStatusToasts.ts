@@ -20,6 +20,7 @@ export type StatusToast = {
   kind: StatusToastKind
   actionLabel: string
   description: string
+  wrapDescription?: boolean
   iconUrl: string
 }
 
@@ -79,6 +80,7 @@ export type StatusAnnouncementOptions = Readonly<{
   kind?: StatusToastKind
   deduplicationKey?: string
   toastOnly?: boolean
+  wrapDescription?: boolean
 }>
 
 function getStatusToastKind(message: string): StatusToastKind {
@@ -186,6 +188,7 @@ export function useStatusToasts() {
       kind,
       actionLabel: display.actionLabel,
       description: getStatusToastDescription(message, kind),
+      wrapDescription: options.wrapDescription,
       iconUrl: display.iconUrl,
     }
 

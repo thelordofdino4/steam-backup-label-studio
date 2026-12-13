@@ -1643,7 +1643,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           caseInsertBackCoverCopyFit?.warnings.forEach(warning => announceStatus(warning))
           if (caseInsertTitleArtworkSeed) announceStatus(caseInsertTitleArtworkSeed.statusMessage)
           announceAutoAppliedMetadataCandidates(autoRatingCandidate, autoLegalCandidate, { applyDiscVisualDefaults })
-          announceStatus(plan.backCoverStatus)
+          announceStatus(plan.backCoverStatus, { wrapDescription: true })
           return acceptedChange ? 'committed' as const : 'no-op' as const
         }
         return 'declined' as const
