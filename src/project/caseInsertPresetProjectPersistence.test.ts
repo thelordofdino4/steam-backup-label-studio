@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { gunzipSync } from 'node:zlib'
 import test from 'node:test'
 
 import { createBrandingSources } from '../caseInsert/brandingMarkTargetSourcesFixtures.ts'
 import {
-  createApplicationLifecycleCompositionRoot,
-} from '../lifecycle/applicationLifecycleCompositionRoot.ts'
-import {
   captureApplicationLifecycleState,
   createLoadedProjectSession,
-  createNewProjectSession,
   selectIsActiveProjectDirty,
   type CaseInsertProjectSession,
 } from '../lifecycle/projectSession.ts'
@@ -33,9 +30,6 @@ import {
 import {
   createCoordinatedCaseInsertPresetDefinition,
 } from '../presets/caseInsertPresetTestFixtures.ts'
-import {
-  createAppCaseInsertPresetWorkflowOwner,
-} from '../app/appCaseInsertPresetWorkflow.ts'
 import { stageProjectOpenContents } from '../app/appProjectLoad.ts'
 import { createProjectPackageCapturePlan } from '../package/projectPackageCapturePlan.ts'
 import { setCaseInsertPrimaryLogoSlotEnabled, addCaseInsertAdditionalLogoSlot, projectCaseLogoSlotForSave } from '../caseInsert/brandingLogoSlots.ts'
@@ -113,45 +107,18 @@ async function stageCaseProject(
 async function productionAttachedSession(
   revision: 1 | 2,
 ): Promise<CaseInsertProjectSession> {
-  const root = createApplicationLifecycleCompositionRoot({
-    initialState: createNewProjectSession({
-      sessionId: `persisted-jewel-case-essentials-v${revision}`,
-      project: createBlankJewelCaseSavedProject(
-        `Persisted Jewel Case Essentials v${revision}`,
-      ),
-    }),
-  })
-  const owner = createAppCaseInsertPresetWorkflowOwner({
-    lifecycle: root,
-    catalog: CASE_INSERT_PRESET_CATALOG,
-  })
-  const planned = owner.beginApply({
-    selectedPreset: {
-      id: JEWEL_CASE_ESSENTIALS_CASE_PRESET_ID,
-      revision,
-    },
-    requestedScope: { kind: 'complete' },
-  })
-  assert.equal(planned.ok, true, JSON.stringify(planned))
-  if (!planned.ok) throw new Error(planned.code)
-  const completed = await owner.complete(planned.review, {
-    decision: 'confirm',
-    operation: planned.review.operation,
-    reviewIdentity: planned.review.reviewIdentity,
-    selectedPreset: planned.review.selectedPreset,
-    reviewedWarningIds: [...planned.review.warningIds],
-    acceptedMaterialConsentRequirementIds: [
-      ...planned.review.materialConsentRequirementIds,
-    ],
-  })
-  assert.equal(completed.ok, true, JSON.stringify(completed))
-  if (!completed.ok) throw new Error(completed.code)
-  const session = root.getLifecycleState().activeSession
+  const file = new URL(`../../fixtures/case-presets/jewel-case-essentials-r${revision}.json.gz`, import.meta.url)
+  const saved = JSON.parse(gunzipSync(await readFile(file)).toString())
+  const staged = await stageCaseProject(saved, CASE_INSERT_PRESET_CATALOG)
+  assert.equal(staged.status, 'success')
+  if (staged.status !== 'success' || staged.value.projectType !== 'caseInsert') throw new Error('Historical Case failed Open')
+  const session = createLoadedProjectSession({
+    sessionId: 'historical-case', project: staged.value.normalizedProject as SavedCaseInsertProject,
+    currentPath: staged.value.selectedPath, persistenceFormat: staged.value.persistenceFormat,
+    lastEditorRoute: staged.value.editorRoute, caseInsertPresetRecovery: staged.value.caseInsertPresetRecovery,
+  }).activeSession
   assert.equal(session?.kind, 'caseInsert')
-  if (!session || session.kind !== 'caseInsert') {
-    throw new Error('Expected an attached production Case session.')
-  }
-  assert.equal(session.caseInsertPresetApplication.attachment.status, 'attached')
+  if (session?.kind !== 'caseInsert') throw new Error('Expected historical Case document')
   return session
 }
 

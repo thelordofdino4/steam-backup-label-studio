@@ -163,7 +163,7 @@ test('busy scopes acquire atomically in stable order and release without leaks',
   })
   const secondPreset = coordinator.beginOperation({
     operationId: 'second-case-preset-mutation',
-    commandId: 'case.layoutPreset.detach',
+    commandId: 'case.layoutPreset.apply',
     scopes: ['project.mutation'],
   })
   assert.deepEqual(secondPreset, {

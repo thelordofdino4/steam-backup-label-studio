@@ -1840,55 +1840,7 @@ the existing adoption receipt atomically; failure returns neither. This pure
 boundary does not install state in a store and has no persistence, schema,
 save/load, UI, catalog, renderer, Tauri, or runtime dependency.
 
-`src/lifecycle/caseInsertPresetSessionApplicationCommand.ts` is the focused
-store-installation owner layered after that pure boundary. It registers the
-exact Apply, Reapply, and Detach operation IDs in the existing application
-command root, derives Case-session capability through the existing projection,
-and acquires one `project.mutation` scope that conflicts with lifecycle
-transitions and other preset mutations. Its one lifecycle-store transition
-runs the pure full-session compare-and-swap against the final current session,
-then installs the complete returned successor once under store-generation CAS.
-No observer can see aggregate and attachment separately; attachment-only
-transitions remain observable without changing persisted-content revision or
-dirty comparison. Typed stale, replay, operation, validation, busy, and store
-failures leave state unchanged, and the dispatcher releases busy ownership
-after success or failure. The bridge returns the existing adoption receipt and
-shared typed feedback; it does not rerun a planner or transition and adds no
-catalog, UI, App/editor invocation, schema, persistence, preview, or export
-connection.
-
-`src/app/appCaseInsertPresetWorkflow.ts` is the presentation-neutral
-application workflow owner above those command and pure-domain boundaries. It
-reads the authoritative active Case session, requires explicit exact preset
-selection for Apply/Reapply, projects recovered attachment and typed recovery
-status without catalog mutation, invokes the established detector/resolver and
-planners, and returns immutable review artifacts carrying exact source-session,
-content/application-revision, snapshot, plan, selected-preset, warning, and
-material-consent proof. Confirmation rechecks that proof against the latest
-session, then coordinates the existing pure transition, adoption, lifecycle
-authorization, and exact registered command dispatch once. It neither
-constructs nor installs successor sessions and never writes aggregate and
-attachment separately. Detach does not require catalog resolution. The owner
-has no retained mutable workflow state; the injected production Case catalog
-contains one canonical Jewel Case Essentials identity with exact revisions 1
-and 2. Detached selection uses its single latest revision-2 summary. Attached
-revision-1 inspection reports `stale`, and Reapply remains bound to exact
-revision 1 rather than consulting `getLatest()`.
-
-`src/app/caseInsertPresetPresentationController.ts` is the only transient
-application presentation adapter above that owner. It keeps explicit selection,
-immutable review decisions, customized-field Reapply policies, pending state,
-local typed notice, and focus request outside project/lifecycle persistence. It
-clears session-scoped state on replacement and invalidates review on relevant
-revision/application change. `CaseInsertLayoutPresetsPanel.tsx` renders the same
-live accessible panel after Template in the Case sidebar or, through one
-`WorkflowPresentationOutlet`, inside the shared nonmodal host. The exact
-destination is `workflow.case-layout-presets` /
-`area.layout-presets.case` / `owner.case-layout-presets` /
-`control.case-layout-presets.selector`; `menu.tools.case-layout-presets` only
-reveals/focuses it. Confirmed mutation still travels solely through
-`appCaseInsertPresetWorkflow.ts` and the existing lifecycle commands. No schema,
-catalog-definition, preview, export, Rust, package, or Tauri owner changed.
+The Case preset panel offers an explicit exact selection and one Apply button. The single `case.layoutPreset.apply` command stages a pure recipe and installs changed layout through the ordinary Case document transaction and Undo history. Saved historical configuration is validated at Save/Open. The transition inventory and exact geometry are in [the Case preset contract](CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md).
 
 `src/presets/builtins/jewelCaseEssentialsCasePreset.ts` owns immutable
 historical revision 1. It declares exact format-1 normalized placements for
@@ -1911,16 +1863,7 @@ both exact revisions as deeply immutable `builtin` definitions with no alias,
 but lists one latest revision-2 summary. Neither definition performs selection
 or mutation.
 
-Focused production tests prove safe Back-Panel/spine separation and foreground
-non-overlap, explicit Apply through the existing application workflow and
-lifecycle command, content/payload/enablement preservation, atomic slot
-creation/viewport adoption, exact Save/Open recovery, exact-revision Reapply,
-and catalog-independent zero-write Detach. No React, `App.tsx`, navigation,
-menu, Game/import/Open auto-application, renderer, schema, package, Rust, or
-dependency path applies or upgrades a definition implicitly. The accessible
-presentation exposes one neutral latest option and exact attached
-revision/status, but mutation still requires explicit review and the existing
-operation/lifecycle chain.
+The active workflow preserves payloads, visibility and unowned placement across atomic Apply and ordinary Save/Open. Historic revision support stays at the catalog and persistence boundaries.
 
 The proposed target application workflow for Disc template choice, raw custom
 dimension validation, immutable multi-owner geometry planning, atomic apply, and
@@ -2257,8 +2200,7 @@ The case insert editor is a separate rectangular editor environment. Jewel case 
 - `src/lifecycle/caseInsertPresetSessionApplicationCommand.test.ts`
 - `src/app/appCaseInsertPresetWorkflow.ts`
 - `src/app/appCaseInsertPresetWorkflow.test.ts`
-- `src/app/caseInsertPresetPresentationController.ts`
-- `src/app/caseInsertPresetPresentationController.test.ts`
+- `src/presets/caseInsertPresetRecipe.ts`
 - `src/components/caseInsert/CaseInsertLayoutPresetsPanel.tsx`
 - `src/components/caseInsert/CaseInsertLayoutPresetsPanel.test.ts`
 - `src/project/caseInsertPresetProjectPersistenceTypes.ts`

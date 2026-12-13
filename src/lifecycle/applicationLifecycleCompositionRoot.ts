@@ -31,7 +31,7 @@ import {
   type ApplicationLifecycleCommandPorts,
 } from './applicationLifecycleCommandPorts.ts'
 import {
-  createCaseInsertPresetSessionApplicationCommandDefinitions,
+  createCaseInsertPresetCommandDefinition,
   getCaseInsertPresetSessionApplicationCommandCapability,
 } from './caseInsertPresetSessionApplicationCommand.ts'
 import {
@@ -405,8 +405,6 @@ export function createApplicationLifecycleCompositionRoot(
       })
     const caseInsertPresetCapabilities = Object.freeze({
       'case.layoutPreset.apply': caseInsertPresetCapability,
-      'case.layoutPreset.reapply': caseInsertPresetCapability,
-      'case.layoutPreset.detach': caseInsertPresetCapability,
     }) satisfies Readonly<Record<
       CaseInsertPresetApplicationCommandId,
       ApplicationCommandCapability
@@ -485,10 +483,7 @@ export function createApplicationLifecycleCompositionRoot(
     registry.register(definition)
   }
   registry.register(createApplicationPngExportCommandDefinition(options.exportPng))
-  for (const definition of
-    createCaseInsertPresetSessionApplicationCommandDefinitions()) {
-    registry.register(definition)
-  }
+  registry.register(createCaseInsertPresetCommandDefinition())
 
   function createCommandContext(
     commandId: ApplicationCommandId,
@@ -501,8 +496,7 @@ export function createApplicationLifecycleCompositionRoot(
       getCurrentStateSnapshot: () => stateStore.getSnapshot(),
       commitState: (expectedGeneration, transition) =>
         stateStore.commitTransition(expectedGeneration, transition,
-          commandId === 'case.layoutPreset.apply' || commandId === 'case.layoutPreset.reapply' ||
-          commandId === 'case.layoutPreset.detach' ? 'case-preset-transaction' : undefined),
+          commandId === 'case.layoutPreset.apply' ? 'case-transaction' : undefined),
       createSessionId,
     })
 

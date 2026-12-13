@@ -43,13 +43,7 @@ import { clampProjectRatingBadgeToSafeZone } from '../layout/discElementSafeZone
 import '../styles/App.css'
 import '../styles/layoutFix.css'
 import { CaseInsertEditorShell } from '../components/caseInsert/CaseInsertEditorShell'
-import {
-  createAppCaseInsertPresetWorkflowOwner,
-} from './appCaseInsertPresetWorkflow'
-import {
-  createCaseInsertPresetPresentationController,
-} from './caseInsertPresetPresentationController'
-import { CASE_INSERT_PRESET_CATALOG } from '../presets/caseInsertPresetCatalog'
+import { casePresetControls } from './appCaseInsertPresetWorkflow'
 import {
   DiscAdditionalTextRoleControls,
 } from '../components/editor/DiscAdditionalTextRoleControls'
@@ -1838,20 +1832,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applicationLifecycleRoot.getSnapshot,
     applicationLifecycleRoot.getSnapshot,
   )
-  const [caseInsertPresetWorkflowOwner] = useState(() =>
-    createAppCaseInsertPresetWorkflowOwner({
-      lifecycle: applicationLifecycleRoot,
-      catalog: CASE_INSERT_PRESET_CATALOG,
-    }))
-  const [caseInsertPresetPresentation] = useState(() =>
-    createCaseInsertPresetPresentationController({
-      workflow: caseInsertPresetWorkflowOwner,
-      catalog: CASE_INSERT_PRESET_CATALOG,
-      publishDispatchFeedback: dispatch => publishApplicationCommandFeedback(dispatch, {
-        announceStatus,
-        setHomeStatusMessage,
-      }),
-    }))
+  const caseInsertPresetPresentation = casePresetControls(applicationLifecycleRoot, dispatch =>
+    publishApplicationCommandFeedback(dispatch, { announceStatus, setHomeStatusMessage }))
   const exportPngDisabled =
     !applicationCommandSnapshot.capabilities['export.png'].canExecute
   const getWorkflowFallbackFocus = useCallback(() => {

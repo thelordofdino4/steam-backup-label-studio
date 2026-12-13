@@ -3,7 +3,7 @@ import {
   createEmptyApplicationLifecycleState, replaceActiveCaseDocumentHead, replaceActiveDiscDocumentHead, type ApplicationLifecycleState,
 } from './projectSession.ts'
 import {
-  createDocumentHistory, recordDocumentTransition, stepDocumentHistory, type CasePresetHistoryEdge, type DocumentHistory,
+  createDocumentHistory, recordDocumentTransition, stepDocumentHistory, type DocumentHistory,
 } from './documentHistory.ts'
 import type { CommittedDiscProject } from './canonicalProject.ts'
 
@@ -30,7 +30,7 @@ export type ApplicationLifecycleStateStoreOptions = Readonly<{
 
 type Projection = 'disc' | 'caseInsert'
 type DocumentCommitPolicy = 'record-disc-transaction' | 'record-disc-transaction-with-projection' |
-  'case-transaction' | 'case-steam-transaction-with-projection' | 'case-preset-transaction'
+  'case-transaction' | 'case-steam-transaction-with-projection'
 
 export interface ApplicationLifecycleStateStore {
   getSnapshot(): ApplicationLifecycleStateSnapshot
@@ -102,11 +102,9 @@ export function createApplicationLifecycleStateStore(
       return result('no-op')
     const history = stepDocumentHistory(priorHistory, current.id, current.project, direction)
     if (history === priorHistory) return result('no-op')
-    const edge = direction === 'undo' ? priorHistory.pastCaseEdges.at(-1) : priorHistory.futureCaseEdges[0]
-    const attachment = direction === 'undo' ? edge?.before : edge?.after
     const restored = current.kind === 'disc'
       ? replaceActiveDiscDocumentHead(state, current, history.current as CommittedDiscProject)
-      : replaceActiveCaseDocumentHead(state, current, history.current, attachment)
+      : replaceActiveCaseDocumentHead(state, current, history.current)
     if (restored === state) return result('no-op')
     return publish(basis, captureApplicationLifecycleState(restored), history, kind)
   }
@@ -132,21 +130,11 @@ export function createApplicationLifecycleStateStore(
         if (limit !== undefined) {
           const old = current.kind === 'disc' ? basis.discHistory : basis.caseHistory
           if (old && prior?.kind === current.kind && prior.id === current.id) {
-            let edge: CasePresetHistoryEdge | undefined
-            if (current.kind === 'caseInsert' && prior.kind === 'caseInsert' && historyPolicy === 'case-preset-transaction' &&
-                current.caseInsertPresetApplication.applicationRevision === prior.caseInsertPresetApplication.applicationRevision + 1) {
-              const semantic = ({ attachment, recoveryStatus }: typeof prior.caseInsertPresetApplication) =>
-                Object.freeze({ attachment, recoveryStatus })
-              edge = Object.freeze({
-                before: semantic(prior.caseInsertPresetApplication),
-                after: semantic(current.caseInsertPresetApplication),
-              })
-            }
-            if (edge || (current.revision === prior.revision + 1 &&
+            if (current.revision === prior.revision + 1 &&
                 (current.kind === 'disc'
                   ? historyPolicy === 'record-disc-transaction' || historyPolicy === 'record-disc-transaction-with-projection'
-                  : historyPolicy === 'case-transaction' || historyPolicy === 'case-steam-transaction-with-projection'))) {
-              const recorded = recordDocumentTransition(old, current.id, prior.project, current.project, edge)
+                  : historyPolicy === 'case-transaction' || historyPolicy === 'case-steam-transaction-with-projection')) {
+              const recorded = recordDocumentTransition(old, current.id, prior.project, current.project)
               if (recorded !== old) history = recorded
             } else if (prior.revision === current.revision && prior.project === current.project) history = old
           }

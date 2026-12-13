@@ -26,8 +26,6 @@ import {
   createInitialCaseInsertPresetSessionApplication,
   createRecoveredCaseInsertPresetSessionApplication,
   synchronizeCaseInsertPresetSessionApplication,
-  rebindCasePresetHistoryApplication,
-  type CasePresetHistorySemantics,
   type CaseInsertPresetSessionApplication,
 } from './caseInsertPresetSessionApplication.ts'
 import {
@@ -442,21 +440,12 @@ export function replaceActiveCaseDocumentHead(
   state: ApplicationLifecycleState,
   expected: CaseInsertProjectSession,
   target: CapturedLifecycleProject,
-  semantic?: CasePresetHistorySemantics,
 ): ApplicationLifecycleState {
   if (state.activeSession !== expected || state.visibleWorkspace !== 'caseInsert' ||
-      target.projectType !== 'caseInsert' || (!semantic && target === expected.project)) return state
+      target.projectType !== 'caseInsert' || target === expected.project) return state
   const captured = captureLifecycleProjectSnapshot(target)
   if (captured !== target) return state
-  if (!semantic) return Object.freeze({ ...state, activeSession: replaceSessionProject(expected, captured) })
-  const rebound = rebindCasePresetHistoryApplication({
-    sessionId: expected.id, project: target, current: expected.caseInsertPresetApplication, semantic,
-  })
-  if (!rebound.ok) return state
-  return Object.freeze({ ...state, activeSession: Object.freeze({
-    ...expected, project: target, caseInsertPresetApplication: rebound.application,
-    revision: projectContentsAreSemanticallyEqual(target, expected.project) ? expected.revision : advanceContentRevision(expected.revision),
-  }) })
+  return Object.freeze({ ...state, activeSession: replaceSessionProject(expected, captured) })
 }
 
 function routesAreEqual(
