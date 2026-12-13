@@ -1,0 +1,3 @@
+# Hosted #367 Windows upload verification
+
+Read the application navigation policy before each action. Build the exact candidate standalone, identify its owned window at Home and open a disposable Disc or Case project. Use the normal Game Title file input and scale slider. Establish the original logo and exported pixels, reject an ordinary invalid image, then submit a larger valid PNG immediately followed by a distinct small PNG. Hold a newer scale edit during another large upload. Read the resulting request identities and outcomes from Home > Help and local diagnostics. The mounted fixture separately controls exact completion order. Record the observed stage if an action fails and diagnose it before trying again.
