@@ -207,130 +207,56 @@ try {
     await win('POST',target+'/value',{value:['\uE007']})
     return start
   }
-  for(let i=0;i<=5;i++){
-    await one('#home-title')
-    await runScript(`
-      window.__openObservation?.stop(); performance.clearResourceTimings(); performance.setResourceTimingBufferSize(2000);
-      const target=arguments[0], obs={times:[],busy:[],dom:null};
-      const mark=()=>{if(obs.dom===null && document.querySelector(target)){obs.dom=performance.timeOrigin+performance.now(); watcher.disconnect()}};
-      const watcher=new MutationObserver(mark);watcher.observe(document.body,{childList:true,subtree:true});
-      const observers=[];
-      for(const type of ['longtask','long-animation-frame']){
-        if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;
-        const watcher=new PerformanceObserver(list=>{for(const e of list.getEntries()){
-          obs.busy.push({type:e.entryType,start:performance.timeOrigin+e.startTime,ms:e.duration,
-            scripts:e.scripts?.map(s=>({invoker:s.invoker,kind:s.invokerType,ms:s.duration,position:s.sourceCharPosition,fn:s.sourceFunctionName})).slice(0,8)})
-        }});watcher.observe({type});observers.push(watcher)
+  const legacy=join(folder,'same-hydrated-project.json')
+  copyFileSync(join(fixtureFolder,'native-hydrated.json'),legacy)
+  let firstPixels
+  for(let i=0;i<=5;i++) {
+    for(const mode of ['package','resume','legacy']) {
+      await one('#home-title')
+      await runScript(`
+        performance.clearResourceTimings();performance.setResourceTimingBufferSize(2000);
+        const target=arguments[0], p={dom:null,clicked:null,busy:[]}
+        const observer=new MutationObserver(()=>{if(document.querySelector(target)){p.dom=performance.timeOrigin+performance.now();observer.disconnect()}})
+        observer.observe(document.body,{childList:true,subtree:true})
+        const onClick=e=>{if(e.target.closest('#home-resume-project'))p.clicked=performance.timeOrigin+performance.now()}
+        document.addEventListener('click',onClick,true)
+        const watchers=[]
+        for(const type of ['longtask','long-animation-frame']){
+          if(!PerformanceObserver.supportedEntryTypes.includes(type))continue
+          const w=new PerformanceObserver(l=>{for(const e of l.getEntries())p.busy.push({type:e.entryType,start:performance.timeOrigin+e.startTime,ms:e.duration,invokers:e.scripts?.map(s=>s.invoker)})})
+          w.observe({type});watchers.push(w)
+        }
+        p.stop=()=>{observer.disconnect();document.removeEventListener('click',onClick,true);watchers.forEach(w=>w.disconnect())}
+        window.__adopt=p
+      `,[selector])
+      if(mode==='resume') {await click(await one('#home-resume-project'))}
+      else {await click(await one('[data-smoke-id="home-load-project"]'));await choose(mode==='package'?path:legacy)}
+      await one(selector);await sleep(650)
+      const data=await runScript(`
+        const p=window.__adopt;p.stop()
+        const tx=performance.getEntriesByType('resource').filter(r=>r.name.includes('decode_project_package_file')||r.name.includes('/read_project_file'))
+          .map(r=>({name:r.name.split('/').pop(),start:performance.timeOrigin+r.startTime,end:performance.timeOrigin+r.responseEnd}))
+        return {dom:p.dom,clicked:p.clicked,tx,busy:p.busy}
+      `)
+      assert(data.dom!==null)
+      const anchor=mode==='resume'?data.clicked:data.tx.at(-1)?.end
+      assert(anchor!==null && anchor!==undefined,'Missing observable handoff for '+mode+' '+JSON.stringify(data.tx))
+      if(mode==='resume')assert.equal(data.tx.length,0)
+      const tasks=data.busy.filter(t=>t.start+t.ms>=anchor && t.start<=data.dom)
+      record('Handoff control',{mode,i,ms:data.dom-anchor,tasks,resource:data.tx.at(-1)})
+      if(i===5) {
+        await waitFor('transient notifications clear',async()=>(await all('.preview-toast-stack .preview-toast-description')).length===0,15000)
+        await shot(mode+'-preview',await one(selector))
+        await panel('Project File');await click(await button('Export PNG'));await acceptExport(mode)
+        const pixels=JSON.parse(execFileSync('python',[resolve('../harness/.github/pilots/369/parity.py'),'png',join(folder,mode+'.png')],{encoding:'utf8'}))
+        if(firstPixels)assert.deepEqual(pixels,firstPixels);else firstPixels=pixels
+        record('Handoff decoded PNG',{mode,...pixels})
       }
-      const timer=setInterval(()=>obs.times.push(performance.timeOrigin+performance.now()),12);
-      obs.stop=()=>{clearInterval(timer);watcher.disconnect();observers.forEach(w=>w.disconnect())};window.__openObservation=obs;
-    `,[selector])
-    await click(await one('[data-smoke-id="home-load-project"]'))
-    const start=await choose(path)
-    await one(selector)
-    const observed=Date.now()
-    await sleep(600)
-    const browser=await runScript(`
-      const p=window.__openObservation;p.stop();
-      const resources=performance.getEntriesByType('resource').filter(r=>r.name.includes('decode_project_package_file'))
-        .map(r=>({start:performance.timeOrigin+r.startTime,end:performance.timeOrigin+r.responseEnd}));
-      return {dom:p.dom,times:p.times,busy:p.busy,resources}
-    `)
-    assert(browser.dom!==null)
-    const end=browser.dom
-    const scope=(begin,finish)=>begin>=start && finish<=observed+5
-    const ticks=browser.times.flatMap((n,j)=>j && scope(browser.times[j-1],n)?[n-browser.times[j-1]]:[])
-    const mem=rows('memory').filter(([t])=>t>=start && t<=observed+60)
-    const pings=rows('ping').filter(([a,b])=>scope(a,b))
-    const overlapPing=rows('ping').filter(([a,b])=>b>=start && a<=observed)
-    const previous=rows('memory').filter(([t])=>t<=start).at(-1)
-    assert(previous && mem.length,'Missing process-tree samples during Open')
-    assert(overlapPing.length,'Missing native ping samples')
-    const transport=browser.resources.filter(r=>scope(r.start,r.end)).at(-1)
-    const busy=browser.busy.filter(entry=>entry.start+entry.ms>=start && entry.start<=observed)
-    const metrics={i,busy,warmup:i===0,dialogConfirmToPreviewDomMs:end-start,confirmToDriverObservationMs:observed-start,
-      resourceMs:transport?transport.end-transport.start:null,resourceEndToPreviewDomMs:transport?end-transport.end:null,
-      privateBeforeMiB:previous[2]/1048576,sampledPeakPrivateMiB:Math.max(...mem.map(r=>r[2]))/1048576,memorySamples:mem.length,
-      minProcessCount:Math.min(...mem.map(r=>r[1])),maxNativePingMs:Math.max(...overlapPing.map(([a,b])=>b-a)),
-      completedNativePings:pings.length,timeoutCount:overlapPing.filter(r=>!r[2]).length,webTimerSamples:ticks.length,
-      maxWebTimerGapMs:ticks.length?Math.max(...ticks):null}
-    record('Open measurement',metrics)
-    if(i<5){await panel('Project File');await click(await button('Main Menu'));await one('#home-title');await sleep(700)}
-  }
-  await shot('editor-preview',await one(selector))
-  await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
-  const pixels=JSON.parse(execFileSync('python',['-c','from PIL import Image; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps(dict(size=im.size,rgba=hashlib.sha256(im.tobytes()).hexdigest())))',join(folder,'benchmark-export.png')],{encoding:'utf8'}))
-  assert.equal(sha(readFileSync(path)),expectedHash)
-  const oracle=(...args)=>execFileSync('python',[resolve('../harness/.github/pilots/369/parity.py'),...args],{encoding:'utf8'})
-  const image=join(folder,'marker.png')
-  oracle('create',image)
-  const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Title"]]]'
-  const openTitle=async()=>{
-    const section=await named(role)
-    if(!await prop(section,'open'))await click(await named(role+'/summary'))
-  }
-  await openTitle()
-  const toggle=await named(role+'//label[normalize-space(.)="Show game logo"]/input[@type="checkbox"]')
-  if(!await prop(toggle,'checked'))await click(toggle)
-  const upload=await one(disc?'#title-artwork-upload':'#cover-title-artwork-upload')
-  policy();await cmd('POST',element(upload,'value'),{text:image})
-  const shown=()=>waitFor('1400 by 1200 accepted title artwork',()=>runScript(
-    'return [...document.querySelectorAll(arguments[0])].some(img=>img.naturalWidth===1400 && img.naturalHeight===1200)',
-    [disc?'.disc-title-artwork-layer img':'.case-insert-title-artwork-control img']))
-  await shown()
-  await panel('Project File')
-  await click(await button('Save Project'))
-  await waitFor('atomic Save to original fixture copy',()=>sha(readFileSync(path))!==expectedHash,30000)
-  record('Saved native package with exact uploaded bytes and detected content bounds',JSON.parse(oracle('package',path,image)))
-  const editedExport=async name=>{
-    await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
-    const result=JSON.parse(oracle('png',join(folder,name+'.png')))
-    record('Edited production PNG',{name,...result});assert(result.markerPixels>0);return result
-  }
-  const edited=await editedExport('edited')
-  await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
-  await click(await one('[data-smoke-id="home-load-project"]'));await choose(path);await one(selector)
-  await openTitle();await shown()
-  const reopened=await editedExport('reopened')
-  assert.deepEqual(reopened,edited)
-  assert.equal(sha(readFileSync(join(fixtureFolder,'native-output.sbls'))),expectedHash)
-  if(scenario==='disc-small') {
-    const catalog=JSON.parse(readFileSync(join(fixtureFolder,'project.json'),'utf8'))
-    const appId=987653691
-    catalog.game.selectedSteamGame={appId,title:'Offline screenshot fixture',developer:[],publisher:[],genres:[],categories:[],
-      storeUrl:'https://store.steampowered.com/app/'+appId+'/',artwork:[]}
-    const legacy=join(folder,'screenshot-source.json');writeFileSync(legacy,JSON.stringify(catalog))
-    const screenshotDirectory=join(process.env['ProgramFiles(x86)'],'Steam','userdata','900000369','760','remote',String(appId),'screenshots')
-    assert(!existsSync(screenshotDirectory));mkdirSync(screenshotDirectory,{recursive:true})
-    copyFileSync(image,join(screenshotDirectory,'marker.png'))
-    await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
-    await click(await one('[data-smoke-id="home-load-project"]'));await choose(legacy);await one(selector)
-    const reveal=async xpath=>{
-      const id=await named(xpath)
-      for(let i=0;i<12;i++) {
-        const closed=await cmd('POST','/elements',{using:'xpath',value:'('+xpath+'/ancestor::details[not(@open)])[1]/summary'})
-        if(closed.length===0)return id
-        assert.equal(closed.length,1);await click(closed[0][elementId])
-      }throw Error('Could not reveal screenshot action')
+      await panel('Project File');await click(await button('Main Menu'));await one('#home-title');await sleep(700)
     }
-    const checkbox=await reveal('//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]')
-    if(!await prop(checkbox,'checked'))await click(checkbox)
-    const find=await waitFor('visible Find local Steam screenshots button',async()=>{
-      const buttons=await runScript('return [...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Find local Steam screenshots" && b.getClientRects().length && !b.disabled)')
-      assert(buttons.length<=1,'Multiple visible screenshot search buttons')
-      return buttons[0]?.[elementId]
-    })
-    await click(find)
-    await click(await one('button[aria-label^="Local Steam screenshot previews."]'))
-    await click(await one('[data-image-candidate-item="true"]'))
-    const expected='data:image/png;base64,'+readFileSync(image).toString('base64')
-    await waitFor('local screenshot decoded in the Disc background',()=>runScript(
-      'return [...document.querySelectorAll(".background-image-layer img")].some(img=>img.src===arguments[0] && img.naturalWidth===1400)',[expected]))
-    record('Local Steam screenshot discovered, selected and decoded as byte-identical artwork in preview',{rawBytes:readFileSync(image).length,sha256:sha(readFileSync(image))})
-    await shot('local-screenshot-preview',await one(selector))
-    await editedExport('screenshot-background')
   }
-  record('Completed',{scenario,pixels,edited,reopened})
+  assert.equal(sha(readFileSync(path)),expectedHash)
+  record('Completed',{scenario,firstPixels})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})
   if(session){try{await shot('stopped');record('Observed WebView text',{text:(await visibleText()).slice(0,4800)})}catch{}}
