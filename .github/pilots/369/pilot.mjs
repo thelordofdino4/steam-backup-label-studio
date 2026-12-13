@@ -211,11 +211,19 @@ try {
     await one('#home-title')
     await runScript(`
       window.__openObservation?.stop(); performance.clearResourceTimings(); performance.setResourceTimingBufferSize(2000);
-      const target=arguments[0], obs={times:[],dom:null};
+      const target=arguments[0], obs={times:[],busy:[],dom:null};
       const mark=()=>{if(obs.dom===null && document.querySelector(target)){obs.dom=performance.timeOrigin+performance.now(); watcher.disconnect()}};
       const watcher=new MutationObserver(mark);watcher.observe(document.body,{childList:true,subtree:true});
+      const observers=[];
+      for(const type of ['longtask','long-animation-frame']){
+        if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;
+        const watcher=new PerformanceObserver(list=>{for(const e of list.getEntries()){
+          obs.busy.push({type:e.entryType,start:performance.timeOrigin+e.startTime,ms:e.duration,
+            scripts:e.scripts?.map(s=>({invoker:s.invoker,kind:s.invokerType,ms:s.duration,position:s.sourceCharPosition,fn:s.sourceFunctionName})).slice(0,8)})
+        }});watcher.observe({type});observers.push(watcher)
+      }
       const timer=setInterval(()=>obs.times.push(performance.timeOrigin+performance.now()),12);
-      obs.stop=()=>{clearInterval(timer);watcher.disconnect()};window.__openObservation=obs;
+      obs.stop=()=>{clearInterval(timer);watcher.disconnect();observers.forEach(w=>w.disconnect())};window.__openObservation=obs;
     `,[selector])
     await click(await one('[data-smoke-id="home-load-project"]'))
     const start=await choose(path)
@@ -226,7 +234,7 @@ try {
       const p=window.__openObservation;p.stop();
       const resources=performance.getEntriesByType('resource').filter(r=>r.name.includes('decode_project_package_file'))
         .map(r=>({start:performance.timeOrigin+r.startTime,end:performance.timeOrigin+r.responseEnd}));
-      return {dom:p.dom,times:p.times,resources}
+      return {dom:p.dom,times:p.times,busy:p.busy,resources}
     `)
     assert(browser.dom!==null)
     const end=browser.dom
@@ -239,7 +247,8 @@ try {
     assert(previous && mem.length,'Missing process-tree samples during Open')
     assert(overlapPing.length,'Missing native ping samples')
     const transport=browser.resources.filter(r=>scope(r.start,r.end)).at(-1)
-    const metrics={i,warmup:i===0,dialogConfirmToPreviewDomMs:end-start,confirmToDriverObservationMs:observed-start,
+    const busy=browser.busy.filter(entry=>entry.start+entry.ms>=start && entry.start<=observed)
+    const metrics={i,busy,warmup:i===0,dialogConfirmToPreviewDomMs:end-start,confirmToDriverObservationMs:observed-start,
       resourceMs:transport?transport.end-transport.start:null,resourceEndToPreviewDomMs:transport?end-transport.end:null,
       privateBeforeMiB:previous[2]/1048576,sampledPeakPrivateMiB:Math.max(...mem.map(r=>r[2]))/1048576,memorySamples:mem.length,
       minProcessCount:Math.min(...mem.map(r=>r[1])),maxNativePingMs:Math.max(...overlapPing.map(([a,b])=>b-a)),
@@ -265,10 +274,9 @@ try {
   if(!await prop(toggle,'checked'))await click(toggle)
   const upload=await one(disc?'#title-artwork-upload':'#cover-title-artwork-upload')
   policy();await cmd('POST',element(upload,'value'),{text:image})
-  const shown=()=>waitFor('1400 by 1200 accepted title artwork',async()=>{
-    for(const img of await all(disc?'.disc-title-artwork-layer img':'.case-insert-title-artwork-control img'))
-      if(await prop(img,'naturalWidth')===1400 && await prop(img,'naturalHeight')===1200)return true
-  })
+  const shown=()=>waitFor('1400 by 1200 accepted title artwork',()=>runScript(
+    'return [...document.querySelectorAll(arguments[0])].some(img=>img.naturalWidth===1400 && img.naturalHeight===1200)',
+    [disc?'.disc-title-artwork-layer img':'.case-insert-title-artwork-control img']))
   await shown()
   await panel('Project File')
   await click(await button('Save Project'))
@@ -286,6 +294,38 @@ try {
   const reopened=await editedExport('reopened')
   assert.deepEqual(reopened,edited)
   assert.equal(sha(readFileSync(join(fixtureFolder,'native-output.sbls'))),expectedHash)
+  if(scenario==='disc-small') {
+    const catalog=JSON.parse(readFileSync(join(fixtureFolder,'project.json'),'utf8'))
+    const appId=987653691
+    catalog.game.selectedSteamGame={appId,title:'Offline screenshot fixture',developer:[],publisher:[],genres:[],categories:[],
+      storeUrl:'https://store.steampowered.com/app/'+appId+'/',artwork:[]}
+    const legacy=join(folder,'screenshot-source.json');writeFileSync(legacy,JSON.stringify(catalog))
+    const screenshotDirectory=join(process.env['ProgramFiles(x86)'],'Steam','userdata','900000369','760','remote',String(appId),'screenshots')
+    assert(!existsSync(screenshotDirectory));mkdirSync(screenshotDirectory,{recursive:true})
+    copyFileSync(image,join(screenshotDirectory,'marker.png'))
+    await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
+    await click(await one('[data-smoke-id="home-load-project"]'));await choose(legacy);await one(selector)
+    const reveal=async xpath=>{
+      const id=await named(xpath)
+      for(let i=0;i<12;i++) {
+        const closed=await cmd('POST','/elements',{using:'xpath',value:'('+xpath+'/ancestor::details[not(@open)])[1]/summary'})
+        if(closed.length===0)return id
+        assert.equal(closed.length,1);await click(closed[0][elementId])
+      }throw Error('Could not reveal screenshot action')
+    }
+    const checkbox=await reveal('//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]')
+    if(!await prop(checkbox,'checked'))await click(checkbox)
+    const local='//details[summary/span[normalize-space(.)="Local Steam screenshots"]]'
+    await click(await reveal(local+'//button[normalize-space(.)="Find local Steam screenshots"]'))
+    await click(await one('button[aria-label^="Local Steam screenshot previews."]'))
+    await click(await one('[data-image-candidate-item="true"]'))
+    const expected='data:image/png;base64,'+readFileSync(image).toString('base64')
+    await waitFor('local screenshot decoded in the Disc background',()=>runScript(
+      'return [...document.querySelectorAll(".background-image-layer img")].some(img=>img.src===arguments[0] && img.naturalWidth===1400)',[expected]))
+    record('Local Steam screenshot discovered, selected and decoded as byte-identical artwork in preview',{rawBytes:readFileSync(image).length,sha256:sha(readFileSync(image))})
+    await shot('local-screenshot-preview',await one(selector))
+    await editedExport('screenshot-background')
+  }
   record('Completed',{scenario,pixels,edited,reopened})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})

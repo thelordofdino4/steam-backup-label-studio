@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: ['4e3e4280dd142391136fd817864decf5a6717978', 'f6add2d3bb9a56d07e699e3535eea8a1fcc15e8b']
+        source: ['4e3e4280dd142391136fd817864decf5a6717978', 'e97235f2f2dd39557a78218fd4f3126f8b6a4ce6']
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -75,12 +75,14 @@ jobs:
           Get-Content ../harness/.github/pilots/369/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
           Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
+          $failed = @()
           foreach ($fixture in @('disc-small','disc-large','case-large')) {
             $env:MATRIX_SURFACE=$fixture
             Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
             node ../harness/.github/pilots/369/pilot.mjs
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ($LASTEXITCODE) { $failed += $fixture }
           }
+          if ($failed.Length) { throw ('Failed independent scenarios: ' + ($failed -join ', ')) }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
