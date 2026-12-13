@@ -1,0 +1,3 @@
+# Hosted Windows package Open measurements
+
+Read the full SBLS navigation guide before each attempt and action. Open a disposable #368 package from Home > Load Project with the native dialog. Confirm the exact File name and original application window. Start with one warm-up, then five measured Opens from Home, using Main Menu between trials. Observe the main window message response, app and descendant WebView private bytes, WebView timer gaps and the first editor preview DOM. Export after timing and decode the PNG. The independent release codec fixture uses the same package bytes and production reader, codec and Open staging. No physical display latency is measured. Record the last established state and the correction for a failed attempt before running it again.
