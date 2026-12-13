@@ -66,12 +66,13 @@
   margin-bottom: 12px;
   padding-block: 4px;
   position: sticky;
-  top: 0;
+  /* The scrollport starts inside the sidebar padding. Pin to its visible edge. */
+  top: calc(0px - var(--editor-sidebar-content-inset));
   z-index: 3;
 }
 
 .case-insert-sidebar {
-  scroll-padding-top: 48px;
+  scroll-padding-top: 56px;
   scrollbar-gutter: stable;
 }
 

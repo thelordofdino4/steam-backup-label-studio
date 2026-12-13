@@ -2821,6 +2821,18 @@ test('Case surface tabs retain keyboard focus across sheets and the separate Mir
     assert.equal(await metrics.locator('xpath=ancestor::details[1]').getByRole('combobox').count(), 0)
     await tab('Spine').click()
     assert.match(await metrics.innerText(), /Tray Card/)
+    await page.locator('.case-insert-sidebar').hover()
+    await page.mouse.wheel(0, 560)
+    await page.waitForFunction(() => document.querySelector('.case-insert-sidebar').scrollTop > 80)
+    const pinned = await list.evaluate(node => {
+      const row = node.parentElement.getBoundingClientRect()
+      const sidebar = node.closest('aside').getBoundingClientRect()
+      return Math.abs(row.top - sidebar.top)
+    })
+    assert.ok(pinned <= 1, 'Scrolled content should not peek above the tab row')
+    await tab('Back').click()
+    await assertSelected('Back')
+
   } finally { await page.close() }
 })
 
