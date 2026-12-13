@@ -12,5 +12,5 @@ export async function readArtworkDataUrl(command: ArtworkCommand, location: stri
   if (separator < 0) throw new Error('The artwork response is missing its image type.')
   const mime = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(separator + 1))
   if (!mime.startsWith('image/')) throw new Error('The artwork response has an invalid image type.')
-  return `data:${mime};base64,${bytesToBase64(bytes.subarray(0, separator))}`
+  return `data:${mime};base64,${await bytesToBase64(bytes.subarray(0, separator))}`
 }

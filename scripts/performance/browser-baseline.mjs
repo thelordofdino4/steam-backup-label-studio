@@ -56,25 +56,35 @@ try {
       const decoded = await measure(() => canvas.loadImage(background.imageDataUrl))
       const analyzed = await measure(() => bounds.createImageSizeWithDetectedContentBounds(decoded.last))
       const { inspectArtwork } = await import('/src/image/inspectArtwork.ts')
-      async function measureHandoff(inspect) {
+      async function measureHandoff(run, verify) {
         const totals = [], queuedTask = []
         for (let i = 0; i <= 5; i++) {
           const channel = new MessageChannel()
           const start = performance.now()
           const handoff = new Promise(resolve => { channel.port1.onmessage = () => resolve(performance.now() - start) })
           channel.port2.postMessage(null)
-          const result = await inspect(decoded.last)
+          const result = await run()
           const total = performance.now() - start, delay = await handoff
           channel.port1.close(); channel.port2.close()
-          if (JSON.stringify(result) !== JSON.stringify(analyzed.last)) throw Error('Artwork metadata changed')
+          verify(result)
           if (i) { totals.push(total); queuedTask.push(delay) }
         }
         return { totalMs: totals, queuedTaskMs: queuedTask }
       }
-      const inspection = {
-        synchronous: await measureHandoff(bounds.createImageSizeWithDetectedContentBounds),
-        current: await measureHandoff(inspectArtwork),
+      const verifyMetadata = result => {
+        if (JSON.stringify(result) !== JSON.stringify(analyzed.last)) throw Error('Artwork metadata changed')
       }
+      const inspection = {
+        synchronous: await measureHandoff(() => bounds.createImageSizeWithDetectedContentBounds(decoded.last), verifyMetadata),
+        current: await measureHandoff(() => inspectArtwork(decoded.last), verifyMetadata),
+      }
+      const { bytesToBase64 } = await import('/src/utils/bytesToBase64.ts')
+      const expected = background.imageDataUrl.slice(background.imageDataUrl.indexOf(',') + 1)
+      const bytes = Uint8Array.from(atob(expected), c => c.charCodeAt(0))
+      const verifyEncoding = result => {
+        if (result !== expected) throw Error('Artwork encoding changed')
+      }
+      const encoding = await measureHandoff(() => bytesToBase64(bytes), verifyEncoding)
       const state = await restore.restoreProjectStateFromContents(JSON.stringify(
         isDisc ? project : blank.createBlankDiscSavedProject()))
       const exportResults = {}
@@ -106,7 +116,7 @@ try {
           width: rendered.last.width, height: rendered.last.height,
           pngBytes: rendered.last.bytes.length }
       }
-      return { id, inspection, imageDecodeMs: decoded.durations, activePixelAnalysisMs: analyzed.durations,
+      return { id, inspection, encoding, imageDecodeMs: decoded.durations, activePixelAnalysisMs: analyzed.durations,
         decodedDimensions: [decoded.last.naturalWidth, decoded.last.naturalHeight],
         analyzedDimensions: [analyzed.last.width, analyzed.last.height],
         // Stored metadata omits full-image bounds by design. Check the raw

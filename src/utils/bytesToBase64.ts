@@ -1,11 +1,11 @@
-export function bytesToBase64(bytes: Uint8Array) {
-  let binary = ''
-  const chunkSize = 0x8000
+import { blobToDataUrl } from './blobToDataUrl.ts'
 
-  for (let index = 0; index < bytes.length; index += chunkSize) {
-    const chunk = bytes.subarray(index, index + chunkSize)
-    binary += String.fromCharCode(...chunk)
+export async function bytesToBase64(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  // Use the platform encoder where available. Older WebViews can encode a
+  // Blob asynchronously without expanding its bytes into JavaScript arguments.
+  if ('toBase64' in bytes && typeof bytes.toBase64 === 'function') {
+    return bytes.toBase64() as string
   }
-
-  return btoa(binary)
+  const url = await blobToDataUrl(new Blob([bytes]))
+  return url.slice(url.indexOf(',') + 1)
 }

@@ -325,3 +325,14 @@ test('large artwork imports retain exact active pixels and shapes through the wo
     assert.notDeepEqual(result.actual[0].contentBounds, result.actual[1].contentBounds)
   } finally { page.off('worker', observe) }
 })
+
+test('typed-array and FileReader artwork encoders preserve the selected byte window', async () => {
+  const actual = await page.evaluate(async () => {
+    const { bytesToBase64 } = await import('/src/utils/bytesToBase64.ts')
+    const view = new Uint8Array([19, 0, 255, 0, 137, 20]).subarray(1, 5)
+    const supported = await bytesToBase64(view)
+    Object.defineProperty(view, 'toBase64', { value: undefined })
+    return [supported, await bytesToBase64(view), await bytesToBase64(new Uint8Array())]
+  })
+  assert.deepEqual(actual, ['AP8AiQ==', 'AP8AiQ==', ''])
+})
