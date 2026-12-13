@@ -10,7 +10,7 @@ import {
   getImportedTrayTextLayout,
 } from './defaultImportLayouts.ts'
 import {
-  createFittedSteamBackCoverCopy, getImportedDescription, getImportedFeatureItems,
+  createBackCoverFeatureBullets, createFittedSteamBackCoverCopy, getImportedDescription, getImportedFeatureItems,
   normalizeSteamBackCoverText,
   type BackCoverDescriptionVariantId,
 } from './backCoverCopyFit.ts'
@@ -19,7 +19,7 @@ type SteamBackCoverImportOptions = {
   descriptionVariant?: BackCoverDescriptionVariantId
   legalText?: string
   replaceExisting?: boolean
-  preserveEmptyManualCopy?: boolean
+  previousGame?: SteamImportedGame | null
   enableImportedText?: boolean
 }
 
@@ -191,6 +191,14 @@ export function applySteamBackCoverImportToCaseInsert(
     legalText: options.legalText,
   })
   const tray = caseInsert.templates.tray
+  // A legacy project may name a game without any earlier importable copy.
+  // Preserve an authored blank when that target previously had a Steam value.
+  const previous = options.previousGame
+  const previousDescription = previous && getImportedDescription(previous)
+  const previousFeatures = previous ? getImportedFeatureItems(previous) : []
+  const description = options.descriptionVariant ? backCoverCopy.description : getImportedDescription(importedGame)
+  const features = getImportedFeatureItems(importedGame)
+  const sameItems = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item, index) => item === b[index])
 
   return {
     ...caseInsert,
@@ -201,10 +209,12 @@ export function applySteamBackCoverImportToCaseInsert(
         textBlocks: tray.textBlocks.map((textBlock) => {
           switch (textBlock.id) {
             case TRAY_DESCRIPTION_ID:
-              if (preserveReviewedCopy(textBlock, replaceExisting, options.preserveEmptyManualCopy)) return textBlock
+              if (preserveReviewedCopy(textBlock, replaceExisting, !!previousDescription)) return textBlock
+              if (!replaceExisting && !options.descriptionVariant && previousDescription === description &&
+                  textBlock.source === 'steam' && textBlock.value) return textBlock
               return updateSteamTextBlock(
                 textBlock,
-                options.descriptionVariant ? backCoverCopy.description : getImportedDescription(importedGame),
+                description,
                 replaceExisting,
                 enableImportedText,
               )
@@ -238,16 +248,18 @@ export function applySteamBackCoverImportToCaseInsert(
               return textBlock
           }
         }),
-        textLists: tray.textLists.map((textList) =>
-          textList.id === TRAY_FEATURE_BULLETS_ID && !preserveReviewedCopy(textList, replaceExisting, options.preserveEmptyManualCopy)
-            ? updateSteamTextList(
-                textList,
-                getImportedFeatureItems(importedGame),
-                replaceExisting,
-                enableImportedText,
-              )
-            : textList,
-        ),
+        textLists: tray.textLists.map(textList => {
+          if (textList.id !== TRAY_FEATURE_BULLETS_ID ||
+              preserveReviewedCopy(textList, replaceExisting, previousFeatures.length > 0)) return textList
+          if (textList.source === 'steam' && previous && previousFeatures.length && textList.items.length) {
+            // Older preview edits kept the Steam tag. Compare against both import formats
+            // before refreshing a populated legacy list.
+            if (!sameItems(textList.items, previousFeatures) &&
+                !sameItems(textList.items, createBackCoverFeatureBullets(previous))) return { ...textList, source: 'manual' }
+            if (!replaceExisting && sameItems(previousFeatures, features)) return textList
+          }
+          return updateSteamTextList(textList, features, replaceExisting, enableImportedText)
+        }),
       },
     },
   }

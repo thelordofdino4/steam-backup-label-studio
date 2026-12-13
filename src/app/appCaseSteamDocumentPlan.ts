@@ -39,7 +39,7 @@ export function planCaseSteamDocumentImport({
     caseInsert: current.caseInsert, importedGame,
     legalText: projectMetadata.copyrightText,
     replaceExisting: metadataPlan.isDifferentSelectedSteamGame,
-    preserveEmptyManualCopy: Boolean(current.game?.selectedSteamGame),
+    previousGame: current.game?.selectedSteamGame,
     titleArtworkSeed, ratingCandidate: metadataPlan.autoRatingCandidate,
     brandingSources: sources,
   })

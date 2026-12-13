@@ -26,7 +26,7 @@ export type ApplySteamImportDefaultsToCaseInsertParams = {
   importedGame: SteamImportedGame
   legalText: string
   replaceExisting: boolean
-  preserveEmptyManualCopy?: boolean
+  previousGame?: SteamImportedGame | null
   titleArtworkSeed: CaseInsertTitleArtworkImportSeed | null
   ratingCandidate: RatingBoardCandidate | null
   brandingSources: CaseInsertBrandingSourceCatalog
@@ -36,7 +36,7 @@ export function applySteamImportDefaultsToCaseInsert({
   caseInsert,
   importedGame,
   legalText,
-  replaceExisting, preserveEmptyManualCopy,
+  replaceExisting, previousGame,
   titleArtworkSeed,
   ratingCandidate,
   brandingSources,
@@ -46,7 +46,7 @@ export function applySteamImportDefaultsToCaseInsert({
     importedGame,
     {
       legalText,
-      replaceExisting, preserveEmptyManualCopy,
+      replaceExisting, previousGame,
     },
   )
 

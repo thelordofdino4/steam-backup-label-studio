@@ -1,5 +1,6 @@
 import type { ProjectCaseInsertTextSource } from '../project/projectTypes.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
+import { CASE_INSERT_TEXT_LIST_MAX_LINES } from './textLayout.ts'
 import { createFittedSteamBackCoverCopy } from './backCoverCopyFit.ts'
 import {
   estimateCaseInsertTextFit, getCaseInsertTextReadabilityWarnings,
@@ -60,15 +61,15 @@ function currentReview(target: BackCoverCopyReviewTarget | undefined, label: str
 
 /**
  * Read-only review preparation, not a Game import plan or commit authorization.
- * No variant is selected. Consumers must re-plan/review against current session
- * state before any future application through the Game atomic commit owner.
+ * No variant is selected. The Back editor binds its choices to the current
+ * session and revision before applying one through the Case text command.
  */
 export function createBackCoverCopyFitReview(
   importedGame: SteamImportedGame,
   targets: BackCoverCopyReviewTargets,
   options: Readonly<{ legalText?: string }> = {},
 ) {
-  const copy = createFittedSteamBackCoverCopy(importedGame, options)
+  const copy = createFittedSteamBackCoverCopy(importedGame, { ...options, featureLimit: CASE_INSERT_TEXT_LIST_MAX_LINES })
   const description = Object.freeze({
     current: currentReview(targets.description, 'Description', 'description'),
     variants: Object.freeze(copy.descriptionVariants.map(variant => Object.freeze({

@@ -20,6 +20,7 @@ export type FittedSteamBackCoverCopy = {
 }
 
 type FittedSteamBackCoverCopyOptions = {
+  featureLimit?: number
   descriptionVariant?: BackCoverDescriptionVariantId
   legalText?: string
 }
@@ -75,7 +76,7 @@ export function decodeSteamHtmlEntities(value: string) {
 }
 
 export function normalizeSteamBackCoverText(value: string | undefined) {
-  if (!value) return ''
+  if (typeof value !== 'string' || !value) return ''
 
   return decodeSteamHtmlEntities(
     value
@@ -116,7 +117,7 @@ export function createFittedSteamBackCoverCopy(
   return {
     description: selectedDescriptionVariant?.text ?? '',
     descriptionVariants,
-    featureBullets: createBackCoverFeatureBullets(importedGame),
+    featureBullets: createBackCoverFeatureBullets(importedGame, options.featureLimit),
     minimumRequirements,
     recommendedRequirements,
     legalText,
@@ -160,9 +161,10 @@ export function createBackCoverDescriptionVariants({
 
 export function createBackCoverFeatureBullets(
   importedGame: SteamImportedGame,
+  limit = MAX_BACK_COVER_FEATURE_BULLETS,
 ) {
   return getImportedFeatureItems(importedGame)
-    .slice(0, MAX_BACK_COVER_FEATURE_BULLETS)
+    .slice(0, limit)
     .map(value => fitTextToCharacterLimit(value, MAX_BACK_COVER_FEATURE_BULLET_LENGTH))
 }
 
@@ -176,8 +178,8 @@ export function getImportedFeatureItems(importedGame: SteamImportedGame) {
     importedGame.detailedDescription,
   )
   const metadataFeatureBullets = uniqueNonEmpty([
-    ...(importedGame.categories ?? []),
-    ...(importedGame.genres ?? []),
+    ...(Array.isArray(importedGame.categories) ? importedGame.categories : []),
+    ...(Array.isArray(importedGame.genres) ? importedGame.genres : []),
   ])
   const highPriorityMetadataBullets = metadataFeatureBullets.filter(
     (value) => !isLowPrioritySteamFeature(value),

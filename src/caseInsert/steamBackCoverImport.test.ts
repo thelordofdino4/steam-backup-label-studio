@@ -784,9 +784,11 @@ test('explicit shorter copy improves actual Tray preflight, preserves source and
   assert.equal(acceptTrayCopy(root, first, 'short'), 'committed')
   assert.equal(acceptTrayCopy(root, oldList, '1'), 'stale')
   const nextList = reviewTrayCopy(read(), features.id, sources)!
+  assert.ok(nextList.choices.some(option => option.id === '6'))
   assert.ok(nextList.suggested)
   assert.equal(acceptTrayCopy(root, nextList, '1'), 'committed')
   assert.deepEqual(warnings(), [])
+  assert.equal(acceptTrayCopy(root, reviewTrayCopy(read(), features.id, sources)!, '1'), 'no-op')
   for (const direction of ['undo', 'redo'] as const) {
     assert.equal(root.stepCaseDocumentHistory({ sessionId: read().id, expectedGeneration: root.getStateSnapshot().generation, direction }), 'committed')
     assert.equal(root.acknowledgeCaseSteamProjection({ sessionId: read().id, expectedGeneration: root.getStateSnapshot().generation, document: read().project }), 'committed')
@@ -813,4 +815,55 @@ test('explicit shorter copy improves actual Tray preflight, preserves source and
   const repeated = applySteamBackCoverImportToCaseInsert(manual, game)
   assert.deepEqual(getTrayTextList(repeated, features.id).items, ['Handwritten feature'])
   assert.equal(getTrayTextList(repeated, features.id).source, 'manual')
+})
+
+test('a legacy selection without prior copy can receive text while an authored blank stays blank', () => {
+  const game = createSteamGame()
+  const blank = createDefaultProjectJewelCaseState()
+  const oldSelection = createSteamGame({ shortDescription: '', detailedDescription: '', categories: [], genres: [] })
+  const imported = applySteamBackCoverImportToCaseInsert(blank, game, { previousGame: oldSelection })
+  assert.equal(getTrayTextBlock(imported, 'tray-description').value, game.shortDescription)
+  assert.equal(getTrayTextList(imported, 'tray-feature-bullets').source, 'steam')
+  const cleared = updateCaseInsertPreviewTextDraftValue(imported, {
+    scope: 'templateTextList', paneId: 'tray', textListId: 'tray-feature-bullets',
+  }, '')
+  const refreshed = applySteamBackCoverImportToCaseInsert(cleared, game, { previousGame: game })
+  assert.deepEqual(getTrayTextList(refreshed, 'tray-feature-bullets').items, [])
+  assert.equal(getTrayTextList(refreshed, 'tray-feature-bullets').source, 'manual')
+})
+
+test('dense requirements and legal copy give actionable advice without a replacement command', () => {
+  const dense = 'Retain every line of this exact required wording. '.repeat(100).trim()
+  const game = createSteamGame({ minimumRequirements: dense, legalNotice: dense })
+  const state = applySteamBackCoverImportToCaseInsert(createDefaultProjectJewelCaseState(), game)
+  for (const id of ['tray-minimum-requirements', 'tray-copyright-text']) getTrayTextBlock(state, id).enabled = true
+  const project = createCaseInsertProjectSnapshot({ caseInsert: state, selectedSteamGame: game })
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'tray-notices', currentPath: 'notices.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }) })
+  const session = root.getLifecycleState().activeSession
+  assert.ok(session?.kind === 'caseInsert')
+  for (const id of ['tray-minimum-requirements', 'tray-copyright-text']) {
+    const review = reviewTrayCopy(session, id, createBrandingSources())!
+    assert.equal(review.current.text, dense)
+    assert.match(review.advice, /feature/)
+    assert.deepEqual(review.choices, [])
+    assert.equal(acceptTrayCopy(root, review, 'short'), 'invalid')
+    assert.equal(root.getLifecycleState().activeSession, session)
+  }
+})
+
+test('repeat import recognizes legacy fitted values and protects older unmarked manual bullet edits', () => {
+  const game = createSteamGame({ shortDescription: 'Read the research journal. '.repeat(42), categories: Array.from({ length: 9 }, (_, i) => 'Feature ' + i), genres: [] })
+  const original = applySteamBackCoverImportToCaseInsert(createDefaultProjectJewelCaseState(), game, { descriptionVariant: 'medium' })
+  const list = getTrayTextList(original, 'tray-feature-bullets')
+  list.items = list.items.slice(0, 5)
+  const repeated = applySteamBackCoverImportToCaseInsert(original, game, { previousGame: game })
+  assert.deepEqual(getTrayTextBlock(repeated, 'tray-description'), getTrayTextBlock(original, 'tray-description'))
+  assert.deepEqual(getTrayTextList(repeated, list.id), list)
+  list.items[2] = 'Previously authored in preview'
+  const refreshed = applySteamBackCoverImportToCaseInsert(original, game, { previousGame: game })
+  const protectedList = getTrayTextList(refreshed, list.id)
+  assert.deepEqual(protectedList.items, list.items)
+  assert.equal(protectedList.source, 'manual')
 })
