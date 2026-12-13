@@ -161,12 +161,23 @@ export function createBackCoverDescriptionVariants({
 export function createBackCoverFeatureBullets(
   importedGame: SteamImportedGame,
 ) {
+  return getImportedFeatureItems(importedGame)
+    .slice(0, MAX_BACK_COVER_FEATURE_BULLETS)
+    .map(value => fitTextToCharacterLimit(value, MAX_BACK_COVER_FEATURE_BULLET_LENGTH))
+}
+
+export function getImportedDescription(game: SteamImportedGame) {
+  return normalizeBackCoverDescription(normalizeSteamBackCoverText(game.shortDescription)) ||
+    normalizeBackCoverDescription(normalizeSteamBackCoverText(game.detailedDescription))
+}
+
+export function getImportedFeatureItems(importedGame: SteamImportedGame) {
   const extractedFeatureBullets = extractDescriptionFeatureBullets(
     importedGame.detailedDescription,
   )
   const metadataFeatureBullets = uniqueNonEmpty([
-    ...importedGame.categories,
-    ...importedGame.genres,
+    ...(importedGame.categories ?? []),
+    ...(importedGame.genres ?? []),
   ])
   const highPriorityMetadataBullets = metadataFeatureBullets.filter(
     (value) => !isLowPrioritySteamFeature(value),
@@ -180,9 +191,6 @@ export function createBackCoverFeatureBullets(
     ...highPriorityMetadataBullets,
     ...lowPriorityMetadataBullets,
   ])
-    .map((value) =>
-      fitTextToCharacterLimit(value, MAX_BACK_COVER_FEATURE_BULLET_LENGTH))
-    .slice(0, MAX_BACK_COVER_FEATURE_BULLETS)
 }
 
 function normalizeBackCoverDescription(value: string) {

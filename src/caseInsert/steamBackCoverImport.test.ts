@@ -5,6 +5,10 @@ import { applyCaseSteamDocumentImport, readCaseSteamDocumentBasis } from '../app
 import { prepareCaseSteamImport } from '../lifecycle/caseSteamOperation.ts'
 import { createLoadedProjectSession, selectIsActiveProjectDirty, updateLastEditorRoute } from '../lifecycle/projectSession.ts'
 import { planCaseSteamDocumentImport } from '../app/appCaseSteamDocumentPlan.ts'
+import { acceptTrayCopy, reviewTrayCopy } from './trayCopyChoice.ts'
+import { caseInsertDocumentView } from './documentView.ts'
+import { buildCaseInsertExportPreflightSummary } from '../export/caseInsertExportPreflight.ts'
+import { updateCaseInsertPreviewTextDraftValue } from './previewTextEditing.ts'
 import test from 'node:test'
 import {
   createDefaultCaseInsertImageSlot,
@@ -384,7 +388,7 @@ test('Steam import preserves user-edited tray card text by default', () => {
   assert.equal(getTrayTextBlock(updated, 'tray-description').layout.y, 88)
 })
 
-test('Steam import can replace game-scoped tray card text', () => {
+test('Changing games preserves authored tray copy and its placement', () => {
   const state = createDefaultProjectJewelCaseState()
   const customDescription = state.templates.tray.textBlocks.map((textBlock) =>
     textBlock.id === 'tray-description'
@@ -411,11 +415,11 @@ test('Steam import can replace game-scoped tray card text', () => {
     { replaceExisting: true },
   )
 
-  assert.equal(getTrayTextBlock(updated, 'tray-description').value, 'Next game copy.')
-  assert.equal(getTrayTextBlock(updated, 'tray-description').source, 'steam')
+  assert.equal(getTrayTextBlock(updated, 'tray-description').value, 'Previous game copy')
+  assert.equal(getTrayTextBlock(updated, 'tray-description').source, 'manual')
   assert.deepEqual(
     getTrayTextBlock(updated, 'tray-description').layout,
-    getImportedTrayTextLayout('tray-description')?.layout,
+    customDescription.find(block => block.id === 'tray-description')?.layout,
   )
 })
 
@@ -744,4 +748,69 @@ test('a single imported requirements section uses the full row without moving an
   const paired = applySteamBackCoverImportToCaseInsert(initial, game)
   assert.equal(getTrayTextBlock(paired, 'tray-minimum-requirements').layout.width, 43)
   assert.deepEqual(getTrayTextBlock(paired, 'tray-recommended-requirements'), authored)
+})
+
+test('explicit shorter copy improves actual Tray preflight, preserves source and survives reopening and reimport', () => {
+  const game = createSteamGame({
+    shortDescription: 'Travel through an abandoned research station and recover its lost records. '.repeat(24).trim(),
+    categories: Array.from({ length: 14 }, (_, i) => `Mission ${i + 1}: navigate the research station and recover missing supplies`),
+  })
+  const sources = createBrandingSources()
+  const state = applySteamBackCoverImportToCaseInsert(createDefaultProjectJewelCaseState(), game)
+  const description = getTrayTextBlock(state, 'tray-description')
+  const features = getTrayTextList(state, 'tray-feature-bullets')
+  for (const target of [description, features]) target.enabled = true
+  assert.equal(description.value, game.shortDescription)
+  assert.ok(features.items.length > 5)
+  const project = createCaseInsertProjectSnapshot({ caseInsert: state, selectedSteamGame: game })
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'tray-fit', currentPath: 'tray.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }), caseHistoryLimit: 4 })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const warnings = () => buildCaseInsertExportPreflightSummary({
+    activeTemplatePane: 'tray', caseInsert: caseInsertDocumentView(read().project.caseInsert), brandingSources: sources,
+  }).warnings.filter(line => /overflow|crowded/.test(line) && /^(Description|Feature bullets)/.test(line))
+  const before = warnings()
+  assert.equal(before.length, 2, JSON.stringify(before))
+  const first = reviewTrayCopy(read(), description.id, sources)!
+  const oldList = reviewTrayCopy(read(), features.id, sources)!
+  assert.deepEqual(first.choices.slice(0, 3).map(option => option.label), ['Short', 'Medium', 'Full'])
+  const selected = first.choices.find(option => option.id === 'short')!
+  assert.equal(acceptTrayCopy(root, first, 'missing'), 'invalid')
+  assert.equal(acceptTrayCopy(root, first, 'short'), 'committed')
+  assert.equal(acceptTrayCopy(root, oldList, '1'), 'stale')
+  const nextList = reviewTrayCopy(read(), features.id, sources)!
+  assert.ok(nextList.suggested)
+  assert.equal(acceptTrayCopy(root, nextList, '1'), 'committed')
+  assert.deepEqual(warnings(), [])
+  for (const direction of ['undo', 'redo'] as const) {
+    assert.equal(root.stepCaseDocumentHistory({ sessionId: read().id, expectedGeneration: root.getStateSnapshot().generation, direction }), 'committed')
+    assert.equal(root.acknowledgeCaseSteamProjection({ sessionId: read().id, expectedGeneration: root.getStateSnapshot().generation, document: read().project }), 'committed')
+    assert.equal(warnings().length, direction === 'undo' ? 1 : 0)
+    assert.equal(getTrayTextBlock(caseInsertDocumentView(read().project.caseInsert), description.id).value, selected.text)
+  }
+  const saved = createCaseInsertProjectSnapshot({
+    caseInsert: caseInsertDocumentView(read().project.caseInsert), selectedSteamGame: read().project.game.selectedSteamGame,
+  })
+  const opened = restoreCaseInsertProjectStateFromContents(JSON.stringify(saved))
+  assert.deepEqual(opened.selectedSteamGame, JSON.parse(JSON.stringify(game)))
+  const reopened = applySteamBackCoverImportToCaseInsert(opened.caseInsert, game)
+  assert.equal(getTrayTextBlock(reopened, description.id).value, selected.text)
+  assert.deepEqual(getTrayTextList(reopened, features.id).items, [features.items[0]])
+  for (const target of [getTrayTextBlock(reopened, description.id), getTrayTextList(reopened, features.id)]) {
+    assert.equal(target.source, 'steam-selected')
+    assert.equal(target.enabled, true)
+  }
+  assert.deepEqual(getTrayTextBlock(reopened, description.id).layout, description.layout)
+  assert.deepEqual(getTrayTextList(reopened, features.id).layout, features.layout)
+  const manual = updateCaseInsertPreviewTextDraftValue(reopened, {
+    scope: 'templateTextList', paneId: 'tray', textListId: features.id,
+  }, 'Handwritten feature')
+  const repeated = applySteamBackCoverImportToCaseInsert(manual, game)
+  assert.deepEqual(getTrayTextList(repeated, features.id).items, ['Handwritten feature'])
+  assert.equal(getTrayTextList(repeated, features.id).source, 'manual')
 })

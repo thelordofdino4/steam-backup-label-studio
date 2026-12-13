@@ -1,3 +1,4 @@
+import { TrayCopyFitControls } from './TrayCopyFitControls'
 import type { CaseInsertTemplatePaneId } from '../../caseInsert/templateSurfaces'
 import {
   shouldShowCaseInsertTextSidebarControl,
@@ -78,11 +79,13 @@ function TextBlockControls({
   paneId,
   textBlock,
   actions,
+  copyFitSources,
   onSelectedTextTargetChange,
 }: {
   paneId: CaseInsertTemplatePaneId
   textBlock: ProjectCaseInsertTextBlock
   actions: CaseInsertTemplateEditorActions
+  copyFitSources?: CaseInsertTemplateControlsProps['copyFitSources']
   onSelectedTextTargetChange: (
     target: CaseInsertPreviewTextTarget | null,
   ) => void
@@ -134,6 +137,8 @@ function TextBlockControls({
             </button>
           </div>
 
+          {copyFitSources && <TrayCopyFitControls id={textBlock.id} brandingSources={copyFitSources} />}
+
           {layoutPresets.length > 0 ? (
             <div
               className="editor-control-group"
@@ -161,11 +166,13 @@ function TextListControls({
   paneId,
   textList,
   actions,
+  copyFitSources,
   onSelectedTextTargetChange,
 }: {
   paneId: CaseInsertTemplatePaneId
   textList: ProjectCaseInsertTextList
   actions: CaseInsertTemplateEditorActions
+  copyFitSources?: CaseInsertTemplateControlsProps['copyFitSources']
   onSelectedTextTargetChange: (
     target: CaseInsertPreviewTextTarget | null,
   ) => void
@@ -229,6 +236,8 @@ function TextListControls({
             </button>
           </div>
 
+          {copyFitSources && <TrayCopyFitControls id={textList.id} brandingSources={copyFitSources} />}
+
           {layoutPresets.length > 0 ? (
             <div
               className="editor-control-group"
@@ -256,6 +265,7 @@ export function CaseInsertTemplateTextControls({
   paneId,
   templateState,
   actions,
+  copyFitSources,
   onSelectedTextTargetChange,
   includeTextLists = true,
   textBlockFilter = (textBlock) =>
@@ -283,6 +293,7 @@ export function CaseInsertTemplateTextControls({
           key={textBlock.id}
           paneId={paneId}
           textBlock={textBlock}
+          copyFitSources={copyFitSources}
           actions={actions}
           onSelectedTextTargetChange={onSelectedTextTargetChange}
         />
@@ -293,6 +304,7 @@ export function CaseInsertTemplateTextControls({
             key={textList.id}
             paneId={paneId}
             textList={textList}
+            copyFitSources={copyFitSources}
             actions={actions}
             onSelectedTextTargetChange={onSelectedTextTargetChange}
           />
@@ -303,6 +315,7 @@ export function CaseInsertTemplateTextControls({
           key={textBlock.id}
           paneId={paneId}
           textBlock={textBlock}
+          copyFitSources={copyFitSources}
           actions={actions}
           onSelectedTextTargetChange={onSelectedTextTargetChange}
         />

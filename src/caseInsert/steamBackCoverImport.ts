@@ -10,7 +10,7 @@ import {
   getImportedTrayTextLayout,
 } from './defaultImportLayouts.ts'
 import {
-  createFittedSteamBackCoverCopy,
+  createFittedSteamBackCoverCopy, getImportedDescription, getImportedFeatureItems,
   normalizeSteamBackCoverText,
   type BackCoverDescriptionVariantId,
 } from './backCoverCopyFit.ts'
@@ -19,6 +19,7 @@ type SteamBackCoverImportOptions = {
   descriptionVariant?: BackCoverDescriptionVariantId
   legalText?: string
   replaceExisting?: boolean
+  preserveEmptyManualCopy?: boolean
   enableImportedText?: boolean
 }
 
@@ -46,7 +47,7 @@ export function getSteamBackCoverImportStatus(caseInsert: ProjectJewelCaseState)
   let hidden = 0
   const hiddenSections: string[] = []
   for (const group of groups) {
-    const available = group.targets.filter((target) => target.source === 'steam' && hasCaseInsertTextValue(target))
+    const available = group.targets.filter((target) => (target.source === 'steam' || target.source === 'steam-selected') && hasCaseInsertTextValue(target))
     enabled += available.filter((target) => target.enabled).length
     const hiddenCount = available.filter((target) => !target.enabled).length
     hidden += hiddenCount
@@ -72,6 +73,11 @@ function hasCaseInsertTextValue(current: SteamTextTarget) {
     : current.items
       ? current.items.some((item) => item.trim())
       : false
+}
+
+function preserveReviewedCopy(target: SteamTextTarget, differentGame: boolean, preserveEmpty = false) {
+  return (target.source === 'manual' && (preserveEmpty || hasCaseInsertTextValue(target))) ||
+    (target.source === 'steam-selected' && !differentGame)
 }
 
 function shouldApplySteamValue(
@@ -195,9 +201,10 @@ export function applySteamBackCoverImportToCaseInsert(
         textBlocks: tray.textBlocks.map((textBlock) => {
           switch (textBlock.id) {
             case TRAY_DESCRIPTION_ID:
+              if (preserveReviewedCopy(textBlock, replaceExisting, options.preserveEmptyManualCopy)) return textBlock
               return updateSteamTextBlock(
                 textBlock,
-                backCoverCopy.description,
+                options.descriptionVariant ? backCoverCopy.description : getImportedDescription(importedGame),
                 replaceExisting,
                 enableImportedText,
               )
@@ -232,10 +239,10 @@ export function applySteamBackCoverImportToCaseInsert(
           }
         }),
         textLists: tray.textLists.map((textList) =>
-          textList.id === TRAY_FEATURE_BULLETS_ID
+          textList.id === TRAY_FEATURE_BULLETS_ID && !preserveReviewedCopy(textList, replaceExisting, options.preserveEmptyManualCopy)
             ? updateSteamTextList(
                 textList,
-                backCoverCopy.featureBullets,
+                getImportedFeatureItems(importedGame),
                 replaceExisting,
                 enableImportedText,
               )

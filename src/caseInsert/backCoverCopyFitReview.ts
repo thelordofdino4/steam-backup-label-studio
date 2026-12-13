@@ -28,7 +28,7 @@ export type BackCoverCopyAssessment =
       warnings: readonly string[]
     }>
 
-function assess(
+export function assessBackCoverCopy(
   text: string,
   target: BackCoverCopyReviewTarget | undefined,
   label: string,
@@ -54,7 +54,7 @@ function assess(
 
 function currentReview(target: BackCoverCopyReviewTarget | undefined, label: string, role: CaseInsertTextReadabilityRole) {
   return target ? Object.freeze({ id: target.id, text: target.text, source: target.source,
-    assessment: assess(target.text, target, label, role),
+    assessment: assessBackCoverCopy(target.text, target, label, role),
   }) : null
 }
 
@@ -73,13 +73,13 @@ export function createBackCoverCopyFitReview(
     current: currentReview(targets.description, 'Description', 'description'),
     variants: Object.freeze(copy.descriptionVariants.map(variant => Object.freeze({
       ...variant,
-      assessment: assess(variant.text, targets.description, 'Description', 'description'),
+      assessment: assessBackCoverCopy(variant.text, targets.description, 'Description', 'description'),
     }))),
   })
   const bulletPrefixes = copy.featureBullets.map((_, index) => {
     const items = Object.freeze(copy.featureBullets.slice(0, index + 1))
     return Object.freeze({ items, omittedCount: copy.featureBullets.length - items.length,
-      assessment: assess(items.map(item => `- ${item}`).join('\n'), targets.features, 'Feature bullets', 'features'),
+      assessment: assessBackCoverCopy(items.map(item => `- ${item}`).join('\n'), targets.features, 'Feature bullets', 'features'),
     })
   })
   const features = Object.freeze({
@@ -89,7 +89,7 @@ export function createBackCoverCopyFitReview(
   })
   function textReview(key: 'minimumRequirements' | 'recommendedRequirements' | 'legalText', label: string, role: CaseInsertTextReadabilityRole) {
     return Object.freeze({ current: currentReview(targets[key], label, role), candidate: Object.freeze({
-      text: copy[key], assessment: assess(copy[key], targets[key], label, role),
+      text: copy[key], assessment: assessBackCoverCopy(copy[key], targets[key], label, role),
     }) })
   }
   return Object.freeze({

@@ -19,7 +19,7 @@ export function planCaseSteamDocumentImport({
   metadataPlan,
   brandingSources,
 }: Readonly<{
-  current: Pick<SavedCaseInsertProject, 'caseInsert' | 'savedAt' | 'editor'> & Partial<Pick<SavedCaseInsertProject, 'caseInsertLayoutPreset'>>
+  current: Pick<SavedCaseInsertProject, 'caseInsert' | 'savedAt' | 'editor'> & Partial<Pick<SavedCaseInsertProject, 'game' | 'caseInsertLayoutPreset'>>
   importedGame: ApplySteamImportDefaultsToCaseInsertParams['importedGame']
   titleArtworkSeed: ApplySteamImportDefaultsToCaseInsertParams['titleArtworkSeed']
   metadataPlan: SteamImportMetadataPlan
@@ -39,6 +39,7 @@ export function planCaseSteamDocumentImport({
     caseInsert: current.caseInsert, importedGame,
     legalText: projectMetadata.copyrightText,
     replaceExisting: metadataPlan.isDifferentSelectedSteamGame,
+    preserveEmptyManualCopy: Boolean(current.game?.selectedSteamGame),
     titleArtworkSeed, ratingCandidate: metadataPlan.autoRatingCandidate,
     brandingSources: sources,
   })
