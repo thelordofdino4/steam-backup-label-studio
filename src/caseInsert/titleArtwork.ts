@@ -7,6 +7,7 @@ import type {
   ProjectCaseInsertImageSlot,
   ProjectCaseInsertTitleArtworkDefaultAsset,
   ProjectJewelCaseState,
+  ProjectJewelCaseSpineSideState,
 } from '../project/projectTypes.ts'
 import type {
   SteamArtworkAsset,
@@ -24,8 +25,12 @@ import {
   createSteamArtworkCaseInsertImageSlotImage,
 } from './imageSlotSourceImport.ts'
 import {
+  CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
   CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
 } from './defaultImportLayouts.ts'
+import { createDefaultCaseInsertLayout } from './defaults.ts'
+import { getInitialImportedSpineTitleLayout } from './jewelCaseSpineTextActions.ts'
+import type { JewelCaseSpineSide } from './types.ts'
 import { imageSizesWithContentBoundsMatch } from '../image/imageContentBounds.ts'
 
 export type CaseInsertTitleArtworkImportStatus =
@@ -237,12 +242,20 @@ export function applySteamCaseInsertTitleArtworkSeedToSlot(
   seed: CaseInsertTitleArtworkImportSeed,
 ): ProjectCaseInsertImageSlot {
   if (seed.status === 'seeded') {
-    return setCaseInsertTitleArtworkSteamImage(
+    if (isCustomCaseInsertTitleArtwork(slot) ||
+        (slot.imageDataUrl && slot.defaultSteamLogo && canRestoreCaseInsertTitleArtworkDefaultSteamLogo(slot))) {
+      return {
+        ...slot,
+        defaultSteamLogo: createCaseInsertTitleArtworkDefaultSteamLogo(seed.image, seed.steamArtworkAsset),
+      }
+    }
+    const seeded = setCaseInsertTitleArtworkSteamImage(
       slot,
       seed.image,
       seed.steamArtworkAsset,
       { rememberAsDefault: true },
     )
+    return slot.defaultSteamLogo ? { ...seeded, enabled: slot.enabled } : seeded
   }
 
   const slotWithoutDefault = clearCaseInsertTitleArtworkDefaultSteamLogo(slot)
@@ -258,20 +271,35 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
 ): ProjectJewelCaseState {
   const applySeed = (slot: ProjectCaseInsertImageSlot) =>
     applySteamCaseInsertTitleArtworkSeedToSlot(slot, seed)
-  const applySpineSeed = (slot: ProjectCaseInsertImageSlot) => {
-    const seededSlot = applySeed(slot)
-
-    return seed.status === 'seeded'
-      ? {
-          ...seededSlot,
-          layout: {
-            ...seededSlot.layout,
-            ...CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
-          },
-        }
-      : seededSlot
+  function seedLogoPlacement(
+    slot: ProjectCaseInsertImageSlot,
+    initial: ProjectCaseInsertImageSlot['layout'],
+    placement: ProjectCaseInsertImageSlot['layout'],
+  ) {
+    const next = applySeed(slot)
+    if (seed.status !== 'seeded' || slot.imageDataUrl || slot.defaultSteamLogo) return next
+    const untouched = Object.entries(initial).every(([key, value]) =>
+      slot.layout[key as keyof typeof initial] === value)
+    return untouched ? { ...next, layout: { ...slot.layout, ...placement } } : next
   }
-  const hideSpineTitleForImportedLogo = seed.status === 'seeded'
+
+  function importSpine(side: JewelCaseSpineSide): ProjectJewelCaseSpineSideState {
+    const spine = caseInsert.spine[side]
+    const initialLogo = seed.status === 'seeded' && !spine.titleArtwork.defaultSteamLogo && !spine.titleArtwork.imageDataUrl
+    return {
+      ...spine,
+      titleArtwork: seedLogoPlacement(
+        spine.titleArtwork,
+        CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+        CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
+      ),
+      title: initialLogo ? {
+        ...spine.title,
+        enabled: false,
+        layout: getInitialImportedSpineTitleLayout(spine, side),
+      } : spine.title,
+    }
+  }
 
   return {
     ...caseInsert,
@@ -283,25 +311,17 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
       },
       tray: {
         ...caseInsert.templates.tray,
-        titleArtwork: applySeed(caseInsert.templates.tray.titleArtwork),
+        titleArtwork: seedLogoPlacement(
+          caseInsert.templates.tray.titleArtwork,
+          createDefaultCaseInsertLayout(),
+          { x: 4, y: 1, scale: 0.52, rotation: 0 },
+        ),
       },
     },
     spine: {
       ...caseInsert.spine,
-      left: {
-        ...caseInsert.spine.left,
-        titleArtwork: applySpineSeed(caseInsert.spine.left.titleArtwork),
-        title: hideSpineTitleForImportedLogo
-          ? { ...caseInsert.spine.left.title, enabled: false }
-          : caseInsert.spine.left.title,
-      },
-      right: {
-        ...caseInsert.spine.right,
-        titleArtwork: applySpineSeed(caseInsert.spine.right.titleArtwork),
-        title: hideSpineTitleForImportedLogo
-          ? { ...caseInsert.spine.right.title, enabled: false }
-          : caseInsert.spine.right.title,
-      },
+      left: importSpine('left'),
+      right: importSpine('right'),
     },
   }
 }

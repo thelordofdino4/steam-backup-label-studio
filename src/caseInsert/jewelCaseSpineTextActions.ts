@@ -411,6 +411,21 @@ export function resetJewelCaseSpineTextBlockDefaultStyle(
   )
 }
 
+export function getInitialImportedSpineTitleLayout(
+  spine: {
+    title: Pick<ProjectCaseInsertTextBlock, 'layout'>
+    titleArtwork: Pick<ProjectJewelCaseSpineSideState['titleArtwork'], 'imageDataUrl' | 'defaultSteamLogo'>
+  },
+  side: JewelCaseSpineSide,
+): ProjectCaseInsertLayout {
+  const current = spine.title.layout
+  if (spine.titleArtwork.imageDataUrl || spine.titleArtwork.defaultSteamLogo) return current
+  const blank = defaultSpineTitleLayouts[side]
+  const initial = Object.entries(blank).every(([key, value]) =>
+    current[key as keyof ProjectCaseInsertLayout] === value)
+  return initial ? { ...current, fontSizePt: 11, width: 48, y: 30 } : current
+}
+
 export function resetJewelCaseSpineTitleLayout(
   title: ProjectCaseInsertTextBlock,
   side: JewelCaseSpineSide,

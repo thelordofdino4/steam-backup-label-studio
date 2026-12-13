@@ -7,6 +7,10 @@ import {
   setEditorImageAssetSourceContent,
 } from '../editor/imageAssetTransitions.ts'
 import { setOptionalVisualFeatureEnabled } from '../editor/optionalVisualFeature.ts'
+import {
+  CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_ZOOM_MIN,
+  CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_ZOOM_MAX,
+} from './artworkViewportState.ts'
 import { getJewelCaseImageRegionHeightFitScale } from '../layout/jewelCaseLayout.ts'
 import {
   DEFAULT_ADDITIONAL_ARTWORK_FRAME,
@@ -63,6 +67,27 @@ export function updateCaseInsertImageSlotFit(
   return {
     ...slot,
     fit,
+  }
+}
+
+export type CaseArtworkCropField = 'zoom' | 'xPercent' | 'yPercent'
+
+export function updateCaseArtworkCrop(
+  slot: ProjectCaseInsertImageSlot,
+  field: CaseArtworkCropField,
+  value: number,
+): ProjectCaseInsertImageSlot {
+  const viewport = slot.reservedArtworkViewport
+  if (!viewport || slot.fit !== 'crop' || !Number.isFinite(value)) return slot
+  if (field === 'zoom') {
+    if (value < CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_ZOOM_MIN ||
+        value > CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_ZOOM_MAX || value === viewport.zoom) return slot
+    return { ...slot, reservedArtworkViewport: { ...viewport, zoom: value } }
+  }
+  if (value < 0 || value > 100 || value === viewport.focalPosition[field]) return slot
+  return {
+    ...slot,
+    reservedArtworkViewport: { ...viewport, focalPosition: { ...viewport.focalPosition, [field]: value } },
   }
 }
 

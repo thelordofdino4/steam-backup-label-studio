@@ -62,8 +62,8 @@ Record<CaseInsertLogoSurfaceId, Record<LogoAssetKey, ProjectCaseInsertLayout>> =
     publisher: CASE_INSERT_COVER_PUBLISHER_LOGO_LAYOUT,
   },
   tray: {
-    developer: { scale: 1, x: 18, y: 88, rotation: 0 },
-    publisher: { scale: 1, x: 82, y: 88, rotation: 0 },
+    developer: { scale: 0.53, x: 15, y: 1, rotation: 0 },
+    publisher: { scale: 0.53, x: 25, y: 1, rotation: 0 },
   },
   spine: {
     developer: { scale: 1, x: 50, y: 78, rotation: 0 },

@@ -1,7 +1,8 @@
-import { getRatingBadgePlaceholderImageUrl } from '../assets/assetManifest.ts'
+import { getMediaMarkPlaceholderImageUrl, getRatingBadgePlaceholderImageUrl } from '../assets/assetManifest.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { restoreCaseInsertProjectState } from '../project/projectCaseInsert.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createProjectSnapshot } from '../project/createProjectSnapshot.ts'
 import {
@@ -327,6 +328,42 @@ test('Case rating capture keeps the registered badge portable and preserves cust
   slot.imageSource = { source: 'placeholder', sourceId: 'case-rating:ESRB:T:extra' }
   slot.imageDataUrl = null
   assert.deepEqual(decision(), { kind: 'unsupported-nonportable-asset' })
+})
+
+test('Case package Open restores qualified media marks on all surfaces and preserves custom or hidden choices', () => {
+  const project = createBlankJewelCaseSavedProject('Case media')
+  const { templates, spine } = project.caseInsert
+  const surfaces = [templates.cover, templates.tray, spine.left, spine.right]
+  const targets = ['cover', 'tray', 'spine-left', 'spine-right'] as const
+  for (const [index, surface] of surfaces.entries()) {
+    const theme = index === 0 ? 'light' : 'dark'
+    surface.markSlots = [{
+      ...templates.tray.background,
+      id: 'manual-media-placement',
+      enabled: index !== 0,
+      layout: { x: 32, y: 68, rotation: 90, scale: 0.7 },
+      imageSource: { source: 'placeholder', sourceId: `case-media:dataDisc:${theme}` },
+      imageDataUrl: getMediaMarkPlaceholderImageUrl('dataDisc', theme),
+    }]
+    assert.deepEqual(byOwner(createPlan(project).captures, `case.${targets[index]}.mark.0`)?.decision,
+      { kind: 'qualified-built-in', compatibilityId: `media:dataDisc:${theme}` })
+    // A package registry reference hydrates as provenance plus a null byte leaf.
+    surface.markSlots[0].imageDataUrl = null
+  }
+  const opened = restoreCaseInsertProjectState(project).caseInsert
+  for (const [index, surface] of [opened.templates.cover, opened.templates.tray, opened.spine.left, opened.spine.right].entries()) {
+    const slot = surface.markSlots[0]
+    assert.equal(slot.imageDataUrl, getMediaMarkPlaceholderImageUrl('dataDisc', index === 0 ? 'light' : 'dark'))
+    assert.equal(slot.enabled, index !== 0)
+    assert.deepEqual(slot.layout, surfaces[index].markSlots[0].layout)
+  }
+
+  const slot = templates.tray.markSlots[0]
+  slot.imageSource = { source: 'custom', sourceId: 'case-media:dataDisc:dark' }
+  assert.equal(restoreCaseInsertProjectState(project).caseInsert.templates.tray.markSlots[0].imageDataUrl, null)
+  slot.imageDataUrl = DATA_URL
+  assert.equal(restoreCaseInsertProjectState(project).caseInsert.templates.tray.markSlots[0].imageDataUrl, DATA_URL)
+  assert.deepEqual(byOwner(createPlan(project).captures, 'case.tray.mark.0')?.decision, { kind: 'project-owned-data-url' })
 })
 
 test('Case reserved artwork viewport remains non-asset state beside its captured image', () => {

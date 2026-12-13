@@ -175,7 +175,9 @@ function EditorRangeInput({
       isDirty: false,
       sourceValue: formattedValue,
     })
-    onChange(normalizedValue)
+    // A number field without a separate live handler already committed its
+    // value while typing. Repeating it on blur can finish a sibling's new drag.
+    if (onInput || normalizedValue !== value) onChange(normalizedValue)
   }
 
   const handleNumberInputChange = (nextValue: string) => {

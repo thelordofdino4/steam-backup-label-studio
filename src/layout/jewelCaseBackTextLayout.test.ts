@@ -308,3 +308,12 @@ test('tray text list width controls reserved wrapping width', () => {
   assert.equal(narrowLayout.reservedBounds.width < wideLayout.reservedBounds.width, true)
   assert.equal(narrowLayout.lines.length >= wideLayout.lines.length, true)
 })
+
+test('an empty imported requirements section has no printed or preview bounds', () => {
+  const state = createDefaultProjectJewelCaseState('Warframe')
+  const block = state.templates.tray.textBlocks.find(block => block.id === 'tray-recommended-requirements')!
+  const empty = { ...block, enabled: true, source: 'steam' as const, value: '   ' }
+  const layout = createJewelCasePreviewLayout('jewelCase', 'back')
+  assert.equal(getJewelCaseBackTextBlockPreviewLayout(empty, layout, 'recommendedRequirements'), null)
+  assert.ok(getJewelCaseBackTextBlockPreviewLayout({ ...empty, value: 'Windows 11' }, layout, 'recommendedRequirements'))
+})
