@@ -98,10 +98,13 @@ const isCase=gameCase||surface==='case'||isList||isBlock||isSpine||placement||av
 const listSelector='[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
 const listMarker='Portable feature'
 const expectedTyped=surface==='list-baseline'?'Portablefeature':listMarker
-const evidence = resolve('../evidence',requestedSurface)
+const logoSource = process.env.SBLS_469_SOURCE
+assert(company || spineCompany)
+assert(['bundled','custom'].includes(logoSource))
+const evidence = resolve('../evidence',requestedSurface,logoSource)
 mkdirSync(evidence,{recursive:true})
 const exe = resolve('src-tauri/target/release/app.exe')
-const folder = join(process.env.RUNNER_TEMP, 'guides372-'+requestedSurface)
+const folder = join(process.env.RUNNER_TEMP, 'logos469-'+requestedSurface+'-'+logoSource)
 mkdirSync(folder)
 const kind=isCase?'case':'disc'
 if (surface.startsWith('disc-')) assert.equal(kind, 'disc', 'Disc scenarios require the Disc fixture')
@@ -109,6 +112,17 @@ const fixture = join(folder, kind+'-large-legacy.json')
 const sha = b=>createHash('sha256').update(b).digest('hex')
 const {createPerformanceFixture}=await import(pathToFileURL(resolve('scripts/performance/fixtures.mjs')))
 const project=createPerformanceFixture(kind+'-'+fixtureSize).project
+// Empty, label-recognized legacy slots have neither a file nor provenance.
+if (logoSource === 'bundled') {
+  const { createDefaultCaseInsertImageSlot } = await import(pathToFileURL(resolve('src/caseInsert/defaults.ts')))
+  const surfaces = { ...project.caseInsert.templates, left:project.caseInsert.spine.left, right:project.caseInsert.spine.right }
+  for (const [side, owner] of Object.entries(surfaces)) {
+    const x = side === 'cover' ? 28 : side === 'tray' ? 74 : 50
+    const y = side === 'cover' ? 81 : side === 'tray' ? 77 : 66
+    owner.logoSlots = ['Developer', 'Publisher'].map((key,i) => createDefaultCaseInsertImageSlot(
+      side+'-legacy-'+key.toLowerCase(), key+' logo', {enabled:false, layout:{x,y:y+i*12,scale:0.85,rotation:side==='left'||side==='right'?90:0}}))
+  }
+}
 const gameFields=[
   ['#game-title','title','Archive Original','Portable Archive'],
   ['#game-subtitle','subtitle','Original edition','First edition'],
@@ -732,6 +746,37 @@ try {
     })
   }
   const sideToggle=(label,index)=>named('(//label[normalize-space(.)="'+label+'"]/input[@type="checkbox"])['+index+']')
+  async function measuredLogoBoxes(n) {
+    const selector = spineCompany ? '.case-insert-spine-overlay-logo' : '.case-insert-template-logo'
+    const nodes = await all(selector)
+    assert.equal(nodes.length,n)
+    const area = await rect(await one('[data-smoke-id="case-preview-'+artPane+'"]'))
+    const boxes = []
+    for (const id of nodes) {
+      const b=await rect(id)
+      assert(b.width>0 && b.height>0)
+      boxes.push([(b.x-area.x)/area.width,(b.y-area.y)/area.height,
+        (b.x+b.width-area.x)/area.width,(b.y+b.height-area.y)/area.height])
+    }
+    return boxes
+  }
+  async function verifyBundled(n) {
+    const boxes = await measuredLogoBoxes(n)
+    const selector = spineCompany ? '.case-insert-spine-overlay-logo img' : 'img.case-insert-template-logo'
+    const images = await all(selector)
+    assert.equal(images.length,n)
+    for(const img of images) {
+      assert.equal(await prop(img,'naturalWidth'),480)
+      assert.equal(await prop(img,'naturalHeight'),180)
+      assert.ok(await cmd('POST','/execute/sync',{script:'return arguments[0].checkVisibility({visibilityProperty:true,opacityProperty:true})',args:[{[elementId]:img}]}))
+    }
+    return boxes
+  }
+  async function compareInk(first, second, boxes) {
+    const result = JSON.parse(execFileSync('python',[resolve('../harness/.github/pilots/372/logo-diff.py'),
+      join(folder,first+'.png'),join(folder,second+'.png'),JSON.stringify(boxes)],{encoding:'utf8'}))
+    record('Decoded changed-pixel extents',{first,second,boxes,result})
+  }
   async function visibleCompanyLogo(count){
     await waitFor('custom developer logo count '+count,async()=>{
       let seen=0
@@ -925,6 +970,13 @@ try {
     return items
   }
   async function verifySetting(edited){
+    if (logoSource === 'bundled') {
+      const show=spineCompany ? await sideToggle('Show developer logo',1) : await primaryToggle('Show developer logo')
+      assert.equal(await prop(show,'checked'),edited)
+      if (spineCompany) assert.equal(await cmd('GET',element(await mirror(),'attribute/aria-pressed')),'true')
+      await verifyBundled(edited ? (spineCompany ? 2 : 1) : 0)
+      return
+    }
     if (discGuided) {
       if (!edited) { assert.deepEqual(await guidedGeometry(),[]); return }
       assert.deepEqual(await guidedGeometry(),guidedPositions.filter(item=>item[0]!==publisherSlot))
@@ -1209,6 +1261,11 @@ try {
     }else assert.equal((await all('.disc-number-badge-layer')).length,0)
   }
   async function changeSetting(edited, expectedPixels){
+    if (logoSource === 'bundled') {
+      await click(spineCompany ? await sideToggle('Show developer logo',1) : await primaryToggle('Show developer logo'))
+      await verifySetting(edited)
+      return
+    }
     if (discGuided) {
       if (edited) {
         await click(await one('[data-smoke-id="disc-layout-preset-select"] option[value="classic-top-title"]'))
@@ -1765,6 +1822,8 @@ try {
         const showExtra=await sideToggle('Show additional developer 1',1)
         if(await prop(showExtra,'checked'))await click(showExtra)
         const fallback=await output('bundled-pair')
+        assert.notEqual(fallback,original)
+        await compareInk('original','bundled-pair',await verifyBundled(2))
         record('Measured enabled bundled spine logos against hidden state',{hidden:original,fallback,changed:fallback!==original})
         const file=await one('#left-spine-developer-logo-upload')
         policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
@@ -1794,7 +1853,8 @@ try {
         if(await prop(showExtra,'checked'))await click(showExtra)
         leftDefaultPixels=await output('bundled-fallback')
         record('Measured enabled bundled fallback against hidden logo',{pane:artPane,hidden:original,fallback:leftDefaultPixels,changed:leftDefaultPixels!==original})
-        assert.equal(leftDefaultPixels,original,'Reproduce the isolated missing-fallback finding for this source before exercising custom artwork')
+        assert.notEqual(leftDefaultPixels,original)
+        await compareInk('original','bundled-fallback',await verifyBundled(1))
         const file=await one('#'+artPane+'-developer-logo-upload')
         assert.equal(await prop(file,'type'),'file')
         policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
@@ -1960,6 +2020,10 @@ try {
   await changeSetting(true)
   if (discAppearance) await readAppearanceLayout('before Save')
   const edited=await output('edited');if(discGuided)assert.equal(edited,guidedPixels);else assert.notEqual(edited,original)
+  if(logoSource==='bundled') {
+    await compareInk('original','edited',await verifyBundled(spineCompany ? 2 : 1))
+    await shot('bundled-preview',await one('[data-smoke-id="case-preview-'+artPane+'"]'))
+  }
   if(primaryArt){
     await click(await primaryToggle('Show game logo'))
     assert.notEqual(await output('logo-hidden'),edited)
@@ -2222,7 +2286,7 @@ try {
     }
     record('Portable spine backgrounds, independent logo visibility and retained Steam defaults',{archive,digests})
   }
-  if(company){
+  if(company && logoSource==="custom"){
     const archive=JSON.parse(execFileSync('python',['-c',
       'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); s=p["caseInsert"]["templates"][sys.argv[2]]["logoSlots"]; print(json.dumps(dict(slots=[[i["id"],i["label"],i["enabled"],i["imageSize"]] for i in s],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[3] for f in z.namelist()))))',dest,artPane,sha(screenshotBytes)],{encoding:'utf8'}))
     assert.equal(archive.copies,1)
@@ -2234,7 +2298,7 @@ try {
     assert.deepEqual([first[3].width,first[3].height,first[3].contentBounds],[30,19,{x:7,y:4,width:14,height:8}])
     record('Portable company-logo collection and uploaded image verified',{pane:artPane,archive})
   }
-  if(spineCompany){
+  if(spineCompany && logoSource==="custom"){
     const archive=JSON.parse(execFileSync('python',['-c',
       'import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); s=p["caseInsert"]["spine"]; print(json.dumps(dict(mirror=s["mirrored"],sides=[[[i["id"],i["label"],i["enabled"],i["imageSize"]] for i in s[k]["logoSlots"]] for k in ["left","right"]],copies=sum(hashlib.sha256(z.read(f)).hexdigest()==sys.argv[2] for f in z.namelist()))))',dest,sha(screenshotBytes)],{encoding:'utf8'}))
     assert.equal(archive.mirror,false);assert.equal(archive.copies,1)
@@ -2296,6 +2360,24 @@ try {
     assert.equal(count, 1)
     record('Saved one exact BMP shared by Cover art and title', {bytes:bmp.length, copies:count})
   }
+  if (logoSource==='bundled') {
+    const collections = JSON.parse(execFileSync('python',['-c',
+      'import zipfile,json,sys; c=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json"))["caseInsert"]; print(json.dumps({k:owner["logoSlots"] for k,owner in {**c["templates"],"left":c["spine"]["left"],"right":c["spine"]["right"]}.items()}))', dest],{encoding:'utf8'}))
+    for(const [side,slots] of Object.entries(collections)) {
+      assert.equal(slots.length,2)
+      for(const slot of slots) {
+        const key=slot.label.split(' ')[0].toLowerCase()
+        assert.equal(slot.id,side+'-legacy-'+key)
+        assert.equal(slot.imageDataUrl,null)
+        assert.equal(slot.imageSize,null)
+        assert.equal(slot.imageSource.sourceId,'case-logo:'+key)
+        assert.equal(slot.enabled,key==='developer' && (spineCompany ? ['left','right'].includes(side) : side===artPane))
+        const initial = (project.caseInsert.templates[side] ?? project.caseInsert.spine[side]).logoSlots.find(value=>value.id===slot.id)
+        assert.deepEqual(slot.layout,initial.layout)
+      }
+    }
+    record('Native package retains recognized legacy slot identity, independent layouts and hidden settings',{collections})
+  }
   const packageHash=sha(readFileSync(dest))
   record('Native Save wrote selected setting',{saved,packageHash})
   await click(await button('Main Menu'));await one('#home-title')
@@ -2331,6 +2413,18 @@ try {
   }
   if (discAppearance) await readAppearanceLayout('after Open')
   assert.equal(await output('reopened'),edited)
+  if(logoSource==='bundled' && spineCompany) {
+    const boxes=await verifyBundled(2)
+    await click(await mirror())
+    await click(await sideToggle('Show developer logo',2))
+    await verifyBundled(1)
+    await output('bundled-left-only')
+    await compareInk('original','bundled-left-only',[boxes[0]])
+    await compareInk('bundled-left-only','reopened',[boxes[1]])
+    await click(await sideToggle('Show developer logo',2))
+    assert.equal(await output('bundled-both-again'),edited)
+    await click(await mirror())
+  }
   await changeSetting(false, edited)
   assert.equal(await output('restored'),discGuided?guidedPixels:original)
   if (benchmark?.[1] === 'case') {
