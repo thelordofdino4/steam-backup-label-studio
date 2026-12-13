@@ -315,8 +315,12 @@ try {
     }
     const checkbox=await reveal('//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]')
     if(!await prop(checkbox,'checked'))await click(checkbox)
-    const local='//details[summary/span[normalize-space(.)="Local Steam screenshots"]]'
-    await click(await reveal(local+'//button[normalize-space(.)="Find local Steam screenshots"]'))
+    const find=await waitFor('visible Find local Steam screenshots button',async()=>{
+      const buttons=await runScript('return [...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Find local Steam screenshots" && b.getClientRects().length && !b.disabled)')
+      assert(buttons.length<=1,'Multiple visible screenshot search buttons')
+      return buttons[0]?.[elementId]
+    })
+    await click(find)
     await click(await one('button[aria-label^="Local Steam screenshot previews."]'))
     await click(await one('[data-image-candidate-item="true"]'))
     const expected='data:image/png;base64,'+readFileSync(image).toString('base64')
