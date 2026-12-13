@@ -273,7 +273,8 @@ try {
       for(const [width,height] of [[initial.w,initial.h],[900,650]]){
         const now=await view()
         if(now.w!==width || now.h!==height){
-          policy();execFileSync('powershell.exe',['-NoProfile','-File',resolve('../harness/.github/pilots/149/resize.ps1'),String(mainHwnd),String(appPid),String((width-now.w)*now.dpr),String((height-now.h)*now.dpr)])
+          policy();const sizes=execFileSync('powershell.exe',['-NoProfile','-File',resolve('../harness/.github/pilots/149/resize.ps1'),String(mainHwnd),String(appPid),String((width-now.w)*now.dpr),String((height-now.h)*now.dpr)],{encoding:'utf8'})
+          record('Verified owned-window resize',{sizes:JSON.parse(sizes),view:await view()})
           await waitFor('native client size '+width,async()=>Math.abs((await view()).w-width)<=1)
         }
         for(const f of ['x','y','scale']){
@@ -351,6 +352,10 @@ try {
         await one(preview('tray')+' [data-preview-editable-id="case:tray:artworkSlots:tray-artwork-'+(index+1)+'"]')
       }
       for(const name of ['Show media format mark','Show operating system marks','Show developer logo','Show publisher logo'])await enableLabel(name)
+      await click(await named('//button[@role="tab" and normalize-space(.)="Spine"]'))
+      const available=await waitFor('left spine title control',async()=>(await all('[data-smoke-id="case-sidebar-spine-title-left"] input[type=checkbox]'))[0])
+      await openParents(available);if(!await prop(available,'checked'))await click(available)
+      for(const name of ['Show media format mark','Show operating system marks'])await enableLabel(name)
       await capture('tray','live-composed')
       await pane('cover');await panel('Case Layout Presets')
       await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
