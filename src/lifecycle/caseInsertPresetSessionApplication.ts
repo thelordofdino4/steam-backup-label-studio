@@ -97,12 +97,14 @@ type NormalizedCaseInsertProject = Extract<
   Readonly<{ projectType: 'caseInsert' }>
 >
 
+/** A successful binding only needs provenance. The transient assignment snapshot
+ * belongs to the caller and must not be retained by the session companion. */
 const builtApplications = new WeakMap<
   object,
   Readonly<{
     sessionId: string
     projects: WeakSet<object>
-    built: BuiltApplication
+    application: CaseInsertPresetSessionApplication
   }>
 >()
 
@@ -316,7 +318,7 @@ function buildApplication(input: Readonly<{
   builtApplications.set(application as object, Object.freeze({
     sessionId: input.sessionId,
     projects: new WeakSet([project as object]),
-    built,
+    application,
   }))
   return built
 }
@@ -465,7 +467,7 @@ export function captureCaseInsertPresetSessionApplication(
         trusted.projects.has(captured.project)) {
       return deepFreezeCaseInsertPresetValue({
         ok: true as const,
-        application: trusted.built.application,
+        application: trusted.application,
       })
     }
   }

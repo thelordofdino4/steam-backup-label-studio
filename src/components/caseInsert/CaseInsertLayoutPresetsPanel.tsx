@@ -38,8 +38,13 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
   }
   return (
     <EditorPanel detailsRef={detailsRef} title="Case Layout Presets">
-      {controller.savedPreset && (controller.recovery === 'unavailable' || controller.recovery === 'incompatible') && (
-        <p role="status">Saved preset {controller.savedPreset.id} (revision {controller.savedPreset.revision}) is {controller.recovery}. Your saved layout is available for editing.</p>
+      {controller.savedPreset && (
+        <p className="hint">
+          Saved preset record: {controller.options.find(option => option.id === controller.savedPreset?.id)?.name ?? controller.savedPreset.id}
+          {' '}(revision {controller.savedPreset.revision}).
+          {(controller.recovery === 'unavailable' || controller.recovery === 'incompatible') &&
+            ` This revision is ${controller.recovery}. You can continue editing the saved layout.`}
+        </p>
       )}
       <label className="field-label" htmlFor="case-layout-preset-selector">Preset</label>
       <select id="case-layout-preset-selector" ref={node => { selector.current = node; controlRef(node) }} value={selection} disabled={pending}

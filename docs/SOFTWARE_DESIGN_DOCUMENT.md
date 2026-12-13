@@ -1504,11 +1504,7 @@ It is not current implementation. The generic preset definition, resolution,
 fitting, and targeted-application modules below remain focused inputs to that
 workflow rather than a second session, schema, geometry, or renderer owner.
 
-The proposed Case-specific sibling workflow is documented in
-[`CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md`](CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md).
-It preserves the same Select/Plan/Review/Apply/Reapply/Detach protocol while
-binding every assignment to an explicit Front Cover, complete Tray Card, Back
-Panel, left-spine, or right-spine region and owner-derived coordinate basis.
+Case layout presets now expose one Apply action for a selected exact recipe. Each assignment binds to a specific Front Cover, Tray Card, Back Panel, left-spine or right-spine owner and coordinate basis. The [Case preset contract](CASE_INSERT_LAYOUT_PRESET_WORKFLOW_CONTRACT.md) inventories the active calculation, historical compatibility readers and superseded reviewed transitions described below.
 Its pure foundation under `src/presets/` now strictly parses and freezes
 definition formats 1 and 2, preserves historical format-1 semantics, resolves
 canonical exact revisions and boundary-only aliases through one immutable
