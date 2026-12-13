@@ -1,7 +1,7 @@
-name: Advisory native async image ownership
+name: Advisory image job cancellation for issue 369
 on:
   push:
-    branches: [pilot/367-async-native]
+    branches: [pilot/369-image-ownership]
 permissions:
   contents: read
 jobs:
@@ -11,9 +11,9 @@ jobs:
       matrix:
         include:
           - surface: disc
-            source: d1efec3d2652fc73e67df468ba54ebc9a83fc34e
+            source: e97235f2f2dd39557a78218fd4f3126f8b6a4ce6
           - surface: case
-            source: d1efec3d2652fc73e67df468ba54ebc9a83fc34e
+            source: e97235f2f2dd39557a78218fd4f3126f8b6a4ce6
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-367-${{ matrix.surface }}-${{ matrix.source }}
+          name: native-369-ownership-${{ matrix.surface }}-${{ matrix.source }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14

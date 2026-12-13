@@ -220,11 +220,9 @@ try {
   const input=await one(disc?'#title-artwork-upload':'#cover-title-artwork-upload')
   const send=async path=>{policy();await cmd('POST',element(input,'value'),{text:path})}
   const imageSelector=disc?'.disc-title-artwork-layer img':'.case-insert-title-artwork-control img'
-  const shown=async(w,h)=>waitFor('decoded visible '+w+'x'+h+' game logo',async()=>{
-    for(const img of await all(imageSelector)){
-      if(await prop(img,'naturalWidth')===w && await prop(img,'naturalHeight')===h)return true
-    }return false
-  })
+  const shown=async(w,h)=>waitFor('decoded visible '+w+'x'+h+' game logo',()=>cmd('POST','/execute/sync',{
+    script:'return [...document.querySelectorAll(arguments[0])].some(img=>img.naturalWidth===arguments[1] && img.naturalHeight===arguments[2])',
+    args:[imageSelector,w,h]}))
   const output=async(name,color)=>{
     await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
     const info=JSON.parse(execFileSync('python',['-c','from PIL import Image; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); mark=tuple(map(int,sys.argv[2:])); n=sum(1 for p in im.getdata() if p[:3]==mark and p[3]==255); print(json.dumps(dict(w=im.width,h=im.height,digest=hashlib.sha256(im.tobytes()).hexdigest(),markerPixels=n)))',join(folder,name+'.png'),...color.map(String)],{encoding:'utf8'}))
