@@ -2427,6 +2427,34 @@ try {
   }
   await changeSetting(false, edited)
   assert.equal(await output('restored'),discGuided?guidedPixels:original)
+  // After completing the saved-state oracle, drag one actual native preview logo.
+  await click(spineCompany ? await sideToggle('Show developer logo',1) : await primaryToggle('Show developer logo'))
+  if(logoSource === 'custom') {
+    const file=await one('#'+(spineCompany ? 'left-spine' : artPane)+'-developer-logo-upload')
+    policy();await cmd('POST',element(file,'value'),{text:screenshotPath})
+    await visibleCompanyLogo(spineCompany ? 2 : 1)
+  } else await verifyBundled(spineCompany ? 2 : 1)
+  if(spineCompany)await click(await mirror())
+  const selector=spineCompany ? '.case-insert-spine-overlay-logo' : '.case-insert-template-logo'
+  const layers=await all(selector)
+  assert.equal(layers.length,spineCompany ? 2 : 1)
+  const chosen=layers.at(-1)
+  const initial=await rect(chosen), opposite=spineCompany ? await rect(layers[0]) : null
+  const baseline=await output('before-pointer')
+  const current=await rect(chosen)
+  const x=Math.round(current.x+current.width/2),y=Math.round(current.y+current.height/2)
+  const hit=await cmd('POST','/execute/sync',{script:
+    "return document.elementFromPoint(arguments[1],arguments[2])?.closest('[data-preview-editable-id]')===arguments[0]",
+    args:[{[elementId]:chosen},x,y]})
+  assert(hit,'Visible company logo must receive the pointer')
+  await movePointer('company-logo-drag',[{type:'pointerMove',origin:'viewport',x,y},{type:'pointerDown',button:0},
+    {type:'pointerMove',origin:'viewport',x,y:y-16,duration:220},{type:'pointerUp',button:0}])
+  const end=await rect(chosen)
+  assert(end.y<current.y-2)
+  if(opposite)assert.deepEqual(await rect(layers[0]),opposite)
+  assert.notEqual(await output('after-pointer'),baseline)
+  record('Native logo pointer drag changed placement and exported pixels',{logoSource,surface,initial,current,end,opposite})
+
   if (benchmark?.[1] === 'case') {
     await panel('Template')
     await click(await one('[data-smoke-id="case-template-pane-select"] option[value="cover"]'))

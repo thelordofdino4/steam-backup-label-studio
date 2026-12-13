@@ -11,11 +11,11 @@ jobs:
       matrix:
         include:
           - surface: cover-company
-            source: ad9d2939f8ff3d724d9601fb9db4dbdf0e96c9df
+            source: 5a49b4cfc0ca387db2ec5c53b36eb20337a77bd5
           - surface: tray-company
-            source: ad9d2939f8ff3d724d9601fb9db4dbdf0e96c9df
+            source: 5a49b4cfc0ca387db2ec5c53b36eb20337a77bd5
           - surface: spine-company
-            source: ad9d2939f8ff3d724d9601fb9db4dbdf0e96c9df
+            source: 5a49b4cfc0ca387db2ec5c53b36eb20337a77bd5
     runs-on: windows-2022
     timeout-minutes: 42
     env:
