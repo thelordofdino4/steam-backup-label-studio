@@ -6,7 +6,7 @@ import {
   getRatingBadgePlaceholderRenderModel,
 } from '../assets/assetManifest.ts'
 import { loadImage } from '../export/canvasImage.ts'
-import { createImageSizeWithDetectedContentBounds } from '../image/imageContentBounds.ts'
+import { inspectArtwork } from '../image/inspectArtwork.ts'
 import {
   getAdditionalLogoAssets,
 } from '../project/projectLogoAssets.ts'
@@ -118,7 +118,7 @@ async function resolveImageSize(
     return fallbackSize
   }
 
-  return createImageSizeWithDetectedContentBounds(
+  return inspectArtwork(
     await loadImage(imageDataUrl, label),
   )
 }

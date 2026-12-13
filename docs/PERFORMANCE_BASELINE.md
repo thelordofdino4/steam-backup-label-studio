@@ -327,3 +327,15 @@ Candidate source validation: 15 focused observer/real-hook seam tests and all
 2,865 Node tests pass; build, lint, cycles (987 files), discovery (3/3), and
 diff checks pass. Rust source is unchanged and was not rerun for this frontend
 diagnostic slice. Native GUI and measurements remain unrun.
+
+## Release package and artwork jobs (#369)
+
+The opt-in #368 native benchmark also runs with `cargo test --release`. It records the file read separately from codec decode/hydration, the combined native Open, atomic Save, and validation of the representative image. The browser benchmark compares the existing synchronous pixel analysis with the normal inspection path. A queued MessageChannel task measures when the renderer can service another task. Total time also includes bitmap transfer, worker startup and completion.
+
+On main `4e3e4280`, the hosted release companion measured median read / decode-hydrate times of 0.019 / 0.92 ms for small Disc, 1.35 / 82.11 ms for large Disc and 1.22 / 80.93 ms for large Case. A separate release run of the unchanged native benchmark measured combined Open at 0.93, 73.54 and 73.06 ms. These are five warm samples after one warm-up. Local active-pixel analysis on the 1400-square fixtures took 26–27 ms. The 512-square controls took under 4 ms.
+
+Open and Save now borrow their existing raw request and run the same checked reader, codec and atomic writer in a blocking section of the Tauri async runtime. A shared mutex limits native package work to one active job. The existing lifecycle owner admits user commands, stages Open, verifies replacement permission and adopts only an accepted result. Image validation uses the same codec and allows two concurrent checks. The #367 request owner checks the final image mutation or feedback after preparation. Large artwork uses a single analysis worker while requests are active. It releases the bitmap and terminates after the last response. The inline canvas path handles small images and unsupported worker capabilities. Both paths use the same active-pixel and shape routines.
+
+Local screenshot, Steam artwork and official logo transfers return the encoded image bytes followed by NUL and the original MIME header. The large #368 bitmap occupies 5,880,054 bytes. Its old compact JSON number-array response occupied 20,991,536 bytes. Package requests, hydrated responses, validation requests and the #421 PNG writer already use raw IPC. Format recognition reads a prefix and does not decode package assets.
+
+The standalone trial opens each saved package through Home and the native File Open dialog. It records confirmation to preview DOM, observable IPC response end to preview DOM, main-window message reply time, renderer timer gaps and sampled private bytes of the app and its descendant WebViews. A decoded PNG comparison provides an independent output check. Run-specific timings, sample counts and remaining limits are recorded on [#369](https://github.com/thelordofdino4/steam-backup-label-studio/issues/369). Physical input-to-display timing remains with #422.

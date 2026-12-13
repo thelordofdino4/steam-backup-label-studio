@@ -48,11 +48,16 @@ fn validate_body(
     })
 }
 
+// Two validations can overlap so a newer small selection can complete while an
+// older large image is still being checked. The request owner decides adoption.
+static IMAGE_VALIDATIONS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
 #[tauri::command]
-pub(crate) fn validate_imported_image_asset(
+pub(crate) async fn validate_imported_image_asset(
     request: Request<'_>,
 ) -> Result<ImageImportValidation, ProjectPackageCommandFailure> {
-    validate_body(request.body(), MAX_IMAGE_DATA_URL_BYTES).map_err(Into::into)
+    let _permit = IMAGE_VALIDATIONS.acquire().await.expect("private semaphore stays open");
+    tokio::task::block_in_place(|| validate_body(request.body(), MAX_IMAGE_DATA_URL_BYTES)).map_err(Into::into)
 }
 
 #[cfg(test)]

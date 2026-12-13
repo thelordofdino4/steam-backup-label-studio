@@ -1,6 +1,6 @@
 import type { BackgroundImageSize } from '../project/projectTypes.ts'
 import { loadImage } from '../export/canvasImage.ts'
-import { createImageSizeWithDetectedContentBounds } from '../image/imageContentBounds.ts'
+import { inspectArtwork } from '../image/inspectArtwork.ts'
 import { readImageFileAsDataUrl } from './imageFile.ts'
 import { validateImportedImageDataUrl } from '../tauri/importedImageValidation.ts'
 
@@ -19,7 +19,11 @@ export function isImageFile(file: File) {
 export async function createImportedImageAssetFromDataUrl(
   imageDataUrl: string,
   fileName?: string,
-  dependencies = { validate: validateImportedImageDataUrl, load: loadImage, inspect: createImageSizeWithDetectedContentBounds },
+  dependencies: {
+    validate: typeof validateImportedImageDataUrl
+    load: typeof loadImage
+    inspect: (image: HTMLImageElement) => BackgroundImageSize | Promise<BackgroundImageSize>
+  } = { validate: validateImportedImageDataUrl, load: loadImage, inspect: inspectArtwork },
   onStage?: (stage: ImportedImagePreparationStage) => void,
 ): Promise<ImportedImageAsset> {
   onStage?.('validate')
@@ -29,7 +33,7 @@ export async function createImportedImageAssetFromDataUrl(
 
   return {
     imageDataUrl: acceptedDataUrl,
-    imageSize: dependencies.inspect(image),
+    imageSize: await dependencies.inspect(image),
     fileName,
   }
 }

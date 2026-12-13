@@ -216,7 +216,7 @@ import { buildCaseInsertExportPreflightSummary } from '../export/caseInsertExpor
 import { exportCaseInsertPngBytes } from '../export/exportCaseInsertPng'
 import { exportDiscLabelPngBytes } from '../export/exportPng'
 import { buildExportPreflightSummary } from '../export/exportPreflight'
-import { createImageSizeWithDetectedContentBounds } from '../image/imageContentBounds'
+import { inspectArtwork } from '../image/inspectArtwork.ts'
 import {
   DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL,
 } from '../branding/steamBanner'
@@ -1673,7 +1673,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       defaultSteamBannerLockupImageUrl:
         DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL,
       resolveBackgroundImageSize: async (imageDataUrl) =>
-        createImageSizeWithDetectedContentBounds(await loadImage(imageDataUrl)),
+        inspectArtwork(await loadImage(imageDataUrl)),
       caseInsertBrandingSources,
     }),
       prepareEditorAggregateApply: (candidate) =>
