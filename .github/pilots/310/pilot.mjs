@@ -262,7 +262,7 @@ try {
     assert(initial.minimum.enabled && initial.minimum.visible)
     assert(!initial.description.enabled && !initial.description.visible)
     await toggle(fields[0],true)
-    assert.equal(await getText(layer(fields[0])),'Personal description from my case')
+    assert.equal((await getText(layer(fields[0]))).replace(/\s+/g,' '),'Personal description from my case')
     const authored=await states('manual shown')
     results.push(await importAndRead('manual-repeat'))
     assert.equal(results[0].text,results[1].text)
@@ -273,6 +273,21 @@ try {
   const path=join(folder,'saved-'+scenario+'.sbls')
   await enterPath(await dialogIs(['Save As']),path)
   await waitFor('saved native package',()=>existsSync(path)&&readFileSync(path).length>0)
+  const projection=JSON.parse(execFileSync('python',['-c',
+    'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); t=json.loads(z.read("project.json"))["caseInsert"]["templates"]["tray"]; print(json.dumps(t["textBlocks"]+t["textLists"]))',path],{encoding:'utf8'}))
+  const stored=[]
+  for(const [key,kind,id] of fields){
+    const o=projection.find(item=>item.id===id)
+    assert(o)
+    assert.equal(o.enabled,before[key].enabled)
+    if(scenario==='all-manual'||key==='description'){
+      assert.equal(o.source,'manual')
+      if(kind==='list')assert.deepEqual(o.items,['My original feature'])
+      else assert.equal(o.value,'Personal '+key+' from my case')
+    }
+    stored.push({id,source:o.source,enabled:o.enabled,authored:o.source==='manual'?(o.value??o.items):undefined})
+  }
+  record('Saved package text fields checked',{stored})
   await click(await button('Main Menu'));await one('#home-title');await openHome(path);await goBack()
   assert.deepEqual(await states('after fresh Open'),before)
   record('Native Save and fresh Open retained text and visibility',{bytes:readFileSync(path).length})

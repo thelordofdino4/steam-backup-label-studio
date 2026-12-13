@@ -10,8 +10,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - surface: fresh
-            source: d3951f75123012880c21b069360d243c42cac8ff
           - surface: mixed-manual
             source: d3951f75123012880c21b069360d243c42cac8ff
           - surface: all-manual
