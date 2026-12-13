@@ -1,3 +1,7 @@
 # Hosted #367 Windows upload verification
 
 Read the application navigation policy before each action. Build the exact candidate standalone, identify its owned window at Home and open a disposable Disc or Case project. Use the normal Game Title file input and scale slider. Establish the original logo and exported pixels, reject an ordinary invalid image, then submit a larger valid PNG immediately followed by a distinct small PNG. Hold a newer scale edit during another large upload. Read the resulting request identities and outcomes from Home > Help and local diagnostics. The mounted fixture separately controls exact completion order. Record the observed stage if an action fails and diagnose it before trying again.
+
+The final candidate adds two mounted cancellation controls. On the standalone, after checking the held edit, select the large image once more and choose Main Menu immediately. Open Help, refresh the read-only report until the last operation finishes, and use Resume Project. Check the same game logo, scale and decoded export. Compare elapsed times with the driver selection and pointer-release bounds.
+
+Both first-run trials completed. The older selection finished after the newer image was visible on both surfaces. The Case gesture upload took 6.816 seconds; a six-second hold alone cannot establish that it finished before release. On the final run, hold for 18 seconds and compare the request duration against the observed movement and release times. Allow the preceding selection pair to settle independently before beginning the gesture trial.

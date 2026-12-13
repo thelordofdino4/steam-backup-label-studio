@@ -11,9 +11,9 @@ jobs:
       matrix:
         include:
           - surface: disc
-            source: 408287aa15f141ebe41f96916d33636d82465072
+            source: d1efec3d2652fc73e67df468ba54ebc9a83fc34e
           - surface: case
-            source: 408287aa15f141ebe41f96916d33636d82465072
+            source: d1efec3d2652fc73e67df468ba54ebc9a83fc34e
     runs-on: windows-2022
     timeout-minutes: 42
     env:

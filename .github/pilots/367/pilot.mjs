@@ -245,11 +245,12 @@ try {
   assert.equal(await output('invalid-export',[219,28,77]),baseline)
   await openTitle()
   const start=Date.now()
-  await send(older);const next=Date.now();await send(newer)
+  await send(older);const next=Date.now();await send(newer);const secondSelected=Date.now()
   await shown(141,73);const visible=Date.now()
   record('Two real WebView upload selections',{olderBytes:readFileSync(older).length,secondBeganMs:next-start,secondVisibleMs:visible-start})
   const accepted=await output('newer-export',[15,197,94])
   assert.notEqual(accepted,baseline)
+  await sleep(Math.max(0,16000-(Date.now()-next)))
   await openTitle()
   const slider=await one(disc?'#title-artwork-scale':'#cover-title-artwork-upload-scale')
   // WebDriver scrolls this native range into view without changing its value.
@@ -258,23 +259,44 @@ try {
   const hit=await cmd('POST','/execute/sync',{script:'return document.elementFromPoint(arguments[1],arguments[2]) === arguments[0]',args:[{[elementId]:slider},x,y]})
   assert(hit,'Scale must be visible and receive this pointer')
   const prior=await prop(slider,'value')
-  await send(older)
+  const heldStart=Date.now();await send(older);const heldSelection=Date.now()
   await movePointer('slider',[{type:'pointerMove',origin:'viewport',x,y},{type:'pointerDown',button:0},{type:'pointerMove',origin:'viewport',x:x-8,y,duration:70}])
-  const held=await prop(slider,'value');assert.notEqual(held,prior)
-  await sleep(6000);await shown(141,73)
+  const held=await prop(slider,'value');assert.notEqual(held,prior);const valueChanged=Date.now()
+  await sleep(18000);await shown(141,73)
+  const release=Date.now()
   await movePointer('slider',[{type:'pointerUp',button:0}])
   assert.equal(await prop(slider,'value'),held)
   await shot('03-preserved-newer',await one(preview))
-  assert.notEqual(await output('placement-export',[15,197,94]),accepted)
-  await click(await button('Main Menu'));await one('#home-title')
+  const placed=await output('placement-export',[15,197,94])
+  assert.notEqual(placed,accepted)
+  await openTitle()
+  const menu=await button('Main Menu')
+  await send(older);await click(menu);await one('#home-title')
   await click(await button('Help and local diagnostics'))
-  const report=JSON.parse(await prop(await one('#application-help-report'),'value'))
-  const outcomes=report.records.filter(r=>r.workflowId===(disc?'image.disc-title-import':'image.case-artwork-import'))
+  const reportId=await one('#application-help-report')
+  const getOutcomes=async()=>JSON.parse(await prop(reportId,'value')).records.filter(
+    r=>r.workflowId===(disc?'image.disc-title-import':'image.case-artwork-import'))
+  const outcomes=await waitFor('terminal outcomes in production Help',async()=>{
+    const rows=await getOutcomes()
+    if(rows.length===6 && rows.every(r=>r.status!=='running'))return rows
+    await click(await button('Refresh report'));return false
+  })
   record('Production Help request outcomes',{outcomes})
-  assert.deepEqual(outcomes.map(r=>r.status),['success','failure','cancelled','success','cancelled'])
+  assert.deepEqual(outcomes.map(r=>r.status),['success','failure','cancelled','success','cancelled','cancelled'])
   assert(outcomes.every((r,i)=>!i||r.requestId>outcomes[i-1].requestId))
-  // Conservative bound includes the driver round trip and preview polling.
-  record('Overlap timing',{olderElapsedMs:outcomes[2].elapsedMs,secondVisibleMs:visible-start,olderFinishedAfterSecondVisible:outcomes[2].elapsedMs>visible-start})
+  const olderElapsed=outcomes[2].elapsedMs,secondElapsed=outcomes[3].elapsedMs
+  const olderFinishedAfterNewer=olderElapsed>secondSelected-start+secondElapsed+2
+  const olderFinishedWhileHeld=outcomes[4].elapsedMs+2<release-heldSelection && outcomes[4].elapsedMs>valueChanged-heldStart+2
+  record('Conservative native completion bounds',{olderElapsed,secondElapsed,secondSelectedMs:secondSelected-start,
+    secondVisibleMs:visible-start,olderFinishedAfterNewer,heldElapsed:outcomes[4].elapsedMs,heldWindowMs:release-heldSelection,olderFinishedWhileHeld})
+  assert(olderFinishedAfterNewer,'The newer upload must finish first')
+  assert(olderElapsed+2<heldStart-next,'The older selection must finish before the next gesture trial starts')
+  assert(olderFinishedWhileHeld,'The fifth request must finish before pointer release')
+  await click(await one('button[aria-label="Close Help"]'));await click(await one('#home-resume-project'))
+  await one(preview);await openTitle();await shown(141,73)
+  assert.equal(await prop(await one(disc?'#title-artwork-scale':'#cover-title-artwork-upload-scale'),'value'),held)
+  assert.equal(await output('resumed-export',[15,197,94]),placed)
+  record('Home navigation retired the last selection; Resume retained artwork, placement and decoded pixels')
   record('Completed',{scenario})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})
