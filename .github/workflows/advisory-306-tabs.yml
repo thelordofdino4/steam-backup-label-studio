@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - surface: sizes
-            source: abac79d87a8b943319b55e410446fd9459fc2608
+            source: 8f29d93952a1764289a36d08717a41bcb44a0e61
     runs-on: windows-2022
     timeout-minutes: 42
     env:
