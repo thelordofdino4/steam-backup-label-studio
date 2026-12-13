@@ -33,6 +33,12 @@ if(occupied) {
     Object.assign(slot,{label,enabled:true,imageDataUrl:'data:image/png;base64,'+data.toString('base64'),imageSize:{width:96,height:48},
       imageSource:{source:'embedded',sourceId:null,sourceLabel:label,sourceUrl:null}})
   }
+  project.caseInsert.spine.mirrored=false
+  for(const [side,y] of [['left',36],['right',67]]){
+    const title=project.caseInsert.spine[side].title
+    Object.assign(title,{value:'Archive '+side,source:'manual',enabled:true})
+    title.layout.y=y
+  }
   marker(cover.titleArtwork,'Fixed cover marker',0)
   Object.assign(cover.titleArtwork.layout,{x:24,y:56,scale:0.48})
   const slot=tray.artworkSlots.find(s=>s.id==='tray-artwork-2')
@@ -248,8 +254,13 @@ try {
   const applyButton=()=>named(presetPanel+'//button[normalize-space(.)="Apply"]')
   const choose=async()=>{
     await panel('Case Layout Presets')
+    const panelText=await txt(await named(presetPanel))
+    if(!occupied)assert(panelText.includes('Saved preset record: Jewel Case Essentials (revision '+revision+').'),panelText)
     const select=await one('#case-layout-preset-selector')
-    if(!await prop(select,'value'))await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
+    if(!await prop(select,'value')) {
+      assert.equal(await prop(await applyButton(),'disabled'),true)
+      await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
+    }
     assert.deepEqual((await txt(await named(presetPanel))).split('\n').map(v=>v.trim()).filter(t=>['Reapply','Detach','Preserve','Overwrite','Review'].includes(t)),[])
     assert.equal((await cmd('POST','/elements',{using:'xpath',value:presetPanel+'//button'})).length,1)
   }
@@ -267,6 +278,13 @@ try {
   const measure=async(p,name)=>{
     await pane(p)
     let box
+    if(occupied && p==='tray') {
+      for(const side of ['left','right']){
+        const title=await one(preview(p)+' [data-smoke-id="case-spine-title-'+side+'"]')
+        const text=await prop(title,'textContent')
+        assert(text.toLowerCase().includes('archive '+side),text)
+      }
+    }
     if(occupied){
       const label=p==='cover'?'Fixed cover marker':'Occupied screenshot marker'
       const selector=preview(p)+' [data-preview-editable-label="'+label+'"]'
@@ -279,7 +297,7 @@ try {
     await shot(name+'-'+p+'-preview',await one(preview(p)))
     await panel('Project File');await click(await button('Export PNG'));await acceptExport(name+'-'+p)
     const rgba=JSON.parse(execFileSync('python',['-c',
-      'from PIL import Image,ImageChops; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); rgb=im.convert("RGB"); diff=ImageChops.difference(rgb,Image.new("RGB",im.size,tuple(map(int,sys.argv[2:])))); r,g,b=diff.split(); same=ImageChops.lighter(r,ImageChops.lighter(g,b)).point(lambda x:255 if x<4 else 0); print(json.dumps(dict(w=im.width,h=im.height,digest=hashlib.sha256(im.tobytes()).hexdigest(),box=same.getbbox())))',
+      'from PIL import Image,ImageChops; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); rgb=im.convert("RGB"); diff=ImageChops.difference(rgb,Image.new("RGB",im.size,tuple(map(int,sys.argv[2:])))); r,g,b=diff.split(); same=ImageChops.lighter(r,ImageChops.lighter(g,b)).point(lambda x:255 if x<4 else 0); print(json.dumps(dict(w=im.width,h=im.height,digest=hashlib.sha256(im.tobytes()).hexdigest(),box=same.getbbox(),edges=[hashlib.sha256(im.crop((int(im.width*a),0,int(im.width*b),im.height)).tobytes()).hexdigest() for a,b in [(0,.04),(.96,1)]])))',
       join(folder,name+'-'+p+'.png'),...markerColors[p==='cover'?0:1].map(String)],{encoding:'utf8'}))
     if(occupied){
       assert(rgba.box,'The production PNG must contain the unique fixture color')
@@ -297,7 +315,10 @@ try {
   const after={}
   for(const p of ['cover','tray']){
     after[p]=await measure(p,'applied')
-    if(occupied){assert.notEqual(after[p].digest,before[p].digest);assert.notDeepEqual(after[p].box,before[p].box)}
+    if(occupied){
+      assert.notEqual(after[p].digest,before[p].digest);assert.notDeepEqual(after[p].box,before[p].box)
+      if(p==='tray')for(const i of [0,1])assert.notEqual(after[p].edges[i],before[p].edges[i])
+    }
     else assert.equal(after[p].digest,before[p].digest)
   }
   await pane('cover')
@@ -326,7 +347,7 @@ try {
   }
   await enterPath(save,dest)
   await waitFor('saved package',()=>existsSync(dest)&&readFileSync(dest).length>0)
-  const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps(dict(template=p["caseInsert"]["templates"],attachment=p["caseInsertLayoutPreset"]["attachment"],hashes=[hashlib.sha256(z.read(f)).hexdigest() for f in z.namelist()])))',dest],{encoding:'utf8',maxBuffer:8*1024*1024}))
+  const archive=JSON.parse(execFileSync('python',['-c','import hashlib,json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); p=json.loads(z.read("project.json")); print(json.dumps(dict(template=p["caseInsert"]["templates"],spine=p["caseInsert"]["spine"],attachment=p["caseInsertLayoutPreset"]["attachment"],hashes=[hashlib.sha256(z.read(f)).hexdigest() for f in z.namelist()])))',dest],{encoding:'utf8',maxBuffer:8*1024*1024}))
   assert.deepEqual(archive.attachment,project.caseInsertLayoutPreset.attachment)
   const slots=archive.template.tray.artworkSlots
   for(const [i,x] of [17,50,83].entries()){
@@ -335,6 +356,11 @@ try {
     assert.equal(slot.enabled,occupied && i===1)
   }
   if(occupied){
+    assert.equal(archive.spine.mirrored,false)
+    for(const side of ['left','right']){
+      const title=archive.spine[side].title
+      assert.deepEqual([title.value,title.source,title.layout.y,title.enabled],['Archive '+side,'manual',50,true])
+    }
     for(const hash of bytes)assert(archive.hashes.includes(hash))
     assert.equal(archive.template.cover.titleArtwork.label,'Fixed cover marker')
     assert.deepEqual(slots.find(s=>s.id==='manual-extra').layout,tray.artworkSlots[1].layout)

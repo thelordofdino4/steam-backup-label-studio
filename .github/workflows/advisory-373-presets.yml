@@ -11,11 +11,11 @@ jobs:
       matrix:
         include:
           - surface: occupied
-            source: 094bfda439e67c0ac79b02231183e5e6760de673
+            source: 9ef0ebf6ed317cae691bcb325d02f9ed880fe64a
           - surface: historical-r1
-            source: 094bfda439e67c0ac79b02231183e5e6760de673
+            source: 9ef0ebf6ed317cae691bcb325d02f9ed880fe64a
           - surface: historical-r2
-            source: 094bfda439e67c0ac79b02231183e5e6760de673
+            source: 9ef0ebf6ed317cae691bcb325d02f9ed880fe64a
     runs-on: windows-2022
     timeout-minutes: 42
     env:
