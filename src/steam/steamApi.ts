@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { bytesToBase64 } from '../utils/bytesToBase64.ts'
+import { readArtworkDataUrl } from '../tauri/artworkResponse.ts'
 import {
   createSteamArtworkAssets,
   type SteamArtworkAsset,
@@ -54,11 +54,6 @@ export type SteamRatingBoardData = {
 }
 
 export type SteamRatingBoardMap = Record<string, SteamRatingBoardData>
-
-type DownloadedArtwork = {
-  content_type: string
-  bytes: number[]
-}
 
 type SteamStoreSearchResponse = {
   items?: Array<{
@@ -240,10 +235,5 @@ export async function fetchSteamPageHtml(url: string) {
 }
 
 export async function downloadSteamArtworkAsDataUrl(url: string) {
-  const downloadedArtwork = await invoke<DownloadedArtwork>('download_steam_artwork', {
-    url,
-  })
-  const base64 = bytesToBase64(downloadedArtwork.bytes)
-
-  return `data:${downloadedArtwork.content_type};base64,${base64}`
+  return readArtworkDataUrl('download_steam_artwork', url)
 }

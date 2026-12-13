@@ -152,7 +152,7 @@ window.discSteamTransportFixture = Object.freeze({
     const bytes = fixturePngBytes.get(id)
     if (!request || !bytes) throw Error('Expected a requested fixture PNG')
     pending.delete(id)
-    request.resolve({ bytes, content_type: 'image/png' })
+    request.resolve(Uint8Array.from([...bytes, 0, ...new TextEncoder().encode('image/png')]).buffer)
   },
 })
 `

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::types::DownloadedArtwork;
+use super::types::artwork_response;
 
 fn is_allowed_steam_artwork_host(host: &str) -> bool {
     host == "steamstatic.com"
@@ -186,7 +186,7 @@ pub(crate) async fn fetch_steam_page_html(url: String) -> Result<String, String>
 }
 
 #[tauri::command]
-pub(crate) async fn download_steam_artwork(url: String) -> Result<DownloadedArtwork, String> {
+pub(crate) async fn download_steam_artwork(url: String) -> Result<tauri::ipc::Response, String> {
     let parsed_url = reqwest::Url::parse(url.trim()).map_err(|error| error.to_string())?;
 
     if parsed_url.scheme() != "https" {
@@ -235,8 +235,5 @@ pub(crate) async fn download_steam_artwork(url: String) -> Result<DownloadedArtw
         .map_err(|error| error.to_string())?
         .to_vec();
 
-    Ok(DownloadedArtwork {
-        content_type,
-        bytes,
-    })
+    Ok(artwork_response(bytes, &content_type))
 }

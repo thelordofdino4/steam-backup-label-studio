@@ -160,7 +160,7 @@ window.importHarness = {
    else {
     const bytes=outcome==='invalid'?[1,2,3]:Array.from(new Uint8Array(await imageFile(outcome).arrayBuffer()))
     if(outcome==='bad-decode') bytes.length=24 // PNG header passes the stub; real browser decode rejects.
-    request.resolve({content_type:'image/png',bytes})
+    request.resolve(Uint8Array.from([...bytes, 0, ...new TextEncoder().encode('image/png')]).buffer)
    }
    await request.completion
   })

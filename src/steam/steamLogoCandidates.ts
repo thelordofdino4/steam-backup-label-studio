@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { LogoAssetKey } from '../project/projectLogoAssets'
 import type { ProjectMetadata } from '../project/projectTypes'
-import { bytesToBase64 } from '../utils/bytesToBase64.ts'
+import { readArtworkDataUrl } from '../tauri/artworkResponse.ts'
 import type { SteamImportedGame } from './steamApi'
 import {
   absolutizeUrl,
@@ -75,11 +75,6 @@ export type SteamLogoCandidateDiscoveryInput = {
 type FetchedOfficialTextDocument = {
   final_url: string
   contents: string
-}
-
-type DownloadedArtwork = {
-  content_type: string
-  bytes: number[]
 }
 
 const MAX_SOURCE_PAGES = 8
@@ -600,10 +595,5 @@ export async function downloadRemoteLogoCandidateAsDataUrl(candidate: RemoteLogo
   const command = isSteamSourceKind(candidate.sourceKind)
     ? 'download_steam_artwork'
     : 'download_official_logo_candidate_image'
-  const downloadedArtwork = await invoke<DownloadedArtwork>(command, {
-    url: candidate.url,
-  })
-  const base64 = bytesToBase64(downloadedArtwork.bytes)
-
-  return `data:${downloadedArtwork.content_type};base64,${base64}`
+  return readArtworkDataUrl(command, candidate.url)
 }

@@ -1,7 +1,7 @@
 use std::net::{IpAddr, ToSocketAddrs};
 use std::time::Duration;
 
-use super::types::{DownloadedArtwork, FetchedTextDocument};
+use super::types::{artwork_response, FetchedTextDocument};
 
 fn is_blocked_ip_address(ip: IpAddr) -> bool {
     match ip {
@@ -227,14 +227,11 @@ pub(crate) async fn fetch_official_logo_discovery_css_files(
 #[tauri::command]
 pub(crate) async fn download_official_logo_candidate_image(
     url: String,
-) -> Result<DownloadedArtwork, String> {
+) -> Result<tauri::ipc::Response, String> {
     const MAX_OFFICIAL_IMAGE_BYTES: usize = 6_000_000;
 
     let (_, content_type, bytes) =
         fetch_guarded_official_bytes(url, &["image/"], MAX_OFFICIAL_IMAGE_BYTES, "image").await?;
 
-    Ok(DownloadedArtwork {
-        content_type,
-        bytes,
-    })
+    Ok(artwork_response(bytes, &content_type))
 }
