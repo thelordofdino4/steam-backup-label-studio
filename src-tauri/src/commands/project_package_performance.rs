@@ -106,6 +106,7 @@ fn project_package_performance_baseline() {
             let headers = headers_for(&destination);
             let body = InvokeBody::Raw(bytes);
             let (save_ms, _) = measure(|| encode_and_write_request(&headers, &body).unwrap());
+            let (read_ms, _) = measure(|| project_binary_io::read(&destination).unwrap());
             let (open_ms, response) = measure(|| {
                 decode_request_with(
                     &headers,
@@ -123,7 +124,7 @@ fn project_package_performance_baseline() {
                 "id": id, "packageBytes": package.len(), "hydratedJsonBytes": hydrated.len(),
                 "timingMs": { "parseFrame": framing_ms, "codecEncode": encode_ms,
                     "codecDecode": decode_ms, "nativeSaveWithAtomicWrite": save_ms,
-                    "nativeOpenWithReadDecode": open_ms },
+                    "fileRead": read_ms, "nativeOpenWithReadDecode": open_ms },
             }));
         }
     }

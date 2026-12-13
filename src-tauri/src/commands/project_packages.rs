@@ -553,11 +553,21 @@ fn encode_and_write_request(
     encode_and_write_request_with(headers, body, || {})
 }
 
+// The frontend owns command admission. Serializing the native codec as well keeps
+// overlapping callers from allocating two sets of package and hydrated bytes.
+// Leave the raw invoke body in place, including for a large Save request.
+static PACKAGE_JOB: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn run_package_job<T>(operation: impl FnOnce() -> T) -> T {
+    let _permit = PACKAGE_JOB.lock().await;
+    tokio::task::block_in_place(operation)
+}
+
 #[tauri::command]
-pub(crate) fn encode_and_write_project_package_file(
+pub(crate) async fn encode_and_write_project_package_file(
     request: Request<'_>,
 ) -> Result<EncodeAndWriteProjectPackageFileSuccess, EncodeAndWriteProjectPackageFileFailure> {
-    encode_and_write_request(request.headers(), request.body())
+    run_package_job(|| encode_and_write_request(request.headers(), request.body())).await
 }
 
 fn decode_request_with<R, D>(
@@ -580,19 +590,22 @@ where
 }
 
 #[tauri::command]
-pub(crate) fn decode_project_package_file(
+pub(crate) async fn decode_project_package_file(
     request: Request<'_>,
 ) -> Result<Response, DecodeProjectPackageFileFailure> {
-    decode_request_with(
-        request.headers(),
-        request.body(),
-        |path| project_binary_io::read(path),
-        |package_bytes| {
-            let decoded = decode_project_package(package_bytes)?;
-            let (hydrated_json, _metadata) = decoded.into_parts();
-            Ok(hydrated_json)
-        },
-    )
+    run_package_job(|| {
+        decode_request_with(
+            request.headers(),
+            request.body(),
+            |path| project_binary_io::read(path),
+            |package_bytes| {
+                let decoded = decode_project_package(package_bytes)?;
+                let (hydrated_json, _metadata) = decoded.into_parts();
+                Ok(hydrated_json)
+            },
+        )
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -611,6 +624,34 @@ mod tests {
     use std::sync::{Arc, Barrier};
     use tauri::http::HeaderValue;
     use tauri::ipc::{InvokeResponseBody, IpcResponse};
+
+    #[test]
+    fn a_blocking_package_job_leaves_the_runtime_available_and_serializes_other_jobs() {
+        use std::sync::mpsc;
+        use std::time::Duration;
+        use tokio::sync::oneshot;
+
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let (entered, started) = oneshot::channel();
+            let (release, wait) = mpsc::channel();
+            let first = tokio::spawn(run_package_job(move || {
+                entered.send(()).unwrap();
+                wait.recv_timeout(Duration::from_secs(5)).unwrap();
+            }));
+            started.await.unwrap();
+            let second = tokio::spawn(async move {
+                assert!(PACKAGE_JOB.try_lock().is_err());
+                release.send(()).unwrap();
+                run_package_job(|| 42).await
+            });
+            first.await.unwrap();
+            assert_eq!(second.await.unwrap(), 42);
+        });
+    }
 
     static TEST_DIRECTORY_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
