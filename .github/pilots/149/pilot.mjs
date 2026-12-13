@@ -253,7 +253,7 @@ try {
   if(['structured','preset','controls'].includes(scenario)){
     const fixture=join(folder,'imported-'+scenario+'.json')
     const branch=resolve('../harness/.github/pilots/149/fixtures')
-    writeFileSync(fixture,gunzipSync(readFileSync(join(branch,(scenario==='controls'?'preset':scenario)+'.gz'))))
+    writeFileSync(fixture,gunzipSync(readFileSync(join(branch,(scenario==='controls'?'structured':scenario)+'.gz'))))
     await openHome(fixture)
     const start=await capture('tray','opened')
     if(scenario==='structured'){
@@ -273,7 +273,7 @@ try {
       for(const [width,height] of [[initial.w,initial.h],[900,650]]){
         const now=await view()
         if(now.w!==width || now.h!==height){
-          policy();const sizes=execFileSync('powershell.exe',['-NoProfile','-File',resolve('../harness/.github/pilots/149/resize.ps1'),String(mainHwnd),String(appPid),String((width-now.w)*now.dpr),String((height-now.h)*now.dpr)],{encoding:'utf8'})
+          policy();const sizes=execFileSync('powershell.exe',['-NoProfile','-File',resolve('../harness/.github/pilots/149/resize.ps1'),String(mainHwnd),String(appPid),String(width*now.dpr),String(height*now.dpr)],{encoding:'utf8'})
           record('Verified owned-window resize',{sizes:JSON.parse(sizes),view:await view()})
           await waitFor('native client size '+width,async()=>Math.abs((await view()).w-width)<=1)
         }
@@ -292,6 +292,21 @@ try {
           assert.deepEqual(after.track,before.track);assert.equal(after.scroll,before.scroll);assert.deepEqual(after.overflow,[])
           assert.notEqual(after.value,before.value);assert.notDeepEqual(held.box,before.box);assert.deepEqual(held.box,after.box)
         }
+        const nested=[]
+        for(const [tab,roles] of [['Spine',['Vertical Game Logo or Game Title','Optional Media Format Type','Game Info Logos']],['Back',['Screenshots','Company Logos','Game Info Logos']]]){
+          await click(await named('//button[@role="tab" and normalize-space(.)="'+tab+'"]'))
+          for(const role of roles){
+            const xpath='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="'+role+'"]]]'
+            const parent=await named(xpath)
+            if(!await prop(parent,'open'))await click(await named(xpath+'/summary'))
+            const leaf=await execDOM('return arguments[0].querySelector("input[type=range]")',[ref(parent)])
+            if(leaf)await openParents(leaf[elementId])
+            const measurements=await execDOM('const root=arguments[0],side=root.closest(".sidebar"),r=side.getBoundingClientRect();const inputs=[...root.querySelectorAll("input:not([type=file]),button,select")].filter(el=>el.getBoundingClientRect().width>0);return {count:inputs.length,overflow:inputs.filter(el=>{const q=el.getBoundingClientRect(),b=el.closest(".editor-nested-panel,.logo-asset-card,.repeated-visual-card,details").getBoundingClientRect();return q.x<b.x-1||q.right>Math.min(b.right,r.left+side.clientWidth)+1}).map(e=>e.id||e.tagName)}',[ref(parent)])
+            nested.push({tab,role,...measurements})
+          }
+        }
+        record('Nested native inspector controls',{view:await view(),nested})
+        assert(nested.every(n=>n.count>0 && n.overflow.length===0))
       }
       const changed=await capture('tray','six-drags');await roundTrip('tray',changed.digest)
     } else {
@@ -360,7 +375,7 @@ try {
       await pane('cover');await panel('Case Layout Presets')
       await click(await named('//select[@id="case-layout-preset-selector"]/option[normalize-space(.)="Jewel Case Essentials (revision 2)"]'))
       await click(await named('//details[summary/span[normalize-space(.)="Case Layout Presets"]]//button[normalize-space(.)="Apply"]'))
-      for(const target of ['cover','tray'])await capture(target,'applied')
+      await capture('cover','applied');const applied=await capture('tray','applied');await roundTrip('tray',applied.digest)
     }
   }
   record('Completed',{scenario})

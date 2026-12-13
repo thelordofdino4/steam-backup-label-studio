@@ -1,4 +1,4 @@
-param([long]$Hwnd,[int]$ExpectedPid,[double]$DeltaW,[double]$DeltaH)
+param([long]$Hwnd,[int]$ExpectedPid,[int]$DesiredClientWidth,[int]$DesiredClientHeight)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:PILOT_HOST_TYPE -ne 'github-hosted') { throw 'Hosted test required' }
 $app = Get-Process -Id $ExpectedPid
@@ -24,7 +24,10 @@ function Read-WindowSize {
   @{ width=$wr.Right-$wr.Left; height=$wr.Bottom-$wr.Top; clientWidth=$cr.Right; clientHeight=$cr.Bottom }
 }
 $before = Read-WindowSize
-$ok = [Geometry149]::SetWindowPos($target,[IntPtr]::Zero,0,0,($before.width+$DeltaW),($before.height+$DeltaH),22)
+if ($DesiredClientWidth -lt 900 -or $DesiredClientHeight -lt 630) { throw 'Unexpected requested size' }
+$outerWidth = $before.width + $DesiredClientWidth - $before.clientWidth
+$outerHeight = $before.height + $DesiredClientHeight - $before.clientHeight
+$ok = [Geometry149]::SetWindowPos($target,[IntPtr]::Zero,0,0,$outerWidth,$outerHeight,22)
 if (-not $ok) { throw "Owned-window resize failed with $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
 Start-Sleep -Milliseconds 220
-@{before=$before;after=Read-WindowSize} | ConvertTo-Json -Compress
+@{before=$before;requested=@($DesiredClientWidth,$DesiredClientHeight);outer=@($outerWidth,$outerHeight);after=Read-WindowSize} | ConvertTo-Json -Compress
