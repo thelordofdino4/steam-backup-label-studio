@@ -132,10 +132,10 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS: Record<
     align: 'left',
     layout: {
       scale: 0.68,
-      fontSizePt: 10,
+      fontSizePt: 12,
       width: 52,
       x: 66,
-      y: 30,
+      y: 36,
       rotation: 0,
     },
   },
@@ -143,10 +143,10 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS: Record<
     align: 'left',
     layout: {
       scale: 0.52,
-      fontSizePt: 8,
-      width: 43,
+      fontSizePt: 10,
+      width: 38,
       x: 29,
-      y: 75,
+      y: 74,
       rotation: 0,
     },
   },
@@ -154,10 +154,10 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS: Record<
     align: 'left',
     layout: {
       scale: 0.52,
-      fontSizePt: 8,
-      width: 43,
+      fontSizePt: 10,
+      width: 38,
       x: 71,
-      y: 75,
+      y: 74,
       rotation: 0,
     },
   },
@@ -165,7 +165,7 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS: Record<
     align: 'center',
     layout: {
       scale: 0.42,
-      fontSizePt: 7,
+      fontSizePt: 8,
       width: 88,
       x: 50,
       y: 96,
@@ -176,7 +176,7 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS: Record<
     align: 'center',
     layout: {
       scale: 0.42,
-      fontSizePt: 7,
+      fontSizePt: 8,
       width: 88,
       x: 50,
       y: 96,
@@ -192,10 +192,10 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS: Record<
   'tray-feature-bullets': {
     layout: {
       scale: 0.68,
-      fontSizePt: 10,
+      fontSizePt: 12,
       width: 36,
       x: 25,
-      y: 29,
+      y: 34,
       rotation: 0,
     },
   },
@@ -204,10 +204,25 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS: Record<
 export const CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT =
   { scale: 0.78, x: 50, y: 58, rotation: 90 } satisfies ProjectCaseInsertLayout
 
-export const CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT = {
-  scale: 1,
-  fontSizePt: 11,
-  width: 48,
-  x: 50,
-  y: 30,
-} satisfies Partial<ProjectCaseInsertLayout>
+const importedTrayLayoutOverrides: Record<string, Partial<ProjectCaseInsertLayout>> = {
+  'tray-description': { fontSizePt: 10, y: 30 },
+  'tray-feature-bullets': { fontSizePt: 10, y: 29 },
+  'tray-minimum-requirements': { fontSizePt: 8, width: 43, y: 75 },
+  'tray-recommended-requirements': { fontSizePt: 8, width: 43, y: 75 },
+  'tray-copyright-text': { fontSizePt: 7, width: 56, y: 95 },
+  'tray-legal-text': { fontSizePt: 7, width: 56, y: 95 },
+}
+
+export function getImportedTrayTextLayout(id: string, singleRequirementsColumn = false) {
+  const config = CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS[id] ??
+    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS[id]
+  if (!config) return undefined
+  return {
+    ...config,
+    layout: {
+      ...config.layout,
+      ...importedTrayLayoutOverrides[id],
+      ...(singleRequirementsColumn ? { x: 50, y: 76, width: 90, fontSizePt: 7 } : {}),
+    },
+  }
+}

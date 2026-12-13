@@ -7,6 +7,7 @@ import type {
   ProjectCaseInsertImageSlot,
   ProjectCaseInsertTitleArtworkDefaultAsset,
   ProjectJewelCaseState,
+  ProjectJewelCaseSpineSideState,
 } from '../project/projectTypes.ts'
 import type {
   SteamArtworkAsset,
@@ -23,6 +24,8 @@ import {
 import {
   createSteamArtworkCaseInsertImageSlotImage,
 } from './imageSlotSourceImport.ts'
+import { getInitialImportedSpineTitleLayout } from './jewelCaseSpineTextActions.ts'
+import type { JewelCaseSpineSide } from './types.ts'
 import { imageSizesWithContentBoundsMatch } from '../image/imageContentBounds.ts'
 
 export type CaseInsertTitleArtworkImportStatus =
@@ -263,8 +266,19 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
 ): ProjectJewelCaseState {
   const applySeed = (slot: ProjectCaseInsertImageSlot) =>
     applySteamCaseInsertTitleArtworkSeedToSlot(slot, seed)
-  const shouldHideInitialSpineTitle = (slot: ProjectCaseInsertImageSlot) =>
-    seed.status === 'seeded' && !slot.defaultSteamLogo && !slot.imageDataUrl
+  function importSpine(side: JewelCaseSpineSide): ProjectJewelCaseSpineSideState {
+    const spine = caseInsert.spine[side]
+    const initialLogo = seed.status === 'seeded' && !spine.titleArtwork.defaultSteamLogo && !spine.titleArtwork.imageDataUrl
+    return {
+      ...spine,
+      titleArtwork: applySeed(spine.titleArtwork),
+      title: initialLogo ? {
+        ...spine.title,
+        enabled: false,
+        layout: getInitialImportedSpineTitleLayout(spine, side),
+      } : spine.title,
+    }
+  }
 
   return {
     ...caseInsert,
@@ -281,20 +295,8 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
     },
     spine: {
       ...caseInsert.spine,
-      left: {
-        ...caseInsert.spine.left,
-        titleArtwork: applySeed(caseInsert.spine.left.titleArtwork),
-        title: shouldHideInitialSpineTitle(caseInsert.spine.left.titleArtwork)
-          ? { ...caseInsert.spine.left.title, enabled: false }
-          : caseInsert.spine.left.title,
-      },
-      right: {
-        ...caseInsert.spine.right,
-        titleArtwork: applySeed(caseInsert.spine.right.titleArtwork),
-        title: shouldHideInitialSpineTitle(caseInsert.spine.right.titleArtwork)
-          ? { ...caseInsert.spine.right.title, enabled: false }
-          : caseInsert.spine.right.title,
-      },
+      left: importSpine('left'),
+      right: importSpine('right'),
     },
   }
 }

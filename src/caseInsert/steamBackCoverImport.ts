@@ -6,8 +6,7 @@ import type {
 import type { SteamImportedGame } from '../steam/steamApi.ts'
 import { getEditorNavigationRoleSurface } from '../editor/editorNavigationShell.ts'
 import {
-  CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS,
-  CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS,
+  getImportedTrayTextLayout,
 } from './defaultImportLayouts.ts'
 import {
   createFittedSteamBackCoverCopy,
@@ -92,8 +91,9 @@ function shouldApplySteamDefaultLayout(
 
 function withSteamDefaultTextBlockLayout(
   textBlock: ProjectCaseInsertTextBlock,
+  singleRequirementsColumn: boolean,
 ): ProjectCaseInsertTextBlock {
-  const config = CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS[textBlock.id]
+  const config = getImportedTrayTextLayout(textBlock.id, singleRequirementsColumn)
 
   if (!config) {
     return textBlock
@@ -112,7 +112,7 @@ function withSteamDefaultTextBlockLayout(
 function withSteamDefaultTextListLayout(
   textList: ProjectCaseInsertTextList,
 ): ProjectCaseInsertTextList {
-  const config = CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS[textList.id]
+  const config = getImportedTrayTextLayout(textList.id)
 
   if (!config) {
     return textList
@@ -132,6 +132,7 @@ function updateSteamTextBlock(
   value: string,
   replaceExisting: boolean,
   enableImportedText: boolean,
+  singleRequirementsColumn = false,
 ): ProjectCaseInsertTextBlock {
   if (!shouldApplySteamValue(textBlock, replaceExisting)) {
     return textBlock
@@ -145,7 +146,7 @@ function updateSteamTextBlock(
   }
 
   return shouldApplySteamDefaultLayout(textBlock, replaceExisting)
-    ? withSteamDefaultTextBlockLayout(updatedTextBlock)
+    ? withSteamDefaultTextBlockLayout(updatedTextBlock, singleRequirementsColumn)
     : updatedTextBlock
 }
 
@@ -205,6 +206,8 @@ export function applySteamBackCoverImportToCaseInsert(
                 backCoverCopy.minimumRequirements,
                 replaceExisting,
                 enableImportedText,
+                !backCoverCopy.recommendedRequirements && !tray.textBlocks.some(block =>
+                  block.id === TRAY_RECOMMENDED_REQUIREMENTS_ID && block.source !== 'steam' && block.value.trim()),
               )
             case TRAY_RECOMMENDED_REQUIREMENTS_ID:
               return updateSteamTextBlock(
@@ -212,6 +215,8 @@ export function applySteamBackCoverImportToCaseInsert(
                 backCoverCopy.recommendedRequirements,
                 replaceExisting,
                 enableImportedText,
+                !backCoverCopy.minimumRequirements && !tray.textBlocks.some(block =>
+                  block.id === TRAY_MINIMUM_REQUIREMENTS_ID && block.source !== 'steam' && block.value.trim()),
               )
             case 'tray-copyright-text':
             case 'tray-legal-text':

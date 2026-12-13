@@ -25,7 +25,9 @@ import type {
   ProjectJewelCaseState,
   ProjectJewelCaseSpineSideState,
 } from '../project/projectTypes.ts'
-import { CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT } from './defaultImportLayouts.ts'
+import {
+  DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
+} from './textSizing.ts'
 
 type SpineTitleUpdater = (
   title: ProjectCaseInsertTextBlock,
@@ -38,11 +40,19 @@ type SpineTextBlockUpdater = (
 
 export const defaultSpineTitleLayouts: Record<JewelCaseSpineSide, ProjectCaseInsertLayout> = {
   left: {
-    ...CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT,
+    scale: 1,
+    fontSizePt: DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
+    width: 90,
+    x: 50,
+    y: 50,
     rotation: -90,
   },
   right: {
-    ...CASE_INSERT_DEFAULT_SPINE_TITLE_LAYOUT,
+    scale: 1,
+    fontSizePt: DEFAULT_SPINE_TITLE_FONT_SIZE_PT,
+    width: 90,
+    x: 50,
+    y: 50,
     rotation: 90,
   },
 }
@@ -399,6 +409,21 @@ export function resetJewelCaseSpineTextBlockDefaultStyle(
     textBlockId,
     resetCaseInsertTextBlockStyle,
   )
+}
+
+export function getInitialImportedSpineTitleLayout(
+  spine: {
+    title: Pick<ProjectCaseInsertTextBlock, 'layout'>
+    titleArtwork: Pick<ProjectJewelCaseSpineSideState['titleArtwork'], 'imageDataUrl' | 'defaultSteamLogo'>
+  },
+  side: JewelCaseSpineSide,
+): ProjectCaseInsertLayout {
+  const current = spine.title.layout
+  if (spine.titleArtwork.imageDataUrl || spine.titleArtwork.defaultSteamLogo) return current
+  const blank = defaultSpineTitleLayouts[side]
+  const initial = Object.entries(blank).every(([key, value]) =>
+    current[key as keyof ProjectCaseInsertLayout] === value)
+  return initial ? { ...current, fontSizePt: 11, width: 48, y: 30 } : current
 }
 
 export function resetJewelCaseSpineTitleLayout(

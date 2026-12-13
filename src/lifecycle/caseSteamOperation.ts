@@ -1,3 +1,4 @@
+import { getInitialImportedSpineTitleLayout } from '../caseInsert/jewelCaseSpineTextActions.ts'
 import { applyCaseLegalTextToTrayBlocks } from '../caseInsert/steamBackCoverImport.ts'
 import { normalizeProjectMetadata } from '../project/projectMetadata.ts'
 import type { ProjectMetadata, SavedCaseInsertProject } from '../project/projectTypes.ts'
@@ -80,8 +81,14 @@ export function prepareCaseSteamImport(
         !preservesUnchangedOwners(templates.tray, previous.templates.tray, trayChanges)) return { status: 'invalid' }
     for (const side of ['left', 'right'] as const) {
       const nextSide = spine[side]
-      if (!preservesUnchangedOwners(nextSide, previous.spine[side], spineChanges) ||
-          !preservesUnchangedOwners(Reflect.get(nextSide as object, 'title'), previous.spine[side].title, enabledChange))
+      const prior = previous.spine[side]
+      if (!preservesUnchangedOwners(nextSide, prior, spineChanges)) return { status: 'invalid' }
+      const title = Reflect.get(nextSide as object, 'title')
+      if (preservesUnchangedOwners(title, prior.title, enabledChange)) continue
+      const artwork = readClosedDataFootprint(Reflect.get(nextSide as object, 'titleArtwork'), new Set(Object.keys(prior.titleArtwork)))
+      const initialLayout = getInitialImportedSpineTitleLayout(prior, side)
+      if (!artwork?.imageDataUrl || !artwork.defaultSteamLogo || initialLayout === prior.title.layout ||
+          !preservesUnchangedOwners(title, { ...prior.title, layout: initialLayout }, enabledChange))
         return { status: 'invalid' }
     }
 

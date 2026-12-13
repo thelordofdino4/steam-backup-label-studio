@@ -218,7 +218,8 @@ function getTextLayoutFromConfig(
 ): JewelCaseBackTextBlockLayout | null {
   const safeBounds = getJewelCaseBackPreviewRegionBounds(layout, 'backPanelSafe')
 
-  if (!safeBounds || !textBlock.enabled) {
+  if (!safeBounds || !textBlock.enabled ||
+      (textBlock.source === 'steam' && !getRenderablePlainText(textBlock, textBlock.value).trim())) {
     return null
   }
 

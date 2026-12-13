@@ -185,7 +185,7 @@ export function createCaseInsertTemplateImageSlot(
   return {
     ...slot,
     fit: 'cover',
-    layout: { ...slot.layout, x: centerX, y: 55 },
+    layout: { ...slot.layout, x: centerX, y: 53 },
     reservedArtworkViewport: {
       kind: CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_KIND,
       formatVersion: CASE_INSERT_RESERVED_ARTWORK_VIEWPORT_FORMAT_VERSION,

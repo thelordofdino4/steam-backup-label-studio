@@ -296,7 +296,7 @@ test('new Tray screenshots keep independent fixed frames through replacement, cr
   let state = createDefaultProjectJewelCaseState('Portable screenshot trial')
   for (let i = 0; i < 3; i++) state = addCaseInsertTemplateImageSlot(state, 'tray', 'artworkSlots')
   const slots = state.templates.tray.artworkSlots
-  assert.deepEqual(slots.map(s => [s.layout.x, s.layout.y]), [[17, 55], [50, 55], [83, 55]])
+  assert.deepEqual(slots.map(s => [s.layout.x, s.layout.y]), [[17, 53], [50, 53], [83, 53]])
   const selected = slots[1]!
   assert.deepEqual(slots.map(s => s.reservedArtworkViewport?.widthPercent), [26, 26, 26])
   assert.equal(selected.reservedArtworkViewport?.heightPercent, 16)

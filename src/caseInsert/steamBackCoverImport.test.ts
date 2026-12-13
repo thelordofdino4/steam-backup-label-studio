@@ -30,8 +30,7 @@ import type {
   CaseInsertTitleArtworkImportSeed,
 } from './titleArtwork.ts'
 import {
-  CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS,
-  CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS,
+  getImportedTrayTextLayout,
 } from './defaultImportLayouts.ts'
 import {
   getEnabledCaseInsertMarkSlotForKind,
@@ -274,7 +273,7 @@ test('Steam import seeds tray card back-cover text fields', () => {
   assert.equal(getTrayTextBlock(state, 'tray-description').align, 'left')
   assert.deepEqual(
     getTrayTextBlock(state, 'tray-description').layout,
-    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS['tray-description'].layout,
+    getImportedTrayTextLayout('tray-description')?.layout,
   )
   assert.equal(
     getTrayTextBlock(state, 'tray-minimum-requirements').value,
@@ -282,9 +281,7 @@ test('Steam import seeds tray card back-cover text fields', () => {
   )
   assert.deepEqual(
     getTrayTextBlock(state, 'tray-minimum-requirements').layout,
-    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS[
-      'tray-minimum-requirements'
-    ].layout,
+    getImportedTrayTextLayout('tray-minimum-requirements')?.layout,
   )
   assert.equal(
     getTrayTextBlock(state, 'tray-recommended-requirements').value,
@@ -292,9 +289,7 @@ test('Steam import seeds tray card back-cover text fields', () => {
   )
   assert.deepEqual(
     getTrayTextBlock(state, 'tray-recommended-requirements').layout,
-    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS[
-      'tray-recommended-requirements'
-    ].layout,
+    getImportedTrayTextLayout('tray-recommended-requirements')?.layout,
   )
   assert.equal(
     getTrayTextBlock(state, 'tray-copyright-text').value,
@@ -302,7 +297,7 @@ test('Steam import seeds tray card back-cover text fields', () => {
   )
   assert.deepEqual(
     getTrayTextBlock(state, 'tray-copyright-text').layout,
-    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS['tray-copyright-text'].layout,
+    getImportedTrayTextLayout('tray-copyright-text')?.layout,
   )
   assert.deepEqual(tray.textLists[0]?.items, [
     'Single-player',
@@ -315,7 +310,7 @@ test('Steam import seeds tray card back-cover text fields', () => {
   assert.equal(tray.textLists[0]?.source, 'steam')
   assert.deepEqual(
     getTrayTextList(state, 'tray-feature-bullets').layout,
-    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS['tray-feature-bullets'].layout,
+    getImportedTrayTextLayout('tray-feature-bullets')?.layout,
   )
 })
 
@@ -420,7 +415,7 @@ test('Steam import can replace game-scoped tray card text', () => {
   assert.equal(getTrayTextBlock(updated, 'tray-description').source, 'steam')
   assert.deepEqual(
     getTrayTextBlock(updated, 'tray-description').layout,
-    CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_BLOCK_LAYOUTS['tray-description'].layout,
+    getImportedTrayTextLayout('tray-description')?.layout,
   )
 })
 
@@ -645,6 +640,14 @@ test('Case Steam document plan keeps authored owners and matches the current def
       ...result.project.caseInsert.templates, tray: { ...tray, artworkSlots: [] },
     },
   } } }), { status: 'invalid' })
+  const spine = result.project.caseInsert.spine
+  assert.deepEqual(prepareCaseSteamImport(state, { ...input, proposed: {
+    ...result.project, caseInsert: { ...result.project.caseInsert, spine: {
+      ...spine, left: { ...spine.left, title: {
+        ...spine.left.title, layout: { ...spine.left.title.layout, y: 81 },
+      } },
+    } },
+  } }), { status: 'invalid' })
   const prepared = prepareCaseSteamImport(state, {
     ...input, proposed: { ...input.proposed, editor: { activeCaseInsertTemplatePane: 'cover' } },
   })
@@ -727,4 +730,18 @@ test('Case Steam document plan keeps authored owners and matches the current def
     undone.caseInsertPresetApplication.applicationRevision + 1)
   assert.equal(selectIsActiveProjectDirty(root.getLifecycleState()), true)
   root.dispose()
+})
+
+test('a single imported requirements section uses the full row without moving an authored companion', () => {
+  const game = createSteamGame({ recommendedRequirements: '' })
+  const initial = createDefaultProjectJewelCaseState(game.title)
+  const imported = applySteamBackCoverImportToCaseInsert(initial, game)
+  const full = getTrayTextBlock(imported, 'tray-minimum-requirements')
+  assert.equal(full.layout.width, 90)
+  assert.equal(full.layout.x, 50)
+  const authored = getTrayTextBlock(initial, 'tray-recommended-requirements')
+  authored.value = 'Custom compatibility notes'
+  const paired = applySteamBackCoverImportToCaseInsert(initial, game)
+  assert.equal(getTrayTextBlock(paired, 'tray-minimum-requirements').layout.width, 43)
+  assert.deepEqual(getTrayTextBlock(paired, 'tray-recommended-requirements'), authored)
 })
