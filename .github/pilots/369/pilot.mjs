@@ -207,7 +207,7 @@ try {
     await win('POST',target+'/value',{value:['\uE007']})
     return start
   }
-  for(let i=0;i<=5;i++){
+  for(let i=0;i<1;i++){
     await one('#home-title')
     await runScript(`
       window.__openObservation?.stop(); performance.clearResourceTimings(); performance.setResourceTimingBufferSize(2000);
@@ -255,7 +255,6 @@ try {
       completedNativePings:pings.length,timeoutCount:overlapPing.filter(r=>!r[2]).length,webTimerSamples:ticks.length,
       maxWebTimerGapMs:ticks.length?Math.max(...ticks):null}
     record('Open measurement',metrics)
-    if(i<5){await panel('Project File');await click(await button('Main Menu'));await one('#home-title');await sleep(700)}
   }
   await shot('editor-preview',await one(selector))
   await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
@@ -294,42 +293,39 @@ try {
   const reopened=await editedExport('reopened')
   assert.deepEqual(reopened,edited)
   assert.equal(sha(readFileSync(join(fixtureFolder,'native-output.sbls'))),expectedHash)
-  if(scenario==='disc-small') {
-    const catalog=JSON.parse(readFileSync(join(fixtureFolder,'project.json'),'utf8'))
-    const appId=987653691
-    catalog.game.selectedSteamGame={appId,title:'Offline screenshot fixture',developer:[],publisher:[],genres:[],categories:[],
-      storeUrl:'https://store.steampowered.com/app/'+appId+'/',artwork:[]}
-    const legacy=join(folder,'screenshot-source.json');writeFileSync(legacy,JSON.stringify(catalog))
-    const screenshotDirectory=join(process.env['ProgramFiles(x86)'],'Steam','userdata','900000369','760','remote',String(appId),'screenshots')
-    assert(!existsSync(screenshotDirectory));mkdirSync(screenshotDirectory,{recursive:true})
-    copyFileSync(image,join(screenshotDirectory,'marker.png'))
-    await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
-    await click(await one('[data-smoke-id="home-load-project"]'));await choose(legacy);await one(selector)
-    const reveal=async xpath=>{
-      const id=await named(xpath)
-      for(let i=0;i<12;i++) {
-        const closed=await cmd('POST','/elements',{using:'xpath',value:'('+xpath+'/ancestor::details[not(@open)])[1]/summary'})
-        if(closed.length===0)return id
-        assert.equal(closed.length,1);await click(closed[0][elementId])
-      }throw Error('Could not reveal screenshot action')
-    }
-    const checkbox=await reveal('//label[normalize-space(.)="Show background image"]/input[@type="checkbox"]')
-    if(!await prop(checkbox,'checked'))await click(checkbox)
-    const find=await waitFor('visible Find local Steam screenshots button',async()=>{
-      const buttons=await runScript('return [...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="Find local Steam screenshots" && b.getClientRects().length && !b.disabled)')
-      assert(buttons.length<=1,'Multiple visible screenshot search buttons')
-      return buttons[0]?.[elementId]
-    })
-    await click(find)
-    await click(await one('button[aria-label^="Local Steam screenshot previews."]'))
-    await click(await one('[data-image-candidate-item="true"]'))
-    const expected='data:image/png;base64,'+readFileSync(image).toString('base64')
-    await waitFor('local screenshot decoded in the Disc background',()=>runScript(
-      'return [...document.querySelectorAll(".background-image-layer img")].some(img=>img.src===arguments[0] && img.naturalWidth===1400)',[expected]))
-    record('Local Steam screenshot discovered, selected and decoded as byte-identical artwork in preview',{rawBytes:readFileSync(image).length,sha256:sha(readFileSync(image))})
-    await shot('local-screenshot-preview',await one(selector))
-    await editedExport('screenshot-background')
+  await openTitle()
+  const enabled=await named(role+'//label[normalize-space(.)="Show game logo"]/input[@type="checkbox"]')
+  assert(await prop(enabled,'checked'));await click(enabled)
+  const hidden=async()=>{
+    await openTitle()
+    const current=await named(role+'//label[normalize-space(.)="Show game logo"]/input[@type="checkbox"]')
+    assert.equal(await prop(current,'checked'),false)
   }
+  await hidden()
+  const exportRetained=async name=>{
+    await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
+    return JSON.parse(oracle('png',join(folder,name+'.png'))).rgba
+  }
+  const dirtyPixels=await exportRetained('dirty-before')
+  assert.notEqual(dirtyPixels,reopened.rgba)
+  const savedHash=sha(readFileSync(path))
+  const damaged=join(folder,'damaged.sbls')
+  oracle('damage',join(fixtureFolder,'native-output.sbls'),damaged)
+  await panel('Project File');await click(await button('Load Project'));await choose(damaged)
+  const problem=await waitFor('package integrity failure in editor',async()=>{
+    const visible=await visibleText()
+    return visible.split('\n').find(line=>/integrity check|invalid ZIP|valid ZIP|invalid.*package|package.*invalid|supported.*archive|valid project package|archive.*(invalid|unsupported)/i.test(line))
+  })
+  await hidden();assert.equal(await exportRetained('after-invalid'),dirtyPixels)
+  assert.equal(sha(readFileSync(path)),savedHash)
+  record('Failed large package retained dirty editor, decoded pixels and original saved file',{message:problem,dirtyPixels,savedHash})
+  await panel('Project File');await click(await button('Load Project'));await choose(join(fixtureFolder,'native-output.sbls'))
+  await one('#project-replacement-title')
+  await click(await named('//div[@role="dialog" and @aria-labelledby="project-replacement-title"]//button[normalize-space(.)="Cancel"]'))
+  await waitFor('cancelled replacement prompt dismissed',async()=>(await all('#project-replacement-title')).length===0)
+  await hidden();assert.equal(await exportRetained('after-cancel'),dirtyPixels)
+  assert.equal(sha(readFileSync(path)),savedHash)
+  record('Cancelled valid staged replacement retained dirty editor, decoded pixels and original file',{dirtyPixels,savedHash})
   record('Completed',{scenario,pixels,edited,reopened})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})

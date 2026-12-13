@@ -1,7 +1,7 @@
-name: Advisory native package Open measurements
+name: Large package Open failure and cancellation
 on:
   push:
-    branches: [pilot/369-native-open]
+    branches: [pilot/369-package-guards]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: ['4e3e4280dd142391136fd817864decf5a6717978', 'e97235f2f2dd39557a78218fd4f3126f8b6a4ce6']
+        source: ['f39377d84f4b6521dff09aff8424212544296a62']
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -76,7 +76,7 @@ jobs:
           Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
           Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
           $failed = @()
-          foreach ($fixture in @('disc-small','disc-large','case-large')) {
+          foreach ($fixture in @('disc-large','case-large')) {
             $env:MATRIX_SURFACE=$fixture
             Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
             node ../harness/.github/pilots/369/pilot.mjs
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-369-${{ env.TESTED_COMMIT }}
+          name: guards-369-${{ env.TESTED_COMMIT }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14

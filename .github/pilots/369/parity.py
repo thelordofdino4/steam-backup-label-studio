@@ -1,6 +1,6 @@
 from pathlib import Path
 from PIL import Image, ImageDraw
-import hashlib, json, sys, zipfile
+import hashlib, json, sys, zipfile, struct
 
 mode, fn = sys.argv[1:3]
 digest = lambda data: hashlib.sha256(data).hexdigest()
@@ -27,3 +27,13 @@ elif mode == 'package':
         assert any(b['pointer'] == pointer and b['assetId'] == 'sha256:'+marker for b in manifest['bindings'])
         assert any(digest(archive.read(n)) == marker for n in archive.namelist() if n.startswith('assets/'))
         print(json.dumps(dict(asset=marker, pointer=pointer, size=size, sha256=digest(Path(fn).read_bytes()))))
+
+elif mode == 'damage':
+    data = bytearray(Path(fn).read_bytes())
+    with zipfile.ZipFile(fn) as archive:
+        asset = next(i for i in archive.infolist() if i.filename.startswith('assets/'))
+        name, extra = struct.unpack_from('<HH', data, asset.header_offset + 26)
+        offset = asset.header_offset + 30 + name + extra + asset.compress_size // 2
+        data[offset] ^= 1
+    assert not Path(sys.argv[3]).exists()
+    Path(sys.argv[3]).write_bytes(data)
