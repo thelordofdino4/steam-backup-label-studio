@@ -4311,3 +4311,56 @@ for (const target of ['cover', 'tray', 'list', 'spine', 'spineBlock']) {
     } finally { await page.close() }
   })
 }
+
+for (const workspace of ['disc', 'case']) {
+  for (const outcome of ['success', 'failure']) {
+    test(workspace + ' held placement retires an older upload ' + outcome, { timeout: 90_000 }, async () => {
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+      try {
+        await page.goto(origin + route)
+        const disc = workspace === 'disc'
+        await page.locator(disc ? '[data-smoke-id="home-new-disc"]' : '[data-smoke-id="home-new-case-insert"]').click()
+        await revealInspectorRole(page, 'Game Title')
+        await page.getByLabel('Show game logo', { exact: true }).check()
+        const input = page.locator(disc ? '#title-artwork-upload' : '#cover-title-artwork-upload')
+        const slider = disc ? page.locator('#title-artwork-scale') : page.locator('#cover-title-artwork-upload-scale')
+        const setImage = (bytes, name) => input.setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(bytes) })
+        const workflow = disc ? 'image.disc-title-import' : 'image.case-artwork-import'
+        const read = () => page.evaluate(disc => {
+          const state = disc ? window.readDiscHistoryDiagnostic() : window.readCaseSteamDiagnostic()
+          const logo = disc ? window.readDiscHistoryProject().titleArtwork : state.project.caseInsert.templates.cover.titleArtwork
+          return { revision: state.revision, past: state.past, data: logo.imageDataUrl, scale: logo.layout.scale }
+        }, disc)
+        await setImage(newer.bytes, 'original.png')
+        await page.waitForFunction(id => window.readArtworkOutcomes(id).includes('success'), workflow)
+        const before = await read()
+        await page.evaluate(() => {
+          window.screenshotValidationGate = new Promise((resolve, reject) => {
+            window.releaseHeldUpload = success => success ? resolve() : reject(new Error('Invalid fixture image'))
+          })
+        })
+        await setImage(older.bytes, 'pending.png')
+        await page.waitForFunction(() => window.readDiscSteamImageValidation().length === 2)
+        await slider.scrollIntoViewIfNeeded()
+        const box = await slider.boundingBox()
+        const y = box.y + box.height / 2
+        await page.mouse.move(box.x + box.width / 2, y)
+        await page.mouse.down()
+        await page.mouse.move(box.x + box.width * 0.74, y, { steps: 4 })
+        const edited = Number(await slider.inputValue())
+        assert.notEqual(edited, before.scale)
+        assert.deepEqual(await read(), before)
+        const feedback = () => page.locator('.preview-toast-stack .preview-toast-description').allTextContents()
+        const priorMessages = await feedback()
+        await page.evaluate(ok => window.releaseHeldUpload(ok), outcome === 'success')
+        await page.waitForFunction(id => window.readArtworkOutcomes(id).length === 2, workflow)
+        assert.equal((await page.evaluate(id => window.readArtworkOutcomes(id), workflow)).at(-1), 'cancelled')
+        assert.deepEqual(await read(), before)
+        assert((await feedback()).every(message => priorMessages.includes(message)))
+        await page.mouse.up()
+        await drain(page)
+        assert.deepEqual(await read(), { ...before, scale: edited, revision: before.revision + 1, past: before.past + 1 })
+      } finally { await page.close() }
+    })
+  }
+}

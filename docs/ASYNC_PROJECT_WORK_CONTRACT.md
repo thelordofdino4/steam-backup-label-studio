@@ -1,10 +1,10 @@
 # Async Project Work Contract
 
-> Status: Implemented source contract; integration and native acceptance pending.
+> Status: Implemented request and document transaction contract. See issue #367 for verification receipts.
 > Purpose: Prevent late import/discovery/image work from changing another session or overwriting newer work.
 > Read when: Adding async project mutations, image imports, discovery results, or deferred Case branding reconciliation.
 > Authoritative source: Request ownership in this document; committed document/lifecycle semantics defer to the SDD and application lifecycle contract.
-> Reviewed: 2026-11-01, issue #367, based on integrated main `923f7b7f` with #304's search-generation changes.
+> Reviewed: 2026-12-13, issue #367, against main `8b6552e5` after #366 and the editor ownership migration.
 
 ## Ownership and completion
 
@@ -16,7 +16,9 @@ Preparation may download, decode, analyze, and produce a candidate. It must not 
 
 Accepted discovery arrays retain their originating session and input identity. Starting a search for a different identity clears the previous candidates and source statuses before publishing loading or failure state; refreshing the same identity may keep its accepted proposals while pending. An image loader returning no prepared image completes without a document mutation: it must not advance mutation generation or revoke valid work in other lanes.
 
-This is an authorization boundary around existing owners, not a rollback transaction. It does not claim that arbitrary throwing React setters can be rolled back. #366 replaces the final application adapter with document transactions while preserving these request and session preconditions. No external project schema or package codec changes are introduced here.
+Steam import finishes preparation before the checked request invokes the Disc or Case document owner. The owner compares the expected session and document revision, validates the prepared change, and commits it synchronously through the #366 transaction. A newer committed edit therefore wins even if the view has not rendered yet.
+
+A held placement can be newer than both the committed revision and the last painted frame. On the first staged Disc or Case edit, the editor retires outstanding requests. While that edit is pending, the runtime declines new request authority and derived continuations. Checking authority only reads the draft. Pointer release and cancellation stay with the editor, and only release can commit the placement.
 
 ## Current owner inventory
 
@@ -42,7 +44,7 @@ Behavioral oracles remain the current import/source, preset fit, disabled-state 
 
 Focused coverage includes real lifecycle New/Open/content/navigation transitions, exact-once/replay/forged tickets, Save baseline preservation, cross-lane competing commits, stale failure suppression, real React Steam preparation races, real PNG decode through upload owners, all four Case surfaces, metadata auto-apply, accepted branding companion callbacks, and queued reconciliation revocation. Full build, lint, Node, Rust and cycle checks are required alongside focused ownership tests.
 
-Integration with #357/#358/#359/#360/#362 requires reconciliation and revalidation against the existing lifecycle and continuous-edit contracts. Native Steam/discovery, image control, preview/export, and lifecycle smoke remain required for acceptance. This document does not close #367 or claim that #363/#365/#366 document migration is implemented.
+The historical checkpoint below records the limits at the time of #415. The current mounted regression starts an upload through each editor, moves Game Title scale while holding the pointer, then releases valid or failed validation before pointer-up. It checks the original image, feedback, history and the single placement commit on release. Native observations and their scope are recorded on #367.
 
 ## Current-main reconciliation checkpoint, 2026-11-15
 

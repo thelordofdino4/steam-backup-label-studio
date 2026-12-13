@@ -13,6 +13,7 @@ type Draft<Value> = {
 
 function createDiscDraft<Value>(runtime: ApplicationLifecycleRuntime | null, owner: 'artwork' | 'text') {
   let draft: Draft<Value> | undefined
+  let changed = false
   const listeners = new Set<() => void>()
   function notify() { for (const listener of listeners) listener() }
   function current() {
@@ -26,6 +27,7 @@ function createDiscDraft<Value>(runtime: ApplicationLifecycleRuntime | null, own
   function cancel(key?: string) {
     if (!draft || (key !== undefined && draft.key !== key)) return
     draft = undefined
+    changed = false
     notify()
   }
   return {
@@ -41,6 +43,10 @@ function createDiscDraft<Value>(runtime: ApplicationLifecycleRuntime | null, own
       const value = derive(active.value)
       if (value === active.value) return
       active.value = value
+      if (!changed) {
+        changed = true
+        runtime?.projectAsyncWork.invalidateAll()
+      }
       notify()
     },
     finish(key?: string): ApplicationCaseInsertContinuousEditFinishResult {
@@ -54,6 +60,7 @@ function createDiscDraft<Value>(runtime: ApplicationLifecycleRuntime | null, own
       return { status: 'success', value: undefined }
     },
     read: () => live()?.value ?? null,
+    hasPendingChanges: () => changed && !!live(),
     observe: () => { if (draft && !live()) cancel() },
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     cancel,

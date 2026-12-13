@@ -31,7 +31,7 @@ export function useCaseInsertEditorState() {
   const readCaseDocument = useCallback(() => session()?.project ?? null, [session])
   const caseDocument = useSyncExternalStore(root.subscribe, readCaseDocument, readCaseDocument)
   const selected = caseDocument?.caseInsert ?? defaults
-  const { controller: artworkDraft, draft } = useCaseArtworkDraft(root)
+  const { controller: artworkDraft, draft } = useCaseArtworkDraft(root, runtime.projectAsyncWork.invalidateAll)
   const projectJewelCase = useMemo(() => {
     const project = caseInsertDocumentView(selected)
     if (!draft) return project
