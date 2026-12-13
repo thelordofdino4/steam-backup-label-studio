@@ -1,0 +1,3 @@
+# #149 native Case import
+
+Read the current SOFTWARE_NAVIGATION and text-editor smoke policy before testing. Identify the exact hosted release executable at Home. Click New Case Insert, expand Game, search for Warframe, select App ID 230410 and wait for its accepted card. Inspect Cover and Tray and both spine faces, save preview crops and use ordinary Export PNG. Repeat after applying Jewel Case Essentials revision 2. Search and Steam availability are external. A failed search does not prove a layout failure. Record the observed state before another attempt. This initial pass inventories the live import. Controlled data, occupied screenshot roles, control geometry, pointer interaction and portable Save/Open require separate evidence.
