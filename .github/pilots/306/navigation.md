@@ -1,0 +1,2 @@
+
+#306 hosted Windows route. Read this policy before each action. At verified Home, size the owned native window to each client extent and check embedded dimensions. Enter New Case Insert, inspect Front/Back/Spine and the active roles, keyboard, Mirror, Template and a user-scrolled sidebar. Save a disposable Tray project through Project File; return to Home and use its native Open dialog. Check the Disc editor control. Stop on a mismatch and retain observed state before any correction.
