@@ -4313,8 +4313,11 @@ for (const target of ['cover', 'tray', 'list', 'spine', 'spineBlock']) {
 }
 
 for (const workspace of ['disc', 'case']) {
-  for (const outcome of ['success', 'failure']) {
-    test(workspace + ' held placement retires an older upload ' + outcome, { timeout: 90_000 }, async () => {
+  for (const outcome of ['success', 'failure', 'during-cancel']) {
+    const during = outcome === 'during-cancel'
+    const scenario = during ? 'cancelling a held placement cannot revive an upload started during it'
+      : 'held placement retires an older upload ' + outcome
+    test(workspace + ' ' + scenario, { timeout: 90_000 }, async () => {
       const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
       try {
         await page.goto(origin + route)
@@ -4339,8 +4342,15 @@ for (const workspace of ['disc', 'case']) {
             window.releaseHeldUpload = success => success ? resolve() : reject(new Error('Invalid fixture image'))
           })
         })
-        await setImage(older.bytes, 'pending.png')
-        await page.waitForFunction(() => window.readDiscSteamImageValidation().length === 2)
+        const selectPending = async () => {
+          await setImage(older.bytes, 'pending.png')
+          await page.waitForFunction(() => window.readDiscSteamImageValidation().length === 2)
+        }
+        if (during) {
+          await slider.evaluate(node => node.addEventListener('pointerdown', event => {
+            node.dataset.activePointer = String(event.pointerId)
+          }, { once: true }))
+        } else await selectPending()
         await slider.scrollIntoViewIfNeeded()
         const box = await slider.boundingBox()
         const y = box.y + box.height / 2
@@ -4352,14 +4362,30 @@ for (const workspace of ['disc', 'case']) {
         assert.deepEqual(await read(), before)
         const feedback = () => page.locator('.preview-toast-stack .preview-toast-description').allTextContents()
         const priorMessages = await feedback()
-        await page.evaluate(ok => window.releaseHeldUpload(ok), outcome === 'success')
-        await page.waitForFunction(id => window.readArtworkOutcomes(id).length === 2, workflow)
+        if (during) {
+          await selectPending()
+          await slider.evaluate(node => {
+            const pointerId = Number(node.dataset.activePointer)
+            if (!(pointerId > 0)) throw Error('Expected the active slider pointer')
+            node.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId }))
+          })
+          await page.mouse.up()
+          await drain(page)
+          assert.equal(Number(await slider.inputValue()), before.scale)
+        }
+        await page.evaluate(ok => window.releaseHeldUpload(ok), outcome !== 'failure')
+        await page.waitForFunction(id => {
+          const outcomes = window.readArtworkOutcomes(id)
+          return outcomes.length === 2 && outcomes.at(-1) !== 'running'
+        }, workflow)
         assert.equal((await page.evaluate(id => window.readArtworkOutcomes(id), workflow)).at(-1), 'cancelled')
         assert.deepEqual(await read(), before)
         assert((await feedback()).every(message => priorMessages.includes(message)))
-        await page.mouse.up()
-        await drain(page)
-        assert.deepEqual(await read(), { ...before, scale: edited, revision: before.revision + 1, past: before.past + 1 })
+        if (!during) {
+          await page.mouse.up()
+          await drain(page)
+          assert.deepEqual(await read(), { ...before, scale: edited, revision: before.revision + 1, past: before.past + 1 })
+        }
       } finally { await page.close() }
     })
   }
