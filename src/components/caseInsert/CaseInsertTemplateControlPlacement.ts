@@ -1,3 +1,4 @@
+import { getRenderableLogoSlot } from '../../caseInsert/brandingLogoSlots'
 import type {
   CaseInsertImageSlotGroupKey,
   CaseInsertTemplatePaneId,
@@ -116,16 +117,17 @@ export function getTemplateGroupedImagePlacementFields(
       }) ?? CASE_INSERT_PERCENT_LAYOUT_RANGES
     : null
 
+  const renderSlot = slotKey === 'logoSlots' ? getRenderableLogoSlot(slot) : slot
   const ranges = viewportRanges ?? (paneId === 'cover'
     ? getJewelCaseFrontImageSlotLayoutSliderRanges(
-        slot,
+        renderSlot,
         layout,
         slotKey === 'artworkSlots'
           ? 'calloutArtwork'
           : slotKey === 'logoSlots' ? 'logo' : 'mark',
       )
     : getJewelCaseBackImageSlotLayoutSliderRanges(
-        slot,
+        renderSlot,
         layout,
         slotKey === 'artworkSlots'
           ? 'artwork'

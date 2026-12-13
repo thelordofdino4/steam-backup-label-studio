@@ -4,6 +4,7 @@ import type {
   CaseInsertBrandingSourceCatalog,
 } from '../caseInsert/brandingSlotSources.ts'
 import { createDefaultCaseInsertImageSlot } from '../caseInsert/defaults.ts'
+import { getCaseInsertLogoSlotRenderInfo } from '../caseInsert/brandingLogoSlots.ts'
 import { createDefaultProjectLogoAssets } from '../project/projectLogoAssets.ts'
 import {
   createDefaultProjectMediaMark,
@@ -163,6 +164,29 @@ function createCleanCoverProject(): ProjectJewelCaseState {
       },
     },
   }
+}
+
+for (const face of ['cover', 'tray', 'left', 'right'] as const) {
+  test(`preflight measures bundled ${face} company logos like the equivalent explicit image`, () => {
+    const project = createDefaultProjectJewelCaseState('Fixture')
+    const pane = face === 'cover' ? 'cover' : 'tray'
+    const surface = face === 'cover' || face === 'tray'
+      ? project.templates[face] : project.spine[face]
+    const slot = createDefaultCaseInsertImageSlot('legacy-company', 'Developer logo', { enabled: true })
+    slot.layout.scale = 3
+    surface.logoSlots = [slot]
+    const warnings = () => buildCaseInsertExportPreflightSummary({
+      caseInsert: project, activeTemplatePane: pane, brandingSources: createDefaultBrandingSources(),
+      dpi: 1200,
+    }).warnings
+    const bundled = warnings()
+    const image = getCaseInsertLogoSlotRenderInfo(slot)
+    assert.ok(image?.isBundledFallback)
+    surface.logoSlots = [{ ...slot, imageDataUrl: image.imageDataUrl, imageSize: image.imageSize }]
+    assert.deepEqual(bundled, warnings())
+    assert.ok(bundled.some(warning => /Developer logo.*soft in print/i.test(warning)))
+    assert.ok(!bundled.some(warning => /Developer logo.*could not resolve/i.test(warning)))
+  })
 }
 
 test('clean cover sheet case preflight has no warnings', () => {

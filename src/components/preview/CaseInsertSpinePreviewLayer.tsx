@@ -68,7 +68,7 @@ import {
   isCaseInsertMarkSlotVisible,
 } from '../../caseInsert/brandingVisibility'
 import {
-  getCaseInsertLogoSlotRenderInfo,
+  getRenderableLogoSlot,
 } from '../../caseInsert/brandingLogoSlots'
 import {
   createInlinePreviewTextTargetAttributes,
@@ -651,20 +651,16 @@ function CaseInsertSpineOverlaySlot({
     if (viewportResult.status !== 'legacy') return null
   }
 
+  const renderSlot = role === 'logo' ? getRenderableLogoSlot(slot) : slot
   const slotLayout = getJewelCaseSpineImageSlotPreviewLayout(
     side,
-    slot,
+    renderSlot,
     layout,
     role,
   )
-  const logoRenderInfo = role === 'logo'
-    ? getCaseInsertLogoSlotRenderInfo(slot)
-    : null
-  const imageDataUrl = logoRenderInfo?.imageDataUrl ?? slot.imageDataUrl
-  const imageSize = logoRenderInfo?.imageSize ?? slot.imageSize
   const artifact = createBoxPositionedImageRenderArtifact({
-    imageDataUrl,
-    imageSize,
+    imageDataUrl: renderSlot.imageDataUrl,
+    imageSize: renderSlot.imageSize,
     label: slot.label,
     alt: '',
     box: slotLayout,

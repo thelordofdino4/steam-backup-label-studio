@@ -532,6 +532,15 @@ export function getCaseInsertLogoSlotRenderInfo(
   }
 }
 
+/** Resolve image inputs for geometry and paint without changing the authored slot. */
+export function getRenderableLogoSlot(slot: ProjectCaseInsertImageSlot): ProjectCaseInsertImageSlot {
+  const image = getCaseInsertLogoSlotRenderInfo(slot)
+  if (!image || (slot.imageDataUrl === image.imageDataUrl && slot.imageSize === image.imageSize)) {
+    return slot
+  }
+  return { ...slot, imageDataUrl: image.imageDataUrl, imageSize: image.imageSize }
+}
+
 export function setCaseInsertPrimaryLogoSlotEnabled<T extends CaseInsertLogoSlotState>(
   templateState: T,
   surfaceId: CaseInsertLogoSurfaceId,

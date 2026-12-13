@@ -11,6 +11,8 @@ import {
   getDraggedPixelOffset,
 } from './dragGeometry.ts'
 import { createCaseInsertGuideLayout } from '../layout/caseInsertGuideLayout.ts'
+import { CASE_INSERT_LAYOUT_SLIDER_STEP } from '../layout/caseInsertElementSafeZone.ts'
+import { getRenderableLogoSlot } from '../caseInsert/brandingLogoSlots.ts'
 import { getJewelCaseSpineImageSlotPreviewLayout } from '../layout/jewelCaseSpineLayout.ts'
 import { getLegacySpineImageDragPlacement } from './caseInsertBoxDragPlacement.ts'
 import { createDefaultCaseInsertImageSlot, createDefaultProjectJewelCaseState } from '../caseInsert/defaults.ts'
@@ -233,6 +235,27 @@ test('Case drag leaves null viewports on the exact legacy percent path', () => {
 })
 
 for (const side of ['left', 'right'] as const) {
+  test(`bundled ${side} spine logo drag clamps to the rotated, painted box`, () => {
+    const slot = createDefaultCaseInsertImageSlot('legacy', 'Publisher logo', {
+      enabled: true, layout: { x: 20, y: 0, scale: 1.5, rotation: 90 },
+    })
+    const layout = createJewelCasePreviewLayout('jewelCase', 'back')
+    const placement = getLegacySpineImageDragPlacement(side, slot, layout, 'logo')
+    assert.ok(placement)
+    assert.equal(slot.imageDataUrl, null)
+    assert.equal(slot.imageSize, null)
+    const point = clampDragPointToRange({ x: 120, y: 130 }, placement.pointRange)
+    const resolved = getRenderableLogoSlot({ ...slot, layout: { ...slot.layout, ...point } })
+    const box = getJewelCaseSpineImageSlotPreviewLayout(side, resolved, layout, 'logo')
+    assert.ok(box)
+    for (const [axis, size] of [['x', 'width'], ['y', 'height']] as const) {
+      const end = box.boundingRect[axis] + box.boundingRect[size]
+      const clearance = placement.region[axis] + placement.region[size] - end
+      assert.ok(clearance >= -0.000001)
+      assert.ok(clearance <= placement.region[size] * CASE_INSERT_LAYOUT_SLIDER_STEP / 100 + 0.000001)
+    }
+  })
+
   for (const enabled of [false, true]) {
     test(`legacy ${side} spine drag follows its painted edge with Steam banner ${enabled}`, () => {
       const state = createDefaultProjectJewelCaseState('Fixture')

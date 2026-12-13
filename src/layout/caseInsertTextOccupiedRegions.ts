@@ -1,5 +1,5 @@
 import {
-  getCaseInsertLogoSlotRenderInfo,
+  getRenderableLogoSlot,
 } from '../caseInsert/brandingLogoSlots.ts'
 import {
   getCaseInsertBackTextBlockRole,
@@ -113,20 +113,6 @@ function createTextListRegion(
         sourceTextListId: textList.id,
       }
     : null
-}
-
-function getRenderableLogoSlot(
-  slot: ProjectCaseInsertImageSlot,
-): ProjectCaseInsertImageSlot {
-  const renderInfo = getCaseInsertLogoSlotRenderInfo(slot)
-
-  return renderInfo
-    ? {
-        ...slot,
-        imageDataUrl: renderInfo.imageDataUrl,
-        imageSize: renderInfo.imageSize,
-      }
-    : slot
 }
 
 function getTemplateImageSlotPreviewRect(

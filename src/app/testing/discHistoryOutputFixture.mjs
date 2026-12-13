@@ -3,15 +3,17 @@
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const results = new Map()
 let armed
+let retainPngBytes
 let packageRelay
 
 window.enableDiscHistoryPackageRelay = () => { packageRelay = new Map() }
 window.readDiscHistoryPackageRequest = label => Array.from(packageRelay?.get(label) ?? [])
 
-window.armDiscHistoryOutput = label => {
+window.armDiscHistoryOutput = (label, retainBytes = false) => {
   if (armed || results.has(label) || !['before', 'applied', 'undo', 'redo', 'hidden', 'shown', 'source-mode'].includes(label))
     throw Error('Invalid output checkpoint')
   armed = label
+  retainPngBytes = retainBytes
   results.set(label, {})
 }
 window.readDiscHistoryOutput = label => structuredClone(results.get(label))
@@ -82,7 +84,9 @@ window.captureDiscHistoryOutput = (command, bytes) => {
     const pathEnd = 12 + view.getUint32(8, true)
     if (decoder.decode(bytes.subarray(12, pathEnd)) !== window.discHistoryFixtureDialog({ filters: [{ extensions: ['png'] }] }))
       throw Error('Unexpected PNG destination')
-    return decodePng(bytes.slice(pathEnd)).then(png => { captured.png = png })
+    const pngBytes = bytes.slice(pathEnd)
+    if (retainPngBytes) captured.pngBase64 = pngBytes.toBase64()
+    return decodePng(pngBytes).then(png => { captured.png = png })
   }
   throw Error('Unexpected or duplicate fixture output')
 }

@@ -9,6 +9,7 @@ import test from 'node:test'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { makeDiscSteamPngFixtures } from './testing/discSteamPngFixtures.mjs'
+import { decodePngRgba } from '../../scripts/text-editor-smoke-png.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const route = '/__disc-steam-366'
@@ -755,8 +756,8 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
   } finally { await page.close() }
 })
 
-async function captureProjectAndPng(page, label) {
-  await page.evaluate(label => window.armDiscHistoryOutput(label), label)
+async function captureProjectAndPng(page, label, retainPngBytes = false) {
+  await page.evaluate(args => window.armDiscHistoryOutput(...args), [label, retainPngBytes])
   await page.getByRole('button', { name: 'Save Project', exact: true }).click()
   await page.waitForFunction(label => !!window.readDiscHistoryOutput(label)?.project, label)
   await page.getByRole('button', { name: 'Export PNG', exact: true }).click()
@@ -2643,6 +2644,142 @@ test('mounted logo layout Reset preserves the import and preset Undo steps', { t
     }
   } finally { await page.close() }
 })
+
+// Compare every decoded pixel, using the mounted logo boxes as the independent
+// placement oracle. A hidden face must be completely unchanged.
+function measureLogoChanges(before, after, boxes) {
+  assert.deepEqual([after.width, after.height], [before.width, before.height])
+  const extents = boxes.map(() => ({ count: 0, left: Infinity, top: Infinity, right: -1, bottom: -1 }))
+  const a = new Uint32Array(before.data.buffer)
+  const b = new Uint32Array(after.data.buffer)
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue
+    const x = i % before.width, y = Math.floor(i / before.width)
+    const index = boxes.findIndex(box => x >= box.left - 3 && x <= box.right + 3 &&
+      y >= box.top - 3 && y <= box.bottom + 3)
+    assert.ok(index >= 0, `unexpected changed pixel at ${x}, ${y}`)
+    const extent = extents[index]
+    extent.count++
+    extent.left = Math.min(extent.left, x)
+    extent.right = Math.max(extent.right, x)
+    extent.top = Math.min(extent.top, y)
+    extent.bottom = Math.max(extent.bottom, y)
+  }
+  for (const [i, extent] of extents.entries()) {
+    assert.ok(extent.count > 0, 'expected visible logo ink')
+    assert.ok(extent.right - extent.left >= (boxes[i].right - boxes[i].left) * 0.65)
+    assert.ok(extent.bottom - extent.top >= (boxes[i].bottom - boxes[i].top) * 0.65)
+  }
+  return extents
+}
+
+for (const surface of ['cover', 'tray', 'spine']) {
+  test(`bundled Case company logos paint only their mounted ${surface} boxes in the production PNG`,
+    { timeout: 120_000 }, async t => {
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+      try {
+        await page.goto(origin + route)
+        await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+        const pane = surface === 'cover' ? 'cover' : 'tray'
+        await reveal(page, 'Template')
+        await page.locator('[data-smoke-id="case-template-pane-select"]').selectOption(pane)
+        if (surface === 'spine') await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+        await revealInspectorRole(page, surface === 'spine' ? 'Company Logo' : 'Company Logos')
+        await reveal(page, 'Project File')
+        const checkbox = page.getByRole('checkbox', { name: 'Show developer logo', exact: true })
+        const capture = async label => {
+          const output = await captureProjectAndPng(page, label, true)
+          return decodePngRgba(Buffer.from(output.pngBase64, 'base64'))
+        }
+        const baseline = await capture('before')
+        await checkbox.check()
+        const bundled = await capture('applied')
+        const preview = page.locator(`[data-smoke-id="case-preview-${pane}"]`)
+        const logos = preview.locator(surface === 'spine' ? '.case-insert-spine-overlay-logo' : '.case-insert-template-logo')
+        const readBoxes = () => logos.evaluateAll((nodes, dims) => nodes.map(node => {
+          const img = node.matches('img') ? node : node.querySelector('img')
+          const area = node.closest('.case-insert-preview').getBoundingClientRect()
+          const rect = node.getBoundingClientRect()
+          return {
+            left: (rect.left - area.left) * dims.width / area.width,
+            right: (rect.right - area.left) * dims.width / area.width,
+            top: (rect.top - area.top) * dims.height / area.height,
+            bottom: (rect.bottom - area.top) * dims.height / area.height,
+            image: [img?.naturalWidth, img?.naturalHeight],
+          }
+        }), { width: bundled.width, height: bundled.height })
+        const boxes = await readBoxes()
+        assert.equal(boxes.length, surface === 'spine' ? 2 : 1)
+        assert.ok(boxes.every(box => box.image[0] === 480 && box.image[1] === 180))
+        t.diagnostic(JSON.stringify(measureLogoChanges(baseline, bundled, boxes)))
+        await checkbox.uncheck()
+        assert.equal(await logos.count(), 0)
+        measureLogoChanges(baseline, await capture('hidden'), [])
+        await checkbox.check()
+        measureLogoChanges(bundled, await capture('shown'), [])
+        if (surface === 'spine') {
+          await page.locator('[data-smoke-id="case-spine-mirror-toggle"]').click()
+          await checkbox.nth(1).uncheck()
+          const left = await capture('undo')
+          measureLogoChanges(baseline, left, [boxes[0]])
+          measureLogoChanges(left, bundled, [boxes[1]])
+        }
+        const uploadId = (surface === 'spine' ? 'left-spine' : pane) + '-developer-logo-upload'
+        for (const source of ['bundled', 'custom']) {
+          if (source === 'custom') {
+            await page.locator('#' + uploadId).setInputFiles({
+              name: 'off-center-logo.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+            })
+            await page.waitForFunction(() => [...document.querySelectorAll('.case-insert-preview img')]
+              .some(img => img.naturalWidth === 30 && img.naturalHeight === 19))
+          }
+          const readSlot = () => page.evaluate(({ surface, pane }) => {
+            const { project, revision } = window.readCaseSteamDiagnostic()
+            const owner = surface === 'spine' ? project.caseInsert.spine.left : project.caseInsert.templates[pane]
+            return { slot: owner.logoSlots.find(s => s.label === 'Developer logo'), revision }
+          }, { surface, pane })
+          const before = await readSlot()
+          if (source === 'bundled') {
+            assert.equal(before.slot.imageDataUrl, null)
+            assert.equal(before.slot.imageSize, null)
+          } else {
+            assert.equal(before.slot.imageDataUrl, newer.dataUrl)
+            assert.deepEqual(before.slot.imageSize.contentBounds, newer.bounds)
+            measureLogoChanges(baseline, await capture('source-mode'), await readBoxes())
+          }
+          const layer = logos.first()
+          await layer.scrollIntoViewIfNeeded()
+          const box = await layer.boundingBox()
+          assert.ok(box)
+          const x = box.x + box.width / 2, y = box.y + box.height / 2
+          await page.mouse.move(x, y)
+          await page.mouse.down()
+          await page.mouse.move(x, y - 20, { steps: 4 })
+          await page.mouse.up()
+          await drain(page)
+          const moved = await readSlot()
+          assert.ok(moved.slot.layout.y < before.slot.layout.y, source + ' logo drag')
+          assert.equal(moved.revision, before.revision + 1)
+          assert.equal(moved.slot.id, before.slot.id)
+          assert.deepEqual(moved.slot.imageSource, before.slot.imageSource)
+          assert.equal(await page.evaluate(() => window.stepCaseHistoryDiagnostic('undo')), 'committed')
+          await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+          assert.deepEqual((await readSlot()).slot, before.slot)
+        }
+        if (surface === 'cover') {
+          await checkbox.uncheck()
+          await page.getByRole('checkbox', { name: 'Show publisher logo', exact: true }).check()
+          const publisher = await capture('undo')
+          measureLogoChanges(baseline, publisher, await readBoxes())
+          const extras = page.getByRole('region', { name: 'Additional publisher logos', exact: true })
+          await extras.getByRole('button', { name: 'Add additional logo', exact: true }).click()
+          const repeated = await readBoxes()
+          assert.equal(repeated.length, 2)
+          measureLogoChanges(publisher, await capture('redo'), [repeated[1]])
+        }
+      } finally { await page.close() }
+    })
+}
 
 test('paired spine developer logos add one history entry and preserve earlier edits', { timeout: 75_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })

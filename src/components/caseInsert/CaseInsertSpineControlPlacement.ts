@@ -1,3 +1,4 @@
+import { getRenderableLogoSlot } from '../../caseInsert/brandingLogoSlots'
 import type {
   JewelCaseSpineImageSlotKey,
 } from '../../caseInsert/jewelCaseTransitions'
@@ -86,9 +87,10 @@ export function getSpineImageSlotPlacementFields(
         layout,
       }) ?? CASE_INSERT_PERCENT_LAYOUT_RANGES
     : null
+  const renderSlot = role === 'logo' ? getRenderableLogoSlot(slot) : slot
   const ranges = viewportRanges ?? (role === 'background'
     ? getJewelCaseSpineBackgroundLayoutSliderRanges(side, slot, layout)
-    : getJewelCaseSpineImageSlotLayoutSliderRanges(side, slot, layout, role))
+    : getJewelCaseSpineImageSlotLayoutSliderRanges(side, renderSlot, layout, role))
 
   return applyLayoutSliderRanges(fields, ranges)
 }
