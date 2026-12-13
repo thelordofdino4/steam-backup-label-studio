@@ -336,3 +336,34 @@ test('typed-array and FileReader artwork encoders preserve the selected byte win
   })
   assert.deepEqual(actual, ['AP8AiQ==', 'AP8AiQ==', ''])
 })
+
+test('Case Open prepares large immutable artwork identities once and preserves the synchronous assignment identity', async () => {
+  const workers = []
+  const observe = worker => workers.push(worker.url())
+  page.on('worker', observe)
+  try {
+    const result = await page.evaluate(async () => {
+      const { createBlankJewelCaseSavedProject, normalizeSavedCaseInsertProject } = await import('/src/project/caseInsertProjectAdapters.ts')
+      const { captureNormalizedProjectSnapshot } = await import('/src/lifecycle/canonicalProject.ts')
+      const { prepareCaseOpenArtworkDigests, validateCapturedCasePresetAggregate } = await import('/src/caseInsert/presetAggregateIdentity.ts')
+      const make = () => {
+        const saved = createBlankJewelCaseSavedProject()
+        const source = 'data:image/png;base64,' + 'ABCD'.repeat(550000)
+        saved.caseInsert.templates.cover.background.imageDataUrl = source
+        saved.caseInsert.templates.cover.titleArtwork.imageDataUrl = source
+        return captureNormalizedProjectSnapshot(normalizeSavedCaseInsertProject(saved))
+      }
+      const before = validateCapturedCasePresetAggregate(make())
+      const staged = make()
+      await prepareCaseOpenArtworkDigests(staged)
+      await prepareCaseOpenArtworkDigests(staged)
+      const after = validateCapturedCasePresetAggregate(staged)
+      return [before.ok && before.aggregateContentIdentity, after.ok && after.aggregateContentIdentity]
+    })
+    assert.equal(typeof result[0], 'string')
+    assert.equal(result[0], result[1])
+    assert.equal(workers.filter(url => url.includes('caseInsertPresetIdentityDigest.worker')).length, 1)
+  } finally {
+    page.off('worker', observe)
+  }
+})

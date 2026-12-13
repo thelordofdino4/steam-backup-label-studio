@@ -18,6 +18,9 @@ type Section<Key extends 'templates' | 'spine'> = {
 }
 const validatedTemplates = new WeakMap<object, Section<'templates'>>()
 const validatedSpines = new WeakMap<object, Section<'spine'>>()
+// Keep the 512-square encoded control inline. The 1400-square fixture spends
+// a measurable part of first adoption hashing its 7.84 million character source.
+const LARGE_OPEN_SOURCE_LENGTH = 2 * 1024 * 1024
 const sourceDigests = new WeakMap<ProjectArtworkReference, string>()
 
 export const CASE_INSERT_PRESET_AGGREGATE_CONTENT_IDENTITY_PREFIX =
@@ -192,6 +195,47 @@ function failure(code: string): CaseInsertPresetAggregateContentValidationFailur
     status: 'invalid-aggregate-snapshot',
     code,
   })
+}
+
+/** Prepare expensive encoded-source hashes while Open is still staging. Only
+ * immutable lifecycle handles are keys. The synchronous validator also works
+ * without a worker and still checks the complete aggregate at adoption. */
+export async function prepareCaseOpenArtworkDigests(project: NormalizedCaseInsertProject) {
+  if (typeof Worker !== 'function' || !isCapturedCaseProject(project)) return
+  const sources = new Set<ProjectArtworkReference>()
+  function collect(record: object) {
+    for (const key of Object.keys(record)) {
+      const reference = ProjectArtworkReference.forProperty(record, key)
+      if (reference) {
+        if (reference.encodedLength >= LARGE_OPEN_SOURCE_LENGTH && !sourceDigests.has(reference)) sources.add(reference)
+      } else {
+        const child: unknown = Reflect.get(record, key)
+        if (child && typeof child === 'object') collect(child)
+      }
+    }
+  }
+  collect(project.caseInsert)
+  if (!sources.size) return
+
+  let worker: Worker | undefined
+  try {
+    const reader = new Worker(new URL('../presets/caseInsertPresetIdentityDigest.worker.ts', import.meta.url), { type: 'module' })
+    worker = reader
+    for (const reference of sources) {
+      // Submit just one string at a time. The worker uses the same fixed-size
+      // UTF-8 chunks as the validation path, including for legacy source text.
+      const digest = await new Promise<string>((resolve, reject) => {
+        reader.onmessage = (event: MessageEvent<string>) => resolve(event.data)
+        reader.onerror = reader.onmessageerror = () => reject(new Error('Artwork identity worker unavailable'))
+        reader.postMessage(ProjectArtworkReference.read(reference))
+      })
+      sourceDigests.set(reference, digest)
+    }
+  } catch {
+    // Unavailable workers leave the lazy synchronous identity path intact.
+  } finally {
+    worker?.terminate()
+  }
 }
 
 /** Assignment identities are reconstructed at Open, not persisted. Version 2
