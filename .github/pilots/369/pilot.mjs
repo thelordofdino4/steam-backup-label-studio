@@ -26,10 +26,6 @@ function record(event, details = {}) {
 function policy() {
   assert.match(readFileSync('docs/SOFTWARE_NAVIGATION.md', 'utf8'), /before each planned action/)
 }
-function nativeHelper(...args) {
-  const result = execFileSync(process.env.PICKER_HELPER, [exe, fixture, ...args], { timeout: 30000, encoding: 'utf8' })
-  record(args.length ? 'Native process identity' : 'Owned Windows Open dialog', { result: result.trim() })
-}
 const driver = spawn('tauri-driver.exe', ['--native-driver', process.env.EDGE_DRIVER], { stdio: 'inherit', windowsHide: true })
 let session
 async function request(method, path, payload) {
@@ -250,7 +246,7 @@ try {
       completedNativePings:pings.length,timeoutCount:overlapPing.filter(r=>!r[2]).length,webTimerSamples:ticks.length,
       maxWebTimerGapMs:ticks.length?Math.max(...ticks):null}
     record('Open measurement',metrics)
-    if(i<5){await click(await button('Main Menu'));await one('#home-title');await sleep(700)}
+    if(i<5){await panel('Project File');await click(await button('Main Menu'));await one('#home-title');await sleep(700)}
   }
   await shot('editor-preview',await one(selector))
   await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
