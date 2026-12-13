@@ -74,7 +74,7 @@ test('text editor smoke route setup opens the cover title editor in order', asyn
     ['expectVisible', 'case-insert-editor'],
     ['setNativeInputValue', '#game-title', 'Smoke Fixture Game'],
     ['wait', 100],
-    ['setSelectValue', 'smoke:case-template-pane-select', 'cover'],
+    ['clickSmoke', 'case-insert-surface-tab-front'],
     ['expectVisible', 'case-preview-cover'],
     ['ensureChecked', 'case-sidebar-text-block-cover-cover-title-text', true],
     ['clickSmoke', 'case-sidebar-edit-text-block-cover-cover-title-text'],

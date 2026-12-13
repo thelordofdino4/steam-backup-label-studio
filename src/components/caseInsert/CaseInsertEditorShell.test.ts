@@ -6,6 +6,9 @@ import {
   getCaseInsertNavigationSurfaceTabItems,
 } from '../editor/editorNavigationShellViewModel.ts'
 
+import { getCaseInsertFormatNavigationSurfaces } from '../../caseInsert/templateSurfaces.ts'
+import { jewelCaseInsertTemplate } from '../../templates/caseInsertTemplates.ts'
+
 const shellSource = readFileSync(
   'src/components/caseInsert/CaseInsertEditorShell.tsx',
   'utf8',
@@ -145,39 +148,19 @@ function collectSourceFiles(root: string): string[] {
   })
 }
 
-test('case insert editor shell passes supported surfaces from active template pane', () => {
-  assert.match(
-    shellSource,
-    /getCaseInsertSupportedNavigationSurfacesForPane/,
-  )
-  assert.match(
-    shellSource,
-    /const supportedNavigationSurfaces =\s*getCaseInsertSupportedNavigationSurfacesForPane\(activeTemplatePane\)/,
-  )
-  assert.match(
-    shellSource,
-    /<CaseInsertSurfaceTabs[\s\S]*supportedSurfaceIds=\{supportedNavigationSurfaces\}/,
-  )
-})
-
-test('case insert editor shell support model hides cover tabs and shows tray tabs', () => {
-  const coverItems = getCaseInsertNavigationSurfaceTabItems('front', [
-    'front',
-  ])
-  const trayItems = getCaseInsertNavigationSurfaceTabItems('spine', [
-    'back',
-    'spine',
-  ])
-
-  assert.equal(coverItems.length, 1)
-  assert.deepEqual(
-    trayItems.map(({ id, label, active }) => ({ id, label, active })),
-    [
-      { id: 'back', label: 'Back', active: false },
-      { id: 'spine', label: 'Spine', active: true },
-    ],
-  )
-  assert.equal(trayItems.some(({ id }) => id === 'front'), false)
+test('Case tabs expose the destinations supported by the physical format', () => {
+  const format = jewelCaseInsertTemplate
+  const surfaces = getCaseInsertFormatNavigationSurfaces(format)
+  assert.deepEqual(surfaces, ['front', 'back', 'spine'])
+  for (const selected of surfaces) {
+    const tabs = getCaseInsertNavigationSurfaceTabItems(selected, surfaces)
+    assert.deepEqual(tabs.map(tab => tab.id), surfaces)
+    assert.deepEqual(tabs.filter(tab => tab.active).map(tab => tab.id), [selected])
+  }
+  const frontOnly = (format.surfaces ?? []).filter(surface => surface.id === 'front')
+  assert.deepEqual(getCaseInsertFormatNavigationSurfaces({ ...format, surfaces: frontOnly }), ['front'])
+  assert.deepEqual(getCaseInsertFormatNavigationSurfaces({ ...format, regions: [] }), ['front', 'back'])
+  assert.deepEqual(getCaseInsertFormatNavigationSurfaces({ ...format, surfaces: [] }), [])
 })
 
 test('case insert editor shell renders setup panels before roles', () => {

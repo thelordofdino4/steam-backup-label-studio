@@ -165,7 +165,7 @@ async function setDiscTextMode(page, key, mode) {
 }
 
 async function setCasePane(page, paneId) {
-  await setSelectValue(smoke(page, 'case-template-pane-select'), paneId)
+  await clickSmoke(page, paneId === 'cover' ? 'case-insert-surface-tab-front' : 'case-insert-surface-tab-back')
   await expectVisible(page, `case-preview-${paneId}`)
 }
 

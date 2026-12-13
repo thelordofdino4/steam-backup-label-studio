@@ -53,25 +53,27 @@
 .case-insert-surface-tabs {
   display: grid;
   gap: 6px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 12px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
 }
 
 .case-insert-surface-tabs-shell {
-  align-items: stretch;
+  align-items: center;
+  background: #101218;
   display: grid;
   gap: 6px;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 38px;
   margin-bottom: 12px;
+  padding-block: 4px;
+  position: sticky;
+  /* The scrollport starts inside the sidebar padding. Pin to its visible edge. */
+  top: calc(0px - var(--editor-sidebar-content-inset));
+  z-index: 3;
 }
 
-.case-insert-surface-tabs-shell .case-insert-surface-tabs {
-  margin-bottom: 0;
-}
-
-.case-insert-surface-tabs-action {
-  align-items: stretch;
-  display: flex;
+.case-insert-sidebar {
+  scroll-padding-top: 56px;
+  scrollbar-gutter: stable;
 }
 
 .case-insert-surface-tab {
@@ -100,4 +102,18 @@
   border-color: #93c5fd;
   color: #f8fafc;
   font-weight: 700;
+}
+
+.case-insert-surface-tab[aria-selected="true"] {
+  box-shadow: inset 0 -3px #93c5fd;
+}
+
+.case-insert-surface-tab:focus-visible,
+.case-insert-surface-tabs-shell > button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+#case-surface-controls > .collapsible-panel > .panel-summary {
+  scroll-margin-block-start: var(--editor-role-scroll-inset);
 }

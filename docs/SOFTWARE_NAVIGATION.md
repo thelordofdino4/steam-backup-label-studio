@@ -2,6 +2,12 @@
 
 > Read before starting any SBLS testing and before every navigation/interaction attempt, including retries. Updated 2026-11-15 UTC. Subordinate to AGENTS.md, user authorization, and platform safety.
 
+## Case surface navigation (#306)
+
+From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine for the jewel case. Front opens the Cover Sheet. Back and Spine share the Tray Card. Template reports the sheet and its dimensions. The selected tab is the tab stop. Left/Right wrap and Home/End choose the first/last available surface. On Spine, Tab reaches the separate Mirror control. To check scrolling, expand a role and scroll the sidebar while observing the tab row and preview. On fresh Open, the saved sheet determines Front or Back.
+
+The first hosted #306 release check at 900x650 showed all tabs reachable after 640 px of sidebar scroll, with 24 px of older panel text visible above them. The sticky row started at the sidebar content inset. Align the row with the visible top edge and check its bounds after scroll. Starting the next size from Home also revealed the retained disposable project's unsaved-changes dialog. When intentionally replacing that fixture, use its Discard Changes button, then observe the fresh editor before proceeding.
+
 ## Required procedure
 
 1. Read this document from the tested checkout before each planned action or deterministic action batch. Inspect fresh native state and identify the authorized app.exe/window and control. Never reuse stale indices or coordinates.

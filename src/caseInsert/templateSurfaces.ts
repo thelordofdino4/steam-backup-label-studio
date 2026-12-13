@@ -3,6 +3,8 @@ import type {
   JewelCaseSurfaceId,
 } from '../templates/caseInsertTemplates.ts'
 
+import type { RectangularPrintTemplate } from '../types/template.ts'
+
 export type CaseInsertTemplatePaneId = 'cover' | 'tray'
 
 export type CaseInsertNavigationSurfaceId = JewelCaseSurfaceId | 'spine'
@@ -114,6 +116,18 @@ export function getCaseInsertSupportedNavigationSurfacesForPane(
   return paneConfig.hasSpine
     ? [paneConfig.surfaceId, 'spine']
     : [paneConfig.surfaceId]
+}
+
+/** Destinations available across all sheets of the selected print format. */
+export function getCaseInsertFormatNavigationSurfaces(
+  template: Pick<RectangularPrintTemplate, 'surfaces' | 'regions'>,
+): CaseInsertNavigationSurfaceId[] {
+  return CASE_INSERT_TEMPLATE_PANES.flatMap(pane => {
+    if (!template.surfaces?.some(surface => surface.id === pane.surfaceId)) return []
+    const hasSpine = pane.hasSpine && template.regions.some(region =>
+      region.surfaceId === pane.surfaceId && region.role === 'spine')
+    return hasSpine ? [pane.surfaceId, 'spine'] : [pane.surfaceId]
+  })
 }
 
 export function isCaseInsertNavigationSurfaceSupportedForPane(

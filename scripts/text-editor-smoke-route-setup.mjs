@@ -46,7 +46,7 @@ export function createTextEditorSmokeRouteSetup({
   }
 
   async function setCasePane(page, paneId) {
-    await setSelectValue(smoke(page, 'case-template-pane-select'), paneId)
+    await clickSmoke(page, paneId === 'cover' ? 'case-insert-surface-tab-front' : 'case-insert-surface-tab-back')
     await expectVisible(page, `case-preview-${paneId}`)
   }
 
@@ -96,7 +96,8 @@ export function createTextEditorSmokeRouteSetup({
   }
 
   async function openSpineTitle(page, side) {
-    await setCasePane(page, 'tray')
+    await clickSmoke(page, 'case-insert-surface-tab-spine')
+    await expectVisible(page, 'case-preview-tray')
     await turnOffSpineMirroringIfNeeded(page)
     await ensureChecked(page, `case-sidebar-spine-title-${side}`, true)
     await clickSmoke(page, `case-sidebar-edit-spine-title-${side}`)
