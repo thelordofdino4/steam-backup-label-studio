@@ -210,7 +210,7 @@ try {
   for(let i=0;i<=5;i++){
     await one('#home-title')
     await runScript(`
-      window.__openObservation?.stop();
+      window.__openObservation?.stop(); performance.clearResourceTimings(); performance.setResourceTimingBufferSize(2000);
       const target=arguments[0], obs={times:[],dom:null};
       const mark=()=>{if(obs.dom===null && document.querySelector(target)){obs.dom=performance.timeOrigin+performance.now(); watcher.disconnect()}};
       const watcher=new MutationObserver(mark);watcher.observe(document.body,{childList:true,subtree:true});
@@ -252,7 +252,41 @@ try {
   await panel('Project File');await click(await button('Export PNG'));await acceptExport('benchmark-export')
   const pixels=JSON.parse(execFileSync('python',['-c','from PIL import Image; import hashlib,json,sys; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps(dict(size=im.size,rgba=hashlib.sha256(im.tobytes()).hexdigest())))',join(folder,'benchmark-export.png')],{encoding:'utf8'}))
   assert.equal(sha(readFileSync(path)),expectedHash)
-  record('Completed',{scenario,pixels})
+  const oracle=(...args)=>execFileSync('python',[resolve('../harness/.github/pilots/369/parity.py'),...args],{encoding:'utf8'})
+  const image=join(folder,'marker.png')
+  oracle('create',image)
+  const role='//details[summary[.//*[@role="heading" and @aria-level="2" and normalize-space(.)="Game Title"]]]'
+  const openTitle=async()=>{
+    const section=await named(role)
+    if(!await prop(section,'open'))await click(await named(role+'/summary'))
+  }
+  await openTitle()
+  const toggle=await named(role+'//label[normalize-space(.)="Show game logo"]/input[@type="checkbox"]')
+  if(!await prop(toggle,'checked'))await click(toggle)
+  const upload=await one(disc?'#title-artwork-upload':'#cover-title-artwork-upload')
+  policy();await cmd('POST',element(upload,'value'),{text:image})
+  const shown=()=>waitFor('1400 by 1200 accepted title artwork',async()=>{
+    for(const img of await all(disc?'.disc-title-artwork-layer img':'.case-insert-title-artwork-control img'))
+      if(await prop(img,'naturalWidth')===1400 && await prop(img,'naturalHeight')===1200)return true
+  })
+  await shown()
+  await panel('Project File')
+  await click(await button('Save Project'))
+  await waitFor('atomic Save to original fixture copy',()=>sha(readFileSync(path))!==expectedHash,30000)
+  record('Saved native package with exact uploaded bytes and detected content bounds',JSON.parse(oracle('package',path,image)))
+  const editedExport=async name=>{
+    await panel('Project File');await click(await button('Export PNG'));await acceptExport(name)
+    const result=JSON.parse(oracle('png',join(folder,name+'.png')))
+    record('Edited production PNG',{name,...result});assert(result.markerPixels>0);return result
+  }
+  const edited=await editedExport('edited')
+  await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
+  await click(await one('[data-smoke-id="home-load-project"]'));await choose(path);await one(selector)
+  await openTitle();await shown()
+  const reopened=await editedExport('reopened')
+  assert.deepEqual(reopened,edited)
+  assert.equal(sha(readFileSync(join(fixtureFolder,'native-output.sbls'))),expectedHash)
+  record('Completed',{scenario,pixels,edited,reopened})
 } catch(error) {
   record('Stopped',{message:String(error.message).slice(0,1400),files:readdirSync(folder)})
   if(session){try{await shot('stopped');record('Observed WebView text',{text:(await visibleText()).slice(0,4800)})}catch{}}

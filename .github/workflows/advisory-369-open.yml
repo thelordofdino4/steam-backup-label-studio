@@ -6,10 +6,14 @@ permissions:
   contents: read
 jobs:
   layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        source: ['4e3e4280dd142391136fd817864decf5a6717978', 'f6add2d3bb9a56d07e699e3535eea8a1fcc15e8b']
     runs-on: windows-2022
     timeout-minutes: 42
     env:
-      TESTED_COMMIT: 4e3e4280dd142391136fd817864decf5a6717978
+      TESTED_COMMIT: ${{ matrix.source }}
     steps:
       - uses: actions/checkout@v6
         with:
