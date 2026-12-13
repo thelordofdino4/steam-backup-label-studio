@@ -204,13 +204,17 @@ export const CASE_INSERT_TRAY_DEFAULT_STEAM_TEXT_LIST_LAYOUTS: Record<
 export const CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT =
   { scale: 0.78, x: 50, y: 58, rotation: 90 } satisfies ProjectCaseInsertLayout
 
+export const CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT = {
+  ...CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT, y: 9,
+}
+
 const importedTrayLayoutOverrides: Record<string, Partial<ProjectCaseInsertLayout>> = {
-  'tray-description': { fontSizePt: 10, y: 30 },
+  'tray-description': { fontSizePt: 10, x: 67, y: 30 },
   'tray-feature-bullets': { fontSizePt: 10, y: 29 },
   'tray-minimum-requirements': { fontSizePt: 8, width: 43, y: 75 },
   'tray-recommended-requirements': { fontSizePt: 8, width: 43, y: 75 },
-  'tray-copyright-text': { fontSizePt: 7, width: 56, y: 95 },
-  'tray-legal-text': { fontSizePt: 7, width: 56, y: 95 },
+  'tray-copyright-text': { fontSizePt: 7, width: 88, y: 96 },
+  'tray-legal-text': { fontSizePt: 7, width: 88, y: 96 },
 }
 
 export function getImportedTrayTextLayout(id: string, singleRequirementsColumn = false) {
@@ -222,7 +226,7 @@ export function getImportedTrayTextLayout(id: string, singleRequirementsColumn =
     layout: {
       ...config.layout,
       ...importedTrayLayoutOverrides[id],
-      ...(singleRequirementsColumn ? { x: 50, y: 76, width: 90, fontSizePt: 7 } : {}),
+      ...(singleRequirementsColumn ? { x: 50, y: 76, width: 90, fontSizePt: 6.5 } : {}),
     },
   }
 }

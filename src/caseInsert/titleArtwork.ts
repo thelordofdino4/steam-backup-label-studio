@@ -24,6 +24,11 @@ import {
 import {
   createSteamArtworkCaseInsertImageSlotImage,
 } from './imageSlotSourceImport.ts'
+import {
+  CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
+  CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+} from './defaultImportLayouts.ts'
+import { createDefaultCaseInsertLayout } from './defaults.ts'
 import { getInitialImportedSpineTitleLayout } from './jewelCaseSpineTextActions.ts'
 import type { JewelCaseSpineSide } from './types.ts'
 import { imageSizesWithContentBoundsMatch } from '../image/imageContentBounds.ts'
@@ -266,12 +271,28 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
 ): ProjectJewelCaseState {
   const applySeed = (slot: ProjectCaseInsertImageSlot) =>
     applySteamCaseInsertTitleArtworkSeedToSlot(slot, seed)
+  function seedLogoPlacement(
+    slot: ProjectCaseInsertImageSlot,
+    initial: ProjectCaseInsertImageSlot['layout'],
+    placement: ProjectCaseInsertImageSlot['layout'],
+  ) {
+    const next = applySeed(slot)
+    if (seed.status !== 'seeded' || slot.imageDataUrl || slot.defaultSteamLogo) return next
+    const untouched = Object.entries(initial).every(([key, value]) =>
+      slot.layout[key as keyof typeof initial] === value)
+    return untouched ? { ...next, layout: { ...slot.layout, ...placement } } : next
+  }
+
   function importSpine(side: JewelCaseSpineSide): ProjectJewelCaseSpineSideState {
     const spine = caseInsert.spine[side]
     const initialLogo = seed.status === 'seeded' && !spine.titleArtwork.defaultSteamLogo && !spine.titleArtwork.imageDataUrl
     return {
       ...spine,
-      titleArtwork: applySeed(spine.titleArtwork),
+      titleArtwork: seedLogoPlacement(
+        spine.titleArtwork,
+        CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+        CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
+      ),
       title: initialLogo ? {
         ...spine.title,
         enabled: false,
@@ -290,7 +311,11 @@ export function applySteamCaseInsertTitleArtworkSeedToProject(
       },
       tray: {
         ...caseInsert.templates.tray,
-        titleArtwork: applySeed(caseInsert.templates.tray.titleArtwork),
+        titleArtwork: seedLogoPlacement(
+          caseInsert.templates.tray.titleArtwork,
+          createDefaultCaseInsertLayout(),
+          { x: 4, y: 1, scale: 0.52, rotation: 0 },
+        ),
       },
     },
     spine: {

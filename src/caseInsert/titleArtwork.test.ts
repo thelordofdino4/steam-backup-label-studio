@@ -24,7 +24,7 @@ import {
   setCustomCaseInsertTitleArtworkImage,
 } from './titleArtwork.ts'
 import {
-  CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+  CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
 } from './defaultImportLayouts.ts'
 
 const steamLogoAsset: SteamArtworkAsset = {
@@ -172,11 +172,11 @@ test('Steam case insert title artwork seed applies to cover, tray, and both spin
 
   assert.deepEqual(
     state.spine.left.titleArtwork.layout,
-    CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+    CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
   )
   assert.deepEqual(
     state.spine.right.titleArtwork.layout,
-    CASE_INSERT_DEFAULT_IMPORTED_SPINE_TITLE_ARTWORK_LAYOUT,
+    CASE_INSERT_COMPOSED_SPINE_LOGO_LAYOUT,
   )
   const trayPreviewLayout = createJewelCasePreviewLayout('jewelCase', 'back')
 
@@ -320,4 +320,18 @@ test('re-import keeps manually placed and hidden custom logos and authored spine
     assert.ok(canRestoreCaseInsertTitleArtworkDefaultSteamLogo(surface.titleArtwork))
   })
   assert.equal(applied.spine.left.title.enabled, true)
+})
+
+test('a first import respects already positioned empty logo and spine title slots', async () => {
+  const state = createDefaultProjectJewelCaseState('Portal 2')
+  state.templates.tray.titleArtwork.layout.x = 69
+  state.spine.left.title.layout.y = 72
+  state.spine.right.titleArtwork.layout.y = 64
+  const seed = await createSteamCaseInsertTitleArtworkSeed(
+    createSteamGame([steamLogoAsset]), { createSteamArtworkImage: async () => createImage() },
+  )
+  const after = applySteamCaseInsertTitleArtworkSeedToProject(state, seed)
+  assert.deepEqual(after.templates.tray.titleArtwork.layout, state.templates.tray.titleArtwork.layout)
+  assert.deepEqual(after.spine.left.title.layout, state.spine.left.title.layout)
+  assert.deepEqual(after.spine.right.titleArtwork.layout, state.spine.right.titleArtwork.layout)
 })
