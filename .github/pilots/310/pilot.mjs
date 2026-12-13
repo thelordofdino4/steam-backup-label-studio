@@ -216,6 +216,9 @@ try {
   const checkbox = ([,kind,id]) => '[data-smoke-id="case-sidebar-text-'+kind+'-tray-'+id+'"] input[type=checkbox]'
   const layer = ([,kind,id]) => '[data-preview-editable-id="case:tray:text-'+kind+':'+id+'"]'
   async function goBack(){
+    await panel('Template')
+    const select=await one('[data-smoke-id="case-template-pane-select"]')
+    if(await prop(select,'value')!=='tray')await click(await named('//select[@id="case-insert-active-template"]/option[normalize-space(.)="Tray Card"]'))
     await click(await back())
     await one('[data-smoke-id="case-preview-tray"]')
   }
@@ -240,7 +243,7 @@ try {
   await goBack()
   const initial=await states('first')
   if(scenario==='fresh'){
-    assert.match(results[0].text,/0 enabled, 4 hidden.*open Back.*Game Description Text.*Feature Bullets \/ Callouts.*System Requirements.*Legal Info/)
+    assert.match(results[0].text,/0 enabled, 4 hidden.*Choose Tray Card in Template, then Back.*Game Description Text.*Feature Bullets \/ Callouts.*System Requirements.*Legal Info/)
     assert(fields.every(f=>!initial[f[0]].enabled&&!initial[f[0]].visible))
     for(const f of fields.filter(f=>f[0]!=='recommended'))await toggle(f,true)
     const allOn=await states('enabled by named controls')
@@ -250,11 +253,11 @@ try {
     await toggle(fields[0],false)
     const hidden=await states('deliberately hidden')
     results.push(await importAndRead('hidden-repeat'))
-    assert.match(results[2].text,/3 enabled, 1 hidden.*open Back and enable it under Game Description Text\.$/)
+    assert.match(results[2].text,/3 enabled, 1 hidden.*Choose Tray Card in Template, then Back\. Enable text under Game Description Text\.$/)
     await goBack();assert.deepEqual(await states('after hidden repeat'),hidden)
   }else{
     if(scenario==='mixed-manual'){
-      assert.match(results[0].text,/1 enabled, 2 hidden.*open Back and enable it under Feature Bullets \/ Callouts, Legal Info\.$/)
+      assert.match(results[0].text,/1 enabled, 2 hidden.*Choose Tray Card in Template, then Back\. Enable text under Feature Bullets \/ Callouts, Legal Info\.$/)
     }else assert.match(results[0].text,/^No non-empty Steam back-cover text is available\. Text visibility settings were preserved\.$/)
     assert(initial.minimum.enabled && initial.minimum.visible)
     assert(!initial.description.enabled && !initial.description.visible)

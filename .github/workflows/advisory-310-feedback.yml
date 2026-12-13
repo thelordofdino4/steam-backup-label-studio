@@ -11,11 +11,11 @@ jobs:
       matrix:
         include:
           - surface: fresh
-            source: ca7164aa1458b54893d6dc67f1b2142640df2d43
+            source: d3951f75123012880c21b069360d243c42cac8ff
           - surface: mixed-manual
-            source: ca7164aa1458b54893d6dc67f1b2142640df2d43
+            source: d3951f75123012880c21b069360d243c42cac8ff
           - surface: all-manual
-            source: ca7164aa1458b54893d6dc67f1b2142640df2d43
+            source: d3951f75123012880c21b069360d243c42cac8ff
     runs-on: windows-2022
     timeout-minutes: 42
     env:
