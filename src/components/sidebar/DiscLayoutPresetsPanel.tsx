@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
   DiscGuidedProgressItem,
   DiscGuidedProgressItems,
@@ -13,9 +13,13 @@ import {
   useRegisteredWorkflowNavigationControl,
 } from '../editor/applicationWorkflowNavigation'
 
+import { listNamedDiscPresets, saveNamedDiscPreset, type NamedDiscPreset } from '../../presets/discUserPresetLibrary'
+import type { DiscUserPresetLayout } from '../../presets/discUserPresetLayout'
+
 export type DiscLayoutPresetsPanelProps = {
   guidedProgress: DiscGuidedProgressItems
-  onApplyPreset: (presetId: string) => boolean
+  onApplyPreset: (presetId: string, named?: NamedDiscPreset) => boolean
+  captureCurrentLayout: () => DiscUserPresetLayout
   onIncludeGuidedSlot: (slotId: DiscGuidedSlotId) => void
   onResetGuidedProgress: () => void
   onShowGuidedSlotAgain: (slotId: DiscGuidedSlotId) => void
@@ -56,6 +60,7 @@ function createGuidedProgressActions(
 export function DiscLayoutPresetsPanel({
   guidedProgress,
   onApplyPreset,
+  captureCurrentLayout,
   onIncludeGuidedSlot,
   onResetGuidedProgress,
   onShowGuidedSlotAgain,
@@ -77,7 +82,33 @@ export function DiscLayoutPresetsPanel({
   )
   const resetProgressButtonRef = useRef<HTMLButtonElement | null>(null)
   const pendingProgressFocusRef = useRef<readonly string[] | null>(null)
-  const selectedPreset = getDiscRolePreset(selectedPresetId)
+  const [namedPresets, setNamedPresets] = useState<NamedDiscPreset[]>([])
+  const [presetName, setPresetName] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [libraryStatus, setLibraryStatus] = useState('')
+  useEffect(() => {
+    let active = true
+    listNamedDiscPresets().then(items => {
+      if (active) setNamedPresets(current => [...new Map([...items, ...current].map(p => [p.id, p])).values()])
+    }).catch(() => { if (active) setLibraryStatus('Saved layouts could not be loaded on this device.') })
+    return () => { active = false }
+  }, [])
+  const named = namedPresets.find(item => item.id === selectedPresetId)
+  const selectedPreset = named ?? getDiscRolePreset(selectedPresetId)
+
+  async function saveCurrentLayout() {
+    if (saving || !presetName.trim()) return
+    setSaving(true)
+    try {
+      const preset = await saveNamedDiscPreset(presetName, captureCurrentLayout())
+      setNamedPresets(current => [...current, preset].sort((a,b) => a.name.localeCompare(b.name)))
+      setSelectedPresetId(preset.id)
+      setPresetName('')
+      setLibraryStatus('Saved ' + preset.name + ' on this device.')
+    } catch (error) {
+      setLibraryStatus(error instanceof Error ? error.message : 'The preset could not be saved on this device.')
+    } finally { setSaving(false) }
+  }
   const progressActions = createGuidedProgressActions(guidedProgress)
   const hasGuidedProgress = progressActions.length > 0
 
@@ -100,7 +131,7 @@ export function DiscLayoutPresetsPanel({
   }, [guidedProgress])
 
   function handleApplyPreset() {
-    if (!selectedPreset || !onApplyPreset(selectedPreset.id)) {
+    if (!selectedPreset || !onApplyPreset(selectedPreset.id, named)) {
       return
     }
 
@@ -173,6 +204,11 @@ export function DiscLayoutPresetsPanel({
             {preset.label}
           </option>
         ))}
+        {namedPresets.length > 0 && (
+          <optgroup label="Your layouts">
+            {namedPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+          </optgroup>
+        )}
       </select>
       <p className="hint">
         Presets are editable starting points. Applying one changes layout and
@@ -187,6 +223,13 @@ export function DiscLayoutPresetsPanel({
       >
         Apply preset
       </button>
+      <label className="field-label" htmlFor="disc-preset-name">Preset name</label>
+      <input id="disc-preset-name" maxLength={100} value={presetName}
+        onChange={event => setPresetName(event.target.value)} />
+      <button className="secondary-button" type="button" disabled={saving || !presetName.trim()}
+        onClick={saveCurrentLayout}>Save current layout as preset</button>
+      <p className="hint">Saved layouts use included items and whole-role styles. The destination keeps its artwork, words, word-level formatting and visibility.</p>
+      <div role="status">{libraryStatus}</div>
       {hasGuidedProgress ? (
         <section
           className="disc-guided-progress-section"

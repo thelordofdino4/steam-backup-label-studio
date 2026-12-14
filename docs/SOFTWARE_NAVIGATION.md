@@ -843,3 +843,7 @@ Open a disposable Disc project and expand Template. Choose a different Disc type
 For the recovery check, include an enabled image, straight text and a disabled custom logo near the hub. Compare native saved packages and decoded PNGs before review, after Cancel, after Apply and after Restore. On fresh Open, wait for the expected fixture image dimensions and positive layer bounds before measuring the preview. A newly mounted preview can briefly contain no images.
 
 On the first #311 native candidate, the selector showed Sticky while the metrics beside it still showed the committed Standard diameter of 120 mm. The metrics were reading the committed template. Verify the panel shows the candidate’s 117 mm while the preview, saved project and PNG still use Standard until Apply.
+
+### Named Disc layouts (#516)
+
+In a disposable Disc project, drag included artwork in the preview and adjust its size or frame in the owning role. In Layout Presets, enter a preset name and choose Save current layout as preset. The catalog is local to the app profile. To verify restart, close the isolated executable and start it again with the same test profile. From Home, open a different Disc project, choose the named entry under Your layouts and press Apply preset. Verify the toast immediately for skipped slots. Compare both projects' native Save and Export PNG outputs, including an extra destination item and a disabled source subtitle. Opening an incompatible Disc stock must leave the destination unchanged.

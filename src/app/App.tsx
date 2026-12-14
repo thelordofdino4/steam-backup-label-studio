@@ -7,6 +7,8 @@ import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
+import { applyNamedDiscPreset, captureCurrentDiscPreset } from './appNamedDiscPreset.ts'
+import type { NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
 import { createCaseTextRangeGesture } from '../hooks/useCaseArtworkDraft.ts'
 import {
@@ -1051,8 +1053,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
   }
 
-  function handleApplyDiscRolePreset(presetId: string) {
+  function handleApplyDiscRolePreset(presetId: string, named?: NamedDiscPreset) {
     if (finishBackgroundDrag().status !== 'success') return false
+    if (named && named.id === presetId) {
+      const result = unstable_batchedUpdates(() => applyNamedDiscPreset(applicationLifecycleRoot, renderedDisc,
+        selectedDiscTemplate, named, () => activeDiscPreset.recordPresetApplication(null, null, true)))
+      announceStatus(result.message)
+      return result.ok
+    }
     const session = getDiscSession()
     if (!session || !applicationLifecycleRoot.canCommitDiscBackground()) return false
     const background = session.project.background
@@ -2365,6 +2373,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           <DiscLayoutPresetsPanel
             guidedProgress={discGuidedPlaceholderPreview.progressItems}
             onApplyPreset={handleApplyDiscRolePreset}
+            captureCurrentLayout={() => captureCurrentDiscPreset(applicationLifecycleRoot, renderedDisc, selectedDiscTemplate)}
             onIncludeGuidedSlot={discGuidedPlaceholderPreview.includeSlot}
             onShowGuidedSlotAgain={discGuidedPlaceholderPreview.showSlotAgain}
             onResetGuidedProgress={discGuidedPlaceholderPreview.resetProgress}

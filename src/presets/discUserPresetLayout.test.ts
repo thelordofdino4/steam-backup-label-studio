@@ -5,11 +5,13 @@ import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { restoreSavedProjectState } from '../project/restoreProjectState.ts'
 import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechnicalMarks.ts'
 import { createDefaultProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
-import { DISC_TEXT_KEYS } from '../discText/constants.ts'
 import { captureDiscUserPresetLayout } from './discUserPresetLayout.ts'
 
 async function disc(source: string, imageWidth: number) {
   const project = await restoreSavedProjectState(createBlankDiscSavedProject())
+  project.discTextSettings.title = true
+  project.discTextSettings.subtitle = false
+  project.projectAdditionalArtwork.enabled = true
   project.manualGameTitle = source
   project.projectMetadata.title = source
   project.discTextHtmlSources.title = '<b>' + source + '</b>'
@@ -43,7 +45,8 @@ test('reusable Disc layout includes role styles and frames and omits all source 
   assert.deepEqual(a, before)
   assert.deepEqual(layout, captureDiscUserPresetLayout(b, b.template.selectedDiscTemplate))
   assert.doesNotMatch(JSON.stringify(layout), /SourceGameA|data:image|imageSize|sourceId|htmlSources|metadata/i)
-  assert.deepEqual(layout.text.map(item => item.role), DISC_TEXT_KEYS)
+  assert.ok(layout.text.some(item => item.role === 'title'))
+  assert.ok(!layout.text.some(item => item.role === 'subtitle'))
   const title = layout.text.find(item => item.role === 'title')!
   assert.deepEqual(title.layout, a.discTextLayout.title)
   assert.deepEqual(title.style, a.discTextStyles.title)
@@ -58,7 +61,7 @@ test('reusable Disc layout includes role styles and frames and omits all source 
   assert.equal(title.style.color, '#662277')
 })
 
-test('named mark families and repeated layouts retain their authored order, including hidden placements', async () => {
+test('excluded marks and disabled repeated items produce no preset slots', async () => {
   const project = await disc('distinct source', 480)
   const template = project.template.selectedDiscTemplate
   const windows = createDefaultProjectPlatformMarkAsset('windows', template)
@@ -73,8 +76,8 @@ test('named mark families and repeated layouts retain their authored order, incl
     ] },
   }
   const layout = captureDiscUserPresetLayout(project, template)
-  assert.deepEqual(layout.platformMarks, [{ role: 'windows', layout: { x: 6, y: 8, scale: 0.7 }, theme: 'dark' }])
+  assert.deepEqual(layout.platformMarks, [])
   assert.deepEqual(layout.technicalMarks.map(mark => mark.role), ['audio'])
-  assert.deepEqual(layout.technicalMarks[0].additional, [{ x: 3, y: 12, scale: 1.2 }, { x: 1, y: 35, scale: 0.9 }])
+  assert.deepEqual(layout.technicalMarks[0].additional, [{ x: 1, y: 35, scale: 0.9 }])
   assert.doesNotMatch(JSON.stringify(layout), /project-a-|third|first/)
 })

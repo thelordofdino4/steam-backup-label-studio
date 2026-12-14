@@ -324,11 +324,12 @@ Image dimensions and active-content bounds belong to the destination artwork.
 The Disc owner has no separately authored rectangular viewport ratio to capture.
 The Case reserved viewport is a separate owner.
 
+Only included source roles contribute slots. A disabled subtitle contributes no text slot. Each included additional artwork contributes one slot with its own placement and frame. Destinations retain their item visibility, text, images and identifiers. Repeated artwork and logos match existing usable items by role and order. Apply reports skipped source slots and leaves extra destination items alone. The named library lives on the device and survives restarting the app.
+
 The capture copies the scalar layout values into fresh slots. The source
 project's names, object IDs, text, HTML, metadata, source bindings and image
 payloads stay in the project. Character-range formatting lives in that HTML.
-Transferring a range between different titles and assigning missing repeated
-slots require explicit product rules before they become part of Apply.
+Whole-role styles transfer. Word-level formatting remains attached to the destination text. Missing repeated slots are skipped. Apply requires matching physical Disc dimensions and uses the existing checked document transaction.
 Marketplace, sharing and independent layer creation are outside #516.
 
 Current role/navigation definitions live in:

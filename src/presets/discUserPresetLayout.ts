@@ -1,26 +1,37 @@
 import { DISC_TEXT_KEYS } from '../discText/constants.ts'
 import { normalizeDiscTextStyle } from '../discText/styles.ts'
 import type { DiscTextLayout } from '../discText/types.ts'
+import { shouldRenderAdditionalArtworkElement } from '../project/projectAdditionalArtwork.ts'
+import { shouldRenderRatingBadge, shouldRenderSupplementalUskRatingBadge } from '../project/projectRatingBadge.ts'
+import { shouldRenderTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeAdditionalArtworkFrame } from '../project/additionalArtworkFrame.ts'
 import { getProjectPlatformMarkAsset, PLATFORM_MARK_OPTIONS } from '../project/projectPlatformMarks.ts'
 import { getProjectTechnicalMarkAsset, TECHNICAL_MARK_OPTIONS } from '../project/projectTechnicalMarks.ts'
 import type { RestoredProjectState } from '../project/restoreProjectState.ts'
 import type { DiscTemplate } from '../types/template.ts'
 
-type DiscLayoutOwners = Pick<RestoredProjectState,
+export type DiscLayoutOwners = Pick<RestoredProjectState,
   | 'backgroundScale' | 'backgroundOffset' | 'projectTitleArtwork' | 'projectRatingBadge'
   | 'projectMediaMark' | 'projectLogoAssets' | 'projectPlatformMarks' | 'projectTechnicalMarks'
   | 'projectAdditionalArtwork' | 'discTextStyles' | 'discTextLayout' | 'projectDiscNumberArtwork'
+  | 'projectMetadata' | 'discTextSettings' | 'backgroundImageUrl' | 'isBackgroundArtworkEnabled'
   | 'steamLogoPlacement' | 'steamBannerColors' | 'steamBannerLockupLayout'
 >
 
-function placement({ x, y, scale }: { x: number; y: number; scale: number }) {
+export function placement({ x, y, scale }: { x: number; y: number; scale: number }) {
   return { x, y, scale }
 }
 
-function textPlacement(layout: DiscTextLayout): DiscTextLayout {
+export function textPlacement(layout: DiscTextLayout): DiscTextLayout {
   const { x, y, width, scale, fontSizePt, align, mode, arcDegrees, arcSide, avoidVisualElements } = layout
   return { x, y, width, scale, fontSizePt, align, mode, arcDegrees, arcSide, avoidVisualElements }
+}
+
+export function discPresetGeometry(template: DiscTemplate) {
+  const { outerDiameterMm, printableDiameterMm, safeDiameterMm, innerHoleDiameterMm,
+    physicalCenterHoleDiameterMm, bleedDiameterMm } = template
+  return { outerDiameterMm, printableDiameterMm, safeDiameterMm, innerHoleDiameterMm,
+    physicalCenterHoleDiameterMm, bleedDiameterMm: bleedDiameterMm ?? outerDiameterMm }
 }
 
 /** Copy the fields owned by the layout controls. Artwork, markup, metadata and
@@ -31,42 +42,39 @@ export function captureDiscUserPresetLayout(owners: DiscLayoutOwners, template: 
     projectPlatformMarks: platforms, projectTechnicalMarks: technical,
     steamBannerColors: colors, steamBannerLockupLayout: lockup, projectDiscNumberArtwork: discNumber,
   } = owners
-  const { outerDiameterMm, printableDiameterMm, safeDiameterMm, innerHoleDiameterMm,
-    physicalCenterHoleDiameterMm, bleedDiameterMm } = template
   return {
-    geometry: { outerDiameterMm, printableDiameterMm, safeDiameterMm, innerHoleDiameterMm,
-      physicalCenterHoleDiameterMm, bleedDiameterMm: bleedDiameterMm ?? outerDiameterMm },
-    background: { scale: owners.backgroundScale, x: owners.backgroundOffset.x, y: owners.backgroundOffset.y },
-    titleArtwork: placement(owners.projectTitleArtwork.layout),
-    rating: placement(rating.layout),
-    usk: placement(rating.uskBadge.layout),
-    media: { layout: placement(media.layout), theme: media.theme },
-    developerLogo: placement(logos.developerLogoLayout),
-    publisherLogo: placement(logos.publisherLogoLayout),
-    additionalDeveloperLogos: logos.additionalDeveloperLogos.map(asset => placement(asset.layout)),
-    additionalPublisherLogos: logos.additionalPublisherLogos.map(asset => placement(asset.layout)),
+    geometry: discPresetGeometry(template),
+    background: owners.isBackgroundArtworkEnabled && owners.backgroundImageUrl
+      ? { scale: owners.backgroundScale, x: owners.backgroundOffset.x, y: owners.backgroundOffset.y } : null,
+    titleArtwork: shouldRenderTitleArtwork(owners.projectTitleArtwork) ? placement(owners.projectTitleArtwork.layout) : null,
+    rating: shouldRenderRatingBadge(owners.projectMetadata, rating) ? placement(rating.layout) : null,
+    usk: shouldRenderSupplementalUskRatingBadge(owners.projectMetadata, rating) ? placement(rating.uskBadge.layout) : null,
+    media: media.layout.enabled ? { layout: placement(media.layout), theme: media.theme } : null,
+    developerLogo: logos.developerLogoDataUrl && logos.developerLogoLayout.enabled ? placement(logos.developerLogoLayout) : null,
+    publisherLogo: logos.publisherLogoDataUrl && logos.publisherLogoLayout.enabled ? placement(logos.publisherLogoLayout) : null,
+    additionalDeveloperLogos: logos.additionalDeveloperLogos.filter(asset => asset.layout.enabled && asset.imageDataUrl).map(asset => placement(asset.layout)),
+    additionalPublisherLogos: logos.additionalPublisherLogos.filter(asset => asset.layout.enabled && asset.imageDataUrl).map(asset => placement(asset.layout)),
     platformMarks: PLATFORM_MARK_OPTIONS.filter(({ value }) =>
-      platforms.assets[value] || platforms.values.includes(value)
+      platforms.values.includes(value) && getProjectPlatformMarkAsset(platforms, value, template).layout.enabled
     ).map(({ value }) => {
       const asset = getProjectPlatformMarkAsset(platforms, value, template)
       return { role: value, layout: placement(asset.layout), theme: asset.theme }
     }),
-    technicalMarks: TECHNICAL_MARK_OPTIONS.filter(({ value }) =>
-      technical.assets[value] || technical.values.includes(value) || technical.additionalAssets?.[value]?.length
-    ).map(({ value }) => ({
-      role: value,
-      primary: placement(getProjectTechnicalMarkAsset(technical, value, template).layout),
-      additional: (technical.additionalAssets?.[value] ?? []).map(asset => placement(asset.layout)),
-    })),
-    additionalArtwork: owners.projectAdditionalArtwork.elements.map(asset => ({
+    technicalMarks: TECHNICAL_MARK_OPTIONS.filter(({ value }) => technical.values.includes(value)).flatMap(({ value }) => {
+      const asset = getProjectTechnicalMarkAsset(technical, value, template)
+      const primary = asset.layout.enabled ? placement(asset.layout) : null
+      const additional = (technical.additionalAssets?.[value] ?? []).filter(item => item.layout.enabled).map(item => placement(item.layout))
+      return primary || additional.length ? [{ role: value, primary, additional }] : []
+    }),
+    additionalArtwork: owners.projectAdditionalArtwork.elements.filter(asset => shouldRenderAdditionalArtworkElement(owners.projectAdditionalArtwork, asset)).map(asset => ({
       layout: placement(asset.layout), frame: normalizeAdditionalArtworkFrame(asset.frame),
     })),
-    text: DISC_TEXT_KEYS.map(role => ({
+    text: DISC_TEXT_KEYS.filter(role => owners.discTextSettings[role]).map(role => ({
       role, layout: textPlacement(owners.discTextLayout[role]),
       style: normalizeDiscTextStyle(role, owners.discTextStyles[role]),
     })),
-    discNumber: { mode: discNumber.mode, badgeSet: discNumber.badgeSet },
-    steamBanner: {
+    discNumber: owners.discTextSettings.discNumber ? { mode: discNumber.mode, badgeSet: discNumber.badgeSet } : null,
+    steamBanner: owners.steamLogoPlacement === 'none' ? null : {
       placement: owners.steamLogoPlacement,
       colors: { gradientStart: colors.gradientStart, gradientEnd: colors.gradientEnd, accent: colors.accent },
       lockup: { scale: lockup.scale, offsetX: lockup.offsetX, offsetY: lockup.offsetY },
@@ -75,3 +83,11 @@ export function captureDiscUserPresetLayout(owners: DiscLayoutOwners, template: 
 }
 
 export type DiscUserPresetLayout = ReturnType<typeof captureDiscUserPresetLayout>
+
+export function countDiscPresetSlots(layout: DiscUserPresetLayout) {
+  const fixed = [layout.background, layout.titleArtwork, layout.rating, layout.usk, layout.media,
+    layout.developerLogo, layout.publisherLogo, layout.steamBanner].filter(Boolean).length
+  return fixed + layout.text.length + layout.additionalArtwork.length + layout.platformMarks.length +
+    layout.additionalDeveloperLogos.length + layout.additionalPublisherLogos.length +
+    layout.technicalMarks.reduce((count, mark) => count + Number(mark.primary !== null) + mark.additional.length, 0)
+}
