@@ -350,6 +350,7 @@ try {
     await pointer('pointerUp',0);await up(S);const e=await state();assert(!e.armed&&!e.panning)
     record('Space plus primary drag and keyup cleanup',{origin:q,before:b,drag:d,end:e})
   }
+  let lastWinTarget = [0, 0]
   async function middleDrag(){
     await enlarge()
     const wa='/session/'+winSession
@@ -363,10 +364,12 @@ try {
     const moveWin=async(x,y)=>{
       const g=geom(x,y),sx=x+g.origin[0],sy=y+g.origin[1]
       assert(g.foreground&&g.overApp&&sx>=0&&sy>=0&&sx<g.screen[0]&&sy<g.screen[1],'Point is on foreground owned native window')
-      policy();await win('POST',wa+'/moveto',{xoffset:sx,yoffset:sy})
+      const offset = [sx-lastWinTarget[0], sy-lastWinTarget[1]]
+      policy();await win('POST',wa+'/moveto',{xoffset:offset[0],yoffset:offset[1]})
       const at=geom(x,y)
-      record('Native pointer mapping',{client:[x,y],target:[sx,sy],before:g.cursor,after:at.cursor,owned:at.overApp})
+      record('Native pointer mapping',{client:[x,y],target:[sx,sy],offset,lastWinTarget,before:g.cursor,after:at.cursor,owned:at.overApp})
       assert(at.foreground&&at.overApp&&Math.abs(at.cursor[0]-sx)<=1&&Math.abs(at.cursor[1]-sy)<=1,'Verified native pointer position')
+      lastWinTarget = [sx,sy]
     }
     await moveWin(mid.x,mid.y)
     const start=await state()
