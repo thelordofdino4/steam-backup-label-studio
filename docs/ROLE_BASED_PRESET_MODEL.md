@@ -301,9 +301,35 @@ semantic replacement or explicit preset reapplication. Each targeted result
 replaces only its matching slot in the active resolved definition, so point,
 Title, OS, and Legal refinements coexist. Guided
 placeholder projection consumes that same active resolved definition and hides
-unsupported slots instead of falling back to nominal geometry. Custom preset
-storage, Save as Preset, editing, import/export UI, and repeatable placement
-intents remain deferred.
+unsupported slots instead of falling back to nominal geometry.
+
+### Named Disc layouts from the editor (#516)
+
+Jp expanded #168 to require saving and reusing a layout from the ordinary editor.
+#516 owns the first Disc slice. Its capture reads the existing feature owners.
+The product gate also requires a named library entry that survives restart and
+one checked Apply to a second project. The original built-ins retain their
+existing definitions and behavior.
+
+| Source control | Reusable layout fields in the Disc capture |
+| --- | --- |
+| Background and fixed artwork/mark roles | Background scale and offset. Title artwork, rating, supplemental USK, media and company logo positions and scale. Media and platform mark themes. |
+| Additional artwork and logos | Per-slot position and scale. Artwork frame enablement, color, width, rectangle/circle shape, solid/rocky style, lumpiness, jaggedness and roughness offset. Platform and technical roles use their known mark kind. Additional items retain their order inside each role. |
+| Disc text rows | Position, width, scale, point size, alignment, straight/curved mode, arc angle and side, and visual avoidance. Whole-row font family, color, bold, italic, underline, contrast, backplate color/opacity/padding and border color/radius/thickness, with their enable switches. |
+| Disc number and Steam branding | Disc number display mode and badge set. Banner placement, gradient and accent colors, lockup scale and offsets. |
+
+The Disc artwork owner stores source image dimensions and a display scale.
+Rectangle frames follow the image aspect; circle frames have their own shape.
+Image dimensions and active-content bounds belong to the destination artwork.
+The Disc owner has no separately authored rectangular viewport ratio to capture.
+The Case reserved viewport is a separate owner.
+
+The capture copies the scalar layout values into fresh slots. The source
+project's names, object IDs, text, HTML, metadata, source bindings and image
+payloads stay in the project. Character-range formatting lives in that HTML.
+Transferring a range between different titles and assigning missing repeated
+slots require explicit product rules before they become part of Apply.
+Marketplace, sharing and independent layer creation are outside #516.
 
 Current role/navigation definitions live in:
 
