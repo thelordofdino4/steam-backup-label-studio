@@ -990,6 +990,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     workflow: discGuidedWorkflow,
     activePresetState: activeDiscPreset.activePresetState,
     resetProgress: () => handleDiscGuidedDocumentEdit({ kind: 'reset-guided-progress' }),
+    namedActions: {
+      choose: slotId => { if (renderedDisc) applicationLifecycleRoot.preferNamedGuide(renderedDisc, slotId) },
+      omit: slotId => handleDiscGuidedDocumentEdit({ kind: 'omit-named-slot', slotId }),
+    },
     editSlot: (action, slotId) => handleDiscGuidedDocumentEdit({ kind: 'edit-guided-slot', action, slotId }),
   })
 
@@ -1033,7 +1037,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
   }
 
-  function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' }>) {
+  function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' | 'omit-named-slot' }>) {
     if (finishBackgroundDrag().status !== 'success') return
     const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
     if (!basis) return

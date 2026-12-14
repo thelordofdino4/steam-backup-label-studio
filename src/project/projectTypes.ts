@@ -515,6 +515,8 @@ export type SavedCaseInsertEditorState = {
 }
 
 export type SavedDiscGuidedLayoutState = {
+  /** Content-free Disc layout, validated by the named-preset codec on read. */
+  namedLayout?: unknown
   id: string
   version: number
   omittedSlotIds: string[]

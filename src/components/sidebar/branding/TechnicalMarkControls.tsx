@@ -44,9 +44,11 @@ type TechnicalMarkSetupControlsProps = Pick<
 }
 
 function AddTechnicalMarkAssetButton({
+  id,
   label,
   onClick,
 }: {
+  id: string
   label: string
   onClick: () => void
 }) {
@@ -54,6 +56,7 @@ function AddTechnicalMarkAssetButton({
     <button
       className="secondary-button icon-text-button spacing-top"
       type="button"
+      id={id}
       onClick={onClick}
     >
       <PlusIcon />
@@ -103,14 +106,14 @@ export function TechnicalMarkSetupControls({
 
   return (
     <div>
-      <label className="field-label"><input type="checkbox" checked={isEnabled} onChange={(event) => toggleEnabled(event.target.checked)} /> Show technical marks</label>
+      <label className="field-label"><input id={fieldId('disc-technical-enable')} type="checkbox" checked={isEnabled} onChange={(event) => toggleEnabled(event.target.checked)} /> Show technical marks</label>
       {!isEnabled ? null : (
         <>
           <div className="platform-mark-selection-group spacing-top">
             <span className="field-label">Technical mark types</span>
             <div className="disc-mark-checkbox-list">
               {TECHNICAL_MARK_OPTIONS.map((option) => (
-                <label key={option.value} className="field-label"><input type="checkbox" checked={enabledValues.includes(option.value)} onChange={(event) => handleTechnicalMarkToggle(option.value, event.target.checked)} /> {option.label}</label>
+                <label key={option.value} className="field-label"><input id={fieldId('disc-technical-enable-' + option.value)} type="checkbox" checked={enabledValues.includes(option.value)} onChange={(event) => handleTechnicalMarkToggle(option.value, event.target.checked)} /> {option.label}</label>
               ))}
             </div>
           </div>
@@ -190,6 +193,7 @@ export function TechnicalMarkSetupControls({
                   {renderLayoutControls?.(value, label, asset, assetId)}
                   {entryIndex === entries.length - 1 ? (
                     <AddTechnicalMarkAssetButton
+                      id={fieldId('disc-technical-add-' + value)}
                       label={label}
                       onClick={() => handleAddTechnicalMarkAsset(value)}
                     />

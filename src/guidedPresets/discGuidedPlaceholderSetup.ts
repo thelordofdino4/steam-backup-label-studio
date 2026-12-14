@@ -35,6 +35,7 @@ export type DiscGuidedPlaceholderActionViewModel = Readonly<{
   actionGeometry: DiscGuidedPlaceholderViewModel['actionGeometry']
   lifecycle: DiscGuidedPlaceholderViewModel['lifecycle']
   setup: DiscGuidedPlaceholderSetup
+  namedAction?: DiscGuidedPlaceholderViewModel['namedAction']
 }>
 
 function createAction(
@@ -202,6 +203,9 @@ export function createDiscGuidedPlaceholderActionViewModels(
     label: placeholder.label,
     actionGeometry: placeholder.actionGeometry,
     lifecycle: placeholder.lifecycle,
-    setup: getDiscGuidedPlaceholderSetup(placeholder.setupKind),
+    ...(placeholder.namedAction ? { namedAction: placeholder.namedAction } : {}),
+    setup: placeholder.setupKind === 'named-owner'
+      ? createMenu('Set up ' + placeholder.label, [])
+      : getDiscGuidedPlaceholderSetup(placeholder.setupKind),
   })))
 }

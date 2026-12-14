@@ -1,6 +1,6 @@
-import type { DiscPresetSiblingFields } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
+import type { DiscPresetSiblingFields } from '../lifecycle/discPresetSiblingFields.ts'
 import { normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
-import { countDiscPresetSlots, discPresetGeometry, placement, textPlacement, type DiscLayoutOwners, type DiscUserPresetLayout } from '../presets/discUserPresetLayout.ts'
+import { discPresetGeometry, placement, textPlacement, type DiscLayoutOwners, type DiscUserPresetLayout } from '../presets/discUserPresetLayout.ts'
 import { normalizeDiscTextStyle } from '../discText/styles.ts'
 import { normalizeAdditionalArtworkFrame } from '../project/additionalArtworkFrame.ts'
 import { getProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
@@ -12,24 +12,23 @@ type Point = NonNullable<DiscUserPresetLayout['titleArtwork']>
 
 /** Match existing destination slots only. Destination content and per-item identity
  * come exclusively from the current owners. No stored object is a project patch. */
-export function planDiscUserPreset(layout: DiscUserPresetLayout, dest: DiscLayoutOwners, template: DiscTemplate, existingText: SavedDiscProject['discText']) {
+export function planDiscUserPreset(layout: DiscUserPresetLayout, dest: DiscLayoutOwners, template: DiscTemplate, existingText: SavedDiscProject['discText'], targetId?: string) {
   if (!normalizedProjectValueMatches(layout.geometry, discPresetGeometry(template))) {
     return { ok: false as const, message: 'This preset needs matching Disc template dimensions.' }
   }
   const fields: DiscPresetSiblingFields = {}
-  let skipped = 0
+
   function match<T>(slot: T | null, present: unknown, apply: (slot: T) => void) {
     if (!slot) return
     if (present) apply(slot)
-    else skipped++
+
   }
-  function repeated<S, T>(slots: S[], targets: T[], present: (value: T) => boolean, apply: (target: T, slot: S) => T) {
+  function repeated<S, T extends { id?: string }>(slots: S[], targets: T[], present: (value: T) => boolean, apply: (target: T, slot: S) => T) {
     let used = 0
     const values = targets.map(target => {
-      if (used === slots.length || !present(target)) return target
+      if (used === slots.length || !present(target) || (targetId !== undefined && target.id !== targetId)) return target
       return apply(target, slots[used++])
     })
-    skipped += slots.length - used
     return values
   }
   const positioned = <T extends Point>(target: T, slot: Point): T => ({ ...target, ...placement(slot) })
@@ -70,7 +69,6 @@ export function planDiscUserPreset(layout: DiscUserPresetLayout, dest: DiscLayou
   const primaryMarks = { ...tech.assets }, extras = { ...tech.additionalAssets }
   for (const slot of layout.technicalMarks) {
     if (!tech.values.includes(slot.role)) {
-      skipped += Number(slot.primary !== null) + slot.additional.length
       continue
     }
     if (slot.primary) {
@@ -97,8 +95,5 @@ export function planDiscUserPreset(layout: DiscUserPresetLayout, dest: DiscLayou
     fields.steamBackupLogo = { placement: b.placement, bannerColors: b.colors, lockupLayout: b.lockup }
   })
   const background = layout.background && dest.backgroundImageUrl ? layout.background : null
-  if (layout.background && !background) skipped++
-  if (skipped === countDiscPresetSlots(layout)) return { ok: false as const,
-    message: 'No matching Disc slots. Skipped ' + skipped + (skipped === 1 ? ' slot.' : ' slots.') }
-  return { ok: true as const, fields, background, skipped }
+  return { ok: true as const, fields, background }
 }

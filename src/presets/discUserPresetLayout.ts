@@ -7,16 +7,34 @@ import { shouldRenderTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeAdditionalArtworkFrame } from '../project/additionalArtworkFrame.ts'
 import { getProjectPlatformMarkAsset, PLATFORM_MARK_OPTIONS } from '../project/projectPlatformMarks.ts'
 import { getProjectTechnicalMarkAsset, TECHNICAL_MARK_OPTIONS } from '../project/projectTechnicalMarks.ts'
-import type { RestoredProjectState } from '../project/restoreProjectState.ts'
+import type { ProjectMetadata, ProjectTitleArtwork, ProjectRatingBadge, ProjectMediaMark, ProjectLogoAssets,
+  ProjectAdditionalArtwork, ProjectPlatformMarks, ProjectTechnicalMarks, ProjectDiscNumberArtwork,
+  BackgroundOffset, SteamBannerColors, SteamBannerLockupLayout } from '../project/projectTypes.ts'
+import type { DiscTextLayoutSettings, DiscTextSettings, SteamLogoPlacement } from '../discText/types.ts'
+import type { DiscTextStyleSettings } from '../discText/styles.ts'
 import type { DiscTemplate } from '../types/template.ts'
 
-export type DiscLayoutOwners = Pick<RestoredProjectState,
-  | 'backgroundScale' | 'backgroundOffset' | 'projectTitleArtwork' | 'projectRatingBadge'
-  | 'projectMediaMark' | 'projectLogoAssets' | 'projectPlatformMarks' | 'projectTechnicalMarks'
-  | 'projectAdditionalArtwork' | 'discTextStyles' | 'discTextLayout' | 'projectDiscNumberArtwork'
-  | 'projectMetadata' | 'discTextSettings' | 'backgroundImageUrl' | 'isBackgroundArtworkEnabled'
-  | 'steamLogoPlacement' | 'steamBannerColors' | 'steamBannerLockupLayout'
->
+export type DiscLayoutOwners = {
+  projectMetadata: ProjectMetadata
+  projectTitleArtwork: ProjectTitleArtwork
+  projectRatingBadge: ProjectRatingBadge
+  projectMediaMark: ProjectMediaMark
+  projectLogoAssets: ProjectLogoAssets
+  projectPlatformMarks: ProjectPlatformMarks
+  projectTechnicalMarks: ProjectTechnicalMarks
+  projectAdditionalArtwork: ProjectAdditionalArtwork
+  projectDiscNumberArtwork: ProjectDiscNumberArtwork
+  discTextStyles: DiscTextStyleSettings
+  discTextLayout: DiscTextLayoutSettings
+  discTextSettings: DiscTextSettings
+  backgroundScale: number
+  backgroundOffset: BackgroundOffset
+  backgroundImageUrl: string | null
+  isBackgroundArtworkEnabled: boolean
+  steamLogoPlacement: SteamLogoPlacement
+  steamBannerColors: SteamBannerColors
+  steamBannerLockupLayout: SteamBannerLockupLayout
+}
 
 export function placement({ x, y, scale }: { x: number; y: number; scale: number }) {
   return { x, y, scale }

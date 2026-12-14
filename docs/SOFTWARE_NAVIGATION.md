@@ -857,3 +857,10 @@ The first #518 fixture generator stopped before launch because the native-test P
 The #518 source native drag, resize, frame styling and named Save all passed. The driver-close guard then stopped before DELETE because its copied verifier required a Disc preview. Verify the exact executable hash, driver and Case preview before ending the Case session; preserve the profile for restart.
 On #518, the second project loaded the persisted name and Apply reported one unmatched slot. The saved legacy preset attachment compared identically except for applicationRevision advancing from 1 to 2. replaceSessionProject advances the historical application generation on every accepted Case content edit, including Undo/Redo. Check that counter separately, compare attachment and full saved content, then continue from the saved applied state.
 The corrected restart passed. Native package assertions preserved the historical attachment and checked its advancing revision. Both sheet exports matched after fresh Open, and Undo restored both original PNGs. For reordered platform/technical marks, also verify known mark kind before matching repeated items; an OS-specific placement belongs to the same OS in the destination.
+
+### Disc named layout guides (#521)
+
+On a fresh Standard Disc, expand **Layout Presets**, select the named layout, then choose **Apply preset**. Inspect the labeled buttons on the canvas. Choose a guide and use its setup action to reach the corresponding editor control. Some owners require enabling the feature before choosing a file. For additional artwork, add an element if needed, then supply its image. An empty row still needs content. **Remove from layout** omits that guide. Save an unfinished project and open the package to continue filling it.
+
+The Windows baseline on `df48421d` showed eight guide buttons for **Classic Top Title** and zero for a named layout. The named Apply path cleared the project’s guided state after counting unmatched slots. Use separate fresh projects for this comparison. For export exclusion, compare decoded pixels of the same blank destination before and after applying an all-unmatched preset.
+

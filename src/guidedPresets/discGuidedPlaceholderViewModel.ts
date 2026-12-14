@@ -18,14 +18,20 @@ import {
 } from './discGuidedSlots.ts'
 import type { DiscGuidedWorkflowState } from './discGuidedWorkflow.ts'
 
+export type NamedPlaceholderAction = Readonly<{
+  label: string
+  activate(focus: (request: import('../editor/editorRoleFocusController.ts').EditorRoleFocusRequestInput) => void): void
+  omit(): void
+}>
 export type DiscGuidedPlaceholderViewModel = Readonly<{
-  slotId: DiscGuidedSlotId
+  slotId: DiscGuidedSlotId | import('../presets/discNamedGuideSlots.ts').NamedGuideId
+  namedAction?: NamedPlaceholderAction
   label: string
   visualGeometry: DiscGuidedRectGeometry
   actionGeometry: DiscGuidedRectGeometry
   visualLayer: DiscGuidedPlaceholderLayer
   lifecycle: 'unfilled' | 'suggested'
-  setupKind: DiscGuidedSetupKind
+  setupKind: DiscGuidedSetupKind | 'named-owner'
   ownerContentLayering: 'guidance-behind-real-content'
   resolutionStatus: 'resolved' | 'adjusted'
 }>
@@ -38,7 +44,7 @@ export function projectDiscGuidedPlaceholderViewModel({
 }: {
   layoutSlot: DiscGuidedLayoutSlotDefinition | null
   lifecycle: GuidedSlotLifecycle
-}): DiscGuidedPlaceholderViewModel | null {
+}): (DiscGuidedPlaceholderViewModel & { slotId: DiscGuidedSlotId; setupKind: DiscGuidedSetupKind }) | null {
   if (
     !layoutSlot ||
     layoutSlot.resolutionStatus === 'unsupported' ||

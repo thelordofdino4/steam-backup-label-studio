@@ -25,6 +25,9 @@ import {
   type DiscGuidedWorkflowState,
 } from '../guidedPresets/discGuidedWorkflow.ts'
 
+import { createNamedGuidePlaceholders } from '../guidedPresets/discNamedGuidePreview.ts'
+import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
+
 const NO_SUGGESTIONS = Object.freeze([]) as readonly DiscGuidedSlotSuggestion[]
 
 export function getNextDiscGuidedWorkflowForPresetApplication({
@@ -62,10 +65,12 @@ export function useDiscGuidedPlaceholderPreview({
   activePresetState,
   resetProgress,
   editSlot,
+  namedActions,
 }: {
   state: DiscGuidedSlotState
   workflow: DiscGuidedWorkflowState
   activePresetState: ActiveDiscPresetState | null
+  namedActions?: { choose(id: NamedGuideId): void; omit(id: NamedGuideId): void }
   resetProgress(): void
   editSlot(action: 'omit' | 'include' | 'show-again', slotId: DiscGuidedSlotId): void
 }) {
@@ -77,7 +82,9 @@ export function useDiscGuidedPlaceholderPreview({
     ? getDiscGuidedLayoutIdForRolePreset(activePresetState.ref.id)
     : null
 
-  const placeholders = createDiscGuidedPlaceholderViewModels({
+  const placeholders = workflow.named && namedActions
+    ? createNamedGuidePlaceholders(workflow.named, state, namedActions)
+    : createDiscGuidedPlaceholderViewModels({
     workflow,
     resolvedPreset: activePresetState?.resolvedDefinition ?? null,
     state,

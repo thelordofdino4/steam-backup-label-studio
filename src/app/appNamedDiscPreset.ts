@@ -7,6 +7,8 @@ import type { DiscTemplate } from '../types/template.ts'
 import { readDiscUserPresetOwners } from './appDiscUserPresetOwners.ts'
 import { readDiscEditorDocumentBasis } from './appDiscEditorDocumentCommand.ts'
 import { commitPreparedDiscBackgroundCompound } from './appDiscBackgroundCompoundCommand.ts'
+import { namedGuideSlots } from '../presets/discNamedGuideSlots.ts'
+import { saveNamedGuidance } from '../guidedPresets/discNamedGuidance.ts'
 import { planDiscUserPreset } from './appDiscUserPresetPlan.ts'
 
 export function captureCurrentDiscPreset(root: ApplicationLifecycleCompositionRoot, rendered: DiscProjectSession | null, template: DiscTemplate) {
@@ -20,8 +22,14 @@ export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, 
   const basis = readDiscEditorDocumentBasis(root, rendered)
   if (!basis) return { ok: false, message: 'Finish the current edit before applying the preset.' }
   const current = basis.current
-  const plan = planDiscUserPreset(preset.layout, readDiscUserPresetOwners(current.project, template), template, current.project.discText)
+  const owners = readDiscUserPresetOwners(current.project, template)
+  const plan = planDiscUserPreset(preset.layout, owners, template, current.project.discText)
   if (!plan.ok) return plan
+  const slots = namedGuideSlots(preset.layout)
+  const completed = slots.filter(slot => slot.targets(owners).length > slot.ordinal).map(slot => slot.id)
+  const missing = slots.length - completed.length
+  const guidedLayout = missing ? saveNamedGuidance({ id: preset.id, layout: preset.layout,
+    completedSlotIds: completed, omittedSlotIds: [] }) : null
   const bg = current.project.background
   const result = commitPreparedDiscBackgroundCompound(root, {
     sessionId: current.id, expectedRevision: current.revision, operation: { kind: 'asset', background: {
@@ -29,10 +37,10 @@ export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, 
       offset: plan.background ? { x: plan.background.x, y: plan.background.y } : bg.offset,
       imageSize: bg.imageSize, imageSource: bg.imageSource, imageDataUrl: readDiscBackgroundAsset(bg.asset),
     } },
-  }, { kind: 'preset', fields: plan.fields, guidedLayout: null }, scope => {
+  }, { kind: 'preset', fields: plan.fields, guidedLayout }, scope => {
     if (scope.currentInteraction) afterCommit(root.getLifecycleState().activeSession?.revision !== current.revision)
   })
   if (result !== 'committed' && result !== 'no-op') return { ok: false, message: 'The Disc layout changed. Apply the preset again.' }
-  const detail = plan.skipped ? ' Skipped ' + plan.skipped + (plan.skipped === 1 ? ' unmatched slot.' : ' unmatched slots.') : ''
+  const detail = missing ? ' Choose a guide to fill ' + missing + (missing === 1 ? ' empty slot.' : ' empty slots.') : ''
   return { ok: true, message: 'Applied ' + preset.name + '.' + detail }
 }

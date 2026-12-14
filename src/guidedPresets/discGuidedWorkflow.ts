@@ -12,6 +12,7 @@ import {
 } from './discGuidedSlots.ts'
 
 export type DiscGuidedWorkflowState = Readonly<{
+  named?: import('./discNamedGuidance.ts').DiscNamedGuidance
   activeLayout: Readonly<{
     id: DiscGuidedLayoutId
     version: DiscGuidedLayoutVersion
@@ -503,7 +504,7 @@ export function clearDiscGuidedWorkflow(
   state: DiscGuidedWorkflowState,
 ): ClearDiscGuidedWorkflowResult {
   if (
-    !state.activeLayout &&
+    !state.activeLayout && !state.named &&
     state.omittedSlotIds.length === 0 &&
     state.completedSlotIds.length === 0
   ) {

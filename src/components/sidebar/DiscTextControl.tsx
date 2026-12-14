@@ -48,6 +48,7 @@ export function DiscTextControl({
     <div className="editor-text-control" data-smoke-id={`disc-sidebar-text-${key}`}>
       <label className="checkbox-row editor-text-enable-row">
         <input
+          id={`disc-text-enable-${key}`}
           ref={enableControlRef}
           type="checkbox"
           checked={isTextEnabled}
