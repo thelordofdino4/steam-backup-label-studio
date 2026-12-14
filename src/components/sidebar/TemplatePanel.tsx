@@ -1,3 +1,5 @@
+import { useCallback, useRef } from 'react'
+import type { useDiscTemplate } from '../../hooks/useDiscTemplate'
 import type { DiscDimensionFieldView } from '../../templates/discDimensionEditing'
 import type { DiscTemplate } from '../../types/template'
 import type { SelectedDiscTemplateId } from '../../project/projectTypes'
@@ -11,6 +13,8 @@ type TemplatePanelProps = {
   selectedDiscTemplateId: SelectedDiscTemplateId
   selectedDiscTemplate: DiscTemplate
   isCustomDiscTemplate: boolean
+  geometryReview: ReturnType<typeof useDiscTemplate>['geometryReview']
+  restorePreviousLayout?: () => void
   customDimensionFields: readonly DiscDimensionFieldView[]
   discTemplateOptions: DiscTemplate[]
   handleTemplateChange: (templateId: SelectedDiscTemplateId) => void
@@ -21,6 +25,8 @@ export function TemplatePanel({
   selectedDiscTemplateId,
   selectedDiscTemplate,
   isCustomDiscTemplate,
+  geometryReview,
+  restorePreviousLayout,
   customDimensionFields,
   discTemplateOptions,
   handleTemplateChange,
@@ -33,18 +39,32 @@ export function TemplatePanel({
       controlId: 'control.disc-template.selector',
     })
 
+  const selector = useRef<HTMLSelectElement | null>(null)
+  const registerSelector = useCallback((node: HTMLSelectElement | null) => {
+    selector.current = node
+    controlRef(node)
+  }, [controlRef])
+  const editOrigin = useRef<HTMLInputElement | HTMLSelectElement | null>(null)
+  function finishReview(action: () => void) {
+    action()
+    const origin = editOrigin.current
+    if (origin?.isConnected) origin.focus()
+    else selector.current?.focus()
+  }
+
   return (
     <EditorPanel detailsRef={detailsRef} title="Template">
         <label className="field-label" htmlFor="disc-template">
           Disc type
         </label>
         <select
-          ref={controlRef}
+          ref={registerSelector}
           id="disc-template"
-          value={selectedDiscTemplateId}
-          onChange={(event) =>
+          value={geometryReview?.variant ?? selectedDiscTemplateId}
+          onChange={(event) => {
+            editOrigin.current = event.currentTarget
             handleTemplateChange(event.target.value as SelectedDiscTemplateId)
-          }
+          }}
         >
           {discTemplateOptions.map((template) => (
             <option key={template.id} value={template.id}>
@@ -67,7 +87,10 @@ export function TemplatePanel({
                   value={field.value}
                   aria-invalid={field.messages.length > 0 || undefined}
                   aria-describedby={field.messages.length ? field.errorId : undefined}
-                  onChange={event => handleCustomDimensionChange(field.key, event.target.value)}
+                  onChange={event => {
+                    editOrigin.current = event.currentTarget
+                    handleCustomDimensionChange(field.key, event.target.value)
+                  }}
                 />
                 <span id={field.inputId + '-unit'} className="custom-dimension-unit">mm</span>
                 <span id={field.errorId} className="hint custom-dimension-error" aria-live="polite">
@@ -99,6 +122,19 @@ export function TemplatePanel({
               <dd>{selectedDiscTemplate.safeDiameterMm} mm</dd>
             </div>
           </dl>
+        )}
+
+        {geometryReview && (
+          <section aria-label="Review disc placement changes" aria-live="polite">
+            <h3>Review placement changes</h3>
+            <p>{geometryReview.template.name} will move these placements to fit the new printable area.</p>
+            <ul>{geometryReview.moved.map((label, index) => <li key={index}>{label}</li>)}</ul>
+            <button type="button" onClick={() => finishReview(geometryReview.apply)}>Apply</button>
+            <button type="button" onClick={() => finishReview(geometryReview.cancel)}>Cancel</button>
+          </section>
+        )}
+        {!geometryReview && restorePreviousLayout && (
+          <button type="button" onClick={() => finishReview(restorePreviousLayout)}>Restore previous layout</button>
         )}
 
         {selectedDiscTemplate.geometryNote && (

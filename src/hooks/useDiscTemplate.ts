@@ -19,10 +19,17 @@ import {
   type RestorableDiscTemplateState,
 } from '../templates/discTemplateStateModel'
 
+type GeometryRevision = Readonly<{ id: string; revision: number }>
+type PreparedTemplateChange = Readonly<{
+  moved: readonly string[]
+  apply: (project: () => void) => boolean
+}>
+
 export type UseDiscTemplateOptions = {
   template: CommittedDiscProject['template'] | undefined
   announceStatus: (message: string) => void
-  commitTemplateChange: (state: DiscTemplateState, project: () => void) => boolean
+  session: GeometryRevision | null
+  prepareTemplateChange: (state: DiscTemplateState) => PreparedTemplateChange | null
   getGeometryGuardrailState: () => DiscTemplateGeometryGuardrailState
 }
 
@@ -35,7 +42,8 @@ function dimensionDraft({ rawDraft, diagnostics, templateState }: ReturnType<typ
 export function useDiscTemplate({
   template,
   announceStatus,
-  commitTemplateChange,
+  prepareTemplateChange,
+  session,
   getGeometryGuardrailState,
 }: UseDiscTemplateOptions) {
   const saved = useMemo(() => template && readSavedDiscTemplate(template), [template])
@@ -44,7 +52,16 @@ export function useDiscTemplate({
     selectedDiscTemplateId: saved?.selectedDiscTemplateId ?? 'standardPrintableDisc',
     customDiscTemplate: saved?.customDiscTemplate ?? draft.inactiveCustom ?? createDefaultDiscTemplateState().customDiscTemplate,
   }), [saved, draft.inactiveCustom])
-  const dimensionEditing = { ...draft, templateState: discTemplateState }
+  const [review, setReview] = useState<{
+    basis: GeometryRevision
+    plan: PreparedTemplateChange
+    candidate: ReturnType<typeof createDiscDimensionEditingState>
+    message?: string
+  } | null>(null)
+  const pending = session && review?.basis.id === session.id && review.basis.revision === session.revision
+    ? review : null
+  if (review && !pending) setReview(null)
+  const dimensionEditing = { ...(pending?.candidate ?? draft), templateState: discTemplateState }
   const selectedDiscTemplate = useMemo(
     () => getSelectedDiscTemplate(discTemplateState),
     [discTemplateState],
@@ -60,24 +77,46 @@ export function useDiscTemplate({
   )
 
   function resetDiscTemplateState() {
+    setReview(null)
     setDraft(dimensionDraft(createDiscDimensionEditingState(createDefaultDiscTemplateState())))
   }
 
   function restoreDiscTemplateState(templateState: RestorableDiscTemplateState) {
+    setReview(null)
     setDraft(dimensionDraft(createDiscDimensionEditingState(
       restoreDiscTemplateRuntimeState(discTemplateState, templateState))))
   }
 
-  function handleTemplateChange(templateId: RestorableDiscTemplateState['selectedDiscTemplateId']) {
-    const templateChange = createDiscTemplateSelectionChange(
-      discTemplateState,
-      templateId,
-    )
-
-    if (commitTemplateChange(templateChange.state, () =>
-      setDraft(dimensionDraft(createDiscDimensionEditingState(templateChange.state))))) {
-      announceStatus(templateChange.statusMessage)
+  function accept(plan: PreparedTemplateChange, candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string) {
+    if (plan.apply(() => setDraft(dimensionDraft(candidate)))) {
+      if (plan.moved.length) announceStatus('Disc geometry applied. You can restore the previous layout in Template.')
+      else if (message) announceStatus(message)
+    } else {
+      announceStatus('The project changed or is busy. Choose the template or dimensions again.')
     }
+  }
+
+  function propose(candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string) {
+    setReview(null)
+    const plan = prepareTemplateChange(candidate.templateState)
+    if (!plan || !session) {
+      announceStatus('The project is busy. Choose the template or dimensions again.')
+      return
+    }
+    if (plan.moved.length) {
+      setReview({ basis: { id: session.id, revision: session.revision }, plan, candidate, message })
+    } else {
+      accept(plan, candidate, message)
+    }
+  }
+
+  function handleTemplateChange(templateId: RestorableDiscTemplateState['selectedDiscTemplateId']) {
+    if (templateId === discTemplateState.selectedDiscTemplateId) {
+      setReview(null)
+      return
+    }
+    const change = createDiscTemplateSelectionChange(discTemplateState, templateId)
+    propose(createDiscDimensionEditingState(change.state), change.statusMessage)
   }
 
   function handleCustomDimensionChange(
@@ -87,8 +126,9 @@ export function useDiscTemplate({
     const dimensionChange = updateDiscDimensionDraft(
       dimensionEditing, field, value, getGeometryGuardrailState())
     if (dimensionChange.changed && dimensionChange.selectedTemplateToClamp) {
-      commitTemplateChange(dimensionChange.state.templateState, () => setDraft(dimensionDraft(dimensionChange.state)))
+      propose(dimensionChange.state)
     } else {
+      setReview(null)
       setDraft(dimensionDraft(dimensionChange.state))
     }
     if (dimensionChange.statusMessage) announceStatus(dimensionChange.statusMessage)
@@ -98,6 +138,19 @@ export function useDiscTemplate({
     selectedDiscTemplateId: discTemplateState.selectedDiscTemplateId,
     customDiscTemplate: discTemplateState.customDiscTemplate,
     customDimensionFields: getDiscDimensionFieldViews(dimensionEditing),
+    geometryReview: pending && {
+      template: getSelectedDiscTemplate(pending.candidate.templateState),
+      variant: pending.candidate.templateState.selectedDiscTemplateId,
+      moved: pending.plan.moved,
+      apply() {
+        setReview(null)
+        accept(pending.plan, pending.candidate, pending.message)
+      },
+      cancel() {
+        setReview(null)
+        setDraft(dimensionDraft(createDiscDimensionEditingState(discTemplateState)))
+      },
+    },
     selectedDiscTemplate,
     defaultDiscTemplate: discTemplates.standardPrintableDisc,
     discTemplateOptions,
