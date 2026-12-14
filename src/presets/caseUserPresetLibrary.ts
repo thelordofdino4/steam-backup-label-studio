@@ -4,13 +4,13 @@ import { normalizeAdditionalArtworkFrame } from '../project/additionalArtworkFra
 import { normalizeProjectCaseInsertReservedArtworkViewport } from '../caseInsert/artworkViewportState.ts'
 import { normalizedProjectValueMatches } from '../lifecycle/canonicalProject.ts'
 import { listLayoutPresets, storeLayoutPreset } from './namedLayoutCatalog.ts'
-import type { CaseLayoutSlot, NamedCaseLayout } from './caseUserLayout.ts'
+import { caseMarkRoles, type CaseLayoutSlot, type NamedCaseLayout } from './caseUserLayout.ts'
 
 const database = 'sbls-case-layout-presets'
 const store = 'caseLayouts'
 const faces = ['cover', 'tray', 'leftSpine', 'rightSpine']
 const imageRoles = ['background','title-artwork','additional-artwork','screenshot','logo-developer','logo-publisher',
-  'additional-logo-developer','additional-logo-publisher','additional-logo-unassigned','mark-rating','mark-media','mark-platform','mark-technical']
+  'additional-logo-developer','additional-logo-publisher','additional-logo-unassigned',...caseMarkRoles]
 const textRoles = [...DISC_TEXT_KEYS, 'tray-description','tray-minimum-requirements','tray-recommended-requirements',
   'additional-text','spine-title','features','additional-list']
 

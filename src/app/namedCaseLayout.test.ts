@@ -21,6 +21,12 @@ function create(name: string, count: number, x: number) {
     Object.assign(row, { enabled: true, value: name, contentMode: 'html', source: 'manual', htmlSource: '<strong>' + name + '</strong>' })
     row.style = { ...row.style, color: name === 'A' ? '#224466' : '#884422' }
   }
+  const cover = state.templates.cover
+  const platforms = name === 'A' ? ['linux','windows'] : ['windows','linux']
+  cover.markSlots = platforms.map((platform, i) => ({
+    ...cover.artworkSlots[0], id: 'cover-mark-' + platform, layout: { ...cover.artworkSlots[0].layout, x: x + i * 5 },
+    imageSource: { source: 'embedded', sourceId: 'case-platform:' + platform + ':light', sourceLabel: platform, sourceUrl: null },
+  }))
   project.caseInsert = normalizeProjectJewelCaseState(state,name)
   const root = createApplicationLifecycleCompositionRoot({ initialState: createNewProjectSession({ sessionId: name, project }), caseHistoryLimit: 8 })
   const controls = () => casePresetControls(root, () => {})
@@ -50,6 +56,9 @@ test('Case layouts match included slots on all four faces, leave content at its 
     assert.equal(row.style.color,'#224466')
     assert.equal(row.htmlSource,'<p><strong>B</strong></p>')
   }
+  assert.deepEqual(state.templates.cover.markSlots.map(m => [m.id,m.layout.x]), [
+    ['cover-mark-windows',68], ['cover-mark-linux',63],
+  ])
   assert.equal((await apply()).status,'no-op')
   for (const [direction,target] of [['undo',before],['redo',after]] as const) {
     assert.equal(b.root.stepCaseDocumentHistory({sessionId:before.id,expectedGeneration:b.root.getStateSnapshot().generation,direction}),'committed')

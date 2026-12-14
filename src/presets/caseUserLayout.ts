@@ -1,4 +1,6 @@
 import { getCaseInsertPrimaryLogoKey, getCaseInsertAdditionalLogoKey } from '../caseInsert/brandingLogoSlots.ts'
+import { PLATFORM_MARK_OPTIONS } from '../project/projectPlatformMarks.ts'
+import { TECHNICAL_MARK_OPTIONS } from '../project/projectTechnicalMarks.ts'
 import { getCaseInsertMarkLayerKind } from '../caseInsert/brandingSlotSources.ts'
 import { normalizeProjectCaseInsertReservedArtworkViewport, type CaseInsertReservedArtworkViewportOwner as Face } from '../caseInsert/artworkViewportState.ts'
 import { getCanonicalCaseInsertTextBlockId, getCaseInsertTextBlockDiscKey } from '../caseInsert/textContent.ts'
@@ -38,6 +40,22 @@ function logoRole(slot: ImageSlot) {
   if (primary) return 'logo-' + primary
   return 'additional-logo-' + (getCaseInsertAdditionalLogoKey(slot) ?? 'unassigned')
 }
+export const caseMarkRoles = [
+  'mark-media', 'mark-rating', 'mark-rating-supplemental', 'mark-platform', 'mark-technical',
+  ...PLATFORM_MARK_OPTIONS.map(({ value }) => 'mark-platform-' + value),
+  ...TECHNICAL_MARK_OPTIONS.flatMap(({ value }) => ['mark-technical-' + value, 'additional-mark-technical-' + value]),
+]
+function markRole(slot: ImageSlot) {
+  const source = slot.imageSource?.sourceId
+  const kind = getCaseInsertMarkLayerKind(source)
+  const [, value, id] = source?.split(':') ?? []
+  if (kind === 'rating' && source?.endsWith(':supplemental')) return 'mark-rating-supplemental'
+  if (kind === 'platform' && PLATFORM_MARK_OPTIONS.some(option => option.value === value)) return 'mark-platform-' + value
+  if (kind === 'technical' && TECHNICAL_MARK_OPTIONS.some(option => option.value === value)) {
+    return (id && id !== 'primary' ? 'additional-mark-technical-' : 'mark-technical-') + value
+  }
+  return 'mark-' + kind
+}
 function blockRole(slot: Block) {
   const disc = getCaseInsertTextBlockDiscKey(slot)
   if (disc) return disc
@@ -63,7 +81,7 @@ function visitSurface<T extends Surface>(surface: T, face: Face, v: Visitors): T
     artworkSlots: surface.artworkSlots.map(item => image(face === 'tray' ? 'screenshot' : 'additional-artwork', item, surface.additionalArtworkEnabled)),
     logoSlots: surface.logoSlots.map(item => image(logoRole(item), item, true,
       Boolean(getCaseInsertPrimaryLogoKey(item) || getCaseInsertAdditionalLogoKey(item)))),
-    markSlots: surface.markSlots.map(item => image('mark-' + getCaseInsertMarkLayerKind(item.imageSource?.sourceId), item)),
+    markSlots: surface.markSlots.map(item => image(markRole(item), item)),
     steamBanner: v.banner(surface.steamBanner),
     textBlocks: surface.textBlocks.map(item => v.text(blockRole(item), item)),
   }
