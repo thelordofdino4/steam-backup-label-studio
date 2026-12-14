@@ -1,3 +1,5 @@
+import { INLINE_PREVIEW_TEXT_TARGET_ATTRIBUTE } from '../../editor/previewEditableRegistry.ts'
+
 export type PreviewInteractionElement = Readonly<{
   tagName: string
   parentElement: PreviewInteractionElement | null
@@ -87,6 +89,7 @@ function isExplicitlyContentEditable(element: PreviewInteractionElement) {
 function isElementInteractive(element: PreviewInteractionElement) {
   const tagName = element.tagName.toUpperCase()
   if (NATIVE_INTERACTIVE_TAGS.has(tagName)) return true
+  if (element.hasAttribute(INLINE_PREVIEW_TEXT_TARGET_ATTRIBUTE)) return true
   if (
     (tagName === 'A' || tagName === 'AREA') &&
     element.hasAttribute('href')

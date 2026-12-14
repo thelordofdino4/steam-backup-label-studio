@@ -165,3 +165,18 @@ test('pointer origin is rechecked for Space pan while middle mouse remains avail
     targetInsideStage: false,
   }), null)
 })
+
+test('an active inline text edge keeps its primary drag when Space was armed on the stage', () => {
+  const stage = element()
+  const textHost = element({
+    attributes: { 'data-inline-preview-text-target': 'cover-title-text' },
+    parent: stage,
+  })
+  const edge = element({ tagName: 'span', parent: textHost })
+  const start = (button: number, target: PreviewInteractionElement) =>
+    getPreviewPanStartMode({ button, spacePanArmed: true, target, targetInsideStage: true })
+
+  assert.equal(start(0, stage), 'space-primary')
+  assert.equal(start(0, edge), null)
+  assert.equal(start(1, edge), 'middle')
+})
