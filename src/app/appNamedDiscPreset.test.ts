@@ -117,3 +117,25 @@ test('fresh named Apply, Choose artwork 2 first, omit artwork 1, and portable un
   ;(malformed.namedLayout as typeof layout).additionalArtwork[0] = { ...layout.additionalArtwork[0], imageDataUrl: 'unexpected' } as never
   assert.equal(restoreSavedDiscGuidedWorkflow({ guidedLayout: malformed }).named, undefined)
 })
+
+test('enabling an unfilled named text slot keeps the guide until accepted destination copy exists', () => {
+  const a = project('A', 0, 40), b = project('B', 0, 16)
+  const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
+  const title = layout.text[0]
+  layout.text = [{ ...title, role: 'customNote' }]
+  const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8',
+    name: 'Text guide', layout }
+  assert.ok(applyNamedDiscPreset(b.root, b.read(), stock, preset, () => {}).ok)
+  const remaining = () => pendingNamedSlots(restoreSavedDiscGuidedWorkflow(b.read().project.editor).named!)
+  assert.ok(remaining().some(slot => slot.role === 'customNote'))
+  const basis = () => ({ sessionId: b.read().id, expectedGeneration: b.root.getStateSnapshot().generation })
+  assert.equal(b.root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'text-visibility', key: 'customNote',
+    enabled: true, completeSlot: false }), 'committed')
+  assert.ok(remaining().some(slot => slot.role === 'customNote'))
+  assert.equal(b.root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'text-content', key: 'customNote',
+    value: 'Destination copy', html: null, completeSlot: false }), 'committed')
+  assert.ok(!remaining().some(slot => slot.role === 'customNote'))
+  assert.equal(b.read().project.discText?.values?.customNote, 'Destination copy')
+  assert.equal(b.read().project.discText?.styles?.customNote?.color, '#224488')
+})
+

@@ -122,7 +122,7 @@ export function EditorSteamBannerControls({
       className="feature-control-body"
       enabled={enabled}
       enableLabel="Show Steam banner"
-      enableControlId={idPrefix + '-enable'}
+      enableControlId={idPrefix === 'steam-banner' ? 'steam-banner-enable' : undefined}
       onEnabledChange={onEnabledChange}
       actions={actions}
     >

@@ -19,6 +19,7 @@ import {
   createDiscPresetTemplateResolutionInput,
   resolveDiscPresetDefinition,
 } from '../presets/discPresetResolution.ts'
+import { discPresetGeometry } from '../presets/discUserPresetLayout.ts'
 import type { DiscTemplate } from '../types/template.ts'
 
 export type DiscGuidedRestoreLayoutPolicy = Readonly<{
@@ -70,6 +71,11 @@ export function resolveDiscGuidedRestoreLayoutPolicy({
   selectedDiscTemplate,
   registry = DISC_PRESET_REGISTRY,
 }: ResolveDiscGuidedRestoreLayoutPolicyInput): DiscGuidedRestoreLayoutPolicy {
+  if (workflow.named) {
+    const geometry = discPresetGeometry(selectedDiscTemplate)
+    const captured = workflow.named.layout.geometry
+    if (Object.entries(geometry).some(([key, value]) => captured[key as keyof typeof geometry] !== value)) return deactivatePolicy()
+  }
   if (!workflow.activeLayout) return createPolicy(workflow, [])
 
   try {

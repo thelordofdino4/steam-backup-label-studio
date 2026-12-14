@@ -10,7 +10,7 @@ import { getProjectTechnicalMarkAsset, TECHNICAL_MARK_OPTIONS } from '../project
 import type { ProjectMetadata, ProjectTitleArtwork, ProjectRatingBadge, ProjectMediaMark, ProjectLogoAssets,
   ProjectAdditionalArtwork, ProjectPlatformMarks, ProjectTechnicalMarks, ProjectDiscNumberArtwork,
   BackgroundOffset, SteamBannerColors, SteamBannerLockupLayout } from '../project/projectTypes.ts'
-import type { DiscTextLayoutSettings, DiscTextSettings, SteamLogoPlacement } from '../discText/types.ts'
+import type { DiscTextKey, DiscTextLayoutSettings, DiscTextSettings, SteamLogoPlacement } from '../discText/types.ts'
 import type { DiscTextStyleSettings } from '../discText/styles.ts'
 import type { DiscTemplate } from '../types/template.ts'
 
@@ -27,6 +27,7 @@ export type DiscLayoutOwners = {
   discTextStyles: DiscTextStyleSettings
   discTextLayout: DiscTextLayoutSettings
   discTextSettings: DiscTextSettings
+  hasPrintedText(role: DiscTextKey): boolean
   backgroundScale: number
   backgroundOffset: BackgroundOffset
   backgroundImageUrl: string | null

@@ -19,9 +19,7 @@ export function planDiscUserPreset(layout: DiscUserPresetLayout, dest: DiscLayou
   const fields: DiscPresetSiblingFields = {}
 
   function match<T>(slot: T | null, present: unknown, apply: (slot: T) => void) {
-    if (!slot) return
-    if (present) apply(slot)
-
+    if (slot && present) apply(slot)
   }
   function repeated<S, T extends { id?: string }>(slots: S[], targets: T[], present: (value: T) => boolean, apply: (target: T, slot: S) => T) {
     let used = 0

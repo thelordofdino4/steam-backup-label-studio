@@ -47,7 +47,9 @@ function fillAction(slot: NamedGuideSlot, state: DiscGuidedSlotState, handlers: 
         if (document.getElementById('branding-usk-rating-value')) revealControl('branding-usk-rating-value')
         else focus(getDiscGuidedPlaceholderSetup('rating-badge').actions[0].request)
       } else if (slot.kind === 'technical' || slot.kind === 'technicalExtra') {
-        revealControl('disc-technical-add-' + slot.role, 'disc-technical-enable-' + slot.role, 'disc-technical-enable')
+        const controls = ['disc-technical-enable-' + slot.role, 'disc-technical-enable']
+        if (slot.kind === 'technicalExtra') controls.unshift('disc-technical-add-' + slot.role)
+        revealControl(...controls)
       } else {
         const key = slot.kind === 'additionalDeveloperLogos' ? 'developer' : 'publisher'
         revealControl('disc-' + key + '-logo-add', 'disc-' + key + '-logo-enable')

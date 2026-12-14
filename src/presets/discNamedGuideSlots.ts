@@ -62,7 +62,7 @@ export function namedGuideSlots(layout: DiscUserPresetLayout): NamedGuideSlot[] 
   }
   for (const item of layout.text) add('text', getDiscTextLabel(item.role),
     { ...item.layout, x: 50 + item.layout.x }, { text: [item], discNumber: item.role === 'discNumber' ? layout.discNumber : null },
-    o => present(o.discTextSettings[item.role]), item.role, 0, item.layout.width)
+    o => present(o.hasPrintedText(item.role)), item.role, 0, item.layout.width)
   if (steamBanner) add('steamBanner', 'Steam Banner', { x: 50, y: steamBanner.placement === 'top' ? 12 : 88, scale: 1 },
     { steamBanner }, o => present(o.steamLogoPlacement !== 'none'))
   return slots

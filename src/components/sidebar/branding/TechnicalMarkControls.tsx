@@ -34,6 +34,7 @@ type TechnicalMarkSetupControlsProps = Pick<
   | 'handleAddTechnicalMarkAsset'
   | 'handleRemoveTechnicalMarkAsset'
 > & {
+  discGuideTargets?: boolean
   renderLayoutControls?: (
     value: TechnicalMarkValue,
     label: string,
@@ -48,7 +49,7 @@ function AddTechnicalMarkAssetButton({
   label,
   onClick,
 }: {
-  id: string
+  id?: string
   label: string
   onClick: () => void
 }) {
@@ -77,6 +78,7 @@ export function TechnicalMarkSetupControls({
   handleAddTechnicalMarkAsset,
   handleRemoveTechnicalMarkAsset,
   renderLayoutControls,
+  discGuideTargets,
   idPrefix,
 }: TechnicalMarkSetupControlsProps) {
   const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
@@ -106,14 +108,14 @@ export function TechnicalMarkSetupControls({
 
   return (
     <div>
-      <label className="field-label"><input id={fieldId('disc-technical-enable')} type="checkbox" checked={isEnabled} onChange={(event) => toggleEnabled(event.target.checked)} /> Show technical marks</label>
+      <label className="field-label"><input id={discGuideTargets ? 'disc-technical-enable' : undefined} type="checkbox" checked={isEnabled} onChange={(event) => toggleEnabled(event.target.checked)} /> Show technical marks</label>
       {!isEnabled ? null : (
         <>
           <div className="platform-mark-selection-group spacing-top">
             <span className="field-label">Technical mark types</span>
             <div className="disc-mark-checkbox-list">
               {TECHNICAL_MARK_OPTIONS.map((option) => (
-                <label key={option.value} className="field-label"><input id={fieldId('disc-technical-enable-' + option.value)} type="checkbox" checked={enabledValues.includes(option.value)} onChange={(event) => handleTechnicalMarkToggle(option.value, event.target.checked)} /> {option.label}</label>
+                <label key={option.value} className="field-label"><input id={discGuideTargets ? 'disc-technical-enable-' + option.value : undefined} type="checkbox" checked={enabledValues.includes(option.value)} onChange={(event) => handleTechnicalMarkToggle(option.value, event.target.checked)} /> {option.label}</label>
               ))}
             </div>
           </div>
@@ -193,7 +195,7 @@ export function TechnicalMarkSetupControls({
                   {renderLayoutControls?.(value, label, asset, assetId)}
                   {entryIndex === entries.length - 1 ? (
                     <AddTechnicalMarkAssetButton
-                      id={fieldId('disc-technical-add-' + value)}
+                      id={discGuideTargets ? 'disc-technical-add-' + value : undefined}
                       label={label}
                       onClick={() => handleAddTechnicalMarkAsset(value)}
                     />
@@ -235,6 +237,7 @@ export function TechnicalMarkControls({
   return (
     <TechnicalMarkSetupControls
       {...props}
+      discGuideTargets
       projectTechnicalMarks={projectTechnicalMarks}
       handleTechnicalMarkLayoutChange={handleTechnicalMarkLayoutChange}
       renderLayoutControls={(value, label, asset, assetId) => {
