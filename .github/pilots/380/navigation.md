@@ -1,0 +1,3 @@
+### #380 isolated Windows inspector plan
+
+At Home start only disposable Disc or Case projects. Measure the exact standalone HWND native client and GetDpiForWindow, then match the embedded viewport and DPR. Use existing role summary headings and the Front, Back and Spine tabs. Inspect the enabled and disabled forms of primary controls, tab from the role summary, measure label/unit bounds and the sidebar scroller, and keep independently owned repeated-card disclosures. Use fresh filenames in the temporary fixture directory for Save As and Open. Record setup or interaction failures before retrying; do not substitute display emulation for physical OS scale.
