@@ -8,6 +8,12 @@ From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine
 
 The first hosted #306 release check at 900x650 showed all tabs reachable after 640 px of sidebar scroll, with 24 px of older panel text visible above them. The sticky row started at the sidebar content inset. Align the row with the visible top edge and check its bounds after scroll. Starting the next size from Home also revealed the retained disposable project's unsaved-changes dialog. When intentionally replacing that fixture, use its Discard Changes button, then observe the fresh editor before proceeding.
 
+## Preview Space and pointer ownership (#298)
+
+Use Home > New Disc or New Case Insert. Keep focus on the tested control while moving the pointer to a noninteractive preview region. Check the viewport while Space is held and again after keyup. In Case, select Spine and Tab to Mirror. In both editors, Label title is under Game > Additional metadata. Test camera movement at a zoom with measured pan room. Verify the actual button state throughout a middle drag and its release. An owned Save As dialog can establish real WebView blur while Space is held on a disposable project.
+
+On main at 98409e63 the 900x650 Case native check in run 49183775852 reproduced an active text-edge conflict. An ordinary primary drag moved the selected Cover title. After Space was armed on the stage, the same visible editor edge started camera pan. The pointer target was a span inside the active inline editor. The shared predicate did not recognize the existing inline-text host marker, so viewport capture intercepted the press. Check both gesture owners on the corrected build. The earlier embedded-driver middle gesture changed from buttons 4 to buttons 2 with no middle pointerup. For this case use a verified, window-scoped native Windows mouse session and observe the trusted down, motion and matching release.
+
 ## Required procedure
 
 1. Read this document from the tested checkout before each planned action or deterministic action batch. Inspect fresh native state and identify the authorized app.exe/window and control. Never reuse stale indices or coordinates.
