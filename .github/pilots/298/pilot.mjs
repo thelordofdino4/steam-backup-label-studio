@@ -185,11 +185,12 @@ try {
   await observeUI(()=>{
     window.receipt298=[]
     let i=0
-    for(const type of ['keydown','keyup','click','pointerdown','pointerup','wheel','blur']){
+    for(const type of ['keydown','keyup','click','pointerdown','pointerup','mouseup','pointercancel','lostpointercapture','pointermove','wheel','blur']){
       window.addEventListener(type,e=>{
         if(e.type==='blur' && e.target!==window)return
+        if(e.type==='pointermove'&&!e.buttons)return
         const n=e.target,entry={i:++i,type:e.type,code:e.code,key:e.key,ctrl:e.ctrlKey,button:e.button,
-          trusted:e.isTrusted,tag:n?.tagName||'window',id:n?.id,role:n?.getAttribute?.('role'),
+          trusted:e.isTrusted,buttons:e.buttons,x:e.clientX,y:e.clientY,tag:n?.tagName||'window',id:n?.id,role:n?.getAttribute?.('role'),
           smoke:n?.closest?.('[data-smoke-id]')?.getAttribute('data-smoke-id'),name:n?.getAttribute?.('aria-label')}
         window.receipt298.push(entry)
         if(window.receipt298.length>900)window.receipt298.shift()
@@ -207,7 +208,7 @@ try {
     const skip='button,input,select,textarea,summary,a[href],[role=button],[role=tab],[role=menuitem],[tabindex],[data-preview-editable-id],[data-inline-preview-text-target]'
     let fallback=null
     for(let iy=0;iy<=20;iy++)for(let ix=0;ix<=20;ix++){
-      const x=Math.round(x0+(x1-x0)*ix/20),y=Math.round(y0+(y1-y0)*iy/20),n=document.elementFromPoint(x,y)
+      const x=Math.round(x0+(x1-x0)*((ix+10)%21)/20),y=Math.round(y0+(y1-y0)*((iy+10)%21)/20),n=document.elementFromPoint(x,y)
       if(!n||!s.contains(n)||n.closest(skip))continue
       const p={x,y,tag:n.tagName,cls:typeof n.className==='string'?n.className:''}
       if(n===s)return p
@@ -240,6 +241,16 @@ try {
       await click(await named('//div[@role="dialog" and @aria-labelledby="project-replacement-title"]//button[normalize-space(.)="Discard Changes"]'))
     }
     await one(vp)
+  }
+  const topOfSidebar=async()=>{
+    const d=await observeUI(()=>{
+      const n=document.querySelector('.sidebar'),r=n.getBoundingClientRect()
+      return {scroll:n.scrollTop,x:Math.floor(r.left+r.width/2),y:Math.floor(r.top+r.height/2)}
+    })
+    if(d.scroll>0){
+      await action({type:'wheel',id:'wheel'},[{type:'scroll',origin:'viewport',x:d.x,y:d.y,deltaX:0,deltaY:-Math.ceil(d.scroll+400),duration:130}])
+      await waitFor('top of sidebar',()=>exec('return document.querySelector(".sidebar").scrollTop<1'))
+    }
   }
   const focusIs=id=>observeUI(n=>document.activeElement===n,{[elementId]:id})
   const ownSpace=async(id,name,clickCount,verify)=>{
@@ -310,14 +321,19 @@ try {
     const zoomed=await waitFor('camera zoomed',async()=>{const v=await state();return v.zoom>100 && v})
     record('Ctrl+wheel zoom',{wheel,zoom:zoomed.zoom})
   }
-  async function camera(){
-    await showRail()
-    const plus=await one(zoomIn)
-    for(let i=0;i<10;i++)await click(plus)
-    const q=await arm(),b=await state()
-    await pointer('pointerDown',0);assert((await state()).panning)
-    const size=await exec('return [innerWidth,innerHeight]')
-    const destination=(p,v)=>{
+  async function enlarge(){
+    const b=(await state()).bounds
+    const target=Math.max(1.14,Math.min((b.vw+96)/b.cw,(b.vh+96)/b.ch))
+    const p=await stagePoint()
+    await move(p.x,p.y);await down(CTRL)
+    await action({type:'wheel',id:'wheel'},[{type:'scroll',origin:'viewport',x:p.x,y:p.y,deltaX:0,deltaY:-Math.ceil(Math.log(target)/0.0015),duration:0}])
+    await up(CTRL)
+    await waitFor('pannable camera',async()=>{const v=await state();return v.zoom>100&&v})
+    await sleep(200)
+    record('Zoom anchored at visible stage gutter',{origin:p,bounds:b,target,after:await state()})
+  }
+    const destination=async(p,v)=>{
+      const size=await exec('return [innerWidth,innerHeight]')
       const b=v.bounds,z=v.zoom/100,dx=Math.max(0,b.cw*z-b.vw)/2,dy=Math.max(0,b.ch*z-b.vh)
       const axis=(pos,value,min,max,extent)=>{
         const positive=Math.min(90,max-value,extent-pos-3),negative=Math.min(90,value-min,pos-3)
@@ -325,16 +341,32 @@ try {
       }
       return [axis(p.x,v.x,-dx,dx,size[0]),axis(p.y,v.y,-dy,0,size[1])]
     }
-    const [nx,ny]=destination(q,b)
+  async function spaceDrag(){
+    await enlarge()
+    const q=await arm(),b=await state()
+    await pointer('pointerDown',0);assert((await state()).panning)
+    const [nx,ny]=await destination(q,b)
     await move(nx,ny);const d=await state();assert(d.panning && (b.x!==d.x||b.y!==d.y),'primary drag moved camera')
     await pointer('pointerUp',0);await up(S);const e=await state();assert(!e.armed&&!e.panning)
     record('Space plus primary drag and keyup cleanup',{origin:q,before:b,drag:d,end:e})
-    const mid=await stagePoint();await move(mid.x,mid.y);await pointer('pointerDown',1)
+  }
+  async function middleDrag(){
+    await enlarge()
+    const mid=await stagePoint();await move(mid.x,mid.y);const startMid=await state();await pointer('pointerDown',1)
     const m=await state();assert(m.panning&&!m.armed)
-    const [mx,my]=destination(mid,m)
-    await move(mx,my);await pointer('pointerUp',1)
-    const me=await state();assert(!me.panning && (m.x!==me.x||m.y!==me.y))
+    const [mx,my]=await destination(mid,m)
+    await move(mx,my)
+    const movedMiddle=await state();await pointer('pointerUp',1)
+    const justReleased=await state()
+    record('Observed middle gesture transport',{mid,mx,my,start:m,movedMiddle,justReleased,events:await events(startMid.last)})
+    const me=await waitFor('trusted middle release and cleared pan',async()=>{
+      const v=await state(),ev=await events(startMid.last)
+      return ev.some(e=>e.type==='pointerup'&&e.button===1&&e.trusted)&&!v.panning&&v
+    },3000)
+    assert(m.x!==me.x||m.y!==me.y)
     record('Middle drag',{before:m,after:me})
+  }
+  async function railOrigin(){
     await rail(fit);const fitted=await state();assert.deepEqual([fitted.zoom,fitted.x,fitted.y],[100,0,0])
     await rail('button[title="Pan right"]');const clamped=await state()
     const limit=Math.max(0,clamped.bounds.cw-clamped.bounds.vw)/2
@@ -367,6 +399,49 @@ try {
     await ownSpace(menuItem,'Guided setup menu item',1,async()=>{assert.equal((await all('.disc-guided-placeholder-setup-popover')).length,0);return 'setup menu closed'})
     record('Armed interactive origin inside stage',{slot,held})
   }
+  async function caseInline(){
+    const input=sid('case-sidebar-text-block-cover-cover-title-text')+' input[type=checkbox]'
+    const checkbox=await one(input)
+    const parents=await observeUI(n=>{
+      const a=[];for(let p=n.parentElement;p;p=p.parentElement)if(p.matches('details:not([open])'))a.unshift(p.querySelector(':scope > summary'))
+      return a
+    },{[elementId]:checkbox})
+    for(const parent of parents)await click(parent[elementId])
+    if(!await prop(checkbox,'checked'))await click(checkbox)
+    const edit=await one(sid('case-sidebar-edit-text-block-cover-cover-title-text'))
+    await click(edit)
+    const textInput=await one(sid('inline-text-input'))
+    assert(await focusIs(textInput),'Edit in preview must focus its text adapter')
+    await press('X')
+    const old=await prop(textInput,'value')
+    await ownSpace(textInput,'Case inline editor textarea',0,async()=>{
+      const value=await prop(textInput,'value');assert(value.length===old.length+1 && value.includes(' '));return 'one space inserted'
+    })
+    await click(await one(sid('inline-text-done')))
+    await arm()
+    // The keyboard gesture started on the stage. Open the ordinary editor and
+    // move the pointer onto its visible Move button without releasing Space.
+    await click(edit)
+    const selector='.preview-viewport-stage '+sid('inline-text-move-handle')
+    await one(selector)
+    const point=await observeUI(s=>{
+      const n=document.querySelector(s),r=n.getBoundingClientRect()
+      for(const fx of [.5,.3,.7])for(const fy of [.5,.3,.7]){
+        const x=Math.round(r.x+r.width*fx),y=Math.round(r.y+r.height*fy)
+        if(n.contains(document.elementFromPoint(x,y)))return {x,y}
+      }
+      throw Error('The inline Move button is not exposed for pointer input')
+    },selector)
+    await move(point.x,point.y)
+    const before=await state();assert(before.armed)
+    await pointer('pointerDown',0);const held=await state()
+    assert(held.armed && !held.panning)
+    await move(point.x-5,point.y+4);const moved=await state()
+    assert(!moved.panning);assert.deepEqual([moved.x,moved.y],[before.x,before.y])
+    await pointer('pointerUp',0);await up(S)
+    record('Armed primary drag on visible in-stage Case Move button',{point,before,held,moved})
+    await click(await one(sid('inline-text-done')))
+  }
   async function blurCheck(){
     await panel('Project File')
     await arm()
@@ -385,14 +460,17 @@ try {
   for(const [w,h] of [[900,650],[1000,720],[1920,1009]]){
     await resize(w,h);await newEditor(scenario)
     if(group==='controls')await controls(scenario)
-    else if(group==='pan')await camera()
+    else if(group==='space')await spaceDrag()
+    else if(group==='middle')await middleDrag()
+    else if(group==='rail')await railOrigin()
     else if(group==='wheel')await wheelZoom()
     else if(group==='guided')await guided()
     else if(group==='blur')await blurCheck()
+    else if(group==='case-inline')await caseInline()
     else throw Error('Unexpected native input group')
     await shot(scenario+'-'+group+'-'+w+'-verified')
     record('Matrix cell passed',{editor:scenario,group,w,h})
-    await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
+    await topOfSidebar();await panel('Project File');await click(await button('Main Menu'));await one('#home-title')
   }
   record('Completed',{scenario})
 } catch(error) {

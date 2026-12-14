@@ -98,8 +98,8 @@ jobs:
           Get-Content ../harness/.github/pilots/298/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
           Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
-          $groups = @('controls','pan','wheel','blur')
-          if ($env:MATRIX_SURFACE -eq 'disc') { $groups += 'guided' }
+          $groups = @('space','middle','rail')
+          if ($env:MATRIX_SURFACE -eq 'case') { $groups += @('controls','case-inline') }
           $failed = $false
           foreach ($group in $groups) {
             $env:INPUT_GROUP = $group
