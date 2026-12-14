@@ -43,7 +43,12 @@ export function planDiscUserPreset(layout: DiscUserPresetLayout, dest: DiscLayou
   const art = dest.projectAdditionalArtwork
   const elements = repeated(layout.additionalArtwork, art.elements, item => Boolean(item.imageDataUrl), (item, slot) =>
     ({ ...item, layout: positioned(item.layout, slot.layout), frame: normalizeAdditionalArtworkFrame(slot.frame) }))
-  if (!normalizedProjectValueMatches(elements, art.elements)) fields.additionalArtwork = { ...art, elements }
+  // An empty destination can expose the captured role immediately. Existing
+  // artwork keeps its group visibility until the user explicitly starts setup.
+  const enableEmptyGroup = layout.additionalArtwork.length > 0 && art.elements.length === 0
+  if ((enableEmptyGroup && !art.enabled) || !normalizedProjectValueMatches(elements, art.elements)) {
+    fields.additionalArtwork = { ...art, enabled: art.enabled || enableEmptyGroup, elements }
+  }
   match(layout.titleArtwork, dest.projectTitleArtwork.imageDataUrl, p => {
     fields.titleArtwork = { ...dest.projectTitleArtwork, layout: positioned(dest.projectTitleArtwork.layout, p) }
   })

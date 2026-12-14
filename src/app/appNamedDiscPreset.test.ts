@@ -13,12 +13,12 @@ import { isNamedDiscPreset, type NamedDiscPreset } from '../presets/discUserPres
 import { captureCurrentDiscPreset, applyNamedDiscPreset } from './appNamedDiscPreset.ts'
 
 const stock = discTemplates.standardPrintableDisc
-function project(name: string, count: number, x: number) {
+function project(name: string, count: number, x: number, artworkEnabled = true) {
   const saved = createBlankDiscSavedProject()
   saved.metadata!.title = name
   saved.discText = { ...saved.discText, settings: { title: true, subtitle: false },
     htmlSources: { title: '<b>' + name + '</b>' }, styles: { title: { color: name === 'A' ? '#224488' : '#bb3344' } } }
-  saved.additionalArtwork = { enabled: true, elements: Array.from({ length: count }, (_, i) => ({
+  saved.additionalArtwork = { enabled: artworkEnabled, elements: Array.from({ length: count }, (_, i) => ({
     id: name + i, label: name, source: 'custom', sourceId: name + i, sourceLabel: name,
     imageDataUrl: 'data:image/png;base64,' + (name === 'A' ? 'AA==' : 'AQ=='), imageSize: { width: 40, height: 20 },
     layout: { enabled: true, x: x + i, y: 20, scale: 0.6 },
@@ -76,7 +76,7 @@ test('named layout captures A without edits, applies only included slots to B in
 })
 
 test('fresh named Apply, Choose artwork 2 first, omit artwork 1, and portable unfinished guidance', () => {
-  const a = project('A', 2, 42), b = project('B', 0, 17)
+  const a = project('A', 2, 42), b = project('B', 0, 17, false)
   const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
   layout.titleArtwork = { x: 35, y: 24, scale: 0.8 }
   layout.text = []
@@ -88,7 +88,11 @@ test('fresh named Apply, Choose artwork 2 first, omit artwork 1, and portable un
   const first = guides().find(slot => slot.label === 'Additional Artwork 1')!
   const second = guides().find(slot => slot.label === 'Additional Artwork 2')!
   assert.ok(first && second)
+  assert.equal(b.read().project.additionalArtwork?.enabled, true)
   assert.equal(b.read().project.additionalArtwork?.elements?.length, 0)
+  const hidden = project('Hidden', 1, 40, false)
+  assert.ok(applyNamedDiscPreset(hidden.root, hidden.read(), stock, preset, () => {}).ok)
+  assert.equal(hidden.read().project.additionalArtwork?.enabled, false)
   assert.equal(b.read().project.titleArtwork?.imageDataUrl ?? null, null)
   const roundTrip = restoreSavedDiscGuidedWorkflow(JSON.parse(JSON.stringify(b.read().project.editor)))
   assert.deepEqual(createSavedDiscGuidedLayout(roundTrip), b.read().project.editor?.guidedLayout)

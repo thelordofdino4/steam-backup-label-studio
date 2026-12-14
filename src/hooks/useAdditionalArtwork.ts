@@ -39,6 +39,11 @@ import {
   type ImportedImageAsset,
 } from '../utils/importedImageAsset'
 
+import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
+import { restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
+import { pendingNamedSlots } from '../guidedPresets/discNamedGuidance.ts'
+
+type GuideUpload = { slotId: NamedGuideId; group: ProjectAdditionalArtwork }
 type UseAdditionalArtworkOptions = {
   selectedDiscTemplate: DiscTemplate
   announceStatus: (message: string) => void
@@ -59,10 +64,15 @@ export function useAdditionalArtwork({
     [field.value, selectedDiscTemplate],
   )
 
-  function editCollection(update: (current: ProjectAdditionalArtwork) => ProjectAdditionalArtwork) {
+  function editCollection(update: (current: ProjectAdditionalArtwork) => ProjectAdditionalArtwork, guideId?: NamedGuideId) {
     if (finishOtherGesture && !finishOtherGesture()) return false
     return field.edit((root, session) => {
       if (session.revision !== renderedRevision || session.project.additionalArtwork !== field.value) return false
+      if (guideId) {
+        const named = restoreSavedDiscGuidedWorkflow(session.project.editor).named
+        if (!named || !pendingNamedSlots(named).some(slot => slot.kind === 'additionalArtwork' && slot.id === guideId)) return false
+        root.preferNamedGuide(session, guideId)
+      }
       const expectedGeneration = root.getStateSnapshot().generation
       const result = root.commitDiscEditorDocumentEdit({
         kind: 'additional-artwork', sessionId: session.id, expectedGeneration, group: update(projectAdditionalArtwork),
@@ -114,13 +124,13 @@ export function useAdditionalArtwork({
     }
   }
 
-  function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource) {
+  function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource, guide?: GuideUpload) {
     const accepted = editCollection(current =>
-      applyImportedAdditionalArtwork(current, elementId, importedImage, selectedDiscTemplate, source))
+      applyImportedAdditionalArtwork(guide?.group ?? current, elementId, importedImage, selectedDiscTemplate, source), guide?.slotId)
     return accepted ? field.readField()?.elements?.find(element => element.id === elementId)?.imageSize ?? null : null
   }
 
-  async function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>) {
+  async function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>, guide?: GuideUpload) {
     await imageImport.upload({
       ...target(elementId),
       event,
@@ -130,8 +140,17 @@ export function useAdditionalArtwork({
         source: 'custom',
         sourceId: null,
         sourceLabel: file.name,
-      }),
+      }, guide),
     })
+  }
+
+  function handlePresetArtworkUpload(slotId: NamedGuideId, event: ChangeEvent<HTMLInputElement>) {
+    if (!event.target.files?.length) return
+    // Stage the new identity outside the document. Cancellation, rejection or
+    // a stale image decode cannot leave a saved empty artwork element behind.
+    const group = addAdditionalArtworkElement(projectAdditionalArtwork, selectedDiscTemplate)
+    const element = group.elements[group.elements.length - 1]
+    return handleAdditionalArtworkUpload(element.id, event, { slotId, group })
   }
 
   async function importArtworkSource(
@@ -258,6 +277,7 @@ export function useAdditionalArtwork({
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
+    handlePresetArtworkUpload,
     handleUseSteamArtworkAsAdditionalArtwork,
     handleUseWebArtworkCandidateAsAdditionalArtwork,
     handleUseLocalSteamScreenshotAsAdditionalArtwork,

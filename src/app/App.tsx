@@ -8,6 +8,7 @@ import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
 import { usePresetHistory } from '../hooks/usePresetHistory.ts'
+import { isNamedArtworkGuideId } from '../presets/discNamedGuideSlots.ts'
 import { applyNamedDiscPreset, captureCurrentDiscPreset } from './appNamedDiscPreset.ts'
 import type { NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
@@ -794,6 +795,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     visibleAdditionalArtwork, artworkRangeGesture, artworkDrag,
     projectAdditionalArtwork,
     invalidateAdditionalArtworkImport,
+    handlePresetArtworkUpload,
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
@@ -991,7 +993,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     activePresetState: activeDiscPreset.activePresetState,
     resetProgress: () => handleDiscGuidedDocumentEdit({ kind: 'reset-guided-progress' }),
     namedActions: {
-      choose: slotId => { if (renderedDisc) applicationLifecycleRoot.preferNamedGuide(renderedDisc, slotId) },
+      choose: slotId => {
+        if (!renderedDisc) return
+        applicationLifecycleRoot.preferNamedGuide(renderedDisc, slotId)
+        if (isNamedArtworkGuideId(slotId) && !projectAdditionalArtwork.enabled) handleAdditionalArtworkEnabledChange(true)
+      },
       omit: slotId => handleDiscGuidedDocumentEdit({ kind: 'omit-named-slot', slotId }),
     },
     editSlot: (action, slotId) => handleDiscGuidedDocumentEdit({ kind: 'edit-guided-slot', action, slotId }),
@@ -2427,6 +2433,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             ) : section.id === 'additional-artwork' ? (
               <DiscAdditionalArtworkRoleControls
                 artworkControls={artworkPanelProps}
+                presetGuides={discGuidedPlaceholderPreview.artworkGuides}
+                onPresetUpload={handlePresetArtworkUpload}
               />
             ) : section.id === 'additional-text' ? (
               <DiscAdditionalTextRoleControls textControls={textPanelProps} />

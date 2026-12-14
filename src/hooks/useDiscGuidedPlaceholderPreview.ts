@@ -26,7 +26,7 @@ import {
 } from '../guidedPresets/discGuidedWorkflow.ts'
 
 import { createNamedGuidePlaceholders } from '../guidedPresets/discNamedGuidePreview.ts'
-import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
+import { isNamedArtworkGuideId, type NamedGuideId } from '../presets/discNamedGuideSlots.ts'
 
 const NO_SUGGESTIONS = Object.freeze([]) as readonly DiscGuidedSlotSuggestion[]
 
@@ -83,7 +83,7 @@ export function useDiscGuidedPlaceholderPreview({
     : null
 
   const placeholders = workflow.named && namedActions
-    ? createNamedGuidePlaceholders(workflow.named, state, namedActions)
+    ? createNamedGuidePlaceholders(workflow.named, namedActions)
     : createDiscGuidedPlaceholderViewModels({
     workflow,
     resolvedPreset: activePresetState?.resolvedDefinition ?? null,
@@ -95,6 +95,8 @@ export function useDiscGuidedPlaceholderPreview({
   return {
     activeLayoutId,
     placeholders,
+    artworkGuides: placeholders.flatMap(({ slotId, label, namedAction }) =>
+      isNamedArtworkGuideId(slotId) && namedAction ? [{ id: slotId, label, omit: namedAction.omit }] : []),
     omitSlot,
     progressItems,
     includeSlot,

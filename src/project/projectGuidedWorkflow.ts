@@ -16,9 +16,9 @@ function asRecord(value: unknown): UnknownRecord | null {
 }
 
 export function createSavedDiscGuidedLayout(
-  workflow: DiscGuidedWorkflowState,
+  workflow: DiscGuidedWorkflowState | null | undefined,
 ): SavedDiscGuidedLayoutState | null {
-  if (workflow.named) return saveNamedGuidance(workflow.named)
+  if (workflow?.named) return saveNamedGuidance(workflow.named)
   const normalized = normalizeDiscGuidedWorkflowState(workflow)
 
   if (!normalized.activeLayout) return null

@@ -3,7 +3,6 @@ import { getDiscGuidedPlaceholderSetup } from './discGuidedPlaceholderSetup.ts'
 import type { DiscGuidedSetupKind } from './discGuidedLayouts.ts'
 import { pendingNamedSlots, type DiscNamedGuidance } from './discNamedGuidance.ts'
 import type { NamedGuideId, NamedGuideSlot } from '../presets/discNamedGuideSlots.ts'
-import type { DiscGuidedSlotState } from './discGuidedSlots.ts'
 
 type Handlers = { choose(id: NamedGuideId): void; omit(id: NamedGuideId): void }
 const builtInRoutes: Partial<Record<NamedGuideSlot['kind'], DiscGuidedSetupKind>> = {
@@ -23,7 +22,7 @@ function revealControl(...ids: string[]) {
   control.scrollIntoView({ block: 'nearest' })
 }
 
-function fillAction(slot: NamedGuideSlot, state: DiscGuidedSlotState, handlers: Handlers): NamedPlaceholderAction {
+function fillAction(slot: NamedGuideSlot, handlers: Handlers): NamedPlaceholderAction {
   return {
     label: 'Set up ' + slot.label,
     omit: () => handlers.omit(slot.id),
@@ -35,10 +34,8 @@ function fillAction(slot: NamedGuideSlot, state: DiscGuidedSlotState, handlers: 
         return
       }
       if (slot.kind === 'additionalArtwork') {
-        const empty = state.additionalArtwork.elements.find(item => !item.imageDataUrl)
         focus({ surfaceId: 'disc-label', behavior: 'focus', scrollAlignment: 'role-start',
-          destination: empty ? { roleId: 'additional-artwork', focusTarget: 'disc:additional-artwork:upload', elementId: empty.id }
-            : { roleId: 'additional-artwork', focusTarget: 'disc:additional-artwork:add' } })
+          destination: { roleId: 'additional-artwork', focusTarget: 'disc:additional-artwork:upload', elementId: slot.id } })
       } else if (slot.kind === 'text') {
         revealControl('disc-text-enable-' + slot.role)
       } else if (slot.kind === 'steamBanner') {
@@ -58,7 +55,7 @@ function fillAction(slot: NamedGuideSlot, state: DiscGuidedSlotState, handlers: 
   }
 }
 
-export function createNamedGuidePlaceholders(named: DiscNamedGuidance, state: DiscGuidedSlotState, handlers: Handlers): DiscGuidedPlaceholderViewModel[] {
+export function createNamedGuidePlaceholders(named: DiscNamedGuidance, handlers: Handlers): DiscGuidedPlaceholderViewModel[] {
   return pendingNamedSlots(named).map(slot => {
     const { x, y, scale } = slot.center
     const width = Math.min(80, Math.max(16, slot.width ?? 23 * scale))
@@ -68,7 +65,7 @@ export function createNamedGuidePlaceholders(named: DiscNamedGuidance, state: Di
     const geometry = { kind: 'rect' as const, centerXPercent, centerYPercent, widthPercent: width, heightPercent: height }
     return { slotId: slot.id, label: slot.label, visualGeometry: geometry, actionGeometry: geometry,
       visualLayer: slot.kind === 'background' ? 'background' : 'foreground', lifecycle: 'unfilled',
-      setupKind: 'named-owner', namedAction: fillAction(slot, state, handlers),
+      setupKind: 'named-owner', namedAction: fillAction(slot, handlers),
       ownerContentLayering: 'guidance-behind-real-content', resolutionStatus: 'resolved' }
   })
 }
