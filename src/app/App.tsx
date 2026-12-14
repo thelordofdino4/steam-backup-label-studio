@@ -7,7 +7,7 @@ import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
-import { useDiscPresetHistory } from '../hooks/useDiscPresetHistory.ts'
+import { usePresetHistory } from '../hooks/usePresetHistory.ts'
 import { applyNamedDiscPreset, captureCurrentDiscPreset } from './appNamedDiscPreset.ts'
 import type { NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
@@ -304,7 +304,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const [homeStatusMessage, setHomeStatusMessage] = useState<string | null>(null)
   const editorField = useDiscDocumentField('editor')
   const renderedDisc = editorField.readSession()
-  const presetHistory = useDiscPresetHistory(activeWorkspace === 'disc' ? renderedDisc : null)
+  const presetHistory = usePresetHistory(activeWorkspace === 'disc' ? renderedDisc : null)
   const discGuidedWorkflow = useMemo(() => restoreSavedDiscGuidedWorkflow(editorField.value), [editorField.value])
   const { projectStatus, statusToasts, announceStatus } = useStatusToasts()
   const replacementPrompt = useProjectReplacementPrompt()
@@ -1843,7 +1843,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applicationLifecycleRoot.getSnapshot,
   )
   const caseInsertPresetPresentation = casePresetControls(applicationLifecycleRoot, dispatch =>
-    publishApplicationCommandFeedback(dispatch, { announceStatus, setHomeStatusMessage }))
+    publishApplicationCommandFeedback(dispatch, { announceStatus, setHomeStatusMessage }), stepCaseHistory)
   const exportPngDisabled =
     !applicationCommandSnapshot.capabilities['export.png'].canExecute
   const getWorkflowFallbackFocus = useCallback(() => {
@@ -1978,7 +1978,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   useLayoutEffect(() => connectDiscHistoryDiagnostic?.(stepDiscHistory))
 
-  useLayoutEffect(() => connectCaseHistoryDiagnostic?.(direction => {
+  function stepCaseHistory(direction: 'undo' | 'redo') {
     return stepProjectedCaseHistory(applicationLifecycleRoot, direction, caseDocument,
       unstable_batchedUpdates, target => {
         if (!target.metadata) return
@@ -1986,7 +1986,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         const enabled = shouldEnableCaseHistoryRating(target)
         setCaseRatingSource(current => updateRatingBadgeEnabledState(metadata, current, enabled).ratingBadge)
       })
-  }))
+  }
+  useLayoutEffect(() => connectCaseHistoryDiagnostic?.(stepCaseHistory))
 
   useLayoutEffect(() => {
     const destination = workspaceFocusRequestRef.current
