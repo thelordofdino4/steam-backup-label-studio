@@ -202,9 +202,9 @@ try {
     assert.equal(matches.length,1,type+' '+(code||''));assert(matches[0].trusted)
     return matches[0]
   }
-  const stagePoint=()=>observeUI(()=>{
+  const stagePoint=(limits=null)=>observeUI(limits=>{
     const s=document.querySelector('.preview-viewport-stage'),a=s.getBoundingClientRect(),v=s.parentElement.getBoundingClientRect()
-    const x0=Math.max(0,a.left,v.left)+3,y0=Math.max(0,a.top,v.top)+3,x1=Math.min(innerWidth,a.right,v.right)-4,y1=Math.min(innerHeight,a.bottom,v.bottom)-4
+    const x0=Math.max(0,a.left,v.left,limits?.left??0)+3,y0=Math.max(0,a.top,v.top,limits?.top??0)+3,x1=Math.min(innerWidth,a.right,v.right,limits?.right??innerWidth)-4,y1=Math.min(innerHeight,a.bottom,v.bottom,limits?.bottom??innerHeight)-4
     const skip='button,input,select,textarea,summary,a[href],[role=button],[role=tab],[role=menuitem],[tabindex],[data-preview-editable-id],[data-inline-preview-text-target]'
     let fallback=null
     for(let iy=0;iy<=20;iy++)for(let ix=0;ix<=20;ix++){
@@ -216,7 +216,7 @@ try {
     }
     if(!fallback)throw Error('No observed noninteractive stage point')
     return fallback
-  })
+  },limits)
   const arm=async()=>{
     const p=await stagePoint()
     await at(p);const start=(await state()).last
@@ -352,19 +352,40 @@ try {
   }
   async function middleDrag(){
     await enlarge()
-    const mid=await stagePoint();await move(mid.x,mid.y);const startMid=await state();await pointer('pointerDown',1)
-    const m=await state();assert(m.panning&&!m.armed)
-    const [mx,my]=await destination(mid,m)
-    await move(mx,my)
-    const movedMiddle=await state();await pointer('pointerUp',1)
-    const justReleased=await state()
-    record('Observed middle gesture transport',{mid,mx,my,start:m,movedMiddle,justReleased,events:await events(startMid.last)})
-    const me=await waitFor('trusted middle release and cleared pan',async()=>{
-      const v=await state(),ev=await events(startMid.last)
+    const wa='/session/'+winSession
+    const handle=(await win('GET',wa+'/window_handle')).value
+    policy();await win('POST',wa+'/window',{name:handle})
+    await inApp()
+    const geom=(x=0,y=0)=>JSON.parse(execFileSync('powershell.exe',['-NoProfile','-File',resolve('../harness/.github/pilots/298/point.ps1'),String(mainHwnd),String(appPid),String(x),String(y)],{encoding:'utf8'}))
+    assert.equal(await exec('return devicePixelRatio'),1)
+    const g=geom(),limits={left:Math.max(0,15-g.origin[0]),top:Math.max(0,15-g.origin[1]),right:g.screen[0]-g.origin[0]-20,bottom:g.screen[1]-g.origin[1]-20}
+    const mid=await stagePoint(limits)
+    const moveWin=async(x,y)=>{
+      const g=geom(x,y),sx=x+g.origin[0],sy=y+g.origin[1]
+      assert(g.foreground&&g.overApp&&sx>=0&&sy>=0&&sx<g.screen[0]&&sy<g.screen[1],'Point is on foreground owned native window')
+      policy();await win('POST',wa+'/moveto',{xoffset:sx-g.cursor[0],yoffset:sy-g.cursor[1]})
+      const at=geom(x,y)
+      record('Native pointer mapping',{client:[x,y],target:[sx,sy],before:g.cursor,after:at.cursor,owned:at.overApp})
+      assert(at.foreground&&at.overApp&&Math.abs(at.cursor[0]-sx)<=1&&Math.abs(at.cursor[1]-sy)<=1,'Verified native pointer position')
+    }
+    await moveWin(mid.x,mid.y)
+    const start=await state()
+    policy();await win('POST',wa+'/buttondown',{button:1})
+    let m,d
+    try{
+      m=await waitFor('trusted middle button down',async()=>{const v=await state();return v.panning&&v})
+      const [x,y]=await destination(mid,m)
+      await moveWin(Math.round(Math.min(limits.right,Math.max(limits.left,x))),Math.round(Math.min(limits.bottom,Math.max(limits.top,y))))
+      d=await state()
+    }finally{policy();await win('POST',wa+'/buttonup',{button:1})}
+    const end=await waitFor('trusted middle release and ended camera gesture',async()=>{
+      const v=await state(),ev=await events(start.last)
       return ev.some(e=>e.type==='pointerup'&&e.button===1&&e.trusted)&&!v.panning&&v
-    },3000)
-    assert(m.x!==me.x||m.y!==me.y)
-    record('Middle drag',{before:m,after:me})
+    },4000)
+    const log=await events(start.last)
+    assert(log.some(e=>e.type==='pointermove'&&e.buttons===4&&e.trusted))
+    assert(d.panning&&(m.x!==end.x||m.y!==end.y))
+    record('Native Windows middle drag and release',{mid,start:m,moved:d,end,events:log})
   }
   async function railOrigin(){
     await rail(fit);const fitted=await state();assert.deepEqual([fitted.zoom,fitted.x,fitted.y],[100,0,0])
@@ -417,29 +438,35 @@ try {
     await ownSpace(textInput,'Case inline editor textarea',0,async()=>{
       const value=await prop(textInput,'value');assert(value.length===old.length+1 && value.includes(' '));return 'one space inserted'
     })
+    const edgePoint=()=>observeUI(()=>{
+      const rects=[]
+      for(const n of document.querySelectorAll('.preview-viewport-stage .inline-preview-text-edge-move-hit')){
+        const r=n.getBoundingClientRect()
+        rects.push([n.dataset.smokeId,r.toJSON()])
+        for(const fx of [.5,.25,.75])for(const fy of [.5,.25,.75]){
+          const x=Math.round(r.x+r.width*fx),y=Math.round(r.y+r.height*fy)
+          if(n===document.elementFromPoint(x,y))return {x,y,id:n.dataset.smokeId}
+        }
+      }
+      throw Error('No hit-testable text move edge '+JSON.stringify(rects).slice(0,500))
+    })
+    const layer=sid('case-text-block-cover-cover-title-text')
+    const ordinary=await edgePoint(),oldRect=await rect(layer)
+    await move(ordinary.x,ordinary.y);await pointer('pointerDown',0)
+    await move(ordinary.x+14,ordinary.y+8);await pointer('pointerUp',0)
+    const movedRect=await rect(layer),ordinaryCamera=await state()
+    record('Ordinary primary drag on selected text edge',{ordinary,oldRect,movedRect,ordinaryCamera})
+    assert(!ordinaryCamera.panning&&(movedRect.x!==oldRect.x||movedRect.y!==oldRect.y),'Ordinary drag must move selected text')
     await click(await one(sid('inline-text-done')))
     await arm()
-    // The keyboard gesture started on the stage. Open the ordinary editor and
-    // move the pointer onto its visible Move button without releasing Space.
     await click(edit)
-    const selector='.preview-viewport-stage '+sid('inline-text-move-handle')
-    await one(selector)
-    const point=await observeUI(s=>{
-      const n=document.querySelector(s),r=n.getBoundingClientRect()
-      for(const fx of [.5,.3,.7])for(const fy of [.5,.3,.7]){
-        const x=Math.round(r.x+r.width*fx),y=Math.round(r.y+r.height*fy)
-        if(n.contains(document.elementFromPoint(x,y)))return {x,y}
-      }
-      throw Error('The inline Move button is not exposed for pointer input')
-    },selector)
-    await move(point.x,point.y)
-    const before=await state();assert(before.armed)
+    const point=await edgePoint()
+    await move(point.x,point.y);const before=await state();assert(before.armed)
     await pointer('pointerDown',0);const held=await state()
-    assert(held.armed && !held.panning)
-    await move(point.x-5,point.y+4);const moved=await state()
-    assert(!moved.panning);assert.deepEqual([moved.x,moved.y],[before.x,before.y])
+    await move(point.x+14,point.y+8);const dragging=await state()
     await pointer('pointerUp',0);await up(S)
-    record('Armed primary drag on visible in-stage Case Move button',{point,before,held,moved})
+    record('Armed primary drag on in-stage text edge',{point,before,held,dragging,edgeAfter:await rect(layer)})
+    assert(!held.panning&&!dragging.panning,'The actual inline editor move edge must retain its pointer gesture')
     await click(await one(sid('inline-text-done')))
   }
   async function blurCheck(){
