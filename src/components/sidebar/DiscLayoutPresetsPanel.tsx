@@ -20,6 +20,8 @@ export type DiscLayoutPresetsPanelProps = {
   guidedProgress: DiscGuidedProgressItems
   onApplyPreset: (presetId: string, named?: NamedDiscPreset) => boolean
   captureCurrentLayout: () => DiscUserPresetLayout
+  historyDirection?: 'undo' | 'redo'
+  onStepHistory?: () => void
   onIncludeGuidedSlot: (slotId: DiscGuidedSlotId) => void
   onResetGuidedProgress: () => void
   onShowGuidedSlotAgain: (slotId: DiscGuidedSlotId) => void
@@ -61,6 +63,8 @@ export function DiscLayoutPresetsPanel({
   guidedProgress,
   onApplyPreset,
   captureCurrentLayout,
+  historyDirection,
+  onStepHistory,
   onIncludeGuidedSlot,
   onResetGuidedProgress,
   onShowGuidedSlotAgain,
@@ -223,6 +227,11 @@ export function DiscLayoutPresetsPanel({
       >
         Apply preset
       </button>
+      {historyDirection && (
+        <button className="secondary-button" type="button" onClick={onStepHistory}>
+          {historyDirection === 'undo' ? 'Undo preset' : 'Redo preset'}
+        </button>
+      )}
       <label className="field-label" htmlFor="disc-preset-name">Preset name</label>
       <input id="disc-preset-name" maxLength={100} value={presetName}
         onChange={event => setPresetName(event.target.value)} />

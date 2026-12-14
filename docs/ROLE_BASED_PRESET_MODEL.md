@@ -329,7 +329,7 @@ Only included source roles contribute slots. A disabled subtitle contributes no 
 The capture copies the scalar layout values into fresh slots. The source
 project's names, object IDs, text, HTML, metadata, source bindings and image
 payloads stay in the project. Character-range formatting lives in that HTML.
-Whole-role styles transfer. Word-level formatting remains attached to the destination text. Missing repeated slots are skipped. Apply requires matching physical Disc dimensions and uses the existing checked document transaction.
+Whole-role styles transfer. Word-level formatting remains attached to the destination text. Missing repeated slots are skipped. Apply requires matching physical Disc dimensions and uses the existing checked document transaction. Undo preset restores the entire previous layout in one step. Redo preset reapplies it. These controls belong to the current project and expire after an intervening edit.
 Marketplace, sharing and independent layer creation are outside #516.
 
 Current role/navigation definitions live in:

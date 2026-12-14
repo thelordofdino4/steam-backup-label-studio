@@ -16,7 +16,7 @@ export function captureCurrentDiscPreset(root: ApplicationLifecycleCompositionRo
 }
 
 export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, rendered: DiscProjectSession | null,
-  template: DiscTemplate, preset: NamedDiscPreset, afterCommit: () => void) {
+  template: DiscTemplate, preset: NamedDiscPreset, afterCommit: (changed: boolean) => void) {
   const basis = readDiscEditorDocumentBasis(root, rendered)
   if (!basis) return { ok: false, message: 'Finish the current edit before applying the preset.' }
   const current = basis.current
@@ -30,7 +30,7 @@ export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, 
       imageSize: bg.imageSize, imageSource: bg.imageSource, imageDataUrl: readDiscBackgroundAsset(bg.asset),
     } },
   }, { kind: 'preset', fields: plan.fields, guidedLayout: null }, scope => {
-    if (scope.currentInteraction) afterCommit()
+    if (scope.currentInteraction) afterCommit(root.getLifecycleState().activeSession?.revision !== current.revision)
   })
   if (result !== 'committed' && result !== 'no-op') return { ok: false, message: 'The Disc layout changed. Apply the preset again.' }
   const detail = plan.skipped ? ' Skipped ' + plan.skipped + (plan.skipped === 1 ? ' unmatched slot.' : ' unmatched slots.') : ''

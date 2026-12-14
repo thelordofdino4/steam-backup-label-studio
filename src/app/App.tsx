@@ -7,6 +7,7 @@ import { readCommittedTechnicalMarks } from '../project/projectTechnicalMarks.ts
 import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
+import { useDiscPresetHistory } from '../hooks/useDiscPresetHistory.ts'
 import { applyNamedDiscPreset, captureCurrentDiscPreset } from './appNamedDiscPreset.ts'
 import type { NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
@@ -303,6 +304,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const [homeStatusMessage, setHomeStatusMessage] = useState<string | null>(null)
   const editorField = useDiscDocumentField('editor')
   const renderedDisc = editorField.readSession()
+  const presetHistory = useDiscPresetHistory(activeWorkspace === 'disc' ? renderedDisc : null)
   const discGuidedWorkflow = useMemo(() => restoreSavedDiscGuidedWorkflow(editorField.value), [editorField.value])
   const { projectStatus, statusToasts, announceStatus } = useStatusToasts()
   const replacementPrompt = useProjectReplacementPrompt()
@@ -1057,7 +1059,11 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     if (finishBackgroundDrag().status !== 'success') return false
     if (named && named.id === presetId) {
       const result = unstable_batchedUpdates(() => applyNamedDiscPreset(applicationLifecycleRoot, renderedDisc,
-        selectedDiscTemplate, named, () => activeDiscPreset.recordPresetApplication(null, null, true)))
+        selectedDiscTemplate, named, changed => {
+          activeDiscPreset.recordPresetApplication(null, null, true)
+          const accepted = getDiscSession()
+          if (changed && accepted) presetHistory.remember(accepted)
+        }))
       announceStatus(result.message)
       return result.ok
     }
@@ -2373,6 +2379,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           <DiscLayoutPresetsPanel
             guidedProgress={discGuidedPlaceholderPreview.progressItems}
             onApplyPreset={handleApplyDiscRolePreset}
+            historyDirection={presetHistory.direction}
+            onStepHistory={() => {
+              if (finishBackgroundDrag().status !== 'success') return
+              const direction = presetHistory.direction
+              if (presetHistory.step(getDiscSession, stepDiscHistory)) announceStatus(direction === 'undo' ? 'Preset undone.' : 'Preset redone.')
+              else announceStatus('The preset history step is unavailable.')
+            }}
             captureCurrentLayout={() => captureCurrentDiscPreset(applicationLifecycleRoot, renderedDisc, selectedDiscTemplate)}
             onIncludeGuidedSlot={discGuidedPlaceholderPreview.includeSlot}
             onShowGuidedSlotAgain={discGuidedPlaceholderPreview.showSlotAgain}
