@@ -1,3 +1,4 @@
+import { listLayoutPresets, storeLayoutPreset } from './namedLayoutCatalog.ts'
 import { DISC_TEXT_KEYS } from '../discText/constants.ts'
 import { normalizeDiscTextStyle } from '../discText/styles.ts'
 import { normalizeAdditionalArtworkFrame } from '../project/additionalArtworkFrame.ts'
@@ -56,42 +57,11 @@ export function isNamedDiscPreset(value: unknown): value is NamedDiscPreset {
   return unique(p.layout.text) && unique(p.layout.platformMarks) && unique(p.layout.technicalMarks)
 }
 
-async function openCatalog(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('sbls-user-layout-presets', 1)
-    request.onupgradeneeded = () => {
-      const catalog = request.result.createObjectStore(storeName, { keyPath: 'id' })
-      catalog.createIndex('nameKey', 'nameKey', { unique: true })
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-export async function listNamedDiscPresets(): Promise<NamedDiscPreset[]> {
-  const db = await openCatalog()
-  try {
-    return await new Promise<NamedDiscPreset[]>((resolve,reject) => {
-      const request = db.transaction(storeName).objectStore(storeName).getAll()
-      request.onsuccess = () => resolve(request.result.filter(isNamedDiscPreset).sort((a,b) => a.name.localeCompare(b.name)))
-      request.onerror = () => reject(request.error)
-    })
-  } finally { db.close() }
-}
+export const listNamedDiscPresets = () => listLayoutPresets('sbls-user-layout-presets', storeName, isNamedDiscPreset)
 
 export async function saveNamedDiscPreset(name: string, layout: DiscUserPresetLayout): Promise<NamedDiscPreset> {
   const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:' + crypto.randomUUID(), name: name.trim(), layout }
   if (!countDiscPresetSlots(layout)) throw new Error('Include at least one item in the Disc layout first.')
   if (!isNamedDiscPreset(preset)) throw new Error('Choose a name of 1–100 characters and a valid Disc layout.')
-  const db = await openCatalog()
-  try {
-    await new Promise<void>((resolve,reject) => {
-      const transaction = db.transaction(storeName, 'readwrite')
-      transaction.objectStore(storeName).add({ ...preset, nameKey: preset.name.toLowerCase() })
-      transaction.oncomplete = () => resolve()
-      transaction.onabort = () => reject(new Error(transaction.error?.name === 'ConstraintError'
-        ? 'A preset already uses that name. Choose a different name.' : 'The preset could not be saved on this device.'))
-    })
-    return preset
-  } finally { db.close() }
+  return storeLayoutPreset('sbls-user-layout-presets', storeName, preset)
 }

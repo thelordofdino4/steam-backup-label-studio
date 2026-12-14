@@ -6,6 +6,9 @@ import { replaceActiveCaseDocumentHead } from './projectSession.ts'
 import { CASE_INSERT_PRESET_CATALOG } from '../presets/caseInsertPresetCatalog.ts'
 import { planCasePresetRecipe, type CasePresetRecipeRequest } from '../presets/caseInsertPresetRecipe.ts'
 
+import { planNamedCaseLayout } from '../presets/caseUserLayout.ts'
+import { isNamedCaseLayout } from '../presets/caseUserPresetLibrary.ts'
+
 const CASE_INSERT_PRESET_PROJECT_MUTATION_SCOPE = ['project.mutation'] as const
 
 export type CaseInsertPresetSessionApplicationCapabilityContext = Readonly<{
@@ -76,12 +79,20 @@ export function createCaseInsertPresetCommandDefinition(): ApplicationCommandDef
           basis.caseSteamProjectionPending || session.id !== input.sessionId || session.revision !== input.expectedRevision) {
         return rejected('case.layoutPreset.stale', 'The Case project changed. Select the preset in the current project and try again.')
       }
-      const plan = planCasePresetRecipe(session.project, input, CASE_INSERT_PRESET_CATALOG)
+      if (input.namedLayout !== undefined && (!isNamedCaseLayout(input.namedLayout) ||
+          input.preset.id !== input.namedLayout.id || input.preset.revision !== input.namedLayout.version)) {
+        return rejected('case.layoutPreset.blocked', 'This saved Case layout is unavailable or incompatible.')
+      }
+      const plan = input.namedLayout ? planNamedCaseLayout(session.project, input.namedLayout)
+        : planCasePresetRecipe(session.project, input, CASE_INSERT_PRESET_CATALOG)
       if (!plan.ok) return rejected('case.layoutPreset.blocked', plan.message)
-      if (plan.project === session.project) return commandSucceeded('no-op')
+      const count = 'skipped' in plan && typeof plan.skipped === 'number' ? plan.skipped : 0
+      const skipped = count ? ' Skipped ' + count + (count === 1 ? ' unmatched slot.' : ' unmatched slots.') : ''
+      if (plan.project === session.project) return commandSucceeded('no-op', skipped ?
+        { kind: 'success', message: 'The layout already matches.' + skipped } : undefined)
       const result = context.commitState(basis.generation, state => replaceActiveCaseDocumentHead(state, session, plan.project))
       if (result.status !== 'committed') return rejected('case.layoutPreset.stale', 'The Case changed before Apply finished. Try again.')
-      return commandSucceeded('applied', { kind: 'success', message: 'Case layout preset applied.',
+      return commandSucceeded('applied', { kind: 'success', message: 'Case layout preset applied.' + skipped,
         deduplicationKey: `case.layoutPreset.apply:${session.id}:${session.revision + 1}` })
     },
   }

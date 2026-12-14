@@ -3,9 +3,13 @@ import type { ApplicationCommandDispatchResult } from '../lifecycle/applicationC
 import { CASE_INSERT_PRESET_CATALOG } from '../presets/caseInsertPresetCatalog.ts'
 import { selectApplicationCommandFeedback } from './appApplicationCommandFeedback.ts'
 
+import { captureCaseLayout, type NamedCaseLayout } from '../presets/caseUserLayout.ts'
+import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
+
 export function casePresetControls(
   root: ApplicationLifecycleCompositionRoot,
   publish: (dispatch: ApplicationCommandDispatchResult<unknown>) => void,
+  stepHistory?: (direction: 'undo' | 'redo') => string,
 ) {
   const current = root.getSnapshot()
   const active = current.lifecycle.activeSession
@@ -15,14 +19,26 @@ export function casePresetControls(
   const recovery = session?.caseInsertPresetApplication.recoveryStatus.status
   return {
     sessionId: session?.id,
+    head: session,
+    readHead() {
+      const active = root.getLifecycleState().activeSession
+      return active?.kind === 'caseInsert' ? active : undefined
+    },
+    stepHistory,
+    capture() {
+      if (!session || root.getLifecycleState().activeSession !== session || !capability.canExecute) {
+        throw new Error('Finish the current edit before saving the Case layout.')
+      }
+      return captureCaseLayout(session.project.caseInsert as ProjectJewelCaseState)
+    },
     options: CASE_INSERT_PRESET_CATALOG.list(),
     available: !!session && capability.canExecute,
     reason: !capability.canExecute ? capability.userMessage : undefined,
     savedPreset: attachment?.status === 'attached' ? attachment.configuration.preset : null,
     recovery,
-    async apply(preset: { id: string; revision: number }) {
+    async apply(preset: { id: string; revision: number }, namedLayout?: NamedCaseLayout) {
       const result = await root.dispatch<'applied' | 'no-op'>('case.layoutPreset.apply', {
-        sessionId: session?.id, expectedRevision: session?.revision, preset,
+        sessionId: session?.id, expectedRevision: session?.revision, preset, ...(namedLayout ? { namedLayout } : {}),
       })
       if (root.getLifecycleState().activeSession?.id === session?.id) publish(result)
       if (result.disposition === 'executed' && result.result.status === 'success') {

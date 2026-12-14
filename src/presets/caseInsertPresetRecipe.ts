@@ -7,9 +7,12 @@ import { applyCaseInsertPresetReviewedArtworkActions } from './caseInsertPresetA
 import { resolveCaseInsertPresetAssignments } from './caseInsertPresetAssignmentResolution.ts'
 import type { CaseInsertPresetCatalog } from './caseInsertPresetCatalog.ts'
 
+import type { NamedCaseLayout } from './caseUserLayout.ts'
+
 export type CasePresetRecipeRequest = Readonly<{
   sessionId: string
   expectedRevision: number
+  namedLayout?: NamedCaseLayout
   preset: Readonly<{ id: string; revision: number }>
 }>
 

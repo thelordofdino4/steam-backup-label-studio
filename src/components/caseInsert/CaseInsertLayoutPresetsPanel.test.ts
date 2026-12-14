@@ -29,6 +29,6 @@ test('one independent EditorPanel registers the exact Case workflow destination'
 
 test('the workflow has one Apply action and an unselected preset chooser', () => {
   assert.match(panelSource, /Choose a preset/)
-  assert.equal((panelSource.match(/<button/g) ?? []).length, 1)
+  assert.equal((panelSource.match(/>Apply<\/button>/g) ?? []).length, 1)
   assert.match(panelSource, />Apply<\/button>/)
 })
