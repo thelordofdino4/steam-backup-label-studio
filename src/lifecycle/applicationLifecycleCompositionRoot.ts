@@ -123,7 +123,7 @@ export type ApplicationLifecycleCompositionRootOptions = Readonly<{
 
 const discPresetSiblingKeys = [
   'titleArtwork', 'logoAssets', 'ratingBadge', 'mediaMark',
-  'platformMarks', 'technicalMarks', 'discText',
+  'platformMarks', 'technicalMarks', 'discText', 'additionalArtwork', 'discNumberArtwork', 'steamBackupLogo',
 ] as const
 
 
@@ -131,13 +131,14 @@ const presetCompanionKeys = new Set(['kind', 'fields', 'guidedLayout'])
 const guidedCompanionKeys = new Set(['kind', 'guidedLayout'])
 const optionalGuidedKey = new Set(['guidedLayout'])
 const presetSiblingFootprint = new Set<string>(discPresetSiblingKeys)
-const presetTextFootprint = new Set(['layout', 'settings'])
+const presetTextFootprint = new Set(['layout', 'settings', 'styles'])
+const presetBannerFootprint = new Set(['placement', 'bannerColors', 'lockupLayout'])
 const presetRatingFootprint = new Set(['layout', 'uskLayout'])
 function discRemainderOf(project: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(project).filter(([key]) => key !== 'background'))
 }
 
-type DiscPresetTextFields = Pick<NonNullable<SavedDiscProject['discText']>, 'layout' | 'settings'>
+type DiscPresetTextFields = Pick<NonNullable<SavedDiscProject['discText']>, 'layout' | 'settings' | 'styles'>
 type DiscPresetRatingFields = Readonly<{ layout: DiscPresetRatingLayoutPatch; uskLayout: DiscPresetRatingLayoutPatch }>
 type DiscSupplementalUskEdit = Readonly<{
   sessionId: ProjectSessionId
@@ -181,7 +182,8 @@ function prepareDiscRatingProjection(
   } }
 }
 export type DiscPresetSiblingFields = Partial<Pick<SavedDiscProject,
-  Exclude<typeof discPresetSiblingKeys[number], 'discText' | 'ratingBadge'>>> & {
+  Exclude<typeof discPresetSiblingKeys[number], 'discText' | 'ratingBadge' | 'steamBackupLogo'>>> & {
+    steamBackupLogo?: Pick<SavedDiscProject['steamBackupLogo'], 'placement' | 'bannerColors' | 'lockupLayout'>
     discText?: DiscPresetTextFields
     ratingBadge?: DiscPresetRatingFields
   }
@@ -963,7 +965,12 @@ export function createApplicationLifecycleCompositionRoot(
         if (envelope.kind === 'preset') {
           const fields = readClosedDataFootprint(envelope.fields, presetSiblingFootprint)
           if (!fields) return 'invalid'
-          const { discText, ratingBadge, ...directFields } = fields
+          const { discText, ratingBadge, steamBackupLogo, ...directFields } = fields
+          if (Object.hasOwn(fields, 'steamBackupLogo')) {
+            const banner = readClosedDataFootprint(steamBackupLogo, presetBannerFootprint)
+            if (!banner) return 'invalid'
+            remainder.steamBackupLogo = { ...session.project.steamBackupLogo, ...banner }
+          }
           if (Object.hasOwn(fields, 'discText')) {
             const text = readClosedDataFootprint(discText, presetTextFootprint)
             if (!text) return 'invalid'

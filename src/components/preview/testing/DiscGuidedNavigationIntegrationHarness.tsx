@@ -554,6 +554,7 @@ function GuidedNavigationHarnessContent() {
     <main data-feature-snapshot={JSON.stringify(featureSnapshot)}>
       <aside>
         <DiscLayoutPresetsPanel
+          captureCurrentLayout={() => { throw new Error('This fixture exercises guided navigation only.') }}
           guidedProgress={progressItems}
           onApplyPreset={applyPreset}
           onIncludeGuidedSlot={includeSlot}
