@@ -363,7 +363,7 @@ try {
     const moveWin=async(x,y)=>{
       const g=geom(x,y),sx=x+g.origin[0],sy=y+g.origin[1]
       assert(g.foreground&&g.overApp&&sx>=0&&sy>=0&&sx<g.screen[0]&&sy<g.screen[1],'Point is on foreground owned native window')
-      policy();await win('POST',wa+'/moveto',{xoffset:sx-g.cursor[0],yoffset:sy-g.cursor[1]})
+      policy();await win('POST',wa+'/moveto',{xoffset:sx,yoffset:sy})
       const at=geom(x,y)
       record('Native pointer mapping',{client:[x,y],target:[sx,sy],before:g.cursor,after:at.cursor,owned:at.overApp})
       assert(at.foreground&&at.overApp&&Math.abs(at.cursor[0]-sx)<=1&&Math.abs(at.cursor[1]-sy)<=1,'Verified native pointer position')
@@ -462,11 +462,15 @@ try {
     await click(edit)
     const point=await edgePoint()
     await move(point.x,point.y);const before=await state();assert(before.armed)
+    const textBefore=await rect(layer)
     await pointer('pointerDown',0);const held=await state()
     await move(point.x+14,point.y+8);const dragging=await state()
     await pointer('pointerUp',0);await up(S)
-    record('Armed primary drag on in-stage text edge',{point,before,held,dragging,edgeAfter:await rect(layer)})
+    const textAfter=await rect(layer)
+    record('Armed primary drag on in-stage text edge',{point,before,held,dragging,textBefore,textAfter})
     assert(!held.panning&&!dragging.panning,'The actual inline editor move edge must retain its pointer gesture')
+    assert.deepEqual([dragging.x,dragging.y],[before.x,before.y])
+    assert(textAfter.x!==textBefore.x || textAfter.y!==textBefore.y,'The visible text must move')
     await click(await one(sid('inline-text-done')))
   }
   async function blurCheck(){

@@ -11,9 +11,9 @@ jobs:
       matrix:
         include:
           - surface: disc
-            source: 98409e632b5b8418a1d9599e3f054420afb0336f
+            source: 9e246d7f0ead16b987ebda41f32053455d49fa66
           - surface: case
-            source: 98409e632b5b8418a1d9599e3f054420afb0336f
+            source: 9e246d7f0ead16b987ebda41f32053455d49fa66
     runs-on: windows-2022
     timeout-minutes: 42
     env:
@@ -98,7 +98,8 @@ jobs:
           Get-Content ../harness/.github/pilots/298/navigation.md | Add-Content docs/SOFTWARE_NAVIGATION.md
           Get-Content docs/SOFTWARE_NAVIGATION.md -Raw | Out-Null
           Get-Content docs/TEXT_EDITOR_SMOKE_AUTOMATION.md -Raw | Out-Null
-          $groups = @('middle')
+          $groups = @('controls','space','middle','rail','wheel','blur')
+          if ($env:MATRIX_SURFACE -eq 'disc') { $groups += 'guided' }
           if ($env:MATRIX_SURFACE -eq 'case') { $groups += @('case-inline') }
           $failed = $false
           foreach ($group in $groups) {
