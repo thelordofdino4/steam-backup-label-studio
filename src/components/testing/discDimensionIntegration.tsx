@@ -23,11 +23,17 @@ export function Harness() {
   const model = useDiscTemplate({
     template: saved,
     announceStatus: setStatus,
-    commitTemplateChange: (next, project) => {
-      setSaved({ type: 'disc', variant: next.selectedDiscTemplateId,
-        customDimensions: next.selectedDiscTemplateId === 'custom' ? next.customDiscTemplate : null })
-      project(); setClamps(value => value + 1); return true
-    },
+    session: { id: 'dimension-fixture', revision: clamps },
+    prepareTemplateChange: next => ({
+      moved: [],
+      apply(project) {
+        setSaved({ type: 'disc', variant: next.selectedDiscTemplateId,
+          customDimensions: next.selectedDiscTemplateId === 'custom' ? next.customDiscTemplate : null })
+        project()
+        setClamps(value => value + 1)
+        return true
+      },
+    }),
     getGeometryGuardrailState: () => ({
       discTextSettings: { ...DEFAULT_DISC_TEXT_SETTINGS, title: false },
       discTextValues: createDefaultDiscTextValues(), discTextTitle: '',

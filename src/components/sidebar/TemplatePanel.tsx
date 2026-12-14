@@ -1,3 +1,5 @@
+import { useCallback, useRef } from 'react'
+import type { useDiscTemplate } from '../../hooks/useDiscTemplate'
 import type { DiscDimensionFieldView } from '../../templates/discDimensionEditing'
 import type { DiscTemplate } from '../../types/template'
 import type { SelectedDiscTemplateId } from '../../project/projectTypes'
@@ -11,6 +13,8 @@ type TemplatePanelProps = {
   selectedDiscTemplateId: SelectedDiscTemplateId
   selectedDiscTemplate: DiscTemplate
   isCustomDiscTemplate: boolean
+  geometryReview: ReturnType<typeof useDiscTemplate>['geometryReview']
+  restorePreviousLayout?: () => void
   customDimensionFields: readonly DiscDimensionFieldView[]
   discTemplateOptions: DiscTemplate[]
   handleTemplateChange: (templateId: SelectedDiscTemplateId) => void
@@ -21,6 +25,8 @@ export function TemplatePanel({
   selectedDiscTemplateId,
   selectedDiscTemplate,
   isCustomDiscTemplate,
+  geometryReview,
+  restorePreviousLayout,
   customDimensionFields,
   discTemplateOptions,
   handleTemplateChange,
@@ -33,18 +39,34 @@ export function TemplatePanel({
       controlId: 'control.disc-template.selector',
     })
 
+  const displayedTemplate = geometryReview?.template ?? selectedDiscTemplate
+  const showCustomFields = isCustomDiscTemplate && (!geometryReview || geometryReview.variant === 'custom')
+  const selector = useRef<HTMLSelectElement | null>(null)
+  const registerSelector = useCallback((node: HTMLSelectElement | null) => {
+    selector.current = node
+    controlRef(node)
+  }, [controlRef])
+  const editOrigin = useRef<HTMLInputElement | HTMLSelectElement | null>(null)
+  function finishReview(action: () => void) {
+    action()
+    const origin = editOrigin.current
+    if (origin?.isConnected) origin.focus()
+    else selector.current?.focus()
+  }
+
   return (
     <EditorPanel detailsRef={detailsRef} title="Template">
         <label className="field-label" htmlFor="disc-template">
           Disc type
         </label>
         <select
-          ref={controlRef}
+          ref={registerSelector}
           id="disc-template"
-          value={selectedDiscTemplateId}
-          onChange={(event) =>
+          value={geometryReview?.variant ?? selectedDiscTemplateId}
+          onChange={(event) => {
+            editOrigin.current = event.currentTarget
             handleTemplateChange(event.target.value as SelectedDiscTemplateId)
-          }
+          }}
         >
           {discTemplateOptions.map((template) => (
             <option key={template.id} value={template.id}>
@@ -54,7 +76,7 @@ export function TemplatePanel({
           <option value="custom">Custom dimensions</option>
         </select>
 
-        {isCustomDiscTemplate ? (
+        {showCustomFields ? (
           <div className="custom-dimension-grid">
             {customDimensionFields.map(field => (
               <div className="custom-dimension-row" key={field.key}>
@@ -67,7 +89,10 @@ export function TemplatePanel({
                   value={field.value}
                   aria-invalid={field.messages.length > 0 || undefined}
                   aria-describedby={field.messages.length ? field.errorId : undefined}
-                  onChange={event => handleCustomDimensionChange(field.key, event.target.value)}
+                  onChange={event => {
+                    editOrigin.current = event.currentTarget
+                    handleCustomDimensionChange(field.key, event.target.value)
+                  }}
                 />
                 <span id={field.inputId + '-unit'} className="custom-dimension-unit">mm</span>
                 <span id={field.errorId} className="hint custom-dimension-error" aria-live="polite">
@@ -77,32 +102,45 @@ export function TemplatePanel({
             ))}
           </div>
         ) : (
-          <dl className="template-metrics">
+          <dl className="template-metrics" aria-label={geometryReview ? 'Proposed disc dimensions' : 'Disc dimensions'}>
             <div>
               <dt>Outer diameter</dt>
-              <dd>{selectedDiscTemplate.outerDiameterMm} mm</dd>
+              <dd>{displayedTemplate.outerDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Physical center hole</dt>
-              <dd>{selectedDiscTemplate.physicalCenterHoleDiameterMm} mm</dd>
+              <dd>{displayedTemplate.physicalCenterHoleDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Inner print boundary</dt>
-              <dd>{selectedDiscTemplate.innerHoleDiameterMm} mm</dd>
+              <dd>{displayedTemplate.innerHoleDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Outer print boundary</dt>
-              <dd>{selectedDiscTemplate.printableDiameterMm} mm</dd>
+              <dd>{displayedTemplate.printableDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Safe zone</dt>
-              <dd>{selectedDiscTemplate.safeDiameterMm} mm</dd>
+              <dd>{displayedTemplate.safeDiameterMm} mm</dd>
             </div>
           </dl>
         )}
 
-        {selectedDiscTemplate.geometryNote && (
-          <p className="hint">{selectedDiscTemplate.geometryNote}</p>
+        {geometryReview && (
+          <section aria-label="Review disc placement changes" aria-live="polite">
+            <h3>Review placement changes</h3>
+            <p>{geometryReview.template.name} will move these placements to fit the new printable area.</p>
+            <ul>{geometryReview.moved.map((label, index) => <li key={index}>{label}</li>)}</ul>
+            <button type="button" onClick={() => finishReview(geometryReview.apply)}>Apply</button>
+            <button type="button" onClick={() => finishReview(geometryReview.cancel)}>Cancel</button>
+          </section>
+        )}
+        {!geometryReview && restorePreviousLayout && (
+          <button type="button" onClick={() => finishReview(restorePreviousLayout)}>Restore previous layout</button>
+        )}
+
+        {displayedTemplate.geometryNote && (
+          <p className="hint">{displayedTemplate.geometryNote}</p>
         )}
     </EditorPanel>
   )

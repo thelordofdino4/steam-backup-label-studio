@@ -835,3 +835,11 @@ At 1000 by 700 on the native baseline, the fresh Warframe toast needed 962 pixel
 On Tray Card, open Back, expand Game Description Text or Feature Bullets / Callouts and enable that text. Open **Review copy fit**, compare the current and proposed estimated lines, choose an option and use the explicit apply button. System Requirements and Legal Info give fitting advice without a replacement action. Inspect the Tray export preflight and PNG at the same placement. Use Project File to save a disposable package, return to Home and open that package to verify its copy.
 
 Diagnostic outcome: the Case snapshot adapter round trip, two preflight warnings to zero at fixed placement, and independent Undo/Redo now pass. The initial diagnostic used an internal document without its portable preset envelope. The history fixture also needed the production history capacity and projection acknowledgement between steps.
+
+### Disc Template placement review and Restore (#311)
+
+Open a disposable Disc project and expand Template. Choose a different Disc type or edit a Custom dimension. A valid change with unchanged placements commits directly. When placements would move, read the affected items in Review placement changes. Preview, Save Project and Export PNG still use the committed layout. Cancel to keep it, or Apply to commit once. Restore previous layout is available in Template until the next project edit or workspace exit. Edit menu Undo acts on the focused editing control.
+
+For the recovery check, include an enabled image, straight text and a disabled custom logo near the hub. Compare native saved packages and decoded PNGs before review, after Cancel, after Apply and after Restore. On fresh Open, wait for the expected fixture image dimensions and positive layer bounds before measuring the preview. A newly mounted preview can briefly contain no images.
+
+On the first #311 native candidate, the selector showed Sticky while the metrics beside it still showed the committed Standard diameter of 120 mm. The metrics were reading the committed template. Verify the panel shows the candidate’s 117 mm while the preview, saved project and PNG still use Standard until Apply.

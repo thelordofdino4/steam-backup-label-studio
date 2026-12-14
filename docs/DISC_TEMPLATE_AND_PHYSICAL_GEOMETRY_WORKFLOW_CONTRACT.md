@@ -234,7 +234,7 @@ logic.
 
 | Claim class | Operation | Kind | Effect |
 | --- | --- | --- | --- |
-| **TARGET REQUIREMENT** | `disc.template.choose` | Session/domain | Select a built-in or Custom candidate and initialize/reveal its draft; never commit project geometry. |
+| **TARGET REQUIREMENT** | `disc.template.choose` | Session/domain | Select a built-in or Custom candidate and evaluate the candidate against the current owner placements; commit immediately when none move. |
 | **TARGET REQUIREMENT** | `disc.geometry.draft.update` | Session/domain | Preserve the raw value, parse all fields, return field/cross-field diagnostics, and update `lastValidDraft` only when intrinsically valid. |
 | **TARGET REQUIREMENT** | `disc.geometry.draft.discard` | Session/domain | Discard uncommitted edits and restore draft controls from the valid committed/session baseline. |
 | **TARGET REQUIREMENT** | `disc.geometry.plan` | Pure or snapshot-bound domain workflow | Produce `no-change`, `ready`, or `blocked` from one canonical project revision and candidate. No project setter may run. |
@@ -310,18 +310,19 @@ choose candidate
   -> retain valid candidate or show recoverable diagnostics
   -> capture project revision and ask every affected owner for an impact
   -> immutable no-change / blocked / ready plan
-  -> review geometry and owner impacts
-  -> cancel with project unchanged OR atomically apply exact after-state
-  -> publish one result and expose revision-scoped Restore
+  -> no placements move: commit valid geometry immediately
+  -> placements move: review the affected placements, including hidden owners
+     -> Cancel leaves the project unchanged; Apply commits the exact after-state
+     -> offer Restore previous layout for that session and revision
 ```
 
 | Claim class | Stage | Allowed next state | Canonical project effects | Failure/cancel behavior |
 | --- | --- | --- | --- | --- |
-| **TARGET REQUIREMENT** | Choose built-in | Candidate ready for planning | None | Return to committed choice |
+| **TARGET REQUIREMENT** | Choose built-in | Plan the choice | Commit immediately if no placements move | Otherwise review or return to committed choice |
 | **TARGET REQUIREMENT** | Choose Custom | Draft visible | None | Discard restores baseline draft/choice |
-| **TARGET REQUIREMENT** | Update draft | Incomplete, invalid, or valid | None | Keep exact raw input and committed preview |
+| **TARGET REQUIREMENT** | Update draft | Validate and plan | Commit a valid no-move edit immediately | Otherwise keep the raw input and committed preview |
 | **TARGET REQUIREMENT** | Plan | `no-change`, `blocked`, or `ready` | None | Diagnostics remain actionable; no setters/dirty/revision |
-| **TARGET REQUIREMENT** | Review ready plan | Apply or cancel | None | Cancel/dismiss returns lifecycle `cancelled`; project remains byte-for-byte equivalent |
+| **TARGET REQUIREMENT** | Review a plan that moves placements | Apply or cancel | None | Cancel/dismiss returns lifecycle `cancelled`; project remains byte-for-byte equivalent |
 | **TARGET REQUIREMENT** | Apply | Success or failure | One atomic canonical transition on success | Stale/block/failure commits nothing |
 | **TARGET REQUIREMENT** | Restore | Success or unavailable/failure | One atomic inverse transition on success | Unavailable/stale token commits nothing |
 
@@ -329,9 +330,11 @@ choose candidate
 returns `no-change`, closes any transient review, creates no recovery token,
 does not increment revision/history, and does not make the project dirty.
 
-**TARGET REQUIREMENT —** A change that affects no movable owner still requires
-an explicit Apply because it changes physical output dimensions. Review may be
-compact, but candidate selection itself is never the commit gesture.
+**TARGET REQUIREMENT —** Jp selected conditional review for #311. A valid selection
+or custom edit commits immediately when the checked plan moves no saved placement.
+When any saved placement moves, including that of a disabled or repeated item,
+show the affected items before Apply. Cancel leaves history and the project intact.
+An invalid or incomplete draft stays uncommitted under #307.
 
 ## 9. Immutable Geometry Plan Contract
 
@@ -485,8 +488,8 @@ drafts available but leaves the canonical project, revision, history, dirty
 state, preview, and export snapshot unchanged. It returns the lifecycle
 `cancelled` outcome, not a failure.
 
-**TARGET REQUIREMENT —** Every changed successful apply creates one
-session-only recovery token containing the exact inverse transaction and:
+**TARGET REQUIREMENT —** Every successful reviewed Apply exposes one
+session-only recovery action backed by the exact inverse in document history. It identifies:
 
 - the originating plan ID;
 - the post-apply session ID, revision, and canonical change identity;
@@ -680,7 +683,7 @@ tests establish at least:
 2. every scalar and cross-field diagnostic is specific, linked, and clears on
    correction;
 3. last valid draft and committed geometry remain stable through invalid edits;
-4. built-in and Custom choice do not commit before Apply;
+4. valid built-in and Custom changes commit immediately when no saved placement moves; movement requires explicit Apply;
 5. equal snapshots and candidates produce equal plans and owner order;
 6. every registered Disc visual owner returns an impact or blocks planning;
 7. disabled state, assets, provenance, text, styles, values, and item order are
@@ -732,7 +735,7 @@ existing owners or add focused modules. It must not expand
 | Claim class | Issue | Relationship to this contract |
 | --- | --- | --- |
 | **CURRENT FACT** | [#307](https://github.com/thelordofdino4/steam-backup-label-studio/issues/307) | Principal owner for accessible, field-specific custom-dimension explanation, draft/commit timing, correction, and last-valid behavior. |
-| **CURRENT FACT** | [#311](https://github.com/thelordofdino4/steam-backup-label-studio/issues/311) | Principal owner for warning/protection, deterministic geometry-switch adjustment, cancellation safety, and recovery. This contract selects explicit plan review plus revision-scoped exact inverse Restore for the first target. |
+| **CURRENT FACT** | [#311](https://github.com/thelordofdino4/steam-backup-label-studio/issues/311) | Principal owner for warning/protection, deterministic geometry-switch adjustment, cancellation safety, and recovery. This contract requires review for placement moves and revision-scoped exact Restore after reviewed Apply. |
 | **CURRENT FACT** | [#308](https://github.com/thelordofdino4/steam-backup-label-studio/issues/308) | Supplies the project-session, baseline, dirty, revision, command, feedback, and future history boundary. |
 | **CURRENT FACT** | [#309](https://github.com/thelordofdino4/steam-backup-label-studio/issues/309) | Owns modal focus lifecycle when geometry review uses a modal. |
 | **CURRENT FACT** | [#298](https://github.com/thelordofdino4/steam-backup-label-studio/issues/298) | Supplies keyboard activation expectations for interactive controls. |

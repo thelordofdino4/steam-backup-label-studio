@@ -297,6 +297,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   connectCaseHistoryDiagnostic?: CaseHistoryDiagnostic
 } = {}) {
   const [activeWorkspace, setActiveWorkspace] = useState<EditorWorkspace>('home')
+  const [restoreGeometry, setRestoreGeometry] = useState<{ id: string; revision: number } | null>(null)
   const [homeStatusMessage, setHomeStatusMessage] = useState<string | null>(null)
   const editorField = useDiscDocumentField('editor')
   const renderedDisc = editorField.readSession()
@@ -323,6 +324,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     defaultDiscTemplate,
     discTemplateOptions,
     customDimensionFields,
+    geometryReview,
     isCustomDiscTemplate,
     guideOverlay,
     resetDiscTemplateState,
@@ -332,7 +334,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   } = useDiscTemplate({
     template: documentTemplate,
     announceStatus,
-    commitTemplateChange: handleDiscTemplateDocumentEdit,
+    session: activeWorkspace === 'disc' ? renderedDisc : null,
+    prepareTemplateChange: prepareDiscTemplateChange,
     getGeometryGuardrailState,
   })
   const {
@@ -996,12 +999,10 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
   }
 
-  function handleDiscTemplateDocumentEdit(next: DiscTemplateState, projectTemplate: () => void) {
-    if (finishBackgroundDrag().status !== 'success') return false
+  function prepareDiscTemplateChange(next: DiscTemplateState) {
     const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
-    if (!basis) return false
-    const rendered = getDiscDocumentRenderedOwners()
-    const { fields, template } = planDiscTemplateDocumentEdit(next, rendered, planDiscTextLayoutClamp)
+    if (!basis) return null
+    const { fields, template, moved } = planDiscTemplateDocumentEdit(next, getDiscDocumentRenderedOwners(), planDiscTextLayoutClamp)
     const { template: savedTemplate, ...mirrorOwners } = fields
     void savedTemplate
     const workflow = discGuidedWorkflow
@@ -1009,13 +1010,23 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       workflow, target: basis.current.project,
       plan: mirrorOwners, template,
     }) : null
-    if (workflow.activeLayout && !guided) return false
-    return applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'template', fields },
-      unstable_batchedUpdates, (accepted) => {
-        projectTemplate()
-        if (accepted.revision === basis.current.revision) return
-        if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
-      })
+    if (workflow.activeLayout && !guided) return null
+    return {
+      moved,
+      apply(projectTemplate: () => void) {
+        // Save As may advance the generation while keeping the reviewed document.
+        if (finishBackgroundDrag().status !== 'success') return false
+        const fresh = readDiscEditorDocumentBasis(applicationLifecycleRoot, basis.current)
+        if (!fresh) return false
+        return applyDiscEditorDocumentEdit(applicationLifecycleRoot, fresh, { kind: 'template', fields },
+          unstable_batchedUpdates, accepted => {
+            projectTemplate()
+            if (accepted.revision === basis.current.revision) return
+            if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
+            if (moved.length) setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
+          })
+      },
+    }
   }
 
   function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' }>) {
@@ -1917,10 +1928,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     renderedSessionId,
   ])
 
-  // Intentionally not a public menu/shortcut and not present in production
-  // composition. The mounted fixture can exercise the real editor batch.
-  useLayoutEffect(() => connectDiscHistoryDiagnostic?.(direction =>
-    stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
+  function stepDiscHistory(direction: 'undo' | 'redo') {
+    return stepProjectedDiscHistory(applicationLifecycleRoot, direction, {
       batch: unstable_batchedUpdates,
       setTemplate: restoreDiscTemplateState,
       prepareGuidedAttachment(workflow, target, plan, current) {
@@ -1934,8 +1943,26 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           activeDiscPreset.restoreActivePresetState(prepared.attachment)
         } : null
       },
-    })),
-  )
+    })
+  }
+
+  const canRestoreGeometry = activeWorkspace === 'disc' && !!restoreGeometry &&
+    renderedDisc?.id === restoreGeometry.id && renderedDisc.revision === restoreGeometry.revision
+  if (restoreGeometry && !canRestoreGeometry) setRestoreGeometry(null)
+
+  function restorePreviousGeometry() {
+    if (finishBackgroundDrag().status !== 'success') return
+    const current = getDiscSession()
+    if (!restoreGeometry || current?.id !== restoreGeometry.id || current.revision !== restoreGeometry.revision) return
+    if (stepDiscHistory('undo') === 'committed') {
+      setRestoreGeometry(null)
+      announceStatus('Previous disc layout restored.')
+    } else {
+      announceStatus('The previous disc layout is unavailable.')
+    }
+  }
+
+  useLayoutEffect(() => connectDiscHistoryDiagnostic?.(stepDiscHistory))
 
   useLayoutEffect(() => connectCaseHistoryDiagnostic?.(direction => {
     return stepProjectedCaseHistory(applicationLifecycleRoot, direction, caseDocument,
@@ -2320,6 +2347,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             selectedDiscTemplate={selectedDiscTemplate}
             isCustomDiscTemplate={isCustomDiscTemplate}
             discTemplateOptions={discTemplateOptions}
+            geometryReview={geometryReview}
+            restorePreviousLayout={canRestoreGeometry ? restorePreviousGeometry : undefined}
             customDimensionFields={customDimensionFields}
             handleTemplateChange={handleTemplateChange}
             handleCustomDimensionChange={handleCustomDimensionChange}
