@@ -39,6 +39,8 @@ export function TemplatePanel({
       controlId: 'control.disc-template.selector',
     })
 
+  const displayedTemplate = geometryReview?.template ?? selectedDiscTemplate
+  const showCustomFields = isCustomDiscTemplate && (!geometryReview || geometryReview.variant === 'custom')
   const selector = useRef<HTMLSelectElement | null>(null)
   const registerSelector = useCallback((node: HTMLSelectElement | null) => {
     selector.current = node
@@ -74,7 +76,7 @@ export function TemplatePanel({
           <option value="custom">Custom dimensions</option>
         </select>
 
-        {isCustomDiscTemplate ? (
+        {showCustomFields ? (
           <div className="custom-dimension-grid">
             {customDimensionFields.map(field => (
               <div className="custom-dimension-row" key={field.key}>
@@ -100,26 +102,26 @@ export function TemplatePanel({
             ))}
           </div>
         ) : (
-          <dl className="template-metrics">
+          <dl className="template-metrics" aria-label={geometryReview ? 'Proposed disc dimensions' : 'Disc dimensions'}>
             <div>
               <dt>Outer diameter</dt>
-              <dd>{selectedDiscTemplate.outerDiameterMm} mm</dd>
+              <dd>{displayedTemplate.outerDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Physical center hole</dt>
-              <dd>{selectedDiscTemplate.physicalCenterHoleDiameterMm} mm</dd>
+              <dd>{displayedTemplate.physicalCenterHoleDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Inner print boundary</dt>
-              <dd>{selectedDiscTemplate.innerHoleDiameterMm} mm</dd>
+              <dd>{displayedTemplate.innerHoleDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Outer print boundary</dt>
-              <dd>{selectedDiscTemplate.printableDiameterMm} mm</dd>
+              <dd>{displayedTemplate.printableDiameterMm} mm</dd>
             </div>
             <div>
               <dt>Safe zone</dt>
-              <dd>{selectedDiscTemplate.safeDiameterMm} mm</dd>
+              <dd>{displayedTemplate.safeDiameterMm} mm</dd>
             </div>
           </dl>
         )}
@@ -137,8 +139,8 @@ export function TemplatePanel({
           <button type="button" onClick={() => finishReview(restorePreviousLayout)}>Restore previous layout</button>
         )}
 
-        {selectedDiscTemplate.geometryNote && (
-          <p className="hint">{selectedDiscTemplate.geometryNote}</p>
+        {displayedTemplate.geometryNote && (
+          <p className="hint">{displayedTemplate.geometryNote}</p>
         )}
     </EditorPanel>
   )

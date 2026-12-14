@@ -820,6 +820,7 @@ test('custom Disc dimensions keep rejected input transient and export the accept
       assert.equal(output.png.pixels, expected.png.pixels)
     }
     await type.selectOption('stickyLabelDisc')
+    assert.equal(await page.getByLabel('Proposed disc dimensions').locator('dd').first().textContent(), '117 mm')
     await review.getByRole('button', { name: 'Apply' }).click()
     await outer.waitFor({ state: 'detached' })
     await type.selectOption('custom')
