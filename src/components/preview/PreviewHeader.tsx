@@ -21,6 +21,7 @@ export function PreviewHeader({
 }: PreviewHeaderProps) {
   const contextualTextRibbonContent = useContextualTextRibbonContent()
 
+  const guides = movement?.guides
   return (
     <header className="preview-header">
       <div className="preview-pane-label">
@@ -28,17 +29,21 @@ export function PreviewHeader({
         <strong id={titleId}>{title}</strong>
         {movement && (
           <label className="preview-snap-control"
-            title="Snap game logos and straight Disc text while dragging. Use arrows for fine movement or Shift + arrows for larger steps.">
+            title="Drag a game logo or straight Disc text within 1% of center or a placement limit. Disc titles and logos can align. Arrows and sliders stay free.">
             <input type="checkbox" checked={movement.snap}
               onChange={event => movement.setSnap(event.target.checked)} />
             Snap
           </label>
         )}
-        {textSelection && <div role="status" className="preview-text-selection" title={textSelection}>
-          {textSelection}
-        </div>}
+        {guides ? (
+          <div className="preview-snap-feedback" role="status">
+            {guides.x && <div>X · {guides.x.label}</div>}
+            {guides.y && <div>Y · {guides.y.label}</div>}
+          </div>
+        ) : textSelection ? (
+          <div role="status" className="preview-selection" title={textSelection}>{textSelection}</div>
+        ) : <div className="preview-selection-host" ref={inspectorRef} />}
       </div>
-      <div className="preview-inspector-host" ref={inspectorRef} />
       <ContextualTextRibbonHost
         active={contextualTextRibbonActive && Boolean(contextualTextRibbonContent)}
       >

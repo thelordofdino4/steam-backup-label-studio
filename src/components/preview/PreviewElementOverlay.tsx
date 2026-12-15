@@ -76,7 +76,7 @@ function sameBox(left: OverlayBoxState | null, right: OverlayBoxState | null) {
 }
 
 function usePreviewElementOverlayState({
-  previewRef, movement, inspectorHost, resolveInspector,
+  previewRef, movement, resolveInspector,
 }: PreviewElementOverlayProps) {
   const [hoveredElement, setHoveredElement] =
     useState<PreviewEditableElement | null>(null)
@@ -85,7 +85,6 @@ function usePreviewElementOverlayState({
   const [hoveredBox, setHoveredBox] = useState<OverlayBoxState | null>(null)
   const [selectedBox, setSelectedBox] = useState<OverlayBoxState | null>(null)
   const target = selectedElement && resolveInspector?.(selectedElement.id)
-  const hidden = target?.visible === false
   const animationFrameRef = useRef<number | null>(null)
 
   const measureActiveElements = useCallback(() => {
@@ -101,9 +100,8 @@ function usePreviewElementOverlayState({
     const selection = toOverlayBoxState(previewElement, selectedElement)
     setHoveredBox(current => sameBox(current, hover) ? current : hover)
     setSelectedBox(current => sameBox(current, selection) ? current : selection)
-    // Keep Show reachable when the selection's owner intentionally stops rendering it.
-    if (selectedElement && !selection && !hidden) setSelectedElement(null)
-  }, [hidden, hoveredElement, previewRef, selectedElement])
+    if (selectedElement && !selection) setSelectedElement(null)
+  }, [hoveredElement, previewRef, selectedElement])
 
   const scheduleMeasure = useCallback(() => {
     if (typeof window === 'undefined') {
@@ -190,14 +188,6 @@ function usePreviewElementOverlayState({
         setSelectedElement(null)
         return
       }
-      if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
-        const action = inspectorHost?.querySelector('button')
-        if (action) {
-          event.preventDefault()
-          action.focus({ preventScroll: true })
-        }
-        return
-      }
       if (!movement?.supports(selectedElement.id)) return
       const delta = previewNudgeDelta(event)
       if (!delta || !findPreviewEditableElementsById(previewElement, selectedElement.id).length) return
@@ -209,7 +199,6 @@ function usePreviewElementOverlayState({
     function clearPointerInteraction(event: PointerEvent) {
       setEditableElementState(setHoveredElement, null)
       setHoveredBox(null)
-      if (event.type !== 'pointercancel' && inspectorHost?.contains(document.activeElement)) return
       if (event.type === 'pointercancel' || document.activeElement !== previewElement ||
           !selectedElement || !canSelect(selectedElement.id)) {
         setSelectedElement(null)
@@ -234,10 +223,7 @@ function usePreviewElementOverlayState({
     }
 
     function handleFocusOut(event: FocusEvent) {
-      if (event.target === previewElement &&
-          !(event.relatedTarget instanceof Node && inspectorHost?.contains(event.relatedTarget))) {
-        setSelectedElement(null)
-      }
+      if (event.target === previewElement) setSelectedElement(null)
       const currentMatch = findClosestPreviewEditableElement(event.target)
       if (!currentMatch) {
         return
@@ -293,9 +279,9 @@ function usePreviewElementOverlayState({
       window.removeEventListener('resize', scheduleMeasure)
       resizeObserver?.disconnect()
     }
-  }, [inspectorHost, movement, previewRef, resolveInspector, scheduleMeasure, selectedElement])
+  }, [movement, previewRef, resolveInspector, scheduleMeasure, selectedElement])
 
-  return { hoveredBox, selectedBox, target, clearSelection: () => setSelectedElement(null) }
+  return { hoveredBox, selectedBox, target }
 }
 
 function OverlayBox({
@@ -321,37 +307,19 @@ function OverlayBox({
 }
 
 export function PreviewElementOverlay(props: PreviewElementOverlayProps) {
-  const { inspectorHost, previewRef } = props
-  const { hoveredBox, selectedBox, target, clearSelection } = usePreviewElementOverlayState(props)
+  const { inspectorHost, movement } = props
+  const { hoveredBox, selectedBox, target } = usePreviewElementOverlayState(props)
   const shouldRenderHoveredBox =
     hoveredBox && hoveredBox.element.id !== selectedBox?.element.id
 
   return (
     <>
       {target && inspectorHost && createPortal(
-        <div className="preview-inspector" role="group" aria-label="Selected element"
-          onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== previewRef.current) {
-              clearSelection()
-            }
-          }}
-          onKeyDown={event => {
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              clearSelection()
-              previewRef.current?.focus({ preventScroll: true })
-            }
-          }}>
-          <div role="status" title={target.breadcrumb}>{target.breadcrumb}</div>
-          <button type="button" onClick={() => target.setVisible(!target.visible)}>
-            {target.visible ? 'Hide' : 'Show'}
-          </button>
-          {target.reset && (
-            <button type="button" disabled={!target.visible} onClick={target.reset}>Reset placement</button>
-          )}
-        </div>, inspectorHost)}
-      {(hoveredBox || selectedBox) && (
+        <div className="preview-selection" role="status" title={target}>{target}</div>, inspectorHost)}
+      {(hoveredBox || selectedBox || movement?.guides) && (
         <div className="preview-element-overlay-layer" aria-hidden="true">
+          {movement?.guides?.x && <div className="preview-snap-line-x" style={{ left: movement.guides.x.percent + '%' }} />}
+          {movement?.guides?.y && <div className="preview-snap-line-y" style={{ top: movement.guides.y.percent + '%' }} />}
           {shouldRenderHoveredBox ? (
             <OverlayBox box={hoveredBox} state="hovered" />
           ) : null}

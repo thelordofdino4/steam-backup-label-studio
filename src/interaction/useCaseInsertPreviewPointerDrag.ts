@@ -8,7 +8,7 @@ import {
 import { createPreviewEditableElementId } from '../editor/previewEditableRegistry.ts'
 import { getJewelCaseFrontImageSlotLayoutSliderRanges } from '../layout/jewelCaseFrontLayout.ts'
 import { getJewelCaseBackImageSlotLayoutSliderRanges } from '../layout/jewelCaseBackLayout.ts'
-import { offsetPreviewPoint, snapPreviewDrag, type PreviewMovement } from './previewMovement.ts'
+import { offsetPreviewPoint, previewSnapGuides, snapPreviewDrag, type PreviewMovement, type SnapGuides } from './previewMovement.ts'
 import {
   updateCaseInsertImageSlotLayoutPosition,
 } from '../caseInsert/imageSlotTransitions.ts'
@@ -399,13 +399,14 @@ export function useCaseInsertPreviewPointerDrag({
     [layout, caseInsert.spine],
   )
   const [snap, setSnap] = useState(false)
+  const [guides, setGuides] = useState<SnapGuides>()
   const logoRanges = useCallback((pane: CaseInsertTemplatePaneId, slot: ProjectCaseInsertImageSlot) =>
     pane === 'cover'
       ? getJewelCaseFrontImageSlotLayoutSliderRanges(slot, layout, 'titleArtwork')
       : getJewelCaseBackImageSlotLayoutSliderRanges(slot, layout, 'logo'), [layout])
   const logoId = createPreviewEditableElementId('case', activeTemplatePane, 'titleArtwork')
   const movement: PreviewMovement = {
-    snap, setSnap,
+    snap, setSnap, guides,
     supports: id => id === logoId,
     nudge(id, delta) {
       const key = 'case-logo-nudge'
@@ -423,6 +424,7 @@ export function useCaseInsertPreviewPointerDrag({
     stopPropagation: true,
     getBounds: (dragState) => dragState.bounds,
     onDragEnd: (state, commit) => {
+      setGuides(undefined)
       const key = artworkPointerKey(state.target)
       if (key && commit) artworkDraft.finish(key)
       else if (key) artworkDraft.cancel(key)
@@ -436,6 +438,7 @@ export function useCaseInsertPreviewPointerDrag({
       const key = artworkPointerKey(dragState.target)
       if (!key) return
       const target = dragState.target
+      let feedback: SnapGuides | undefined
       if (target.scope === 'spineTitle') artworkDraft.updateSpineTitleLayout(key, draggedPoint)
       else if (target.scope === 'templateTextBlock' || target.scope === 'templateTextList' || target.scope === 'spineTextBlock')
         artworkDraft.updateText(key, draggedPoint)
@@ -443,8 +446,20 @@ export function useCaseInsertPreviewPointerDrag({
         if (!snap || target.scope !== 'templatePrimaryImage' || target.slotKey !== 'titleArtwork')
           return updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint)
         const ranges = logoRanges(target.paneId, slot)
-        return updateCaseInsertImageSlotLayoutPosition(slot, snapPreviewDrag(draggedPoint, dragState, ranges))
+        const snapped = snapPreviewDrag(draggedPoint, dragState, ranges)
+        const next = updateCaseInsertImageSlotLayoutPosition(slot, snapped.point)
+        const region = getTemplateOverlayRegionBounds(target.paneId, layout)
+        if (region) feedback = previewSnapGuides(snapped, next.layout, {
+          region: {
+            x: region.x * 100 / layout.width,
+            y: region.y * 100 / layout.height,
+            width: region.width * 100 / layout.width,
+            height: region.height * 100 / layout.height,
+          },
+        })
+        return next
       })
+      if (snap) setGuides(feedback)
     },
   })
 

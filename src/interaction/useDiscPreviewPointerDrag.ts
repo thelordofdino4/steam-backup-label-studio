@@ -1,6 +1,6 @@
 import { DISC_LAYOUT_CENTER_PERCENT } from '../disc/geometry'
 import { createDiscTextPreviewEditableElementId, createPreviewEditableElementId } from '../editor/previewEditableRegistry'
-import { offsetPreviewPoint, snapPreviewDrag, type PreviewMovement } from './previewMovement'
+import { offsetPreviewPoint, previewSnapGuides, snapPreviewDrag, type PreviewMovement, type SnapGuides } from './previewMovement'
 import { useCallback, useState, type PointerEvent, type RefObject } from 'react'
 import {
   isCurvedCopyrightDiscTextLayout,
@@ -216,37 +216,46 @@ export function useDiscPreviewPointerDrag({
   })
 
   const [snap, setSnap] = useState(false)
+  const [guides, setGuides] = useState<SnapGuides>()
 
   function moveText(gesture: string, key: DiscTextKey, point: DragPoint, drag?: PercentDragState) {
+    let feedback: SnapGuides | undefined
     discText.update(gesture, current => {
       const next = updateDraggedDiscTextLayoutPosition(current, key, point)
       if (isCurvedCopyrightDiscTextLayout(key, current[key])) return next
       const content = discText.getTextContent(key)
       const ranges = snap && drag && getStraightDiscTextLayoutSliderRanges(
         key, content, next[key], selectedDiscTemplate, undefined, discText.styles)
-      const placement = ranges && drag
-        ? updateDraggedDiscTextLayoutPosition(current, key, snapPreviewDrag(point, drag, ranges,
-          shouldRenderTitleArtwork(titleArtwork.value)
-            ? { x: titleArtwork.value.layout.x - DISC_LAYOUT_CENTER_PERCENT, y: titleArtwork.value.layout.y }
-            : undefined, 0))
-        : next
-      return { ...placement, [key]: clampStraightDiscTextLayoutToSafeZone(
-        key, placement[key], selectedDiscTemplate, content, undefined, discText.styles) }
+      const snapped = ranges && drag ? snapPreviewDrag(point, drag, ranges,
+        shouldRenderTitleArtwork(titleArtwork.value)
+          ? { x: titleArtwork.value.layout.x - DISC_LAYOUT_CENTER_PERCENT, y: titleArtwork.value.layout.y }
+          : undefined, 0) : undefined
+      const placement = snapped ? updateDraggedDiscTextLayoutPosition(current, key, snapped.point) : next
+      const layout = clampStraightDiscTextLayoutToSafeZone(
+        key, placement[key], selectedDiscTemplate, content, undefined, discText.styles)
+      if (snapped) feedback = previewSnapGuides(snapped, layout, {
+        offsetX: DISC_LAYOUT_CENTER_PERCENT, neighbor: 'Game logo',
+      })
+      return { ...placement, [key]: layout }
     })
+    if (drag && snap) setGuides(feedback)
   }
 
   function moveLogo(gesture: string, point: DragPoint, drag?: PercentDragState) {
+    let feedback: SnapGuides | undefined
     titleArtwork.update(gesture, before => {
-      const target = snap && drag ? snapPreviewDrag(point, drag,
+      const snapped = snap && drag ? snapPreviewDrag(point, drag,
         getTitleArtworkLayoutSliderRanges(updateTitleArtworkLayoutPosition(before, point), selectedDiscTemplate),
         discText.titleEnabled && discText.getTextContent('title').trim()
           ? { x: DISC_LAYOUT_CENTER_PERCENT + discText.layout.title.x, y: discText.layout.title.y }
           : undefined,
-      ) : point
-      const next = updateTitleArtworkLayoutPosition(before, target)
-      return setTitleArtworkLayout(next,
-        clampTitleArtworkLayoutToSafeZone(next.layout, selectedDiscTemplate, next.imageSize))
+      ) : undefined
+      const next = updateTitleArtworkLayoutPosition(before, snapped?.point ?? point)
+      const layout = clampTitleArtworkLayoutToSafeZone(next.layout, selectedDiscTemplate, next.imageSize)
+      if (snapped) feedback = previewSnapGuides(snapped, layout, { neighbor: 'Game title' })
+      return setTitleArtworkLayout(next, layout)
     })
+    if (drag && snap) setGuides(feedback)
   }
 
   function nudgeText(key: DiscTextKey, delta: DragPoint) {
@@ -259,7 +268,7 @@ export function useDiscPreviewPointerDrag({
   const logoId = createPreviewEditableElementId('disc', 'title-artwork')
   const badgeId = createDiscTextPreviewEditableElementId('discNumber')
   const movement: PreviewMovement = {
-    snap, setSnap,
+    snap, setSnap, guides,
     supports: id => id === logoId || id === badgeId,
     nudge(id, delta) {
       if (id === badgeId) return nudgeText('discNumber', delta)
@@ -277,6 +286,7 @@ export function useDiscPreviewPointerDrag({
       moveText(textPointerKey(drag.pointerId), drag.key, point, drag)
     },
     onDragEnd(drag, commit) {
+      setGuides(undefined)
       const gesture = textPointerKey(drag.pointerId)
       if (commit) discText.finish(gesture)
       else discText.cancel(gesture)
@@ -308,6 +318,7 @@ export function useDiscPreviewPointerDrag({
       moveLogo(artworkPointerKey(drag.pointerId), point, drag)
     },
     onDragEnd(drag, commit) {
+      setGuides(undefined)
       const key = artworkPointerKey(drag.pointerId)
       if (commit) titleArtwork.finish(key)
       else titleArtwork.cancel(key)

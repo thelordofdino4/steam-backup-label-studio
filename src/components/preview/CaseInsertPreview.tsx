@@ -42,7 +42,7 @@ import { CaseInsertGuideLegendPreviewPanel } from './PreviewGuideLegendPanel'
 import { PreviewElementOverlay } from './PreviewElementOverlay'
 import { PreviewHeader } from './PreviewHeader'
 import { PreviewViewport } from './PreviewViewport'
-import { caseInspector, caseTextBreadcrumb, type CaseInspectorOwner } from '../../editor/previewInspector'
+import { caseInspector, caseTextBreadcrumb } from '../../editor/previewInspector'
 import { ContextualTextRibbonProvider } from './ContextualTextRibbonBridge'
 import { usePreviewGuideLegendPlacement } from './usePreviewGuideLegendPlacement'
 import type {
@@ -58,7 +58,6 @@ import type {
 
 export type CaseInsertPreviewProps = {
   inspectorKey: string
-  inspectorOwner: CaseInspectorOwner
   caseInsert: ProjectJewelCaseState
   activeTemplatePane: CaseInsertTemplatePaneId
   brandingSources: CaseInsertBrandingSourceCatalog
@@ -131,7 +130,6 @@ function EmptyCaseLayer() {
 
 export function CaseInsertPreview({
   inspectorKey,
-  inspectorOwner,
   caseInsert,
   activeTemplatePane,
   brandingSources,
@@ -341,7 +339,7 @@ export function CaseInsertPreview({
                 movement={pointerHandlers.movement}
                 previewRef={caseInsertPreviewRef}
                 inspectorHost={inspectorHost}
-                resolveInspector={caseInspector(activeTemplatePane, caseInsert, inspectorOwner)}
+                resolveInspector={caseInspector(activeTemplatePane, caseInsert)}
               />
             </div>
           </PreviewViewport>
