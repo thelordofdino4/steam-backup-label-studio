@@ -40,6 +40,7 @@ export type TechnicalMarkRenderModel = PercentPositionedImageRenderArtifact<
 export function createTechnicalMarkRenderModels(
   technicalMarks: ProjectTechnicalMarks,
 ): TechnicalMarkRenderModel[] {
+  if (technicalMarks.groupEnabled === false) return []
   return getAllProjectTechnicalMarkAssetEntries(technicalMarks).flatMap((entry) => {
     const { value, asset, assetId } = entry
 

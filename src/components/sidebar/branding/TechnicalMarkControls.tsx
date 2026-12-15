@@ -7,7 +7,7 @@ import {
   getProjectTechnicalMarkAssetEntries,
   getTechnicalMarkLabel,
   getTechnicalMarkValuesForRemember,
-  getTechnicalMarkValuesForRestore,
+  isDiscTechnicalMarkGroupEnabled,
 } from '../../../project/projectTechnicalMarks'
 import type {
   ProjectTechnicalMarkAsset,
@@ -84,17 +84,18 @@ export function TechnicalMarkSetupControls({
   const fieldId = (id: string) => idPrefix ? `${idPrefix}-${id}` : id
   const [rememberedValues, setRememberedValues] = useState<TechnicalMarkValue[]>([])
   const enabledValues = getEnabledTechnicalMarkValues(projectTechnicalMarks)
-  const isEnabled = enabledValues.length > 0
+  const isEnabled = discGuideTargets ? isDiscTechnicalMarkGroupEnabled(projectTechnicalMarks) : enabledValues.length > 0
   const currentLabel = enabledValues.length > 0 ? enabledValues.map(getTechnicalMarkLabel).join(', ') : 'None selected'
 
   const toggleEnabled = (enabled: boolean) => {
     if (handleTechnicalMarkGroupVisibility) {
-      if (!enabled) setRememberedValues(getTechnicalMarkValuesForRemember(projectTechnicalMarks))
-      handleTechnicalMarkGroupVisibility(enabled, rememberedValues)
+      handleTechnicalMarkGroupVisibility(enabled)
       return
     }
     if (enabled) {
-      const valuesToRestore = getTechnicalMarkValuesForRestore(projectTechnicalMarks, rememberedValues)
+      // Case placement sources retain their existing initial choice.
+      const valuesToRestore: TechnicalMarkValue[] = projectTechnicalMarks.values.length ? projectTechnicalMarks.values
+        : rememberedValues.length ? rememberedValues : ['audio']
       valuesToRestore.forEach((value) => projectTechnicalMarks.values.includes(value) ? handleTechnicalMarkLayoutChange(value, 'enabled', true) : handleTechnicalMarkToggle(value, true))
       return
     }

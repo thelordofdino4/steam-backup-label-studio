@@ -4,6 +4,7 @@ import test from 'node:test'
 import { discTemplates } from '../templates/discTemplates.ts'
 import {
   canRestoreTitleArtworkDefaultSteamLogo,
+  restoreTitleArtworkDefaultSteamLogo,
   createDefaultProjectTitleArtwork,
   setCustomTitleArtworkImage,
   setTitleArtworkImage,
@@ -293,4 +294,26 @@ test('unsupported Steam image preserves the current image, remembered default, a
   assert.deepEqual(current, before)
   assert.equal(result.placementRefitRequired, false)
   assert.match(result.statusMessage, /Convert SVG to PNG/)
+})
+
+test('a successful ordinary import remembers the Steam logo without replacing custom artwork', async () => {
+  const logo: SteamArtworkAsset = {
+    id: 'cdn-logo', kind: 'logo', label: 'Steam logo',
+    url: 'https://cdn.akamai.steamstatic.com/steam/apps/12345/logo.png',
+  }
+  const custom = setCustomTitleArtworkImage(createDefaultProjectTitleArtwork(),
+    createImportedImage('data:image/png;base64,custom'), standardDiscTemplate, 'top')
+  const incoming = createImportedImage('data:image/png;base64,incoming')
+  for (const enabled of [true, false]) {
+    const current = setTitleArtworkLayout(custom, { enabled, scale: 1.3, x: 42, y: 27 })
+    const result = await createSteamTitleArtworkImport(createSteamGame([logo]), current,
+      standardDiscTemplate, 'top', {
+        downloadArtworkAsDataUrl: async () => incoming.imageDataUrl,
+        createImportedImageAsset: async () => incoming,
+      })
+    assert.equal(result.placementRefitRequired, false)
+    assert.deepEqual({ ...result.titleArtwork, defaultSteamLogo: current.defaultSteamLogo }, current)
+    assert.equal(canRestoreTitleArtworkDefaultSteamLogo(result.titleArtwork), true)
+    assert.equal(restoreTitleArtworkDefaultSteamLogo(result.titleArtwork).imageDataUrl, incoming.imageDataUrl)
+  }
 })

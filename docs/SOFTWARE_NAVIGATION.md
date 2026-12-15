@@ -924,6 +924,26 @@ The regression checks confirmed the offscreen label and false splits at four cha
 The mounted regression passed after correction. Measured-width typing checks had zero premature breaks on either arc, including the exact-fit boundary. Deliberate overflow still wrapped.
 
 
+### Disc #281 and #523 verification
+
+The first baseline check read a null WebView origin immediately after launch and took the absence of Home to mean an editor was open. Project File was absent, so no click was sent. Determine whether Home finished mounting by reading the isolated window before attempting to navigate. Wait for a positive Home or Disc marker before using either route.
+
+Read-only inspection confirmed the Tauri origin and Home heading with the New Disc button present. Gate startup on those controls. Use Main Menu only from an observed Disc editor.
+
+Baseline on 5a0b286b. New Disc and Middleware setup both enabled Audio immediately and changed the decoded PNG. Explicit Middleware left Audio visible as well. Hiding a group with two visible and one intentionally hidden custom marks set all three flags false. Show after Save and Open recovered only the primary. Red/green/blue pixel counts went from 6672/6672/0 to 0/0/0 to 6672/0/0. Use the same synthetic fixture to verify independent visibility. Next check Steam import with a locally supplied custom logo and manual text and with a clean Classic preset.
+
+The first Steam diagnostic did not parse because the generated script retained backslashes on its template delimiters. Node stopped at line 33 before any app input. Remove the escape characters and syntax-check all driver scripts before running them.
+
+The timing gate fixed fresh Disc navigation. In the first manual Steam test the second Save Project reused the existing disposable .sbls path. The diagnostic waited for an unnecessary Save As. The package timestamp advanced and its decoded project shows game 292030, a Steam logo in place of the custom 80×28 asset and metadata in place of the manual copyright. The manual title remained. Keep the separate before snapshot and use the already established file stem for subsequent saves. Verify a clean Classic import separately.
+
+Live Classic controls passed for logo availability. Steam 292030 supplied an active 640×360 logo and no title text, 323180 kept the Game Title choice with neither automatic alternative. Test first import separately with no selected game and no game-scoped metadata. This distinguishes the previous different-game metadata reset from protection of user-edited Disc owners.
+
+The first-import control independently reproduced both losses without any previous Steam game. A text-only Disc also gained artwork over existing title text. The custom asset should survive while Restore Steam default game logo remains an explicit option. Keep printed manual copy separate from new metadata and leave an active text-only choice alone. A transport disconnect interrupted baseline cleanup after the test logs completed. On reconnect neither the isolated app nor its driver was running. Use fresh processes and a separate profile for candidate validation.
+
+The mounted empty-group export initially requested an unsupported output label. Use the existing shown checkpoint for the decoded comparison. The combined sequence then exceeded the fixture's eight-entry history. Exercise clearing Middleware in a separate fresh Disc so the original Undo sequence can still reach the initial guide edit.
+
+For a comparison, open Game Info Logos → Technical marks directly and through Set up Middleware. Show technical marks should expose choices without selecting any. Compare a PNG before selection, after choosing only Middleware and after clearing it. Test Hide and Show separately from removing a type. Save while hidden and reopen before checking each individual placement.
+
 ### Disc Background Image setup correction after #527
 
 The previous check observed the wrong destination. It measured the Local file picker even though guided setup should briefly outline **Show background image**. Both built-in and named guides explicitly request local upload. A blank Disc also carries an enabled preference without any source. Check the real checkbox, its enclosing label, the state before and after setup, and whether the pulse disappears. Verify the Local file section remains independent. Use a separate disposable window and leave existing previews untouched.

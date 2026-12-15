@@ -318,6 +318,7 @@ export function updateTechnicalMarkToggle(
 export function getEnabledTechnicalMarkValues(
   technicalMarks: ProjectTechnicalMarks,
 ): TechnicalMarkValue[] {
+  if (technicalMarks.groupEnabled === false) return []
   return technicalMarks.values.filter(
     (value) => {
       const primaryEnabled =
@@ -334,19 +335,21 @@ export function getEnabledTechnicalMarkValues(
   )
 }
 
-export function getTechnicalMarkValuesForRestore(
-  technicalMarks: ProjectTechnicalMarks,
-  rememberedValues: TechnicalMarkValue[],
-): TechnicalMarkValue[] {
-  if (technicalMarks.values.length > 0) {
-    return technicalMarks.values
-  }
+export function isDiscTechnicalMarkGroupEnabled(marks: ProjectTechnicalMarks): boolean {
+  return marks.groupEnabled ?? getEnabledTechnicalMarkValues(marks).length > 0
+}
 
-  if (rememberedValues.length > 0) {
-    return rememberedValues
+export function setDiscTechnicalMarkGroupEnabled(
+  marks: ProjectTechnicalMarks,
+  enabled: boolean,
+): ProjectTechnicalMarks {
+  // Older files recorded Hide by clearing every layout. Only primaries can be inferred.
+  if (enabled && marks.groupEnabled === undefined && !isDiscTechnicalMarkGroupEnabled(marks)) {
+    for (const value of marks.values) {
+      marks = updateTechnicalMarkLayoutField(marks, value, 'enabled', true)
+    }
   }
-
-  return ['audio']
+  return { ...marks, groupEnabled: enabled }
 }
 
 export function getTechnicalMarkValuesForRemember(
@@ -654,7 +657,8 @@ function completeTechnicalAsset(asset: unknown) {
 }
 
 export function isCompleteTechnicalMarks(marks: unknown): marks is ProjectTechnicalMarks {
-  if (!record(marks) || !Array.isArray(marks.values) || !record(marks.assets) ||
+  if (!record(marks) || (marks.groupEnabled !== undefined && typeof marks.groupEnabled !== 'boolean') ||
+      !Array.isArray(marks.values) || !record(marks.assets) ||
       !marks.values.every(isTechnicalMarkValue) || new Set(marks.values).size !== marks.values.length ||
       !Object.entries(marks.assets).every(([key, asset]) => isTechnicalMarkValue(key) && completeTechnicalAsset(asset))) return false
   const { assets, additionalAssets } = marks
@@ -692,6 +696,7 @@ export function normalizeProjectTechnicalMarks(
   }
 
   return {
+    ...(typeof technicalMarks.groupEnabled === 'boolean' && { groupEnabled: technicalMarks.groupEnabled }),
     values,
     assets: Object.fromEntries(
       values.map((value) => [

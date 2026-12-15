@@ -4,6 +4,8 @@ import {
   addTechnicalMarkAsset,
   createDefaultProjectTechnicalMarks,
   getEnabledTechnicalMarkValues,
+  isDiscTechnicalMarkGroupEnabled,
+  setDiscTechnicalMarkGroupEnabled,
   getProjectTechnicalMarkAssetEntries,
   getProjectTechnicalMarkAsset,
   normalizeProjectTechnicalMarks,
@@ -187,4 +189,24 @@ test('normalizes saved technical mark values and default assets', () => {
   assert.equal(normalized.assets.audio?.label, 'audio')
   assert.equal(normalized.assets.audio?.source, 'placeholder')
   assert.equal(normalized.assets.codec?.layout.enabled, true)
+})
+
+test('Disc technical group round-trips empty, mixed and legacy visibility without inventing marks', () => {
+  const empty = createDefaultProjectTechnicalMarks()
+  const show = (marks: ProjectTechnicalMarks) => setDiscTechnicalMarkGroupEnabled(marks, true)
+  assert.equal(isDiscTechnicalMarkGroupEnabled(empty), false)
+  assert.equal(isDiscTechnicalMarkGroupEnabled(normalizeProjectTechnicalMarks(show(empty))), true)
+  assert.deepEqual(show(empty).values, [])
+  const first = updateTechnicalMarkToggle(empty, 'middleware', true)
+  const two = addTechnicalMarkAsset(first, 'middleware')
+  const three = addTechnicalMarkAsset(two, 'middleware')
+  const id = three.additionalAssets?.middleware?.[1].id
+  assert.ok(id)
+  const mixed = updateTechnicalMarkLayoutField(three, 'middleware', 'enabled', false, id)
+  const hidden = normalizeProjectTechnicalMarks(setDiscTechnicalMarkGroupEnabled(mixed, false))
+  assert.deepEqual(getEnabledTechnicalMarkValues(hidden), [])
+  assert.deepEqual(show(hidden), { ...normalizeProjectTechnicalMarks(mixed), groupEnabled: true })
+  const legacy = updateTechnicalMarkLayoutField(first, 'middleware', 'enabled', false)
+  assert.equal(isDiscTechnicalMarkGroupEnabled(legacy), false)
+  assert.deepEqual(getEnabledTechnicalMarkValues(show(legacy)), ['middleware'])
 })

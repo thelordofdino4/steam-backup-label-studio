@@ -345,6 +345,12 @@ type SavedDiscProject = {
 }
 ```
 
+### Disc technical mark visibility
+
+The optional boolean `technicalMarks.groupEnabled` controls the entire Disc group. When true, the choices remain available even if `values` is empty. Showing an empty group neither selects a type nor supplies an asset. When false, render and preset capture exclude the group. Keep the selected types, assets, order, individual layout visibility and placements intact. Removing a type is a separate action.
+
+Without this flag, derive visibility from the individual layouts. For old files with selected types and every item hidden, Show restores their primaries as before. An older file cannot tell which repeats were previously visible. Earlier readers that ignore the flag can display individually enabled marks from a hidden group.
+
 ## Current Case Insert State
 
 Jewel case projects are active current JSON projects in the same `0.4.0`

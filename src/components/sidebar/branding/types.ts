@@ -132,7 +132,7 @@ export type BrandingPanelProps = {
   handlePlatformMarkGroupVisibility?: (enabled: boolean, remembered: PlatformMarkValue[]) => void
   mediaRangeGesture?: (field: 'scale' | 'x' | 'y') => EditorRangePointerGesture
   ratingRangeGesture?: (badgeKey: 'primary' | 'usk', field: 'scale' | 'x' | 'y') => EditorRangePointerGesture
-  handleTechnicalMarkGroupVisibility?: (enabled: boolean, remembered: TechnicalMarkValue[]) => void
+  handleTechnicalMarkGroupVisibility?: (enabled: boolean) => void
   technicalMarkRangeGesture?: (value: TechnicalMarkValue, field: 'scale' | 'x' | 'y', assetId?: string | null) => EditorRangePointerGesture
   handleTechnicalMarkToggle: (value: TechnicalMarkValue, enabled: boolean) => void
   handleTechnicalMarkUpload: (

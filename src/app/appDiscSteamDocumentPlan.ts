@@ -104,7 +104,11 @@ export function planDiscSteamDocumentImport(
     presetState = getNextActiveDiscPresetStateForTargetedApplication({ currentPresetState: presetState, application })
   }
   let titleArtwork = prepared.titleArtwork.titleArtwork
-  if (prepared.titleArtwork.placementRefitRequired) {
+  let titleArtworkStatusMessage = prepared.titleArtwork.statusMessage
+  if (prepared.titleArtwork.status === 'seeded' && current.discTextSettings.title && !current.titleArtwork.layout.enabled) {
+    titleArtwork = { ...titleArtwork, layout: { ...titleArtwork.layout, enabled: false } }
+    titleArtworkStatusMessage = 'Kept your title text. The Steam logo is available under Game Title.'
+  } else if (prepared.titleArtwork.placementRefitRequired) {
     const fitted = applyActiveDiscPresetToTitleArtworkState({ presetState, selectedDiscTemplate, titleArtwork })
     record(fitted.application)
     titleArtwork = isActiveDiscPresetPointFitImpossible(fitted.application, 'game-title.artwork')
@@ -122,20 +126,25 @@ export function planDiscSteamDocumentImport(
       : fit.platformMarks
   }
 
-  const copyrightEnabled = metadataPlan.autoLegalCandidate ? true
-    : metadataPlan.shouldResetGameScopedLegal ? false : current.discTextSettings.copyright
+  // Imported metadata can change without replacing the authored copy printed on this Disc.
+  const authoredLegal = current.discTextValueSources.copyright === 'manual' || !!current.discTextHtmlSources.copyright?.trim()
+  const autoLegalCandidate = authoredLegal ? null : metadataPlan.autoLegalCandidate
+  const resetLegal = !authoredLegal && metadataPlan.shouldResetGameScopedLegal
+  const useMetadataCopyright = !authoredLegal && prepared.useMetadataCopyright
+  const copyrightEnabled = autoLegalCandidate ? true
+    : resetLegal ? false : current.discTextSettings.copyright
   const text = planSteamImportedDiscTextValues(prepared.importedGame.appId, metadata, current,
-    prepared.useMetadataCopyright || !!metadataPlan.autoLegalCandidate)
+    useMetadataCopyright || !!autoLegalCandidate)
   const previousText = resolveDiscTextMetadataState(current.metadata, current)
   const resolveContent = (resolution: typeof text, key: DiscTextKey) =>
     getDiscTextRenderableContent({ key, htmlSources: current.discTextHtmlSources,
       fallbackText: getDiscTextContent(key, resolution.metadataBoundDiscTextValues, resolution.resolvedDiscTextTitle) })
-  const textPlacement = metadataPlan.autoLegalCandidate
+  const textPlacement = autoLegalCandidate
     ? updateDiscTextMode(current.discTextLayout, 'copyright', 'curved', steamLogoPlacement, selectedDiscTemplate)
     : current.discTextLayout
   const layout: NonNullable<NonNullable<DiscSteamImportAfterState['text']>['layout']> = Object.fromEntries(
     placementKeys.flatMap(key => {
-      if (text.discTextValueSources[key] === 'manual') return []
+      if (text.discTextValueSources[key] === 'manual' || (key === 'copyright' && authoredLegal)) return []
       const content = resolveContent(text, key)
       const original = textPlacement[key]
       const clamped = isCurvedCopyrightDiscTextLayout(key, original) ? original
@@ -149,7 +158,7 @@ export function planDiscSteamDocumentImport(
         record(fit.application)
         return [[key, isActiveDiscPresetTitleFitImpossible(fit.application) ? original : fit.titleText.layout]]
       }
-      if (key === 'copyright' && (changed || !!metadataPlan.autoLegalCandidate || metadataPlan.shouldResetGameScopedLegal)) {
+      if (key === 'copyright' && (changed || !!autoLegalCandidate || resetLegal)) {
         const fit = applyActiveDiscPresetToLegalTextState({ presetState, selectedDiscTemplate,
           legalText: { ...input, key, enabled: copyrightEnabled } })
         record(fit.application)
@@ -175,7 +184,7 @@ export function planDiscSteamDocumentImport(
   const completed: NonNullable<DiscSteamImportAfterState['completedGuidedSlots']>[number][] = []
   if (isDiscGuidedTitleArtworkOwnerSatisfied(titleArtwork) || isDiscGuidedTextOwnerSatisfied(guidedText, 'title')) completed.push(slots.gameTitle)
   if (platformMarks && isDiscGuidedPlatformMarksOwnerSatisfied(platformMarks)) completed.push(slots.operatingSystemMarks)
-  if (metadataPlan.autoLegalCandidate && isDiscGuidedTextOwnerSatisfied(guidedText, 'copyright')) completed.push(slots.legalText)
+  if (autoLegalCandidate && isDiscGuidedTextOwnerSatisfied(guidedText, 'copyright')) completed.push(slots.legalText)
   if (badge && isDiscGuidedRatingBadgeOwnerSatisfied(metadata, badge)) completed.push(slots.ratingBadge)
   const { title, steamAppId, developer, publisher, releaseDate, copyrightText, ratingSystem, ratingValue } = metadata
   const after: DiscSteamImportAfterState = {
@@ -187,12 +196,12 @@ export function planDiscSteamDocumentImport(
     ...(badge && { ratingLayout: badge.layout, uskRatingLayout: badge.uskBadge.layout }),
     text: {
       ...(current.discTextValueSources.appId !== 'manual' && { appId: text.discTextValues.appId }),
-      ...(prepared.useMetadataCopyright && { copyright: text.discTextValues.copyright }),
-      ...(prepared.useMetadataCopyright || metadataPlan.autoLegalCandidate
+      ...(useMetadataCopyright && { copyright: text.discTextValues.copyright }),
+      ...(useMetadataCopyright || autoLegalCandidate
         ? { copyrightSource: text.discTextValueSources.copyright } : {}),
       copyrightEnabled, layout,
     },
     completedGuidedSlots: completed,
   }
-  return { after, presetState, titleArtwork, platformMarks, badge, text, layout, copyrightEnabled }
+  return { after, presetState, titleArtworkStatusMessage, autoLegalCandidate, titleArtwork, platformMarks, badge, text, layout, copyrightEnabled }
 }
