@@ -10,7 +10,6 @@ jobs:
     timeout-minutes: 35
     env:
       TESTED_COMMIT: 6893374d59279ed9118f2ab67970f50f3ad52618
-      PILOT_HOST_TYPE: ${{ runner.environment }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -39,11 +38,15 @@ jobs:
           npm run tauri -- build --no-bundle -- --locked
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
       - name: Setup Tauri and matching WebView2 driver
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
         run: |
           cargo install tauri-driver --locked
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           & ./harness/.github/pilots/374/drivers.ps1
       - name: Verify actual size and keyboard reach at cold open and restore
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
         working-directory: app
         run: |
           $harness = '../harness/.github/pilots/374'
