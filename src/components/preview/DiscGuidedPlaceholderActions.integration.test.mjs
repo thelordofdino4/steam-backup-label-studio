@@ -8,7 +8,7 @@ const HARNESS_PATH =
 
 const routes = [
   ['disc:guided:game-title:primary', 'Game Title', 'Image', 'game-title', 'disc:game-title:artwork-upload', 'integration-title-artwork-enable'],
-  ['disc:guided:background-image:primary', 'Background Image', 'Set up Background Image', 'background-artwork', 'disc:background-image:local-upload', 'integration-background-upload'],
+  ['disc:guided:background-image:primary', 'Background Image', 'Set up Background Image', 'background-artwork', 'disc:background-image:enable', 'integration-background-enable'],
   ['disc:guided:rating-badge:primary', 'Rating Badge', 'Set up Rating Badge', 'game-info-logos', 'disc:rating:system', 'integration-rating-enable'],
   ['disc:guided:media-format-mark:primary', 'Media Format Mark', 'Set up Media Format Mark', 'game-info-logos', 'disc:media-format-mark:format', 'integration-media-enable'],
   ['disc:guided:operating-system-marks:group', 'Operating System Marks', 'Set up Operating System Marks', 'game-info-logos', 'disc:operating-system-marks:enable', 'integration-operating-system-enable'],
@@ -427,15 +427,20 @@ test('enabled semantic targets stay registered and focus without guide dispatch 
   }
 })
 
-test('Background setup reveals the pulsing file label in a tall role without opening a picker', async () => {
+test('Explicit local upload navigation reveals the pulsing file label in a tall role without opening a picker', async () => {
   await openHarness()
   await page.addStyleTag({ content: [
     'aside { height: 300px; overflow: auto; }',
     '[data-nested-panel="background-local-file"] { margin-top: 1200px; }',
   ].join(' ') })
-  const route = routes[1]
-  const menu = await activateSlot(route)
-  await menu.getByRole('menuitem', { name: route.setupLabel }).click()
+  const route = { ...routes[1], destination: 'disc:background-image:local-upload', activeId: 'integration-background-upload' }
+  await page.evaluate(({ roleId, destination }) =>
+    window.__discGuidedNavigationHarness.requestRoleFocus({
+      surfaceId: 'disc-label',
+      behavior: 'focus',
+      scrollAlignment: 'role-start',
+      destination: { roleId, focusTarget: destination },
+    }), route)
   await assertRequest(route)
   const visible = await page.evaluate(() => {
     const input = document.activeElement

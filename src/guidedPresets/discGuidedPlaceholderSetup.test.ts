@@ -81,12 +81,12 @@ const GUIDED_ACTION_ROUTE_INVENTORY = [
   {
     label: 'Background Image',
     visibleWhen: 'Background is unfilled or suggested',
-    actionId: 'background-local-upload',
+    actionId: 'background-enable',
     alignment: 'role-start',
     roleId: 'background-artwork',
     sectionAlignmentTarget: null,
-    requestedFocusTarget: 'disc:background-image:local-upload',
-    registeredFallbackTarget: 'disc:background-image:local-upload',
+    requestedFocusTarget: 'disc:background-image:enable',
+    registeredFallbackTarget: 'disc:background-image:enable',
   },
   {
     label: 'Rating Badge',
@@ -241,7 +241,7 @@ test('Game Title remains the only two-action setup menu', () => {
 })
 test('existing exact setup menu targets remain independent', () => {
   const expectations = [
-    ['background', { roleId: 'background-artwork', focusTarget: 'disc:background-image:local-upload' }],
+    ['background', { roleId: 'background-artwork', focusTarget: 'disc:background-image:enable' }],
     ['rating-badge', { roleId: 'game-info-logos', focusTarget: 'disc:rating:system' }],
     ['legal-text', { roleId: 'legal-info', focusTarget: 'disc:legal-text:copyright' }],
   ] as const

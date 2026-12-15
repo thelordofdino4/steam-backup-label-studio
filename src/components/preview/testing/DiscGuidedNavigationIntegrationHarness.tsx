@@ -538,7 +538,7 @@ function GuidedNavigationHarnessContent() {
         />
 
         <RolePanel label="Background Artwork" roleId="background-artwork">
-          <label><input ref={backgroundEnableRef} type="checkbox" /> Show background</label>
+          <label><input ref={backgroundEnableRef} id="integration-background-enable" type="checkbox" /> Show background image</label>
           <div data-nested-panel="background-local-file">
             <EditorFeaturePanel
               title="Local file"
