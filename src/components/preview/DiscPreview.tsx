@@ -1,7 +1,8 @@
 import type { PreviewMovement } from '../../interaction/previewMovement'
 import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { shouldRenderTitleArtwork } from '../../project/projectTitleArtwork'
-import { isDiscTextHtmlEnabled } from '../../discText/index'
+import { discInspector, type DiscInspectorOwner } from '../../editor/previewInspector'
+import { getDiscTextLabel, isDiscTextHtmlEnabled } from '../../discText/index'
 import { useDiscInteractionCommit } from '../../diagnostics/useDiscInteractionCommit.ts'
 import { Fragment, useMemo, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import type { DiscTextAlignment, DiscTextArcSide, DiscTextKey, DiscTextLayout, DiscTextLayoutNumericField, DiscTextLayoutSettings, DiscTextHtmlSources, DiscTextSettings, DiscTextValues, SteamLogoPlacement } from '../../discText/index'
@@ -44,6 +45,8 @@ import type { DiscGuidedSlotId } from '../../guidedPresets/discGuidedSlots'
 import type { DiscGuidedWorkflowState } from '../../guidedPresets/discGuidedWorkflow'
 
 export type DiscPreviewProps = {
+  sessionId?: string
+  inspectorOwner: DiscInspectorOwner
   discPreviewRef: RefObject<HTMLDivElement | null>
   selectedDiscTemplateId: SelectedDiscTemplateId
   statusToasts: PreviewToast[]
@@ -247,6 +250,8 @@ export type DiscPreviewProps = {
 type PreviewLayerMap = Record<DiscEditorPreviewLayerId, ReactNode>
 
 export function DiscPreview({
+  sessionId,
+  inspectorOwner,
   discPreviewRef,
   selectedDiscTemplateId,
   statusToasts,
@@ -263,6 +268,7 @@ export function DiscPreview({
   useDiscInteractionCommit(artwork.titleArtwork, discText.values,
     shouldRenderTitleArtwork(artwork.titleArtwork),
     discText.settings.customNote && !isDiscTextHtmlEnabled(discText.htmlSources, 'customNote'))
+  const [inspectorHost, setInspectorHost] = useState<HTMLDivElement | null>(null)
   const [isDesignCheckOpen, setIsDesignCheckOpen] = useState(false)
   const [isGuideLegendOpen, setIsGuideLegendOpen] = useState(false)
   const { guideLegendClosedSize, previewAreaRef } =
@@ -502,6 +508,8 @@ export function DiscPreview({
         aria-labelledby="disc-preview-title"
       >
         <PreviewHeader
+          inspectorRef={setInspectorHost}
+          textSelection={discText.selectedKey ? 'Disc › ' + getDiscTextLabel(discText.selectedKey) : undefined}
           movement={pointerHandlers.movement}
           contextualTextRibbonActive={Boolean(discText.selectedKey)}
           title="Disc Preview"
@@ -536,7 +544,16 @@ export function DiscPreview({
                   fallbackFocusRef={discPreviewRef}
                 />
               ) : null}
-              <PreviewElementOverlay movement={pointerHandlers.movement} previewRef={discPreviewRef} />
+              <PreviewElementOverlay
+                key={JSON.stringify([sessionId, selectedDiscTemplateId])}
+                movement={pointerHandlers.movement}
+                previewRef={discPreviewRef}
+                inspectorHost={inspectorHost}
+                resolveInspector={discInspector(inspectorOwner, discText.discNumberArtwork.mode === 'badge' ? {
+                  visible: discText.settings.discNumber,
+                  setVisible: enabled => discText.onTextEnabledChange('discNumber', enabled),
+                } : null)}
+              />
             </div>
           </PreviewViewport>
 

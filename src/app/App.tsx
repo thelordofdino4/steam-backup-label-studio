@@ -2253,6 +2253,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           hostContentRef={workflowNavigationRouter.hostContentRef}
         >
         <CaseInsertEditorShell
+        sessionId={renderedSessionId}
         editorHeadingRef={caseEditorHeadingRef}
         caseInsert={projectJewelCase}
         activeTemplatePane={activeCaseInsertTemplatePane}
@@ -2438,6 +2439,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       </aside>
 
       <DiscPreview
+        sessionId={renderedSessionId}
+        inspectorOwner={artworkPanelProps}
         discPreviewRef={discPreviewRef}
         selectedDiscTemplateId={selectedDiscTemplateId}
         statusToasts={statusToasts}

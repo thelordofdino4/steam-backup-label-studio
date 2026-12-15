@@ -42,6 +42,7 @@ import { CaseInsertGuideLegendPreviewPanel } from './PreviewGuideLegendPanel'
 import { PreviewElementOverlay } from './PreviewElementOverlay'
 import { PreviewHeader } from './PreviewHeader'
 import { PreviewViewport } from './PreviewViewport'
+import { caseInspector, caseTextBreadcrumb, type CaseInspectorOwner } from '../../editor/previewInspector'
 import { ContextualTextRibbonProvider } from './ContextualTextRibbonBridge'
 import { usePreviewGuideLegendPlacement } from './usePreviewGuideLegendPlacement'
 import type {
@@ -56,6 +57,8 @@ import type {
 } from './caseInsertInlineTextEditorControls'
 
 export type CaseInsertPreviewProps = {
+  inspectorKey: string
+  inspectorOwner: CaseInspectorOwner
   caseInsert: ProjectJewelCaseState
   activeTemplatePane: CaseInsertTemplatePaneId
   brandingSources: CaseInsertBrandingSourceCatalog
@@ -127,6 +130,8 @@ function EmptyCaseLayer() {
 }
 
 export function CaseInsertPreview({
+  inspectorKey,
+  inspectorOwner,
   caseInsert,
   activeTemplatePane,
   brandingSources,
@@ -139,6 +144,7 @@ export function CaseInsertPreview({
   onTextTargetEditComplete,
   previewTextControlHandlers,
 }: CaseInsertPreviewProps) {
+  const [inspectorHost, setInspectorHost] = useState<HTMLDivElement | null>(null)
   const [isDesignCheckOpen, setIsDesignCheckOpen] = useState(false)
   const [isGuideLegendOpen, setIsGuideLegendOpen] = useState(false)
   const { guideLegendClosedSize, previewAreaRef } =
@@ -307,6 +313,8 @@ export function CaseInsertPreview({
         aria-labelledby="case-insert-preview-title"
       >
         <PreviewHeader
+          inspectorRef={setInspectorHost}
+          textSelection={selectedTextTarget ? caseTextBreadcrumb(caseInsert, selectedTextTarget) : undefined}
           movement={pointerHandlers.movement}
           contextualTextRibbonActive={Boolean(selectedTextTarget)}
           title={`${activePaneConfig.label} Preview`}
@@ -328,7 +336,13 @@ export function CaseInsertPreview({
               {CASE_INSERT_EDITOR_PREVIEW_LAYER_ORDER.map((layerId) => (
                 <Fragment key={layerId}>{previewLayers[layerId]}</Fragment>
               ))}
-              <PreviewElementOverlay movement={pointerHandlers.movement} previewRef={caseInsertPreviewRef} />
+              <PreviewElementOverlay
+                key={inspectorKey}
+                movement={pointerHandlers.movement}
+                previewRef={caseInsertPreviewRef}
+                inspectorHost={inspectorHost}
+                resolveInspector={caseInspector(activeTemplatePane, caseInsert, inspectorOwner)}
+              />
             </div>
           </PreviewViewport>
 

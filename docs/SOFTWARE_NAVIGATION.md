@@ -971,6 +971,14 @@ For a repeat run, get a fresh screenshot when an accessibility-only binding lack
 At 1000 × 701 logical pixels and 200% scaling, both Classic Top Title and a newly captured named Disc preset focused the unchecked **Show background image** row when choosing **Set up Background Image**. The entire row was in view and pulsed twice at 1.8 seconds per cycle. Space with no image left the guide pending. A valid local image checked the box and resolved the guide. Hiding the artwork survived native Save/Open; showing it again did not require reimporting. The regular local-file route remains available. [Native Windows receipt](https://github.com/thelordofdino4/steam-backup-label-studio/pull/528).
 
 
+### Selected preview element (#174)
+
+Click the game logo on a Disc or Case Front. The breadcrumb appears below Snap in the preview header. Tab from the selected logo to Hide and then Reset placement. Hide leaves the artwork in the document and keeps Show available while the inspector has focus. Reset placement uses the same defaults as the sidebar. Escape clears selection and returns focus from the inspector to the preview. For an image left hidden, use its sidebar visibility control to show it again.
+
+Additional Disc artwork and Case artwork slots use the same actions. The slot number and label describe the selection, while its persistent ID determines which item changes. The Disc number badge offers visibility only. Inline text keeps its own ribbon and shows its selected text role under Snap.
+
+In the mounted switch test, submitting the same synthetic PNG for both logo and artwork stalled setup. Its validation fixture accepts each fixture ID once. Using the two distinct supported PNGs let the test exercise logo, artwork and badge selection in sequence. Both editor checks passed for focus, hide/show, reset and document history.
+
 ### Preview movement (#172)
 
 The mounted Disc text check found the Game title input inside the closed Additional metadata disclosure. Open Game → Additional metadata before entering the title. Enable Game title in the Game Title role. Click the printed text to edit it, then focus Move for arrows. While the caret owns focus, arrows navigate the text. For artwork use Show game logo and upload a disposable image in Disc or Case Front. Check selection, Snap and a real placement change separately against saved coordinates and decoded PNGs. Disc text X is an offset from center. Disc logo X is stored as a percentage and displayed as an offset.

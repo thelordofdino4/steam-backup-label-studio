@@ -982,7 +982,7 @@ async function readGestureState(page, path) {
   }, path)
 }
 
-async function openDiscArtworkGestureTarget(page, kind) {
+async function openDiscArtworkGestureTarget(page, kind, artwork = newer) {
   if (kind === 'company' || kind === 'repeatLogo') {
     await revealInspectorRole(page, 'Company Logos')
     await requireInspectorSection(page, 'Developer / publisher logos')
@@ -1071,7 +1071,7 @@ async function openDiscArtworkGestureTarget(page, kind) {
   await page.getByLabel('Show additional artwork', { exact: true }).check()
   await page.getByRole('button', { name: 'Add artwork element', exact: true }).click()
   await page.locator('input[id^="additional-artwork-upload-"]').setInputFiles({
-    name: 'drag.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    name: 'drag.png', mimeType: 'image/png', buffer: Buffer.from(artwork.bytes),
   })
   await page.waitForFunction(() => !!window.readDiscHistoryProject().additionalArtwork.elements[0].imageDataUrl)
   const label = page.locator('input[id^="additional-artwork-label-"]')
@@ -4023,6 +4023,113 @@ for (const [editor, panel] of [['disc', 'Layout Presets'], ['case-insert', 'Case
   })
 }
 
+test('Disc preview inspector switches between an uploaded logo, repeat artwork and the number badge', async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await reveal(page, 'Game')
+    await reveal(page, 'Additional metadata')
+    await page.locator('#game-metadata-disc-number').fill('3')
+    await revealInspectorRole(page, 'Additional Text')
+    await page.locator('[data-smoke-id="disc-sidebar-text-discNumber"] input[type="checkbox"]').first().check()
+    await page.locator('#disc-number-artwork-mode').selectOption('badge')
+    await openDiscArtworkGestureTarget(page, 'title')
+    await openDiscArtworkGestureTarget(page, 'additional', older)
+    const inspector = page.getByRole('group', { name: 'Selected element' })
+    const label = inspector.getByRole('status')
+    await page.locator('.disc-title-artwork').click()
+    assert.equal(await label.innerText(), 'Disc › Game logo')
+    await page.locator('.disc-additional-artwork').click({ timeout: 3000 })
+    assert.match(await label.innerText(), /^Disc › Artwork 1/)
+    await inspector.getByRole('button', { name: 'Hide' }).click()
+    assert.equal(await page.locator('.disc-additional-artwork').count(), 0)
+    assert.equal(await page.locator('.disc-title-artwork').count(), 1)
+    await inspector.getByRole('button', { name: 'Show' }).click()
+    await page.locator('.disc-number-badge-layer').click({ timeout: 3000 })
+    assert.equal(await label.innerText(), 'Disc › Disc number badge')
+    assert.equal(await inspector.getByRole('button').count(), 1)
+    await inspector.getByRole('button', { name: 'Hide' }).click()
+    assert.equal(await page.locator('.disc-number-badge-layer').count(), 0)
+    await inspector.getByRole('button', { name: 'Show' }).click()
+    assert.equal(await page.locator('.disc-number-badge-layer').count(), 1)
+  } finally { await page.close() }
+})
+
+for (const disc of [true, false]) {
+  test((disc ? 'Disc' : 'Case') + ' preview inspector follows focus and the actual logo history', { timeout: 60_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator(disc ? '[data-smoke-id="home-new-disc"]' : '[data-smoke-id="home-new-case-insert"]').click()
+      if (disc) {
+        await openDiscArtworkGestureTarget(page, 'title')
+      } else {
+        await reveal(page, 'Game')
+        await start(page, newer.id)
+        await page.evaluate(id => window.discSteamTransportFixture.resolveLogo(id), newer.id)
+        await page.waitForFunction(id => {
+          const state = window.readCaseSteamDiagnostic()
+          return state && !state.pending && state.project.game.selectedSteamGame?.appId === id
+        }, newer.id)
+      }
+      const read = async () => {
+        await drain(page)
+        return page.evaluate(disc => disc
+          ? window.readDiscHistoryProject().titleArtwork
+          : window.readCaseSteamDiagnostic().project.caseInsert.templates.cover.titleArtwork, disc)
+      }
+      const step = async direction => {
+        assert.equal(await page.evaluate(([disc, dir]) => disc
+          ? window.stepDiscHistoryDiagnostic(dir) : window.stepCaseHistoryDiagnostic(dir), [disc, direction]), 'committed')
+        return read()
+      }
+      const logo = page.locator(disc ? '.disc-title-artwork' : '.case-insert-template-titleArtwork')
+      const inspector = page.getByRole('group', { name: 'Selected element' })
+      const reset = inspector.getByRole('button', { name: 'Reset placement' })
+      const before = await read()
+      const box = await logo.boundingBox()
+      await logo.click()
+      await inspector.waitFor({ timeout: 3000 })
+      assert.equal(await inspector.getByRole('status').innerText(), (disc ? 'Disc' : 'Front') + ' › Game logo')
+      assert.deepEqual(await logo.boundingBox(), box)
+      assert.deepEqual(await read(), before)
+      await page.keyboard.press('Shift+ArrowRight')
+      const moved = await read()
+      assert.ok(Math.abs(moved.layout.x - before.layout.x - 1) < 0.001)
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Hide')
+      await page.keyboard.press('ArrowLeft')
+      assert.deepEqual(await read(), moved)
+      await page.keyboard.press('Space')
+      const hidden = await read()
+      assert.equal(disc ? hidden.layout.enabled : hidden.enabled, false)
+      assert.equal(hidden.imageDataUrl, before.imageDataUrl)
+      assert.equal(await logo.count(), 0)
+      assert.ok(await reset.isDisabled())
+      assert.deepEqual(await step('undo'), moved)
+      assert.deepEqual(await step('redo'), hidden)
+      await inspector.getByRole('button', { name: 'Show' }).click({ timeout: 3000 })
+      assert.deepEqual(await read(), moved)
+      await reset.click()
+      const restored = await read()
+      assert.notEqual(restored.layout.x, moved.layout.x)
+      assert.equal(restored.imageDataUrl, before.imageDataUrl)
+      assert.deepEqual(await step('undo'), moved)
+      assert.deepEqual(await step('redo'), restored)
+      await page.keyboard.press('Escape')
+      assert.equal(await inspector.count(), 0)
+      await logo.click()
+      if (disc) {
+        await page.getByLabel('Snap', { exact: true }).click()
+      } else {
+        await page.getByRole('tab', { name: 'Back', exact: true }).click()
+      }
+      assert.equal(await inspector.count(), 0)
+    } finally { await page.close() }
+  })
+}
+
 for (const kind of ['Disc logo', 'Disc text', 'Case logo']) {
   test(kind + ' preview nudges use the selected owner and existing history', { timeout: 60_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
@@ -4062,6 +4169,7 @@ for (const kind of ['Disc logo', 'Disc text', 'Case logo']) {
         : disc ? '.disc-title-artwork' : '.case-insert-template-titleArtwork')
       const initial = await read()
       if (text) {
+        assert.match(await page.locator('.preview-text-selection').innerText(), /^Disc › .*title/i)
         await page.keyboard.press('ArrowRight')
         assert.deepEqual(await read(), initial)
       } else {
