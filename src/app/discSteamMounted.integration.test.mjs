@@ -3992,7 +3992,7 @@ test('Case preset Apply is one history step and repeat preserves the accepted re
 })
 
 for (const [editor, panel] of [['disc', 'Layout Presets'], ['case-insert', 'Case Layout Presets']]) {
-  test(editor + ' preset naming keeps Cancel and Save together', async () => {
+  test(editor + ' preset naming puts Save immediately before Cancel', async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
     try {
       await page.goto(origin + route)
@@ -4002,15 +4002,20 @@ for (const [editor, panel] of [['disc', 'Layout Presets'], ['case-insert', 'Case
       const dialog = page.getByRole('dialog')
       const cancel = dialog.getByRole('button', { name: 'Cancel' })
       const save = dialog.getByRole('button', { name: 'Save', exact: true })
-      const [a, b] = await Promise.all([cancel.boundingBox(), save.boundingBox()])
-      assert.equal(a.y, b.y)
-      const gap = b.x - (a.x + a.width)
+      const [left, right] = await Promise.all([save.boundingBox(), cancel.boundingBox()])
+      assert.equal(left.y, right.y)
+      const gap = right.x - (left.x + left.width)
       assert.ok(gap > 0 && gap <= 12)
       const rgb = button => button.evaluate(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number))
-      const [red, green] = await Promise.all([rgb(cancel), rgb(save)])
+      const [neutral, red] = await Promise.all([rgb(save), rgb(cancel)])
+      assert.ok(Math.max(...neutral) - Math.min(...neutral) < 32)
       assert.ok(red[0] > red[1] && red[0] > red[2])
-      assert.ok(green[1] > green[0] && green[1] > green[2])
-      await dialog.getByLabel('Preset name').fill('  ')
+      const name = dialog.getByLabel('Preset name')
+      await name.press('Tab')
+      assert.ok(await save.evaluate(node => node === document.activeElement))
+      await page.keyboard.press('Tab')
+      assert.ok(await cancel.evaluate(node => node === document.activeElement))
+      await name.fill('  ')
       assert.ok(await save.isDisabled())
       await cancel.click()
       assert.equal(await dialog.count(), 0)

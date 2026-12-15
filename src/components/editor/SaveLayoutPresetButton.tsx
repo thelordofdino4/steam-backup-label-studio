@@ -70,8 +70,8 @@ function PresetNameDialog({ id, initialName, onSave, dismiss }: {
           onChange={event => { setName(event.target.value); setError('') }} />
         {error && <p role="alert">{error}</p>}
         <div className="preset-name-actions">
-          <button type="button" disabled={saving} onClick={dismiss}>Cancel</button>
           <button type="submit" disabled={saving || !name.trim()}>Save</button>
+          <button type="button" disabled={saving} onClick={dismiss}>Cancel</button>
         </div>
       </form>
     </dialog>
