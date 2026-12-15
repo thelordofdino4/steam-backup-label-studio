@@ -31,7 +31,9 @@ $old=Get-WorkArea
 if($old.r-$old.l -lt 960 -or $old.b-$old.t -lt 617){throw 'Runner desktop too small for reservations'}
 try {
  $checks=@(@(1097,569),@(1200,672),@(($old.r-$old.l),($old.b-$old.t)))
+ if ($env:TEXT_TARGET -eq '100') { $checks=@(@(960,492),@(1097,569),@(1200,672),@(($old.r-$old.l),($old.b-$old.t))) }
  if ($env:TEXT_TARGET -eq '150') { $checks=@(@(($old.r-$old.l),($old.b-$old.t)),@(960,492)) }
+ if ($env:DPI_TARGET -eq '120') { $checks=,@(($old.r-$old.l),($old.b-$old.t)) }
  foreach($dims in $checks) {
   Read-Policy
   $limited=Get-WorkArea

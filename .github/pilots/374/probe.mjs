@@ -37,7 +37,7 @@ async function measure(mode){
  const m=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-File',fileURLToPath(new URL('./measure.ps1',import.meta.url)),exe,mode],{encoding:'utf8'}))
  const view=await read('return [innerWidth,innerHeight,devicePixelRatio,location.origin]')
  console.log(mode,JSON.stringify({m,view}))
- assert(Math.abs(m.text-Number(process.env.TEXT_TARGET)/100)<0.001);assert.equal(m.dpi,96);assert(view[2]>0);assert.equal(view[3],'http://tauri.localhost')
+ assert(Math.abs(m.text-Number(process.env.TEXT_TARGET)/100)<0.001);assert.equal(m.dpi,Number(process.env.DPI_TARGET||96));assert(view[2]>0);assert.equal(view[3],'http://tauri.localhost')
  assert.deepEqual(m.work.slice(2),process.argv.slice(2).map(Number))
  for(const i of [0,1])assert(Math.abs(m.client[i]-view[i]*view[2])<=Math.ceil(view[2]))
  assert.equal(m.maximized,mode==='maximize')

@@ -9,7 +9,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     env:
-      TESTED_COMMIT: 8f4ff69a2129eb624889ff9d8d8244acf705cc7b
+      TESTED_COMMIT: ce4dfcbc6ed4eb29349af447cc71c8301f89ae48
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,13 +21,6 @@ jobs:
           path: app
           ref: ${{ env.TESTED_COMMIT }}
           persist-credentials: false
-      - name: Increase independent text size on this disposable runner
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-        working-directory: app
-        shell: powershell
-        run: |
-          & ../harness/.github/pilots/374/text.ps1 -Target 110
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -58,7 +51,18 @@ jobs:
         run: |
           $harness = '../harness/.github/pilots/374'
           if(Test-Path "$harness/notes.md"){Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md}
-          $env:TEXT_TARGET = "110"
+          $env:TEXT_TARGET = "100"
+          & "$harness/run.ps1"
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Verify 110 percent text on short desktops
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_TARGET: "110"
+        working-directory: app
+        run: |
+          $harness = '../harness/.github/pilots/374'
+          powershell.exe -NoProfile -File "$harness/text.ps1" -Target 110
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
           & "$harness/run.ps1"
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
       - name: Check 150 percent text at smaller effective WebView sizes
@@ -79,3 +83,20 @@ jobs:
         shell: powershell
         run: |
           & ../harness/.github/pilots/374/text.ps1 -Target 100
+      - name: Check the supported 125 percent display on the default runner work area
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_TARGET: "100"
+          DPI_TARGET: "120"
+        working-directory: app
+        run: |
+          $harness = '../harness/.github/pilots/374'
+          try {
+            powershell.exe -NoProfile -File "$harness/display.ps1" -Target 125
+            if ($LASTEXITCODE) { throw 'Unable to select 125%' }
+            & "$harness/run.ps1"
+            if ($LASTEXITCODE) {throw '125% check failed'}
+          } finally {
+            powershell.exe -NoProfile -File "$harness/display.ps1" -Target 100
+            if ($LASTEXITCODE) {throw 'Restore requested'}
+          }
