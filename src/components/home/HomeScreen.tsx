@@ -63,7 +63,14 @@ export function HomeScreen({
   statusMessage,
 }: HomeScreenProps) {
   return (
-    <main className="home-shell">
+    <main
+      className="home-shell"
+      onFocus={event => {
+        if (event.target.matches('button:focus-visible')) {
+          event.target.scrollIntoView({ block: 'nearest' })
+        }
+      }}
+    >
       <section className="home-panel" aria-labelledby="home-title">
         <div className="home-heading">
           <p className="home-kicker">Steam Backup Label Studio</p>

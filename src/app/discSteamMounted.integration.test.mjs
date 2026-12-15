@@ -60,11 +60,11 @@ const retiredAppId = 920010001
 const incomingAppId = 920010002
 const uskAppId = 920010003
 const legal = 'Fixture Game © Fixture Studio. Fixture Game is a trademark of Fixture Studio. All rights reserved.'
-const { older, newer } = makeDiscSteamPngFixtures(retiredAppId, incomingAppId)
+const { older, newer, wide } = makeDiscSteamPngFixtures(retiredAppId, incomingAppId)
 const imageValidationModule = '\0sbls-366-fixture-image-validation'
 const titleArtworkProbeModule = '\0sbls-366-observe-title-artwork'
 const imageValidationProbe = `
-const fixtures = ${JSON.stringify([older, newer].map(({ id, width, height, dataUrl }) => ({ id, width, height, dataUrl })))}
+const fixtures = ${JSON.stringify([older, newer, wide].map(({ id, width, height, dataUrl }) => ({ id, width, height, dataUrl })))}
 const calls = []
 window.readDiscSteamImageValidation = () => [...calls]
 export async function invoke(command, data) {
@@ -5181,3 +5181,146 @@ test('preview Settings follows independent and mirrored spine title controls wit
     }
   } finally { await page.close() }
 })
+
+test('short desktop keeps Home commands and focused controls reachable', async () => {
+  const page = await browser.newPage()
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').waitFor()
+    for (const [width, height] of [[900, 430], [947, 437], [1000, 514], [1000, 650], [1280, 720]]) {
+      await page.setViewportSize({ width, height })
+      const shell = page.locator('.home-shell')
+      const { top, bottom, widthFits } = await shell.evaluate(e => {
+        const box = e.getBoundingClientRect()
+        return { top: box.top, bottom: box.bottom, widthFits: e.scrollWidth <= e.clientWidth }
+      })
+      assert.ok(top >= 0 && bottom <= height && widthFits, JSON.stringify({ width, height, top, bottom, widthFits }))
+      await page.locator('#home-title').focus()
+      for (const command of await page.locator('.home-shell button:enabled').all()) {
+        await page.keyboard.press('Tab')
+        assert.ok(await command.evaluate(el => el === document.activeElement))
+        await drain(page)
+        const rect = await command.boundingBox()
+        assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= height, JSON.stringify({ width, height, rect }))
+      }
+    }
+  } finally { await page.close() }
+})
+
+test('fitted Disc range leaves a real track, exact saved scale and one undoable change', { timeout: 90000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 701 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id=home-new-disc]').click()
+    page.setDefaultTimeout(6000)
+    await revealInspectorRole(page, 'Background Image')
+    await page.locator('#background-upload').setInputFiles({
+      name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(wide.bytes),
+    })
+    const slider = page.locator('#local-file-background-scale')
+    const number = page.locator('#local-file-background-scale-number')
+    await slider.waitFor()
+    await slider.press('ArrowRight')
+    await page.locator('fieldset').filter({ has: slider })
+      .getByRole('button', { name: 'Fit between Steam banner and disc edge' }).click()
+    await drain(page)
+    const scale = '0.8468595624558928'
+    assert.equal(await number.inputValue(), scale)
+    const history = () => page.evaluate(() => window.readDiscHistoryDiagnostic())
+    const before = await history()
+    for (const [width, height] of [[1000, 701], [900, 430], [947, 437], [1000, 514], [900, 650], [1500, 930]]) {
+      await number.focus()
+      await page.setViewportSize({ width, height })
+      await page.keyboard.press('Shift+Tab')
+      await drain(page)
+      assert.equal(await number.inputValue(), scale)
+      for (const range of await page.locator('input[id^=local-file-background-][type=range]').all()) {
+        const box = await range.evaluate(el => {
+          el.scrollIntoView({ block: 'center' })
+          const a = el.getBoundingClientRect()
+          const b = document.getElementById(el.id + '-number').getBoundingClientRect()
+          const sidebar = el.closest('aside')
+          return {
+            id: el.id, width: a.width,
+            clear: a.right <= b.left || b.bottom <= a.top || b.right <= a.left || a.bottom <= b.top,
+            hit: document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2) === el,
+            contained: b.right <= sidebar.clientWidth && a.right <= sidebar.clientWidth,
+          }
+        })
+        assert.ok(box.width >= 48 && box.clear && box.hit && box.contained, JSON.stringify(box))
+      }
+    }
+    assert.deepEqual(await history(), before)
+    await reveal(page, 'Project File')
+    const first = await captureProjectAndPng(page, 'before')
+    assert.equal(first.project.project.background.scale, Number(scale))
+    await slider.click()
+    await drain(page)
+    assert.equal((await history()).past, before.past + 1)
+    const changed = await captureProjectAndPng(page, 'applied')
+    assert.notEqual(changed.project.project.background.scale, Number(scale))
+    assert.notEqual(changed.png.pixels, first.png.pixels)
+    for (const [step, expected] of [['undo', first], ['redo', changed]]) {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), step), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      const output = await captureProjectAndPng(page, step)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
+for (const project of ['disc', 'case-insert']) {
+  test('short desktop preserves ' + project + ' scrolling, keyboard focus and preview fit', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 430 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id="home-new-' + project + '"]').click()
+      page.setDefaultTimeout(6000)
+      const viewport = page.locator('.preview-viewport')
+      const sidebar = page.locator('aside.sidebar')
+      const checkFit = async () => {
+        await page.waitForFunction(() => {
+          const sheet = document.querySelector('.case-insert-preview, .disc-preview')?.getBoundingClientRect()
+          const stage = document.querySelector('.preview-viewport-stage')?.getBoundingClientRect()
+          return sheet && stage && sheet.height > 0 && sheet.left >= stage.left - 1 &&
+            sheet.top >= stage.top - 1 && sheet.right <= stage.right + 1 && sheet.bottom <= stage.bottom + 1
+        })
+        assert.equal(await viewport.getAttribute('data-preview-viewport-zoom'), '100')
+      }
+      for (const surface of project === 'disc' ? ['Disc'] : ['Front', 'Back', 'Spine']) {
+        if (surface !== 'Disc') await page.getByRole('tab', { name: surface, exact: true }).click()
+        const heading = {
+          Disc: 'Background Image', Front: 'Game Title',
+          Back: 'Screenshots', Spine: 'Vertical Game Logo or Game Title',
+        }[surface]
+        await revealInspectorRole(page, heading)
+        const summary = sidebar.locator('summary').filter({ has: page.getByRole('heading', { name: heading, level: 2, exact: true }) })
+        await summary.focus()
+        await page.keyboard.press('Tab')
+        await drain(page)
+        const focus = await sidebar.evaluate(e => {
+          const active = document.activeElement
+          const r = active.getBoundingClientRect()
+          const top = e.querySelector('.case-insert-surface-tabs-shell')?.getBoundingClientRect().bottom ?? 0
+          return e.contains(active) && active.matches(':focus-visible') && r.top >= top && r.bottom <= innerHeight
+        })
+        assert.ok(focus, surface)
+        for (const [width, height] of [[900, 430], [947, 437], [1000, 514], [1000, 650], [1280, 720]]) {
+          await page.setViewportSize({ width, height })
+          await drain(page)
+          await checkFit()
+          assert.ok(await sidebar.evaluate(e => e.scrollWidth <= e.clientWidth && e.clientHeight <= innerHeight))
+        }
+        const zoom = page.getByRole('button', { name: /^Zoom in / })
+        await zoom.focus()
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(() => Number(document.querySelector('.preview-viewport').dataset.previewViewportZoom) > 100)
+        await page.setViewportSize({ width: 900, height: 430 })
+        await page.locator('.preview-viewport-fit-button').focus()
+        await page.keyboard.press('Enter')
+        await checkFit()
+      }
+    } finally { await page.close() }
+  })
+}

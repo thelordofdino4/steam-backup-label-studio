@@ -48,5 +48,6 @@ export function makeDiscSteamPngFixtures(retiredAppId, incomingAppId) {
   const older = generatePng(retiredAppId, 24, 14, { x: 3, y: 2, width: 10, height: 5 }, [224, 43, 23])
   const newer = generatePng(incomingAppId, 30, 19, { x: 7, y: 4, width: 14, height: 8 }, [41, 153, 203])
   assert.notEqual(older.dataUrl, newer.dataUrl)
-  return { older, newer }
+  const wide = generatePng('wide', 80, 28, { x: 0, y: 0, width: 80, height: 28 }, [25, 80, 145])
+  return { older, newer, wide }
 }
