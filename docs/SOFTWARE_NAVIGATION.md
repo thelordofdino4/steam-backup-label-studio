@@ -347,6 +347,16 @@ Read-only production staging reproduced the Case failure: caseInsertLayoutPreset
 
 Native runner cleanup note: after the observed app window closed, runner 21553 remained after a CIM cleanup warning and required Ctrl+C, exiting 1. This is not an app-window closure failure; it is not a clean runner-exit claim.
 
+### Historical Windows diagnostics: #368 (November 17–19, 2026)
+
+The corrected Case fixture retained the full persisted state; six native hydrations recovered its assets and preset. Keep the original read-only and use a separate disposable copy for saves. Saving a fixture inside the watched Tauri source tree triggered a dev rebuild and replaced the test window. That is a test-location confound, not an application Save failure or memory-run result. Keep disposable inputs, outputs and raw reports outside the watched checkout.
+
+On the November 18 primary Windows build, entering 0.65 in the Disc title-artwork Scale field left 0.35 visible; the exact input or focus cause was not established. A separately observed pointer click reached 2.5, and a drag reached 1.29. Save and reopen preserved the disabled image and its scale. The 1423 × 1423 export at 300 DPI succeeded. Matching-props layout commits (8.0, 6.7, 7.0 ms) are not displayed-pixel latency.
+
+The Custom note accessibility setter failed with 0x80040201. Use the visible editor host and confirm a caret before testing ordinary keyboard input. One printable key reached the inline editor and produced a 10.3 ms layout commit. Ctrl+S did not establish a save while editing; the normal Close dirty guard and Save completed the disposable package. Package inspection confirmed the text and asset integrity; the original hash was unchanged. This is single-key evidence, not bulk typing or setter recovery.
+
+For repeated measurements, use a warm-up and five separated events per channel and size, capture reports before closing, and arm process-tree sampling before the run. Keep Disc and Case outputs separate and distinguish a local Case build from canonical timing evidence. Treat a delayed Open dialog as already in flight until reobserved. If a shifting layout or native popup target guard prevents input, reobserve the settled control or use the focused selector's supported keyboard route; do not repeat uncertain input. The preparation and intermediate attempts did not establish full six-fixture or displayed-frame acceptance.
+
 ### 2026-11-25 #366 isolated Guided history diagnostic
 The first run (Windows browser job 139530813975, draft df7d64e8) passed 11 of 12, no skips. The Classic case completed Apply and Undo, including exact prior Guided state and empty placeholder geometry, then failed at the assertion expecting the preset picker still to read "classic-top-title". The sidebar deliberately clears the picker after any successful Apply via setSelectedPresetId(''); the test did not observe that baseline before Undo. Redo did not run, so its evidence is still outstanding. Do not change product picker behavior. Observe the cleared picker immediately after Apply, then select a different preset without applying, and verify that this deliberate UI-only selection survives both history steps. Add the populated Save/PNG capture as a separately named diagnostic. Only the Windows sandboxed Chromium lane is involved; this is not native acceptance or a primary-checkout change.
 
@@ -929,3 +939,13 @@ The updated route checks passed. The full-app test initially matched both the SV
 
 
 The mounted app now passes from New Disc through Classic Top Title, the setup menu, the focused pulsing label, Space on an empty slot without a document edit, image upload, hide and show. The independent local-upload route remains covered. On Windows, observe the label during the pulse and again after both cycles on a built-in and a saved layout.
+
+### Primary Windows Space check (#298, 3459cf09)
+
+All 42 checks passed on the primary development build at independently matched native and WebView sizes of 900 × 650, 1000 × 720 and 1920 × 1009, at 200% scaling. One Space toggled Case Mirror once; the uninterrupted selected-title drag moved the title 14 pixels right and 8 down without panning; middle-button pan and release worked across all six editor/size combinations. An owned native Save As dialog took foreground and cleared armed Space before keyup in both editors.
+
+For a repeat run, get a fresh screenshot when an accessibility-only binding lacks coordinates. Scroll past sticky tabs before targeting Project File. Keep one passive observer per document; duplicate observer entries do not prove duplicate app actions. Use one uninterrupted button-down/move/up chain for a title drag; separate movement calls previously lost pointer capture. Resize the actual frame using the Windows system-menu Size route or visible borders, then measure both native client and WebView. The WebDriver resize changed only the child in this run. Cancel a native picker in the picker itself, not through its disabled owner window. If Close leaves a dirty guard, dismiss only the identified disposable project and verify that the owned process ended. [Primary test receipt](https://github.com/thelordofdino4/steam-backup-label-studio/issues/298#issuecomment-7684462120).
+
+### Windows Background setup result (#528)
+
+At 1000 × 701 logical pixels and 200% scaling, both Classic Top Title and a newly captured named Disc preset focused the unchecked **Show background image** row when choosing **Set up Background Image**. The entire row was in view and pulsed twice at 1.8 seconds per cycle. Space with no image left the guide pending. A valid local image checked the box and resolved the guide. Hiding the artwork survived native Save/Open; showing it again did not require reimporting. The regular local-file route remains available. [Native Windows receipt](https://github.com/thelordofdino4/steam-backup-label-studio/pull/528).
