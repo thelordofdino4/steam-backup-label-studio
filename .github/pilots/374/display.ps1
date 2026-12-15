@@ -32,6 +32,7 @@ foreach($item in $options){"DPI option $($item.Current.Name)"}
 $match=@($options|Where-Object {$_.Current.Name -match "^$Target%($| )"})
 if($match.Count -ne 1){$expand.Collapse();throw 'Expected one supported scale choice'}
 $select=$match[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+"DPI option selected before action $($select.Current.IsSelected)"
 if(!$select.Current.IsSelected){$select.Select()}else{$expand.Collapse()}
 Start-Sleep -Seconds 5
 "Selected $Target% in Windows Settings"

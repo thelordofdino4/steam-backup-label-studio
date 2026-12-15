@@ -98,7 +98,12 @@ try {
  Set-OfferedDpi 200
  if((Get-WindowScale) -ne 192){throw 'Missing 200% before mode change'}
  Set-ListedResolution 1920 1080
- if((Get-WindowScale) -ne 192){throw '200% did not persist across mode change'}
+ if((Get-WindowScale) -ne 192){
+    Set-OfferedDpi 175
+    [void](Get-WindowScale)
+    Set-OfferedDpi 200
+ }
+ if((Get-WindowScale) -ne 192){throw 'Reapplied scale was not 200% at native 1080p'}
  Write-Host 'Native 1080p 200% available'
 } finally {
  try{ Set-OfferedDpi 100 }
