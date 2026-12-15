@@ -59,7 +59,7 @@ const entry = await readFile(new URL('./testing/discSteamMountedFixture.mjs', im
 const retiredAppId = 920010001
 const incomingAppId = 920010002
 const uskAppId = 920010003
-const legal = 'Fixture Game Ã‚Â© Fixture Studio. Fixture Game is a trademark of Fixture Studio. All rights reserved.'
+const legal = 'Fixture Game © Fixture Studio. Fixture Game is a trademark of Fixture Studio. All rights reserved.'
 const { older, newer } = makeDiscSteamPngFixtures(retiredAppId, incomingAppId)
 const imageValidationModule = '\0sbls-366-fixture-image-validation'
 const titleArtworkProbeModule = '\0sbls-366-observe-title-artwork'
@@ -4038,12 +4038,12 @@ test('Disc preview inspector switches between an uploaded logo, repeat artwork a
     await openDiscArtworkGestureTarget(page, 'additional', older)
     const label = page.locator('.preview-selection')
     await page.locator('.disc-title-artwork').click()
-    assert.equal(await label.innerText(), 'Disc Ã¢â‚¬Âº Game logo')
+    assert.equal(await label.innerText(), 'Disc › Game logo')
     await page.locator('.disc-additional-artwork').click({ timeout: 3000 })
-    assert.match(await label.innerText(), /^Disc Ã¢â‚¬Âº Artwork 1/)
+    assert.match(await label.innerText(), /^Disc › Artwork 1/)
     assert.equal(await page.locator('.preview-header button').count(), 0)
     await page.locator('.disc-number-badge-layer').click({ timeout: 3000 })
-    assert.equal(await label.innerText(), 'Disc Ã¢â‚¬Âº Disc number badge')
+    assert.equal(await label.innerText(), 'Disc › Disc number badge')
     assert.equal(await page.locator('.preview-header button').count(), 0)
     await page.keyboard.press('Escape')
     assert.equal(await label.count(), 0)
@@ -4085,7 +4085,7 @@ for (const disc of [true, false]) {
       const box = await logo.boundingBox()
       await logo.click()
       await inspector.waitFor({ timeout: 3000 })
-      assert.equal(await inspector.innerText(), (disc ? 'Disc' : 'Front') + ' Ã¢â‚¬Âº Game logo')
+      assert.equal(await inspector.innerText(), (disc ? 'Disc' : 'Front') + ' › Game logo')
       assert.deepEqual(await logo.boundingBox(), box)
       assert.deepEqual(await read(), before)
       await page.keyboard.press('Shift+ArrowRight')
@@ -4133,7 +4133,7 @@ for (const disc of [true, false]) {
       await page.mouse.down()
       await page.mouse.move(center + 1, y)
       await line.waitFor({ timeout: 3000 })
-      assert.equal(await label.innerText(), 'X Ã‚Â· Center')
+      assert.equal(await label.innerText(), 'X · Center')
       const guide = await line.boundingBox()
       assert.ok(Math.abs(guide.x + guide.width / 2 - center) < 1)
       assert.equal(await line.evaluate(node => getComputedStyle(node).pointerEvents), 'none')
@@ -4204,7 +4204,7 @@ for (const kind of ['Disc logo', 'Disc text', 'Case logo']) {
         : disc ? '.disc-title-artwork' : '.case-insert-template-titleArtwork')
       const initial = await read()
       if (text) {
-        assert.match(await page.locator('.preview-selection').innerText(), /^Disc Ã¢â‚¬Âº .*title/i)
+        assert.match(await page.locator('.preview-selection').innerText(), /^Disc › .*title/i)
         await page.keyboard.press('ArrowRight')
         assert.deepEqual(await read(), initial)
       } else {
