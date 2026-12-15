@@ -1,3 +1,4 @@
+import { caseSettingsId } from './caseSettingsId'
 import { caseArtworkUploadId } from './caseArtworkUploadId'
 import type {
   CaseInsertImageSlotGroupKey,
@@ -173,6 +174,7 @@ export function PrimaryImageSlotControls({
       <label className="field-label">
         <input
           type="checkbox"
+          id={`${uploadId}-enabled`}
           checked={slot.enabled}
           onChange={(event) =>
             actions.handleImageSlotEnabledChange(
@@ -310,6 +312,7 @@ function GroupedImageSlotControls({
     <RepeatedVisualElementCard
       title={slotTitle}
       label={slot.label}
+      enableControlId={slotKey === 'logoSlots' ? caseSettingsId(paneId, 'logoSlots', slot.id) : undefined}
       labelInputId={`${uploadId}-label`}
       enabled={slot.enabled}
       enableLabel={`Show ${slotTitle.toLocaleLowerCase()}`}

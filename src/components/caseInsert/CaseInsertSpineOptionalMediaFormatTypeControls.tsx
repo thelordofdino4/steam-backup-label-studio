@@ -33,6 +33,7 @@ function SpineMediaMarkPlacementControls({
 }) {
   return (
     <CaseInsertMarkPlacementControls
+      surface={side}
       rangeGesture={field => slot ? actions.getMarkLayoutGesture(side, slot.id, field) : undefined}
       fields={slot ? getCaseInsertSpineMarkPlacementFields(side, slot, layout) : []}
       idPrefix={`${side}-spine-media-mark`}

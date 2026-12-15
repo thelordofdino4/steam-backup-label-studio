@@ -63,6 +63,7 @@ function TemplateMarkPlacementControls({
 }) {
   return (
     <CaseInsertMarkPlacementControls
+      surface={paneId}
       rangeGesture={field => slot ? actions.getMarkLayoutGesture(paneId, slot.id, field) : undefined}
       onPresetApply={preset => { if (slot) actions.applyMarkLayoutPreset(paneId, slot.id, preset) }}
       fields={slot ? getCaseInsertTemplateMarkPlacementFields(paneId, slot) : []}

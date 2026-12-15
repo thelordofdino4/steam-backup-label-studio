@@ -267,7 +267,7 @@ export function DiscPreview({
   editorAffordances,
 }: DiscPreviewProps) {
   const commands = useDiscPreviewCommands(
-    artwork.additionalArtwork, discText.settings.customNote, discText.values.customNote,
+    artwork.additionalArtwork, artwork.logoAssets, marks, discText.settings.customNote, discText.values.customNote,
     discText.selectedKey ? undefined : editorAffordances,
   )
   useDiscInteractionCommit(artwork.titleArtwork, discText.values,

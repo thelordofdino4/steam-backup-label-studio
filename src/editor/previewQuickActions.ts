@@ -12,7 +12,7 @@ export type PreviewHit = {
   keyboard: boolean
 }
 
-export type PreviewCommand = { label: string; run: () => void }
+export type PreviewCommand = { settings?: true; label: string; run: () => void }
 export type PreviewCommands = (hit: PreviewHit) => PreviewCommand[]
 
 export function noteCommandLabel(enabled: boolean, value: string) {
