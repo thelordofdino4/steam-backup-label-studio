@@ -5187,7 +5187,7 @@ test('short desktop keeps Home commands and focused controls reachable', async (
   try {
     await page.goto(origin + route)
     await page.locator('[data-smoke-id="home-new-disc"]').waitFor()
-    for (const [width, height] of [[900, 430], [947, 437], [1000, 514], [1000, 650], [1280, 720]]) {
+    for (const [width, height] of [[630, 280], [858, 390], [900, 430], [947, 437], [1000, 514], [1000, 650], [1280, 720]]) {
       await page.setViewportSize({ width, height })
       const shell = page.locator('.home-shell')
       const { top, bottom, widthFits } = await shell.evaluate(e => {
@@ -5312,7 +5312,7 @@ for (const project of ['disc', 'case-insert']) {
           return e.contains(active) && active.matches(':focus-visible') && r.top >= top && r.bottom <= innerHeight
         })
         assert.ok(focus, surface)
-        for (const [width, height] of [[900, 430], [947, 437], [1000, 514], [1000, 650], [1280, 720]]) {
+        for (const [width, height] of [[630, 280], [858, 390], [900, 430], [947, 437], [1000, 514], [1000, 650], [1280, 720]]) {
           await page.setViewportSize({ width, height })
           await drain(page)
           await checkFit()
