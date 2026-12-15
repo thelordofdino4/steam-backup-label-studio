@@ -1,7 +1,7 @@
 import type { PreviewMovement } from '../../interaction/previewMovement'
 import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { shouldRenderTitleArtwork } from '../../project/projectTitleArtwork'
-import { discInspector, type DiscInspectorOwner } from '../../editor/previewInspector'
+import { discInspector } from '../../editor/previewInspector'
 import { getDiscTextLabel, isDiscTextHtmlEnabled } from '../../discText/index'
 import { useDiscInteractionCommit } from '../../diagnostics/useDiscInteractionCommit.ts'
 import { Fragment, useMemo, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
@@ -46,7 +46,6 @@ import type { DiscGuidedWorkflowState } from '../../guidedPresets/discGuidedWork
 
 export type DiscPreviewProps = {
   sessionId?: string
-  inspectorOwner: DiscInspectorOwner
   discPreviewRef: RefObject<HTMLDivElement | null>
   selectedDiscTemplateId: SelectedDiscTemplateId
   statusToasts: PreviewToast[]
@@ -251,7 +250,6 @@ type PreviewLayerMap = Record<DiscEditorPreviewLayerId, ReactNode>
 
 export function DiscPreview({
   sessionId,
-  inspectorOwner,
   discPreviewRef,
   selectedDiscTemplateId,
   statusToasts,
@@ -549,10 +547,8 @@ export function DiscPreview({
                 movement={pointerHandlers.movement}
                 previewRef={discPreviewRef}
                 inspectorHost={inspectorHost}
-                resolveInspector={discInspector(inspectorOwner, discText.discNumberArtwork.mode === 'badge' ? {
-                  visible: discText.settings.discNumber,
-                  setVisible: enabled => discText.onTextEnabledChange('discNumber', enabled),
-                } : null)}
+                resolveInspector={discInspector(artwork.titleArtwork, artwork.additionalArtwork,
+                  discText.discNumberArtwork.mode === 'badge' && discText.settings.discNumber)}
               />
             </div>
           </PreviewViewport>

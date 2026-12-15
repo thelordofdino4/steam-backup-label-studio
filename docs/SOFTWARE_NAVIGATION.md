@@ -971,13 +971,15 @@ For a repeat run, get a fresh screenshot when an accessibility-only binding lack
 At 1000 × 701 logical pixels and 200% scaling, both Classic Top Title and a newly captured named Disc preset focused the unchecked **Show background image** row when choosing **Set up Background Image**. The entire row was in view and pulsed twice at 1.8 seconds per cycle. Space with no image left the guide pending. A valid local image checked the box and resolved the guide. Hiding the artwork survived native Save/Open; showing it again did not require reimporting. The regular local-file route remains available. [Native Windows receipt](https://github.com/thelordofdino4/steam-backup-label-studio/pull/528).
 
 
-### Selected preview element (#174)
+### Selection and Snap feedback (#174, #535)
 
-Click the game logo on a Disc or Case Front. The breadcrumb appears below Snap in the preview header. Tab from the selected logo to Hide and then Reset placement. Hide leaves the artwork in the document and keeps Show available while the inspector has focus. Reset placement uses the same defaults as the sidebar. Escape clears selection and returns focus from the inspector to the preview. For an image left hidden, use its sidebar visibility control to show it again.
+Click the game logo on a Disc or on Case Front or Back. A plain label below **Snap** identifies the selection. Escape clears it. Tab follows the normal focus order. For visibility or reset, open **Game Title** in the active sidebar and use **Show game logo** or **Reset game logo layout**. There is no second action panel. Disc artwork, the number badge and Case artwork slots can also show selection labels. A selection label alone does not imply Snap support.
 
-Additional Disc artwork and Case artwork slots use the same actions. The slot number and label describe the selection, while its persistent ID determines which item changes. The Disc number badge offers visibility only. Inline text keeps its own ribbon and shows its selected text role under Snap.
+Enable **Snap**. Start with a game logo a few percent off center. Drag slowly toward the vertical centerline and hold the pointer down. A teal line and **X · Center** show the captured axis. Crossing a placement limit or aligning with a nearby title or logo can show a different target. The guides clear when you drag away or release, and never print. Each moving axis must be within one percentage point of an allowed target. Safe geometry still applies. For straight Disc text, click the text and drag **Move**. The title and logo can align with each other. There is no regular grid. Arrows and sliders still permit fine manual placement.
 
-In the mounted switch test, submitting the same synthetic PNG for both logo and artwork stalled setup. Its validation fixture accepts each fixture ID once. Using the two distinct supported PNGs let the test exercise logo, artwork and badge selection in sequence. Both editor checks passed for focus, hide/show, reset and document history.
+When testing, compare identical off-center drags with Snap off and on. Check the held guide before release and compare the final saved coordinates and decoded PNG after reopening. An open Case may restore Back directly. Both editor readiness and cleanup must recognize the active Back sheet as well as Front.
+
+The first #535 Back check waited for Front despite an already loaded Back logo. Accepting the verified Back root allowed the paired drags and shutdown to complete. A separate Case export helper timed out while an owned Save As was pending. Confirming the dialog and absent destination first, then finishing that dialog with a longer helper deadline, produced the expected matching PNG. A mounted Case test shadowed its import helper with a local variable. Renaming it restored the setup and all 12 focused checks passed.
 
 ### Preview movement (#172)
 

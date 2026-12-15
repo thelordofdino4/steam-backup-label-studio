@@ -2440,7 +2440,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
       <DiscPreview
         sessionId={renderedSessionId}
-        inspectorOwner={artworkPanelProps}
         discPreviewRef={discPreviewRef}
         selectedDiscTemplateId={selectedDiscTemplateId}
         statusToasts={statusToasts}

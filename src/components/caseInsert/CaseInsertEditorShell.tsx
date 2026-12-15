@@ -824,7 +824,6 @@ export function CaseInsertEditorShell({
 
       <CaseInsertPreview
         inspectorKey={JSON.stringify([sessionId, caseInsert.templateType, activeTemplatePane, activeNavigationSurface])}
-        inspectorOwner={editor}
         caseInsert={caseInsert}
         activeTemplatePane={activeTemplatePane}
         brandingSources={brandingSources}
