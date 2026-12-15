@@ -983,7 +983,9 @@ Test with a disposable project. Compare the project and decoded export before op
 
 ### Preview to sidebar settings (#175)
 
-Right-click a visible item and choose **Settings**. For a selected image or mark, use Shift+F10 or the Menu key and press Enter. The sidebar reveals the existing owner and focuses the control. For example, on the Back of a jewel case with two screenshots, use the second image and check that its own label receives focus. A spine item on the Tray Card opens Spine. Independent sides have separate controls. Mirror uses the single shared set. Right-click inactive text to reach its controls. During editing, the text editor keeps its normal context menu, caret and double-click word selection. Double-click has no Settings shortcut.
+Right-click a visible item and choose **Settings**. For a supported selected image or mark, use Shift+F10 or the Menu key and press Enter. The sidebar reveals the existing owner and focuses the control. For example, on the Back of a jewel case with two screenshots, use the second image and check that its own label receives focus. A spine item on the Tray Card opens Spine. Independent sides have separate controls. Mirror uses the single shared set. Right-click inactive text to reach its controls. While editing text, the text editor owns selection and context commands. Double-click never opens Settings.
+
+In isolated Windows tests, the Disc custom note placed its caret on double-click on both the earlier build and the Settings build. Drag across the text to select a range. Check the selection before leaving the window, since a focus change can end the edit. When a title covers a spine image, the title receives the click. For a separate artwork check, hide that title in a disposable project, take a new baseline, and restore the title afterward.
 
 ### Selection and Snap feedback (#174, #535)
 
