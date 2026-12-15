@@ -25,4 +25,6 @@ $r=New-Object Measurement+R
 $a=New-Object Measurement+R
 $c=New-Object Measurement+R
 if(![Measurement]::GetWindowRect($h,[ref]$r) -or ![Measurement]::GetClientRect($h,[ref]$c) -or ![Measurement]::SystemParametersInfoW(48,0,[ref]$a,0)){throw 'missing metrics'}
-[PSCustomObject]@{dpi=[Measurement]::GetDpiForWindow($h);work=@($a.l,$a.t,$a.r,$a.b);rect=@($r.l,$r.t,$r.r,$r.b);client=@($c.r,$c.b);maximized=[Measurement]::IsZoomed($h);fit=($r.l -ge $a.l -and $r.t -ge $a.t -and $r.r -le $a.r -and $r.b -le $a.b)}|ConvertTo-Json -Compress
+[void][Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]
+$factor=[Windows.UI.ViewManagement.UISettings]::new().TextScaleFactor
+[PSCustomObject]@{text=$factor;dpi=[Measurement]::GetDpiForWindow($h);work=@($a.l,$a.t,$a.r,$a.b);rect=@($r.l,$r.t,$r.r,$r.b);client=@($c.r,$c.b);maximized=[Measurement]::IsZoomed($h);fit=($r.l -ge $a.l -and $r.t -ge $a.t -and $r.r -le $a.r -and $r.b -le $a.b)}|ConvertTo-Json -Compress
