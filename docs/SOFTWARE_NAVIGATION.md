@@ -904,3 +904,11 @@ Checking the private example at native 1000 × 720 confirmed that the copyright 
 Case uses the heading **Case Layout Presets**. The first check arrived in a new Case and looked for the Disc-only heading. The CaseInsertLayoutPresetsPanel source confirms the Case prefix. Continue on the same Case, locate its exact summary, and exercise Save current layout as preset there.
 
 Case naming passed in the existing Case session, including default numbering, whitespace rejection, Cancel, Escape, restored focus and saving the selected layout.
+
+Native check on 120eb26, 1000 × 701 logical client at 200%. Classic Top Title → Background Image → Set up Background Image opened the role and Local file, but the animated Choose local image button remained at Y 2120 in a 701px sidebar. The role-start scroll moved to the parent summary. Preserve the focus request and bring the actual highlighted target into view when clipped. Recheck with the button center hit-testable during the pulse.
+
+Curved copyright on 120eb26. In a disposable Standard printable Disc with 3.1 pt copyright, scale 1, bottom 210° and zero inset, the short copy “Line test” split into two paths. **Legal Text → Edit in preview**, Ctrl+A and typing “Notice to all owners of this game. ” five times with the inline input focused produced 168 and 5 characters on separate paths. The first path occupied only 90.63 of about 171 available units. The shared wrap calculation can lose a tiny fraction of a unit when converting a fitted width to degrees and back. Retain the original fit, check intermediate keystrokes, deliberate overflow and editing directly on the disc. See #526. This is distinct from straight text around the hub.
+
+The regression checks confirmed the offscreen label and false splits at four characters and at an exact fit. After role alignment, scroll a clipped visible target into view before highlighting it. Allow for floating-point roundoff when comparing curved widths, including splits inside a single token. Keep real overflow and paint padding intact.
+
+The mounted regression passed after correction. Measured-width typing checks had zero premature breaks on either arc, including the exact-fit boundary. Deliberate overflow still wrapped.
