@@ -5227,6 +5227,10 @@ test('fitted Disc range leaves a real track, exact saved scale and one undoable 
     const scale = '0.8468595624558928'
     assert.equal(await number.inputValue(), scale)
     const history = () => page.evaluate(() => window.readDiscHistoryDiagnostic())
+    await reveal(page, 'Project File')
+    const original = await captureProjectAndPng(page, 'shown')
+    const authored = await page.locator('.disc-preview').evaluate(el => el.offsetWidth)
+    assert.equal(original.project.project.background.offset.coordinateSize, authored)
     const before = await history()
     for (const [width, height] of [[1000, 701], [900, 430], [947, 437], [1000, 514], [900, 650], [1500, 930]]) {
       await number.focus()
@@ -5251,8 +5255,10 @@ test('fitted Disc range leaves a real track, exact saved scale and one undoable 
       }
     }
     assert.deepEqual(await history(), before)
-    await reveal(page, 'Project File')
     const first = await captureProjectAndPng(page, 'before')
+    assert.notEqual(await page.locator('.disc-preview').evaluate(el => el.offsetWidth), authored)
+    assert.deepEqual(first.project, original.project)
+    assert.equal(first.png.pixels, original.png.pixels)
     assert.equal(first.project.project.background.scale, Number(scale))
     await slider.click()
     await drain(page)

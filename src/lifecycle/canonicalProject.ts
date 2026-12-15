@@ -1,3 +1,4 @@
+import { captureBackgroundOffset } from '../project/backgroundOffset.ts'
 import { isCompleteLogoAssets } from '../project/projectLogoAssets.ts'
 import type { DeepReadonly } from '../types/deepReadonly.ts'
 import { isCompletePlatformMarks } from '../project/projectPlatformMarks.ts'
@@ -1558,7 +1559,7 @@ export function replaceCapturedDiscBackground(
     ...(background.enabled === undefined ? {} : { enabled: background.enabled }),
     scale: background.scale,
     offset: background.offset === current.offset ? current.offset :
-      Object.freeze({ x, y }),
+      captureBackgroundOffset(background.offset),
     asset: reuseDiscBackgroundAsset(background.asset, current.asset),
     ...(imageSource === undefined ? {} : { imageSource }),
     ...(imageSize === undefined ? {} : { imageSize }),

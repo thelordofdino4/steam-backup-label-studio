@@ -37,7 +37,7 @@ test.before(async () => {
     const { useDiscPreviewPointerDrag } = await import('/src/interaction/useDiscPreviewPointerDrag.ts')
     const { useDiscPreviewSize } = await import('/src/hooks/useDiscPreviewSize.ts')
     const { getDiscPreviewCoordinateSize } = await import('/src/interaction/discPreviewCoordinates.ts')
-    const { resolveBackgroundImageLayout } = await import('/src/image/backgroundImage.ts')
+    const { projectBackgroundImageLayout, resolveBackgroundImageLayout } = await import('/src/image/backgroundImage.ts')
     const { drawBackgroundArtwork } = await import('/src/export/drawBackgroundArtwork.ts')
     const { exportDiscLabelPngBytes } = await import('/src/export/exportPng.ts')
     const { loadImage } = await import('/src/export/canvasImage.ts')
@@ -52,14 +52,17 @@ test.before(async () => {
       const previewRef = React.useRef(null)
       const [offset, setOffset] = React.useState(config.offset)
       const gesture = React.useRef(null)
-      const coordinateSize = useDiscPreviewSize({ activeWorkspace: 'disc', discPreviewRef: previewRef })
-      const layout = resolveBackgroundImageLayout(config.imageSize, config.scale, offset, coordinateSize)
+      const { live: coordinateSize } = useDiscPreviewSize({ activeWorkspace: 'disc', discPreviewRef: previewRef })
+      const authored = config.authored ?? coordinateSize
+      const layout = projectBackgroundImageLayout(
+        resolveBackgroundImageLayout(config.imageSize, config.scale, offset, authored), coordinateSize,
+      )
       const defaults = createBlankDiscSavedProject()
       const binding = (value) => ({ value, setValue: () => {} })
       const handlers = useDiscPreviewPointerDrag({
         preview: { discPreviewRef: previewRef, selectedDiscTemplate: discTemplates.standardPrintableDisc },
         background: {
-          imageUrl: config.url, imageSize: config.imageSize, scale: config.scale, offset,
+          imageUrl: config.url, imageSize: config.imageSize, scale: config.scale, offset, coordinateSize: authored,
           begin(key) {
             if (gesture.current !== null) return false
             gesture.current = { key, initial: offset }
@@ -244,6 +247,20 @@ test('pan and zoom cannot change saved offsets, resolved local bounds, or export
     expected ??= output.png
     assert.equal(output.png, expected)
   }
+})
+
+test('resized background drag follows the pointer and preserves the authored units', async () => {
+  await mount({ zoom: 2, pan: 50, authored: 400 })
+  const before = await snapshot()
+  const box = await page.locator('#disc').boundingBox()
+  await page.mouse.move(box.x + 200, box.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 240, box.y + 180)
+  await page.waitForFunction(() => window.__backgroundState.offset.x !== 12, undefined, { timeout: 5000 })
+  await page.mouse.up()
+  const after = await snapshot()
+  assert.deepEqual(after.offset, { x: 52, y: -28 })
+  assertRect(after.content, { ...before.content, x: before.content.x + 20, y: before.content.y - 10 })
 })
 
 test('actual pointer hook converts screen deltas before shared clamping and selection measurement', async () => {

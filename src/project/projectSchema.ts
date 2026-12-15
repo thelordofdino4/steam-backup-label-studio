@@ -1,3 +1,4 @@
+import { isBackgroundCoordinateSize } from './backgroundOffset.ts'
 import type { SavedDiscProject, SavedProject } from './projectTypes'
 import {
   DEFAULT_CASE_INSERT_TEMPLATE_TYPE,
@@ -500,6 +501,9 @@ function validateDiscProjectBackground(record: JsonRecord, issues: string[]) {
   } else {
     validateFiniteNumberField(offsetRecord, 'x', 'background.offset.x', issues)
     validateFiniteNumberField(offsetRecord, 'y', 'background.offset.y', issues)
+    if (offsetRecord.coordinateSize !== undefined && !isBackgroundCoordinateSize(offsetRecord.coordinateSize)) {
+      issues.push('background.offset.coordinateSize must be a positive integer.')
+    }
   }
 
   if (

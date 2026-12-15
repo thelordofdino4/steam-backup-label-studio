@@ -263,6 +263,20 @@ Current disc project files use schema version `0.4.0` and include:
 - optional Disc guided-layout identity/version plus independent canonical
   omitted and completed slot IDs
 
+### Disc background coordinates
+
+In schema `0.4.0`, `background.offset` holds local pixel `x` and `y` and may
+carry `coordinateSize`, a positive safe integer recording the unzoomed Disc
+width for those units. Non-centered placements made with Fit, drag or
+transform controls retain that basis. Reset and centered placements need
+only the coordinates. The scale and offsets retain their numeric precision.
+
+Older offsets lack a recorded basis. Interpret them at the first measured
+Disc width of that session, including after resizing. Opening, resizing,
+zooming or saving alone does not rewrite the placement. The original author's
+window size cannot be recovered from a legacy file. A later placement edit
+can establish portable units. No viewport, monitor or session data is saved.
+
 ## Asset Embedding And Provenance
 
 Current saved projects generally embed image data as data URLs for assets that need to reload without the original source file.

@@ -99,7 +99,6 @@
 }
 
 .editor-control-grid {
-  container: range-fields / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -157,22 +156,20 @@
 
 /* A fitted value can have more digits than its step. Give the thumb a
    separate row in narrow cards, independent of the current value. */
-@container range-fields (max-width: 256px) {
-  .editor-range-field > .editor-range-field-control {
-    display: contents;
-  }
+.editor-range-field > .editor-range-field-control {
+  display: contents;
+}
 
-  .editor-range-field-control > input[type="range"] {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin: 0;
-  }
+.editor-range-field > .editor-range-field-control > input[type="range"] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+}
 
-  .editor-range-field-control > .editor-range-number-control {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: stretch;
-  }
+.editor-range-field > .editor-range-field-control > .editor-range-number-control {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: stretch;
 }
 
 .editor-range-number-unit {

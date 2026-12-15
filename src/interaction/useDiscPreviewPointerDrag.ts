@@ -140,6 +140,7 @@ type UseDiscPreviewPointerDragOptions = {
     imageSize: BackgroundImageSize | null
     scale: number
     offset: BackgroundOffset
+    coordinateSize: number
     begin: (key: string) => boolean
     updateOffset: (key: string, offset: BackgroundOffset) => void
     finish: (key: string) => unknown
@@ -192,14 +193,12 @@ export function useDiscPreviewPointerDrag({
       const previewElement = discPreviewRef.current
       const previewRect = previewElement?.getBoundingClientRect()
 
-      return previewElement && previewRect && previewElement.offsetWidth > 0
-        ? previewRect.width / previewElement.offsetWidth
+      return previewRect && background.coordinateSize > 0
+        ? previewRect.width / background.coordinateSize
         : 1
     },
     onDraggedOffset: (dragState, nextOffset) => {
-      const previewElement = discPreviewRef.current
-      const previewRect = previewElement?.getBoundingClientRect()
-      const previewWidth = previewElement?.offsetWidth ?? previewRect?.width
+      const previewWidth = background.coordinateSize
 
       background.updateOffset(
         backgroundPointerKey(dragState.pointerId),

@@ -19,7 +19,10 @@ import {
   clampBackgroundOffsetToImageBounds,
   createDefaultBackgroundOffset,
   getBackgroundOffsetSliderRanges,
+  getBackgroundCoordinateSize,
+  projectBackgroundImageLayout,
   resolveBackgroundImageLayout,
+  withBackgroundCoordinateSize,
   updateBackgroundOffsetField,
   updateBackgroundScale,
   type BackgroundOffsetField,
@@ -46,6 +49,7 @@ import { selectNativeBackgroundFile } from '../image/backgroundNativeFileSelecti
 
 type UseBackgroundImageOptions = {
   discPreviewSize: number
+  openingDiscSize?: number
   steamLogoPlacement: SteamLogoPlacement
   announceStatus: (message: string) => void
   applyActivePresetPlacement?: (
@@ -73,6 +77,7 @@ export function selectDiscBackground(session: DiscProjectSession | undefined) {
 
 export function useBackgroundImage({
   discPreviewSize,
+  openingDiscSize = discPreviewSize,
   steamLogoPlacement,
   announceStatus,
   applyActivePresetPlacement,
@@ -99,6 +104,11 @@ export function useBackgroundImage({
   const backgroundImageSource = committed.imageSource ?? null
   const backgroundImageSize = committed.imageSize ?? null
   const { scale: backgroundScale, offset: backgroundOffset } = transform ?? committed
+  // A gesture passing through the center must retain its original units.
+  const backgroundCoordinateSize = backgroundOffset.coordinateSize ?? getBackgroundCoordinateSize(
+    committed.offset, discPreviewSize, openingDiscSize,
+  )
+  const place = (offset: BackgroundOffset) => withBackgroundCoordinateSize(offset, backgroundCoordinateSize)
   const isBackgroundArtworkEnabled = committed.enabled ?? true
 
   function submit(operation: DiscBackgroundOperation, session = getDiscSession()) {
@@ -108,7 +118,7 @@ export function useBackgroundImage({
   }
 
   function updateBackgroundDragOffset(key: string, offset: BackgroundOffset) {
-    draft.update(key, current => ({ ...current, offset }))
+    draft.update(key, current => ({ ...current, offset: place(offset) }))
   }
 
   const backgroundRangeGesture = {
@@ -118,33 +128,33 @@ export function useBackgroundImage({
     scale(key: string, value: number) {
       draft.update(key, current => {
         const scale = updateBackgroundScale(value, current.scale)
-        return { scale, offset: clampBackgroundOffsetToImageBounds(current.offset,
-          backgroundImageSize, scale, discPreviewSize) }
+        return { scale, offset: place(clampBackgroundOffsetToImageBounds(current.offset,
+          backgroundImageSize, scale, backgroundCoordinateSize)) }
       })
     },
     offset(key: string, field: BackgroundOffsetField, value: number) {
       draft.update(key, current => ({
         ...current,
-        offset: updateBackgroundOffsetField(current.offset, field, value,
-          backgroundImageSize, current.scale, discPreviewSize),
+        offset: place(updateBackgroundOffsetField(current.offset, field, value,
+          backgroundImageSize, current.scale, backgroundCoordinateSize)),
       }))
     },
   }
 
   const backgroundLayout = useMemo(
-    () => resolveBackgroundImageLayout(
-      backgroundImageSize, backgroundScale, backgroundOffset, discPreviewSize,
-    ),
-    [backgroundImageSize, backgroundScale, backgroundOffset, discPreviewSize],
+    () => projectBackgroundImageLayout(resolveBackgroundImageLayout(
+      backgroundImageSize, backgroundScale, backgroundOffset, backgroundCoordinateSize,
+    ), discPreviewSize),
+    [backgroundImageSize, backgroundScale, backgroundOffset, backgroundCoordinateSize, discPreviewSize],
   )
   const backgroundOffsetSliderRanges = useMemo(
     () =>
       getBackgroundOffsetSliderRanges(
         backgroundImageSize,
         backgroundScale,
-        discPreviewSize,
+        backgroundCoordinateSize,
       ),
-    [backgroundImageSize, backgroundScale, discPreviewSize],
+    [backgroundImageSize, backgroundScale, backgroundCoordinateSize],
   )
   const effectiveBackgroundImageUrl = isBackgroundArtworkEnabled
     ? backgroundImageUrl
@@ -321,8 +331,9 @@ export function useBackgroundImage({
     const current = session.project.background
     const scale = updateBackgroundScale(value, current.scale)
     const offset = clampBackgroundOffsetToImageBounds(current.offset, current.imageSize ?? null,
-      scale, discPreviewSize)
-    submit({ kind: 'transform', scale, offset }, session)
+      scale, backgroundCoordinateSize)
+    if (scale === current.scale) return
+    submit({ kind: 'transform', scale, offset: place(offset) }, session)
   }
 
   function handleBackgroundOffsetChange(field: BackgroundOffsetField, value: number) {
@@ -330,14 +341,15 @@ export function useBackgroundImage({
     if (!session) return
     const current = session.project.background
     const offset = updateBackgroundOffsetField(current.offset, field, value,
-      current.imageSize ?? null, current.scale, discPreviewSize)
-    submit({ kind: 'transform', scale: current.scale, offset }, session)
+      current.imageSize ?? null, current.scale, backgroundCoordinateSize)
+    if (offset.x === current.offset.x && offset.y === current.offset.y) return
+    submit({ kind: 'transform', scale: current.scale, offset: place(offset) }, session)
   }
 
   function handleFitBackgroundToSteamBannerOpenArea() {
     const fit = getBackgroundFitToSteamBannerOpenArea({
       imageSize: backgroundImageSize,
-      previewSize: discPreviewSize,
+      previewSize: backgroundCoordinateSize,
       steamLogoPlacement,
     })
 
@@ -346,7 +358,7 @@ export function useBackgroundImage({
       return
     }
 
-    if (!submit({ kind: 'placement', scale: updateBackgroundScale(fit.scale), offset: fit.offset })) return
+    if (!submit({ kind: 'placement', scale: updateBackgroundScale(fit.scale), offset: place(fit.offset) })) return
     announceStatus(
       steamLogoPlacement === 'none'
         ? 'Fit background edge to edge.'
@@ -360,6 +372,7 @@ export function useBackgroundImage({
     backgroundImageSize,
     backgroundScale,
     backgroundOffset,
+    backgroundCoordinateSize,
     beginBackgroundDrag: (key: string) => draft.begin(key),
     updateBackgroundDragOffset,
     finishBackgroundDrag: draft.finish,

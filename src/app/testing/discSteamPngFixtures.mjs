@@ -14,6 +14,7 @@ function pngChunk(name, data) {
 
 // Deliberately different sizes, color and off-center alpha bounds. No real assets.
 function generatePng(id, width, height, bounds, rgb) {
+  const pixel = typeof rgb === 'function' ? rgb : () => rgb
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width)
   header.writeUInt32BE(height, 4)
@@ -22,7 +23,7 @@ function generatePng(id, width, height, bounds, rgb) {
   const rgba = Buffer.alloc(height * stride)
   for (let y = bounds.y; y < bounds.y + bounds.height; y++) {
     for (let x = bounds.x; x < bounds.x + bounds.width; x++) {
-      rgba.set([...rgb, 255], y * stride + 1 + x * 4)
+      rgba.set([...pixel(x, y), 255], y * stride + 1 + x * 4)
     }
   }
   const png = Buffer.concat([
@@ -36,7 +37,7 @@ function generatePng(id, width, height, bounds, rgb) {
     const offset = (y * width + x) * 4
     const inside = x >= bounds.x && x < bounds.x + bounds.width &&
       y >= bounds.y && y < bounds.y + bounds.height
-    assert.deepEqual([...decoded.data.subarray(offset, offset + 4)], inside ? [...rgb, 255] : [0, 0, 0, 0])
+    assert.deepEqual([...decoded.data.subarray(offset, offset + 4)], inside ? [...pixel(x, y), 255] : [0, 0, 0, 0])
   }
   return {
     id, width, height, bounds, bytes: [...png],
@@ -48,6 +49,6 @@ export function makeDiscSteamPngFixtures(retiredAppId, incomingAppId) {
   const older = generatePng(retiredAppId, 24, 14, { x: 3, y: 2, width: 10, height: 5 }, [224, 43, 23])
   const newer = generatePng(incomingAppId, 30, 19, { x: 7, y: 4, width: 14, height: 8 }, [41, 153, 203])
   assert.notEqual(older.dataUrl, newer.dataUrl)
-  const wide = generatePng('wide', 80, 28, { x: 0, y: 0, width: 80, height: 28 }, [25, 80, 145])
+  const wide = generatePng('wide', 80, 28, { x: 0, y: 0, width: 80, height: 28 }, (x, y) => [x * 3, y * 9, 145])
   return { older, newer, wide }
 }

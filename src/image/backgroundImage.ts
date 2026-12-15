@@ -9,7 +9,17 @@ export const BACKGROUND_SCALE_MIN = 0.1
 export const BACKGROUND_SCALE_MAX = 2
 const BACKGROUND_OFFSET_SLIDER_STEP = 0.1
 
-export type BackgroundOffsetField = keyof BackgroundOffset
+export type BackgroundOffsetField = 'x' | 'y'
+
+// Old files have only local x/y. Keep their opening size until a placement
+// edit records the basis. A centered image has no size-dependent displacement.
+export function getBackgroundCoordinateSize(offset: BackgroundOffset, live: number, opening: number) {
+  return offset.coordinateSize ?? (offset.x || offset.y ? opening : live)
+}
+
+export function withBackgroundCoordinateSize(offset: BackgroundOffset, size: number): BackgroundOffset {
+  return offset.x || offset.y ? { x: offset.x, y: offset.y, coordinateSize: size } : { x: 0, y: 0 }
+}
 
 export type BackgroundOffsetSliderRanges = {
   x: {

@@ -22,7 +22,7 @@ Example heights subtract 48 logical pixels for the taskbar and 55 for the frame 
 ## Automated coverage
 
 - Rust tests exercise the work-area calculation for every row, negative origins, menu changes and returning to a larger work area.
-- Mounted tests exercise Home Tab traversal, Disc and Case controls, zoom and Fit down to 900 × 430. With a wide local Disc background, Fit can produce a long fractional value. The compact control uses a separate track row so its hit area is independent of the number of digits. Verify exact values after resize and blur, a single history entry, and matching project and decoded PNG outputs through Undo and Redo.
+- Mounted tests exercise Home Tab traversal, Disc and Case controls, zoom and Fit down to 900 × 430. With a patterned 80 x 28 local Disc background, Fit can produce a long fractional value. The compact control uses a separate track row so its hit area is independent of the number of digits. Verify exact values after resize and blur, a single history entry, and matching project and decoded PNG outputs across resize and through Undo and Redo. A flat-color background can conceal offset drift. See the [offset units](PROJECT_FILE_SPEC.md#disc-background-coordinates) for legacy behavior.
 - #400 already removed the transparent Artistic contrast selector. Retain its measured catalog width and #265 column packing. Do not hide Font or Paragraph values in narrow layouts. The catalog test starts at 319 logical ribbon pixels and checks selectable text and pinned controls. The Point-size popup trigger has a separate visible numeric field.
 - No calculated or mounted result counts as a real Windows scale, independent text-size setting or monitor transition.
 
