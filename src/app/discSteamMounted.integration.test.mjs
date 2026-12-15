@@ -3991,6 +3991,33 @@ test('Case preset Apply is one history step and repeat preserves the accepted re
   } finally { await page.close() }
 })
 
+for (const [editor, panel] of [['disc', 'Layout Presets'], ['case-insert', 'Case Layout Presets']]) {
+  test(editor + ' preset naming keeps Cancel and Save together', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator(`[data-smoke-id="home-new-${editor}"]`).click()
+      await reveal(page, panel)
+      await page.getByRole('button', { name: 'Save current layout as preset' }).click()
+      const dialog = page.getByRole('dialog')
+      const cancel = dialog.getByRole('button', { name: 'Cancel' })
+      const save = dialog.getByRole('button', { name: 'Save', exact: true })
+      const [a, b] = await Promise.all([cancel.boundingBox(), save.boundingBox()])
+      assert.equal(a.y, b.y)
+      const gap = b.x - (a.x + a.width)
+      assert.ok(gap > 0 && gap <= 12)
+      const rgb = button => button.evaluate(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number))
+      const [red, green] = await Promise.all([rgb(cancel), rgb(save)])
+      assert.ok(red[0] > red[1] && red[0] > red[2])
+      assert.ok(green[1] > green[0] && green[1] > green[2])
+      await dialog.getByLabel('Preset name').fill('  ')
+      assert.ok(await save.isDisabled())
+      await cancel.click()
+      assert.equal(await dialog.count(), 0)
+    } finally { await page.close() }
+  })
+}
+
 for (const kind of ['Disc logo', 'Disc text', 'Case logo']) {
   test(kind + ' preview nudges use the selected owner and existing history', { timeout: 60_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
