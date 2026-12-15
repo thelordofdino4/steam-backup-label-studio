@@ -6,9 +6,6 @@ import {
   createDiscGuidedPlaceholderViewModels,
 } from '../guidedPresets/discGuidedPlaceholderViewModel.ts'
 import {
-  createDiscGuidedProgressItems,
-} from '../guidedPresets/discGuidedRestoreItems.ts'
-import {
   getSatisfiedDiscGuidedSlotIds,
 } from '../guidedPresets/discGuidedCompletion.ts'
 import type {
@@ -63,7 +60,6 @@ export function useDiscGuidedPlaceholderPreview({
   state,
   workflow,
   activePresetState,
-  resetProgress,
   editSlot,
   namedActions,
 }: {
@@ -71,12 +67,9 @@ export function useDiscGuidedPlaceholderPreview({
   workflow: DiscGuidedWorkflowState
   activePresetState: ActiveDiscPresetState | null
   namedActions?: { choose(id: NamedGuideId): void; omit(id: NamedGuideId): void }
-  resetProgress(): void
-  editSlot(action: 'omit' | 'include' | 'show-again', slotId: DiscGuidedSlotId): void
+  editSlot(action: 'omit', slotId: DiscGuidedSlotId): void
 }) {
   const omitSlot = (slotId: DiscGuidedSlotId) => editSlot('omit', slotId)
-  const includeSlot = (slotId: DiscGuidedSlotId) => editSlot('include', slotId)
-  const showSlotAgain = (slotId: DiscGuidedSlotId) => editSlot('show-again', slotId)
 
   const activeLayoutId = activePresetState
     ? getDiscGuidedLayoutIdForRolePreset(activePresetState.ref.id)
@@ -90,7 +83,6 @@ export function useDiscGuidedPlaceholderPreview({
     state,
     suggestions: NO_SUGGESTIONS,
   })
-  const progressItems = createDiscGuidedProgressItems(workflow)
 
   return {
     activeLayoutId,
@@ -98,9 +90,5 @@ export function useDiscGuidedPlaceholderPreview({
     artworkGuides: placeholders.flatMap(({ slotId, label, namedAction }) =>
       isNamedArtworkGuideId(slotId) && namedAction ? [{ id: slotId, label, omit: namedAction.omit }] : []),
     omitSlot,
-    progressItems,
-    includeSlot,
-    showSlotAgain,
-    resetProgress,
   }
 }

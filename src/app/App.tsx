@@ -990,7 +990,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     state: discGuidedSlotState,
     workflow: discGuidedWorkflow,
     activePresetState: activeDiscPreset.activePresetState,
-    resetProgress: () => handleDiscGuidedDocumentEdit({ kind: 'reset-guided-progress' }),
     namedActions: {
       choose: slotId => {
         if (!renderedDisc) return
@@ -1073,7 +1072,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           const accepted = getDiscSession()
           if (changed && accepted) presetHistory.remember(accepted)
         }))
-      announceStatus(result.message)
+      announceStatus(result.message, { wrapDescription: true })
       return result.ok
     }
     const session = getDiscSession()
@@ -2387,7 +2386,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
         <WorkflowPresentationOutlet workflowId="workflow.disc-layout-presets">
           <DiscLayoutPresetsPanel
-            guidedProgress={discGuidedPlaceholderPreview.progressItems}
             onApplyPreset={handleApplyDiscRolePreset}
             historyDirection={presetHistory.direction}
             onStepHistory={() => {
@@ -2396,10 +2394,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               if (presetHistory.step(getDiscSession, stepDiscHistory)) announceStatus(direction === 'undo' ? 'Preset undone.' : 'Preset redone.')
               else announceStatus('The preset history step is unavailable.')
             }}
-            captureCurrentLayout={() => captureCurrentDiscPreset(applicationLifecycleRoot, renderedDisc, selectedDiscTemplate)}
-            onIncludeGuidedSlot={discGuidedPlaceholderPreview.includeSlot}
-            onShowGuidedSlotAgain={discGuidedPlaceholderPreview.showSlotAgain}
-            onResetGuidedProgress={discGuidedPlaceholderPreview.resetProgress}
+            captureCurrentLayout={() => captureCurrentDiscPreset(applicationLifecycleRoot, renderedDisc, selectedDiscTemplate, discPreviewRef.current)}
           />
         </WorkflowPresentationOutlet>
 

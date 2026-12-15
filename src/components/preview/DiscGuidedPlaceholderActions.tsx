@@ -66,7 +66,7 @@ function getPopoverAnchorStyle(
     : geometry.centerYPercent + geometry.heightPercent / 2
 
   return {
-    left: `${geometry.centerXPercent}%`,
+    left: `clamp(24%, ${geometry.centerXPercent}%, 76%)`,
     top: `${edgeY}%`,
     transform: placeAbove
       ? 'translate(-50%, calc(-100% - 8px))'
@@ -274,6 +274,7 @@ export function DiscGuidedPlaceholderActions({
               type="button"
               className="disc-guided-placeholder-action"
               style={getActionRegionStyle(actionViewModel.actionGeometry)}
+              title={actionViewModel.label}
               aria-label={actionViewModel.label}
               aria-describedby={
                 actionViewModel.lifecycle === 'suggested'

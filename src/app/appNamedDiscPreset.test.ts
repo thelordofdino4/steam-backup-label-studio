@@ -1,3 +1,4 @@
+import { createNamedGuidePlaceholders } from '../guidedPresets/discNamedGuidePreview.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
@@ -143,3 +144,52 @@ test('enabling an unfilled named text slot keeps the guide until accepted destin
   assert.equal(b.read().project.discText?.styles?.customNote?.color, '#224488')
 })
 
+
+test('named guides keep per-slot selection geometry across persistence and reject unknown or unsafe measurements', () => {
+  const a = project('A', 2, 42), b = project('B', 0, 25)
+  const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
+  const bounds = [
+    { id: 'named:additionalArtwork:additionalArtwork:0', x: 17, y: 45, width: 5, height: 8 },
+    { id: 'named:additionalArtwork:additionalArtwork:1', x: 74, y: 69, width: 26, height: 11.5 },
+  ]
+  const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8',
+    name: 'Measured', layout: { ...layout, guideBounds: bounds } }
+  assert.ok(isNamedDiscPreset(preset))
+  for (const invalid of [{ width: 0 }, { height: Infinity }, { id: 'unknown' }, { id: bounds[1].id },
+    { x: NaN }, { imageDataUrl: 'unexpected' }]) {
+    assert.ok(!isNamedDiscPreset({ ...preset, layout: { ...layout,
+      guideBounds: [{ ...bounds[0], ...invalid }, bounds[1]] } }))
+  }
+  assert.ok(applyNamedDiscPreset(b.root, b.read(), stock, preset, () => {}).ok)
+  const state = restoreSavedDiscGuidedWorkflow(JSON.parse(JSON.stringify(b.read().project.editor))).named!
+  const guides = createNamedGuidePlaceholders(state, { choose() {}, omit() {} })
+  for (const box of bounds) {
+    const guide = guides.find(item => item.slotId === box.id)!
+    assert.deepEqual(guide.visualGeometry, { kind: 'rect', centerXPercent: box.x, centerYPercent: box.y,
+      widthPercent: box.width, heightPercent: box.height })
+  }
+})
+
+test('a full Disc background and rim text keep their outlines and have separate setup targets', () => {
+  const source = project('A', 0, 42)
+  const layout = captureCurrentDiscPreset(source.root, source.read(), stock)
+  const guides = createNamedGuidePlaceholders({ id: 'test', completedSlotIds: [], omittedSlotIds: [],
+    layout: { ...layout, background: { x: 0, y: 0, scale: 1 },
+      text: [{ ...layout.text[0], role: 'copyright' }],
+      guideBounds: [
+        { id: 'named:background:background:0', x: 50, y: 50, width: 100, height: 100 },
+        { id: 'named:text:copyright:0', x: 48, y: 48, width: 96, height: 97 },
+      ] } }, { choose() {}, omit() {} })
+  const background = guides.find(item => item.visualLayer === 'background')!
+  const legal = guides.find(item => item.slotId === 'named:text:copyright:0')!
+  assert.equal(legal.visualGeometry.widthPercent, 96)
+  assert.equal(background.visualGeometry.widthPercent, 100)
+  const a = background.actionGeometry, b = legal.actionGeometry
+  assert.ok(Math.abs(a.centerXPercent - b.centerXPercent) > (a.widthPercent + b.widthPercent) / 2 ||
+    Math.abs(a.centerYPercent - b.centerYPercent) > (a.heightPercent + b.heightPercent) / 2)
+  for (const { visualGeometry: box, actionGeometry: target } of [background, legal]) {
+    assert.ok(Math.hypot(target.centerXPercent - 50, target.centerYPercent - 50) > 12)
+    assert.ok(Math.abs(target.centerXPercent - box.centerXPercent) + target.widthPercent / 2 <= box.widthPercent / 2)
+    assert.ok(Math.abs(target.centerYPercent - box.centerYPercent) + target.heightPercent / 2 <= box.heightPercent / 2)
+  }
+})

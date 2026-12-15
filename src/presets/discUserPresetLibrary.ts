@@ -1,3 +1,4 @@
+import { namedGuideSlots } from './discNamedGuideSlots.ts'
 import { listLayoutPresets, storeLayoutPreset } from './namedLayoutCatalog.ts'
 import { DISC_TEXT_KEYS } from '../discText/constants.ts'
 import { normalizeDiscTextStyle } from '../discText/styles.ts'
@@ -52,7 +53,17 @@ const layoutFields = shape({
 export function isNamedDiscPreset(value: unknown): value is NamedDiscPreset {
   const p = value as NamedDiscPreset | null
   if (!p || p.version !== 1 || !isUserDiscPresetId(p.id) || typeof p.name !== 'string' ||
-    !p.name.trim() || p.name.length > 100 || !layoutFields(p.layout)) return false
+    !p.name.trim() || p.name.length > 100 || !p.layout || typeof p.layout !== 'object') return false
+  const { guideBounds, ...layout } = p.layout
+  if (!layoutFields(layout)) return false
+  if (guideBounds !== undefined) {
+    const valid = new Set<string>(namedGuideSlots(layout).map(slot => slot.id))
+    const coordinate: Check = v => number(v) && Math.abs(Number(v)) <= 500
+    const size: Check = v => positive(v) && Number(v) <= 500
+    const bounds = shape({ id: v => typeof v === 'string' && valid.delete(v),
+      x: coordinate, y: coordinate, width: size, height: size })
+    if (!list(bounds)(guideBounds)) return false
+  }
   const unique = (rows: { role: string }[]) => new Set(rows.map(row=>row.role)).size === rows.length
   return unique(p.layout.text) && unique(p.layout.platformMarks) && unique(p.layout.technicalMarks)
 }

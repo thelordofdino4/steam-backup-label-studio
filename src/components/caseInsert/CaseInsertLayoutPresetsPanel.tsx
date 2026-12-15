@@ -1,3 +1,4 @@
+import { SaveLayoutPresetButton } from '../editor/SaveLayoutPresetButton.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CasePresetControls } from '../../app/appCaseInsertPresetWorkflow.ts'
 import { EditorPanel } from '../editor/EditorPanel.tsx'
@@ -25,31 +26,21 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
     target?.focus()
   }, [pending, notice])
   const [library, setLibrary] = useState<NamedCaseLayout[]>([])
-  const [name, setName] = useState('')
+  const [loading, setLoading] = useState(true)
   const history = usePresetHistory(controller.head)
   useEffect(() => {
     let active = true
     listNamedCaseLayouts().then(items => {
       if (active) setLibrary(current => [...new Map([...items, ...current].map(p => [p.id, p])).values()])
     }).catch(() => { if (active) setNotice({ error: true, text: 'Saved layouts could not be loaded on this device.' }) })
+      .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
-  async function saveLayout() {
-    if (inFlight.current || !name.trim()) return
-    inFlight.current = true
-    setPending(true)
-    try {
-      const preset = await saveCaseLayout(name, controller.capture())
-      setLibrary(current => [...current, preset].sort((a,b) => a.name.localeCompare(b.name)))
-      setSelection(preset.id)
-      setName('')
-      setNotice({ error: false, text: 'Saved ' + preset.name + ' on this device.' })
-    } catch (e) {
-      setNotice({ error: true, text: e instanceof Error ? e.message : 'The Case layout could not be saved.' })
-    } finally {
-      inFlight.current = false
-      setPending(false)
-    }
+  async function saveLayout(name: string) {
+    const preset = await saveCaseLayout(name, controller.capture())
+    setLibrary(current => [...current, preset].sort((a, b) => a.name.localeCompare(b.name)))
+    setSelection(preset.id)
+    setNotice({ error: false, text: 'Saved ' + preset.name + ' on this device.' })
   }
   const named = library.find(item => item.id === selection)
   const selected = named ? { id: named.id, revision: named.version } : controller.options.find(option => JSON.stringify([option.id, option.revision]) === selection)
@@ -98,10 +89,8 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
           if (controller.stepHistory && history.step(controller.readHead, controller.stepHistory))
             setNotice({ error: false, text: history.direction === 'undo' ? 'Preset undone.' : 'Preset redone.' })
         }}>{history.direction === 'undo' ? 'Undo preset' : 'Redo preset'}</button>}
-      <label className="field-label" htmlFor="case-preset-name">Preset name</label>
-      <input id="case-preset-name" maxLength={100} value={name} onChange={event => setName(event.target.value)} />
-      <button type="button" className="secondary-button" disabled={pending || !controller.available || !name.trim()}
-        onClick={() => { void saveLayout() }}>Save current layout as preset</button>
+      <SaveLayoutPresetButton editor="case" presets={library}
+        disabled={loading || pending || !controller.available} onSave={saveLayout} />
       <p className="hint">Save included Front, Back and Spine items. The destination keeps its artwork, text, word-level formatting and visibility.</p>
       {notice && <p className={notice.error ? 'case-layout-preset-error' : 'case-layout-preset-result'}
         ref={error} tabIndex={-1} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}

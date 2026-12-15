@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
+  fitGuideLabel,
   getDiscGuidedPlaceholderLabelLines,
 } from './discGuidedPlaceholderLabels.ts'
 
@@ -153,4 +154,12 @@ test('guided visuals stay isolated from export, render, persistence, Case Insert
     assert.equal(source.includes('DiscGuidedPlaceholderOverlay'), false)
     assert.equal(source.includes('useDiscGuidedPlaceholderPreview'), false)
   }
+})
+
+test('shallow named objects use a compact caption without enlarging the frame', () => {
+  const media = fitGuideLabel(getDiscGuidedPlaceholderLabelLines('Media Format Mark'), false, 6.1, 1.9)
+  assert.deepEqual(media.lines, ['Media'])
+  assert.ok(media.fontSize > 1 && media.fontSize < 1.9)
+  const suggested = fitGuideLabel(['Artwork'], true, 6.1, 1.9)
+  assert.ok(suggested.fontSize * suggested.lineHeight * 2 <= 1.9)
 })

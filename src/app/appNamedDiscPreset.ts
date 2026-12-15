@@ -1,3 +1,4 @@
+import { measureDiscGuideBounds } from '../editor/discPresetGuideBounds.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import type { DiscProjectSession } from '../lifecycle/projectSession.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
@@ -11,10 +12,12 @@ import { namedGuideSlots } from '../presets/discNamedGuideSlots.ts'
 import { saveNamedGuidance } from '../guidedPresets/discNamedGuidance.ts'
 import { planDiscUserPreset } from './appDiscUserPresetPlan.ts'
 
-export function captureCurrentDiscPreset(root: ApplicationLifecycleCompositionRoot, rendered: DiscProjectSession | null, template: DiscTemplate) {
+export function captureCurrentDiscPreset(root: ApplicationLifecycleCompositionRoot, rendered: DiscProjectSession | null, template: DiscTemplate, preview?: HTMLElement | null) {
   const basis = readDiscEditorDocumentBasis(root, rendered)
   if (!basis) throw new Error('Finish the current edit before saving the layout.')
-  return captureDiscUserPresetLayout(readDiscUserPresetOwners(basis.current.project, template), template)
+  const owners = readDiscUserPresetOwners(basis.current.project, template)
+  const layout = captureDiscUserPresetLayout(owners, template)
+  return preview ? { ...layout, guideBounds: measureDiscGuideBounds(preview, layout, owners) } : layout
 }
 
 export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, rendered: DiscProjectSession | null,
@@ -42,5 +45,8 @@ export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, 
   })
   if (result !== 'committed' && result !== 'no-op') return { ok: false, message: 'The Disc layout changed. Apply the preset again.' }
   const detail = missing ? ' Choose a guide to fill ' + missing + (missing === 1 ? ' empty slot.' : ' empty slots.') : ''
-  return { ok: true, message: 'Applied ' + preset.name + '.' + detail }
+  const needsCopyright = current.project.game.selectedSteamGame && !owners.projectMetadata.copyrightText.trim() &&
+    slots.some(slot => slot.kind === 'text' && slot.role === 'copyright' && !completed.includes(slot.id))
+  const hint = needsCopyright ? ' No copyright notice was imported. Use Legal Text to add your own.' : ''
+  return { ok: true, message: 'Applied ' + preset.name + '.' + detail + hint }
 }

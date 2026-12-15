@@ -465,6 +465,24 @@ test('real Disc App: deferred Steam edit fence, one complete revision, Save and 
     assert.ok(final.scopes.some(event => event.revision === r.revision &&
       event.activeScopes.some(scope => scope === 'dialog.export-warning' || scope === 'dialog.export-destination')),
     'real export reached preflight/destination after capture')
+
+    await reveal(page, 'Layout Presets')
+    const saveLayout = page.getByRole('button', { name: 'Save current layout as preset' })
+    await saveLayout.click()
+    await page.locator('#disc-preset-name').fill('Untitled preset 7')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    assert.match(await page.locator('#disc-layout-preset').inputValue(), /^user:disc-preset:/)
+    await saveLayout.click()
+    assert.equal(await page.locator('#disc-preset-name').inputValue(), 'Untitled preset 8')
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await page.locator('[data-smoke-id="disc-layout-preset-apply"]').click()
+    await drain(page)
+    const applied = (await receipt(page)).revisions.at(-1)
+    assert.equal(applied.metadata.legal, legal)
+    assert.equal(applied.text.legalEnabled, true)
+    assert.equal(applied.text.copyrightSource, 'metadata')
+    assert.equal(await page.locator('[data-guided-slot-id="named:text:copyright:0"]').count(), 0)
     assert.deepEqual(pageErrors, [])
     assert.deepEqual(unexpectedOrigins, [], 'unexpected off-origin request was blocked')
   } catch (error) {
@@ -713,7 +731,7 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
     await preset.selectOption('classic-top-title')
     await drain(page)
     const before = (await receipt(page)).revisions.at(-1)
-    const slots = page.locator('g[data-guided-slot-id] > foreignObject')
+    const slots = page.locator('g[data-guided-slot-id] > .disc-guided-placeholder-shape')
     const geometry = () => slots.evaluateAll(items => items.map(node => ({
       id: node.parentElement.getAttribute('data-guided-slot-id'),
       x: node.getAttribute('x'), y: node.getAttribute('y'),
@@ -2414,7 +2432,7 @@ test('authored Classic preset output matches Undo and Redo at the real Save and 
   } finally { await page.close() }
 })
 
-test('template and reset keep every earlier Disc operation reachable in the mounted editor', { timeout: 90_000 }, async () => {
+test('template changes and omission keep every earlier Disc operation reachable in the mounted editor', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
     await page.route('**/*', request => {
@@ -2466,14 +2484,9 @@ test('template and reset keep every earlier Disc operation reachable in the moun
     const omitted = await settle(switched, 3)
     assert.deepEqual(omitted.project.editor.guidedLayout.omittedSlotIds, [titleId])
     await titleSlot.waitFor({ state: 'detached' })
-    const resetControl = page.getByRole('button', { name: 'Reset guided progress', exact: true })
-    await resetControl.click()
-    const reset = await settle(omitted, 4)
-    assert.deepEqual(reset.project, switched.project)
-    await titleSlot.waitFor()
-    await resetControl.waitFor({ state: 'detached', timeout: 8_000 })
+    assert.equal(await page.getByRole('button', { name: 'Reset guided progress' }).count(), 0)
     await drain(page)
-    assert.deepEqual(await capture(), reset, 'clearing the progress controls publishes no additional edit')
+    assert.deepEqual(await capture(), omitted, 'removing a guide publishes just one edit')
 
     const step = async (previous, expected, direction, past, future) => {
       assert.equal(await page.evaluate(step => window.stepDiscHistoryDiagnostic(step), direction), 'committed')
@@ -2484,10 +2497,10 @@ test('template and reset keep every earlier Disc operation reachable in the moun
       await titleSlot.waitFor({ state: workflow && !workflow.omittedSlotIds.includes(titleId) ? 'visible' : 'detached' })
       return result
     }
-    let current = reset
-    const entries = [blank, applied, switched, omitted, reset]
-    for (let past = 3; past >= 0; past--) current = await step(current, entries[past], 'undo', past, 4 - past)
-    for (let past = 1; past <= 4; past++) current = await step(current, entries[past], 'redo', past, 4 - past)
+    let current = omitted
+    const entries = [blank, applied, switched, omitted]
+    for (let past = 2; past >= 0; past--) current = await step(current, entries[past], 'undo', past, 3 - past)
+    for (let past = 1; past <= 3; past++) current = await step(current, entries[past], 'redo', past, 3 - past)
   } finally { await page.close() }
 })
 

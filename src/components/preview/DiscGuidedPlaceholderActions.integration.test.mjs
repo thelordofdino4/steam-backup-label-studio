@@ -23,14 +23,6 @@ function removeMenuItemName(route) {
   return `Remove ${route.label} from layout`
 }
 
-function includeButtonName(route) {
-  return `Include ${route.label} in the layout again`
-}
-
-function showGuideAgainButtonName(route) {
-  return `Show ${route.label} guide again`
-}
-
 let browser
 let page
 let server
@@ -117,16 +109,6 @@ async function omitSlots(slotIds) {
       .getWorkflowSnapshot().omittedSlotIds.includes(id)), slotIds)
 }
 
-async function setFilledSlotId(slotId) {
-  await page.evaluate((id) =>
-    window.__discGuidedNavigationHarness.setFilledSlotId(id), slotId)
-}
-
-async function setSuggestedSlotId(slotId) {
-  await page.evaluate((id) =>
-    window.__discGuidedNavigationHarness.setSuggestedSlotId(id), slotId)
-}
-
 async function savedEditor() {
   return page.evaluate(() => structuredClone(
     window.__discGuidedNavigationHarness.getSavedEditor(),
@@ -138,6 +120,8 @@ async function assertRequest(route) {
     document.activeElement?.id === activeId &&
       window.__discGuidedNavigationHarness.getPendingRequest() === null,
   route.activeId)
+  assert.ok(await page.evaluate(() => document.getAnimations().some(animation =>
+    animation.effect.getTiming().duration === 1800 && animation.effect.getTiming().iterations === 2)))
   const requests = await requestLog()
   assert.equal(requests.length, 1)
   delete requests[0].requestId
@@ -290,201 +274,53 @@ test('suggested guidance keeps the same menu and can be omitted without acceptin
   assert.equal((await requestLog()).length, 0)
 })
 
-test('Removed layout items is conditional and lists exact labels in canonical order', async () => {
+test('saved omissions and completions survive without a duplicate progress panel', async () => {
   await openHarness()
-  await openLayoutPresetPanel()
-  assert.equal(await page.getByRole('region', { name: 'Removed layout items' }).count(), 0)
-
-  await omitSlots([routes[6].slotId, routes[0].slotId, routes[4].slotId])
-  const section = page.getByRole('region', { name: 'Removed layout items' })
-  await section.waitFor()
-  assert.deepEqual(
-    await section.locator('.disc-guided-progress-row > span').allTextContents(),
-    ['Game Title', 'Operating System Marks', 'Publisher Logo'],
-  )
-  assert.equal((await section.textContent()).includes('disc:guided:'), false)
-  assert.equal(await section.getByRole('button', {
-    name: includeButtonName(routes[0]),
-  }).count(), 1)
-
-  await page.evaluate(() =>
-    window.__discGuidedNavigationHarness.resetGuidedWorkflow())
-  await section.waitFor({ state: 'detached' })
-  assert.equal(await page.getByRole('region', { name: 'Removed layout items' }).count(), 0)
-})
-
-test('Completed layout items uses canonical labels and Show guide again restores eligibility', async () => {
-  await openHarness()
-  const before = await featureSnapshot()
-  await completeSlots([routes[6].slotId, routes[0].slotId, routes[4].slotId])
-  await openLayoutPresetPanel()
-
-  const section = page.getByRole('region', { name: 'Completed layout items' })
-  await section.waitFor()
-  assert.deepEqual(
-    await section.locator('.disc-guided-progress-row > span').allTextContents(),
-    ['Game Title', 'Operating System Marks', 'Publisher Logo'],
-  )
-  assert.equal(await slotButton(routes[0].slotId).count(), 0)
-
-  await section.getByRole('button', {
-    name: showGuideAgainButtonName(routes[0]),
-  }).press('Enter')
-  assert.deepEqual((await workflowSnapshot()).completedSlotIds, [
-    routes[4].slotId,
-    routes[6].slotId,
-  ])
-  assert.equal(await slotButton(routes[0].slotId).count(), 1)
-  assert.equal(await section.getByRole('button', {
-    name: showGuideAgainButtonName(routes[4]),
-  }).evaluate((element) => element === document.activeElement), true)
-  assert.deepEqual(await featureSnapshot(), before)
-  assert.equal((await requestLog()).length, 0)
-})
-
-test('omission and completion actions clear only their own overlapping flags', async () => {
-  await openHarness()
-  const publisher = routes[6]
-  const before = await featureSnapshot()
-  await omitSlots([publisher.slotId])
-  await completeSlots([publisher.slotId])
-  await openLayoutPresetPanel()
-
-  await page.getByRole('button', { name: includeButtonName(publisher) }).click()
-  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [])
-  assert.deepEqual((await workflowSnapshot()).completedSlotIds, [publisher.slotId])
-  assert.equal(await slotButton(publisher.slotId).count(), 0)
-
-  await omitSlots([publisher.slotId])
-  await page.getByRole('button', {
-    name: showGuideAgainButtonName(publisher),
-  }).press('Space')
-  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [publisher.slotId])
-  assert.deepEqual((await workflowSnapshot()).completedSlotIds, [])
-  assert.equal(await slotButton(publisher.slotId).count(), 0)
-  assert.deepEqual(await featureSnapshot(), before)
-  assert.equal((await requestLog()).length, 0)
-})
-
-test('Include again preserves other omissions and focuses next, previous, then the preset control', async () => {
-  await openHarness()
-  const before = await featureSnapshot()
-  await omitSlots([routes[2].slotId, routes[4].slotId, routes[6].slotId])
-  const section = page.getByRole('region', { name: 'Removed layout items' })
-  await openLayoutPresetPanel()
-
-  await section.getByRole('button', { name: includeButtonName(routes[2]) }).press('Enter')
-  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [
-    routes[4].slotId,
-    routes[6].slotId,
-  ])
-  assert.equal(await section.getByRole('button', {
-    name: includeButtonName(routes[4]),
-  }).evaluate((element) => element === document.activeElement), true)
-  assert.equal(await slotButton(routes[2].slotId).count(), 1)
-
-  await section.getByRole('button', { name: includeButtonName(routes[6]) }).press('Space')
-  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [routes[4].slotId])
-  assert.equal(await section.getByRole('button', {
-    name: includeButtonName(routes[4]),
-  }).evaluate((element) => element === document.activeElement), true)
-
-  await section.getByRole('button', { name: includeButtonName(routes[4]) }).click()
-  await section.waitFor({ state: 'detached' })
-  assert.equal(await page.locator('#disc-layout-preset').evaluate((element) =>
-    element === document.activeElement), true)
-  assert.deepEqual(await featureSnapshot(), before)
-  assert.equal((await requestLog()).length, 0)
-})
-
-test('Reset guided progress clears omission and completion without changing owners', async () => {
-  await openHarness()
-  const before = await featureSnapshot()
-  await omitSlots([routes[0].slotId, routes[2].slotId, routes[7].slotId])
-  await completeSlots([routes[2].slotId, routes[4].slotId])
-  const section = page.getByRole('region', { name: 'Removed layout items' })
-  await openLayoutPresetPanel()
-  const activeLayout = (await workflowSnapshot()).activeLayout
-
-  await page.getByRole('button', { name: 'Reset guided progress' }).press('Space')
-  await section.waitFor({ state: 'detached' })
-  assert.deepEqual(await workflowSnapshot(), {
-    activeLayout,
-    omittedSlotIds: [],
-    completedSlotIds: [],
-  })
-  assert.equal(await page.locator('#disc-layout-preset').evaluate((element) =>
-    element === document.activeElement), true)
-  assert.deepEqual(await featureSnapshot(), before)
-  assert.equal((await requestLog()).length, 0)
-})
-
-test('restored guidance follows unfilled, suggested, and filled lifecycle state', async () => {
-  await openHarness()
-  await openLayoutPresetPanel()
-
-  const publisher = routes[6]
-  await setSuggestedSlotId(publisher.slotId)
-  await omitSlots([publisher.slotId])
-  await page.getByRole('button', { name: includeButtonName(publisher) }).click()
-  assert.equal(await slotButton(publisher.slotId).getAttribute('data-guided-lifecycle'), 'suggested')
-
-  const rating = routes[2]
-  await setFilledSlotId(rating.slotId)
-  await omitSlots([rating.slotId])
-  await page.getByRole('button', { name: includeButtonName(rating) }).click()
-  assert.equal(await slotButton(rating.slotId).count(), 0)
-  assert.equal(await page.getByRole('button', { name: includeButtonName(rating) }).count(), 0)
-})
-
-test('preview omission and sidebar restoration form a repeatable guidance-only loop', async () => {
-  await openHarness()
-  const title = routes[0]
-  const before = await featureSnapshot()
-  const menu = await activateSlot(title)
-  await menu.getByRole('menuitem', { name: removeMenuItemName(title) }).click()
-
-  await openLayoutPresetPanel()
-  await page.getByRole('button', { name: includeButtonName(title) }).click()
-  assert.equal(await slotButton(title.slotId).count(), 1)
-  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [])
-
-  const reopenedMenu = await activateSlot(title, 'Enter')
-  await reopenedMenu.getByRole('menuitem', { name: removeMenuItemName(title) }).click()
-  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [title.slotId])
-  assert.equal(await page.getByRole('button', { name: includeButtonName(title) }).count(), 1)
-  assert.deepEqual(await featureSnapshot(), before)
-  assert.equal((await requestLog()).length, 0)
-})
-
-test('saved omissions repopulate restore rows and restored metadata survives reload safely', async () => {
-  await openHarness()
-  await omitSlots([routes[2].slotId, routes[6].slotId])
+  await omitSlots([routes[2].slotId])
+  await completeSlots([routes[6].slotId])
   const saved = await savedEditor()
+  await page.evaluate(() => window.__discGuidedNavigationHarness.resetGuidedWorkflow())
+  await page.evaluate(editor => window.__discGuidedNavigationHarness.loadSavedEditor(editor), saved)
+  const panel = await openLayoutPresetPanel()
+  assert.doesNotMatch(await panel.innerText(), /Guided progress|Include again|Show guide again/i)
+  assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [routes[2].slotId])
+  assert.deepEqual((await workflowSnapshot()).completedSlotIds, [routes[6].slotId])
+  assert.deepEqual(await savedEditor(), saved)
+})
 
-  await page.evaluate(() =>
-    window.__discGuidedNavigationHarness.resetGuidedWorkflow())
+test('setup uses a steady highlight with reduced motion', async () => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    await openHarness()
+    const menu = await activateSlot(routes[2])
+    await menu.getByRole('menuitem', { name: routes[2].setupLabel }).click()
+    await assertRequest(routes[2])
+    const frames = await page.evaluate(() => document.getAnimations().find(animation =>
+      animation.effect.getTiming().duration === 1800).effect.getKeyframes().map(frame => frame.boxShadow))
+    assert.equal(new Set(frames).size, 1)
+  } finally { await page.emulateMedia({ reducedMotion: 'no-preference' }) }
+})
+
+test('preset naming accepts a nonblank name and keeps an error open until dismissed', async () => {
+  await openHarness()
   await openLayoutPresetPanel()
-  assert.equal(await page.getByRole('region', { name: 'Removed layout items' }).count(), 0)
-
-  await page.evaluate((editor) =>
-    window.__discGuidedNavigationHarness.loadSavedEditor(editor), saved)
-  const restoredSection = page.getByRole('region', { name: 'Removed layout items' })
-  await restoredSection.waitFor()
-  assert.equal(await page.locator('.disc-guided-placeholder-action').count(), 6)
-  assert.deepEqual(
-    await restoredSection.locator('.disc-guided-progress-row > span').allTextContents(),
-    ['Rating Badge', 'Publisher Logo'],
-  )
-  await page.getByRole('button', { name: includeButtonName(routes[2]) }).click()
-  assert.deepEqual((await savedEditor()).guidedLayout.omittedSlotIds, [routes[6].slotId])
-
-  await page.evaluate((editor) =>
-    window.__discGuidedNavigationHarness.loadSavedEditor(editor), {
-      guidedLayout: { id: 'unknown', version: 1, omittedSlotIds: [routes[0].slotId] },
-    })
-  await restoredSection.waitFor({ state: 'detached' })
-  assert.equal((await workflowSnapshot()).activeLayout, null)
+  const trigger = page.getByRole('button', { name: 'Save current layout as preset' })
+  const name = page.getByLabel('Preset name')
+  assert.equal(await name.count(), 0)
+  await trigger.click()
+  assert.equal(await name.inputValue(), 'Untitled preset 1')
+  await name.fill('   ')
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  assert.equal(await save.isDisabled(), true)
+  await name.fill('My layout')
+  await save.click()
+  assert.match(await page.getByRole('dialog').getByRole('alert').innerText(), /guided navigation only/)
+  await name.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.ok(await trigger.evaluate(node => node === document.activeElement))
+  await trigger.click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await name.count(), 0)
 })
 
 test('same preset reapplication preserves omissions while another preset clears them', async () => {
@@ -496,9 +332,7 @@ test('same preset reapplication preserves omissions while another preset clears 
   await select.selectOption('classic-top-title')
   await page.getByRole('button', { name: 'Apply preset' }).click()
   assert.deepEqual((await workflowSnapshot()).omittedSlotIds, [routes[6].slotId])
-  assert.equal(await page.getByRole('button', {
-    name: includeButtonName(routes[6]),
-  }).count(), 1)
+  assert.equal(await slotButton(routes[6].slotId).count(), 0)
 
   await select.selectOption('centered-logo-archive')
   await page.getByRole('button', { name: 'Apply preset' }).click()

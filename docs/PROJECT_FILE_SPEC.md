@@ -684,3 +684,14 @@ package v1 authorizes no such union.
   work is explicitly completed.
 
 Case Tray description and feature text can use the source `steam-selected` for copy explicitly accepted in Back. The existing value/items fields store the exact accepted wording. The original Steam aggregate remains in `game.selectedSteamGame`. Ordinary imports keep `steam` and authored overrides use `manual`. Review choices and fit estimates are transient.
+
+### Disc named guide measurements
+
+A named Disc layout can carry an optional `guideBounds` list in its v1 layout,
+including in an unfinished project's `editor.guidedLayout.namedLayout`. Each
+entry contains only a known unique slot ID and numeric center x, center y,
+width and height in percent of the Disc preview. The preview measures the
+selection bounds when saving the preset. These measurements never drive
+placement, content, export or selection. Layouts without measurements use
+the available render bounds as estimates. Save a new preset from the original
+populated project to capture exact dimensions for an older layout.
