@@ -15,18 +15,16 @@ import {
 import { DiscAdditionalArtworkItemControls } from './DiscAdditionalArtworkItemControls.tsx'
 import { useEditorRoleFocus } from './editorRoleFocusContext.ts'
 
-import { PresetArtworkInput, type PresetArtworkGuide, type PresetArtworkUpload } from './PresetArtworkInput.tsx'
+import { PresetArtworkInput, type PresetArtworkGuide } from './PresetArtworkInput.tsx'
 
 export type DiscAdditionalArtworkRoleControlsProps = {
-  presetGuides: readonly PresetArtworkGuide[]
-  onPresetUpload: PresetArtworkUpload
+  presetGuides?: readonly PresetArtworkGuide[]
   artworkControls: ComponentProps<typeof AdditionalArtworkControls>
 }
 
 export function DiscAdditionalArtworkRoleControls({
   artworkControls,
-  presetGuides,
-  onPresetUpload,
+  presetGuides = [],
 }: DiscAdditionalArtworkRoleControlsProps) {
   const {
     registerFocusTarget,
@@ -62,18 +60,14 @@ export function DiscAdditionalArtworkRoleControls({
   }), [elementIds, registerFocusTargetFallback])
 
   return (
-    <>
-      {presetGuides.length > 0 && (
-        <section className="feature-control-body" aria-label="Unfilled preset artwork">
-          {presetGuides.map(guide => <PresetArtworkInput key={guide.id} guide={guide} onUpload={onPresetUpload} />)}
-        </section>
-      )}
-      <AdditionalArtworkControls
-        {...artworkControls}
-        ElementControlsComponent={DiscAdditionalArtworkItemControls}
-        addControlRef={addRef}
-        enableControlRef={enableRef}
-      />
-    </>
+    <AdditionalArtworkControls
+      {...artworkControls}
+      ElementControlsComponent={DiscAdditionalArtworkItemControls}
+      addControlRef={addRef}
+      enableControlRef={enableRef}
+      pendingItems={presetGuides.length ? presetGuides.map(guide => (
+        <PresetArtworkInput key={guide.id} guide={guide} artworkControls={artworkControls} />
+      )) : undefined}
+    />
   )
 }

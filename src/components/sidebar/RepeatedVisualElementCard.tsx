@@ -19,6 +19,32 @@ type RepeatedVisualElementCardProps = {
   children: ReactNode
 }
 
+type DisclosureProps = Pick<RepeatedVisualElementCardProps,
+  'title' | 'summary' | 'detailsRef' | 'open' | 'onOpenChange' | 'children'
+> & { presetSlotId?: string }
+
+export function RepeatedVisualItemDisclosure({
+  title, summary, detailsRef, open, onOpenChange, children, presetSlotId,
+}: DisclosureProps) {
+  return (
+    <details
+      ref={detailsRef}
+      data-preset-artwork-slot={presetSlotId}
+      className="repeated-visual-card editor-nested-panel collapsible-panel spacing-top"
+      open={open ?? true}
+      onToggle={(event) => onOpenChange?.(event.currentTarget.open)}
+    >
+      <summary className="panel-summary repeated-visual-card-summary">
+        <span className="repeated-visual-card-title">{title}</span>
+        <span className="repeated-visual-card-meta">{summary}</span>
+      </summary>
+      <div className="panel-content repeated-visual-card-content">
+        {children}
+      </div>
+    </details>
+  )
+}
+
 export function RepeatedVisualElementCard({
   title,
   label,
@@ -39,57 +65,52 @@ export function RepeatedVisualElementCard({
   const displayLabel = label.trim() || title
 
   return (
-    <details
-      ref={detailsRef}
-      className="repeated-visual-card editor-nested-panel collapsible-panel spacing-top"
-      open={open ?? true}
-      onToggle={(event) => onOpenChange?.(event.currentTarget.open)}
+    <RepeatedVisualItemDisclosure
+      title={displayLabel}
+      summary={summary}
+      detailsRef={detailsRef}
+      open={open}
+      onOpenChange={onOpenChange}
     >
-      <summary className="panel-summary repeated-visual-card-summary">
-        <span className="repeated-visual-card-title">{displayLabel}</span>
-        <span className="repeated-visual-card-meta">{summary}</span>
-      </summary>
-      <div className="panel-content repeated-visual-card-content">
-        <div className="repeated-visual-card-toolbar">
-          <label className="field-label">
-            <input
-              ref={enableControlRef}
-              type="checkbox"
-              checked={enabled}
-              onChange={(event) => onEnabledChange(event.target.checked)}
-            />
-            {enableLabel}
-          </label>
-          {onDelete && deleteLabel ? (
-            <button
-              className="icon-button danger-icon-button"
-              type="button"
-              aria-label={deleteLabel}
-              title={deleteLabel}
-              onClick={onDelete}
-            >
-              <TrashIcon />
-            </button>
-          ) : null}
-        </div>
-
-        {enabled ? (
-          <>
-            <label className="field-label spacing-top" htmlFor={labelInputId}>
-              Card label
-            </label>
-            <input
-              id={labelInputId}
-              className="repeated-visual-card-label-input"
-              type="text"
-              value={label}
-              placeholder={title}
-              onChange={(event) => onLabelChange(event.target.value)}
-            />
-            {children}
-          </>
+      <div className="repeated-visual-card-toolbar">
+        <label className="field-label">
+          <input
+            ref={enableControlRef}
+            type="checkbox"
+            checked={enabled}
+            onChange={(event) => onEnabledChange(event.target.checked)}
+          />
+          {enableLabel}
+        </label>
+        {onDelete && deleteLabel ? (
+          <button
+            className="icon-button danger-icon-button"
+            type="button"
+            aria-label={deleteLabel}
+            title={deleteLabel}
+            onClick={onDelete}
+          >
+            <TrashIcon />
+          </button>
         ) : null}
       </div>
-    </details>
+
+      {enabled ? (
+        <>
+          <label className="field-label spacing-top" htmlFor={labelInputId}>
+            Card label
+          </label>
+          <input
+            id={labelInputId}
+            className="repeated-visual-card-label-input"
+            type="text"
+            value={label}
+            placeholder={title}
+            onChange={(event) => onLabelChange(event.target.value)}
+          />
+          {children}
+        </>
+      ) : null}
+    </RepeatedVisualItemDisclosure>
   )
 }

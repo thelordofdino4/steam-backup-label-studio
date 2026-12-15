@@ -795,7 +795,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     visibleAdditionalArtwork, artworkRangeGesture, artworkDrag,
     projectAdditionalArtwork,
     invalidateAdditionalArtworkImport,
-    handlePresetArtworkUpload,
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
@@ -2434,7 +2433,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
               <DiscAdditionalArtworkRoleControls
                 artworkControls={artworkPanelProps}
                 presetGuides={discGuidedPlaceholderPreview.artworkGuides}
-                onPresetUpload={handlePresetArtworkUpload}
               />
             ) : section.id === 'additional-text' ? (
               <DiscAdditionalTextRoleControls textControls={textPanelProps} />

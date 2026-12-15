@@ -39,7 +39,7 @@ import {
   type ImportedImageAsset,
 } from '../utils/importedImageAsset'
 
-import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
+import type { AdditionalArtworkSourceTarget, NamedGuideId } from '../presets/discNamedGuideSlots.ts'
 import { restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import { pendingNamedSlots } from '../guidedPresets/discNamedGuidance.ts'
 
@@ -116,9 +116,21 @@ export function useAdditionalArtwork({
     field.value, asyncWork, 'image.disc-additional-artwork-import', announceStatus,
   )
 
-  function target(elementId: string) {
+  function prepareTarget(target: AdditionalArtworkSourceTarget) {
+    if (typeof target === 'string') return { elementId: target, laneId: target }
+    // Allocate only in the staged group. The checked image commit adopts it.
+    const group = addAdditionalArtworkElement(projectAdditionalArtwork, selectedDiscTemplate)
+    const elementId = group.elements[group.elements.length - 1].id
     return {
-      lane: `image:additional:${elementId}` as const,
+      elementId,
+      laneId: target.slotId,
+      guide: { slotId: target.slotId, group: updateAdditionalArtworkElementLabel(group, elementId, target.label) },
+    }
+  }
+
+  function imageTarget(elementId: string, laneId: string) {
+    return {
+      lane: `image:additional:${laneId}` as const,
       selectSize: (state: typeof field.value) => state?.elements?.find(element => element.id === elementId)?.imageSize,
       acceptedSize: (size: BackgroundImageSize | null | undefined) => size,
     }
@@ -130,9 +142,11 @@ export function useAdditionalArtwork({
     return accepted ? field.readField()?.elements?.find(element => element.id === elementId)?.imageSize ?? null : null
   }
 
-  async function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>, guide?: GuideUpload) {
+  async function handleAdditionalArtworkUpload(target: AdditionalArtworkSourceTarget, event: ChangeEvent<HTMLInputElement>) {
+    if (!event.target.files?.length) return
+    const { elementId, laneId, guide } = prepareTarget(target)
     await imageImport.upload({
-      ...target(elementId),
+      ...imageTarget(elementId, laneId),
       event,
       invalidFileMessage: 'Choose an image file for additional artwork.',
       successMessage: file => `Using ${file.name} as additional artwork.`,
@@ -144,48 +158,40 @@ export function useAdditionalArtwork({
     })
   }
 
-  function handlePresetArtworkUpload(slotId: NamedGuideId, event: ChangeEvent<HTMLInputElement>) {
-    if (!event.target.files?.length) return
-    // Stage the new identity outside the document. Cancellation, rejection or
-    // a stale image decode cannot leave a saved empty artwork element behind.
-    const group = addAdditionalArtworkElement(projectAdditionalArtwork, selectedDiscTemplate)
-    const element = group.elements[group.elements.length - 1]
-    return handleAdditionalArtworkUpload(element.id, event, { slotId, group })
-  }
-
   async function importArtworkSource(
-    elementId: string,
+    target: AdditionalArtworkSourceTarget,
     initialStage: 'download' | 'read',
     load: () => Promise<string>,
     source: AdditionalArtworkImportSource,
   ) {
+    const { elementId, laneId, guide } = prepareTarget(target)
     await imageImport.applySource({
-      ...target(elementId),
+      ...imageTarget(elementId, laneId),
       initialStage,
       read: async stage => createImportedImageAssetFromDataUrl(await load(), undefined, undefined, stage),
-      apply: image => adoptImage(elementId, image, source),
+      apply: image => adoptImage(elementId, image, source, guide),
       successMessage: `Using ${source.sourceLabel} as additional artwork.`,
     })
   }
 
-  function handleUseSteamArtworkAsAdditionalArtwork(elementId: string, asset: SteamArtworkAsset) {
-    return importArtworkSource(elementId, 'download', () => downloadSteamArtworkAsDataUrl(asset.url), {
+  function handleUseSteamArtworkAsAdditionalArtwork(target: AdditionalArtworkSourceTarget, asset: SteamArtworkAsset) {
+    return importArtworkSource(target, 'download', () => downloadSteamArtworkAsDataUrl(asset.url), {
       source: 'steam-artwork',
       sourceId: asset.id,
       sourceLabel: asset.label,
     })
   }
 
-  function handleUseLocalSteamScreenshotAsAdditionalArtwork(elementId: string, asset: LocalSteamScreenshotAsset) {
-    return importArtworkSource(elementId, 'read', () => readLocalImageAsDataUrl(asset.path), {
+  function handleUseLocalSteamScreenshotAsAdditionalArtwork(target: AdditionalArtworkSourceTarget, asset: LocalSteamScreenshotAsset) {
+    return importArtworkSource(target, 'read', () => readLocalImageAsDataUrl(asset.path), {
       source: 'local-steam-screenshot',
       sourceId: asset.id,
       sourceLabel: asset.label,
     })
   }
 
-  function handleUseWebArtworkCandidateAsAdditionalArtwork(elementId: string, candidate: RemoteLogoCandidate) {
-    return importArtworkSource(elementId, 'download', () => downloadRemoteLogoCandidateAsDataUrl(candidate), {
+  function handleUseWebArtworkCandidateAsAdditionalArtwork(target: AdditionalArtworkSourceTarget, candidate: RemoteLogoCandidate) {
+    return importArtworkSource(target, 'download', () => downloadRemoteLogoCandidateAsDataUrl(candidate), {
       source: 'web-artwork',
       sourceId: candidate.id,
       sourceLabel: candidate.label,
@@ -277,7 +283,6 @@ export function useAdditionalArtwork({
     handleAdditionalArtworkEnabledChange,
     handleAddAdditionalArtworkElement,
     handleAdditionalArtworkUpload,
-    handlePresetArtworkUpload,
     handleUseSteamArtworkAsAdditionalArtwork,
     handleUseWebArtworkCandidateAsAdditionalArtwork,
     handleUseLocalSteamScreenshotAsAdditionalArtwork,

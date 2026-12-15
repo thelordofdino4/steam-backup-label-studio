@@ -4,6 +4,8 @@ import { getTechnicalMarkLabel } from '../project/projectTechnicalMarks.ts'
 import { getDiscTextLabel } from '../discText/index.ts'
 
 export type NamedGuideId = `named:${string}`
+export type AdditionalArtworkSourceTarget = string | { slotId: NamedGuideId; label: string }
+
 export function isNamedArtworkGuideId(id: string): id is NamedGuideId {
   return id.startsWith('named:additionalArtwork:additionalArtwork:')
 }
