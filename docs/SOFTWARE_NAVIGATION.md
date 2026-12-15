@@ -971,6 +971,16 @@ For a repeat run, get a fresh screenshot when an accessibility-only binding lack
 At 1000 × 701 logical pixels and 200% scaling, both Classic Top Title and a newly captured named Disc preset focused the unchecked **Show background image** row when choosing **Set up Background Image**. The entire row was in view and pulsed twice at 1.8 seconds per cycle. Space with no image left the guide pending. A valid local image checked the box and resolved the guide. Hiding the artwork survived native Save/Open; showing it again did not require reimporting. The regular local-file route remains available. [Native Windows receipt](https://github.com/thelordofdino4/steam-backup-label-studio/pull/528).
 
 
+### Preview shortcuts (#176)
+
+Right-click the Disc or Case sheet. From the keyboard, Tab to the sheet and use Shift+F10 or the Menu key. Use Up/Down or Home/End to select a command, Enter or Space to activate, and Escape to return to the preview. Tab and outside clicks dismiss. Text editing keeps its native context menu. Finish editing before using preview shortcuts. On an unfilled Disc guide, right-click opens the same setup choices as a click.
+
+- **Add text** enables the existing Custom note and opens Edit in preview. If a note already has content, use Show custom note or Edit custom note. The editor preserves the existing words. There is one note per surface.
+- **Add artwork** adds one ordinary empty artwork card and reveals its source controls. Choose the image there. Back calls this **Add screenshot**. The shortcut is omitted when adding would also reveal a hidden collection. Click the narrow left or right spine to target that face. Keyboard users can select Spine first. With Mirror on, edits use the shared spine controls.
+- **Settings** appears where there is an existing destination. Disc routes include Game Title, background, a specific additional image, Custom note, copyright and selected logo/mark roles. An actual Disc background can use the existing Fit command. Case repeated artwork and screenshot cards can be focused by slot. General settings navigation remains with #175. Use the tabs for other roles, mark or logo choices, and Reset. This menu has no Delete command.
+
+Test with a disposable project. Compare the project and decoded export before opening and after dismissing. Check that one Undo removes the created card or note enable and Redo restores it. Save, reopen and re-export after filling the item. Check both spine faces with Mirror off, then both together with Mirror on.
+
 ### Selection and Snap feedback (#174, #535)
 
 Click the game logo on a Disc or on Case Front or Back. A plain label below **Snap** identifies the selection. Escape clears it. Tab follows the normal focus order. For visibility or reset, open **Game Title** in the active sidebar and use **Show game logo** or **Reset game logo layout**. There is no second action panel. Disc artwork, the number badge and Case artwork slots can also show selection labels. A selection label alone does not imply Snap support.

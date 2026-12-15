@@ -1,3 +1,4 @@
+import { caseArtworkUploadId } from './caseArtworkUploadId'
 import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
 import type {
   JewelCaseSpineImageSlotGroupKey,
@@ -387,7 +388,7 @@ export function SpineGroupedImageSlotSection({
             side={side}
             slotKey="artworkSlots"
             slot={slot}
-            uploadId={`${side}-spine-artwork-${slot.id}-${index + 1}-upload`}
+            uploadId={caseArtworkUploadId(side, slot.id, index)}
             imageSources={imageSources}
             actions={actions}
           />

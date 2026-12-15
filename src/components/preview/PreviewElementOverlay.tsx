@@ -1,3 +1,5 @@
+import { PreviewContextMenu } from './PreviewContextMenu'
+import type { PreviewCommands } from '../../editor/previewQuickActions'
 import { createPortal } from 'react-dom'
 import type { InspectorResolver } from '../../editor/previewInspector'
 import { previewNudgeDelta, type PreviewMovement } from '../../interaction/previewMovement'
@@ -18,6 +20,8 @@ import {
 } from '../../editor/previewElementOverlay'
 
 export type PreviewElementOverlayProps = {
+  commands?: PreviewCommands
+  menuRevision?: number
   inspectorHost?: HTMLDivElement | null
   resolveInspector?: InspectorResolver
   movement?: PreviewMovement
@@ -281,7 +285,7 @@ function usePreviewElementOverlayState({
     }
   }, [movement, previewRef, resolveInspector, scheduleMeasure, selectedElement])
 
-  return { hoveredBox, selectedBox, target }
+  return { hoveredBox, selectedBox, target, selectedId: selectedElement?.id }
 }
 
 function OverlayBox({
@@ -308,12 +312,14 @@ function OverlayBox({
 
 export function PreviewElementOverlay(props: PreviewElementOverlayProps) {
   const { inspectorHost, movement } = props
-  const { hoveredBox, selectedBox, target } = usePreviewElementOverlayState(props)
+  const { hoveredBox, selectedBox, target, selectedId } = usePreviewElementOverlayState(props)
   const shouldRenderHoveredBox =
     hoveredBox && hoveredBox.element.id !== selectedBox?.element.id
 
   return (
     <>
+      {props.commands && <PreviewContextMenu key={props.menuRevision}
+        previewRef={props.previewRef} commands={props.commands} selectedId={selectedId} />}
       {target && inspectorHost && createPortal(
         <div className="preview-selection" role="status" title={target}>{target}</div>, inspectorHost)}
       {(hoveredBox || selectedBox || movement?.guides) && (

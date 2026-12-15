@@ -1,3 +1,4 @@
+import { caseArtworkUploadId } from './caseArtworkUploadId'
 import type {
   CaseInsertImageSlotGroupKey,
   CaseInsertTemplatePaneId,
@@ -438,7 +439,8 @@ export function GroupedImageSlotList({
           paneId={paneId}
           slotKey={slotKey}
           slot={slot}
-          uploadId={`${paneId}-${slotKey}-${slot.id}-${index + 1}-upload`}
+          uploadId={slotKey === 'artworkSlots' ? caseArtworkUploadId(paneId, slot.id, index)
+            : `${paneId}-${slotKey}-${slot.id}-${index + 1}-upload`}
           imageSources={imageSources}
           actions={actions}
         />
