@@ -9,7 +9,7 @@ import type {
 export type DiscGuidedSetupActionId =
   | 'game-title-image'
   | 'game-title-text'
-  | 'background-local-upload'
+  | 'background-enable'
   | 'rating-system'
   | 'media-format'
   | 'operating-system-marks-enable'
@@ -91,7 +91,7 @@ const SETUP_BY_KIND = Object.freeze({
     },
   ]),
   background: createMenu('Set up Background Image', [{
-    id: 'background-local-upload',
+    id: 'background-enable',
     label: 'Set up Background Image',
     request: {
       surfaceId: 'disc-label',
@@ -99,7 +99,7 @@ const SETUP_BY_KIND = Object.freeze({
       scrollAlignment: 'role-start',
       destination: {
         roleId: 'background-artwork',
-        focusTarget: 'disc:background-image:local-upload',
+        focusTarget: 'disc:background-image:enable',
       },
     },
   }]),

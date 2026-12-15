@@ -492,6 +492,50 @@ test('real Disc App: deferred Steam edit fence, one complete revision, Save and 
 })
 
 
+test('Disc background setup highlights Show background image and leaves an empty slot unchecked', async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 701 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    const show = page.getByRole('checkbox', { name: 'Show background image', exact: true, includeHidden: true })
+    await revealInspectorRole(page, 'Background Image')
+    assert.equal(await show.isChecked(), false)
+    await reveal(page, 'Layout Presets')
+    await page.locator('#disc-layout-preset').selectOption('classic-top-title')
+    await page.locator('[data-smoke-id="disc-layout-preset-apply"]').click()
+    const guide = page.getByRole('button', { name: 'Background Image', exact: true })
+    await guide.waitFor()
+    const before = (await receipt(page)).revisions.at(-1).revision
+    await guide.click()
+    await page.getByRole('menuitem', { name: 'Set up Background Image', exact: true }).click()
+    await drain(page)
+    assert.ok(await show.evaluate(input => {
+      const label = input.labels[0]
+      const box = label.getBoundingClientRect()
+      const sidebar = label.closest('aside').getBoundingClientRect()
+      return document.activeElement === input && label.getAnimations().length > 0 &&
+        box.top >= sidebar.top && box.bottom <= sidebar.bottom &&
+        label.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+    }), 'the checkbox and its pulsing label must be visible together')
+    assert.equal(await show.isDisabled(), true)
+    await page.keyboard.press('Space')
+    assert.equal(await show.isChecked(), false)
+    assert.equal((await receipt(page)).revisions.at(-1).revision, before)
+    assert.ok(await guide.isVisible())
+
+    await page.locator('#background-upload').setInputFiles({
+      name: 'background.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes),
+    })
+    await guide.waitFor({ state: 'detached', timeout: 5000 })
+    assert.ok(await show.isEnabled())
+    assert.ok(await show.isChecked())
+    await show.uncheck()
+    assert.equal(await show.isChecked(), false)
+    await show.check()
+    assert.ok(await show.isChecked())
+  } finally { await page.close() }
+})
+
 test('real Disc App: newer Steam PNG publishes active and remembered artwork; older successful PNG stays retired', { timeout: 90_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   const pageErrors = []

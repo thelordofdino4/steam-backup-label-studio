@@ -912,3 +912,20 @@ Curved copyright on 120eb26. In a disposable Standard printable Disc with 3.1 pt
 The regression checks confirmed the offscreen label and false splits at four characters and at an exact fit. After role alignment, scroll a clipped visible target into view before highlighting it. Allow for floating-point roundoff when comparing curved widths, including splits inside a single token. Keep real overflow and paint padding intact.
 
 The mounted regression passed after correction. Measured-width typing checks had zero premature breaks on either arc, including the exact-fit boundary. Deliberate overflow still wrapped.
+
+
+### Disc Background Image setup correction after #527
+
+The previous check observed the wrong destination. It measured the Local file picker even though guided setup should briefly outline **Show background image**. Both built-in and named guides explicitly request local upload. A blank Disc also carries an enabled preference without any source. Check the real checkbox, its enclosing label, the state before and after setup, and whether the pulse disappears. Verify the Local file section remains independent. Use a separate disposable window and leave existing previews untouched.
+
+
+On the #527 Windows executable, Show background image was checked on a new Standard Disc before and after Classic Top Title. Set up Background Image focused a button and scrolled the checkbox row to Y −1682 with no animation there. Local file has no independent disclosure in the production inspector because EditorFeaturePanel renders an inspector section at this depth. Check focus on the checkbox and the animation on its visible label. Keep the explicit upload route independently covered in the disclosure harness.
+
+
+Three focused checks reproduced the issue before the change. The app showed a checked box on blank Disc, the guide failed to focus the checkbox, and the registry lacked a matching guided action. Reuse the registered visibility target, derive the displayed checkbox from the actual artwork source, and retain the separate Local file route. Recheck blank, filled and hidden states.
+
+
+The updated route checks passed. The full-app test initially matched both the SVG outline and the action button by slot ID. The DOM showed that only the button carries the setup action. Use the accessible Background Image button to open the menu.
+
+
+The mounted app now passes from New Disc through Classic Top Title, the setup menu, the focused pulsing label, Space on an empty slot without a document edit, image upload, hide and show. The independent local-upload route remains covered. On Windows, observe the label during the pulse and again after both cycles on a built-in and a saved layout.

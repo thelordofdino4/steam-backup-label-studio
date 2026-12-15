@@ -888,7 +888,7 @@ actions.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Game Title / Image | Neither title artwork nor title text has valid bound content. Enabled artwork without an image does not satisfy owner-filled. | Unfilled or suggested title slot when higher-precedence facts permit guidance | `game-title-image`; `role-start` | artwork enable | artwork upload | Required while chooser is visible | Direct upload and fallback |
 | Game Title / Text | Same shared title condition. | Unfilled or suggested title slot | `game-title-text`; `role-start` | none | title-text fallback row | Required while chooser is visible | Fixed row |
-| Background | No enabled renderable background image. | Unfilled or suggested background slot | `background-local-upload`; `role-start` | none | local upload | Required | Always-mounted upload |
+| Background | No enabled renderable background image. | Unfilled or suggested background slot | `background-enable` with `role-start` | none | Show background image | Required | Always-mounted visibility checkbox |
 | Rating | Badge is disabled or otherwise does not render. Normal UI enablement selects a valid system and claims the slot. | Disabled/unclaimed Rating guidance; an enabled `none` edge state can remain unclaimed | `rating-system`; `role-start` | Rating enable | Rating system | Required for the disabled fallback | Enabled system through typed controller request |
 | Media Format | Media is disabled or has no renderable selected source. Normal built-in enablement claims the slot. | Disabled/unclaimed Media guidance | `media-format`; `section-start` | Media enable | format selector | Required for the disabled fallback | Enabled format through typed controller request |
 | Operating System Marks | No selected enabled renderable operating-system mark exists. | Guidance remains reachable until one eligible mark claims the slot | `operating-system-marks-enable`; `section-start` | none | grouped enable | Required while unclaimed | Grouped enable and section alignment |
@@ -1042,7 +1042,7 @@ the guide; history can restore an earlier workflow state.
 1. Game Title opens its Image/Text chooser and routes each visible choice
    exactly, including direct artwork upload while artwork is enabled but still
    unfilled.
-2. Background Image focuses its Local file control.
+2. For both built-in and named layouts, Background Image focuses **Show background image** and briefly highlights the whole label. Without an image it remains focusable, unchecked and unavailable. Image sources remain accessible. Choosing a valid image enables visibility. A retained hidden image can be shown again without replacing it.
 3. Disabled Rating Badge guidance focuses Rating enable through fallback,
    leaves Rating disabled, and does not replay.
 4. Disabled Media Format Mark guidance focuses Media enable through fallback

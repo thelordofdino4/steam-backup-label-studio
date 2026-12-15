@@ -6,6 +6,7 @@ import {
 import { getDiscPresetScaleControlRange } from '../../../editor/discPresetScaleControlRange'
 import {
   canTuneBackgroundArtworkSource,
+  NO_BACKGROUND_ARTWORK_SOURCE,
   type ActiveBackgroundArtworkSource,
   type BackgroundArtworkSource,
   type PersistedBackgroundArtworkSource,
@@ -212,6 +213,9 @@ export function BackgroundArtworkControls(props: BackgroundArtworkControlsProps)
     webArtworkCandidates: webArtworkDiscovery.candidates,
     localSteamScreenshots,
   })
+  // A blank project can retain an enabled preference without an image.
+  // Keep the checkbox focusable for guided setup while visibility is unavailable.
+  const hasBackground = backgroundArtworkSource !== NO_BACKGROUND_ARTWORK_SOURCE
   const renderFineTuneControls = (
     source: BackgroundArtworkSource,
     idPrefix: string,
@@ -232,16 +236,23 @@ export function BackgroundArtworkControls(props: BackgroundArtworkControlsProps)
         <input
           ref={enableControlRef}
           type="checkbox"
-          checked={isBackgroundArtworkEnabled}
-          onChange={(event) =>
-            handleBackgroundArtworkEnabledChange(event.target.checked)}
+          checked={hasBackground && isBackgroundArtworkEnabled}
+          aria-disabled={!hasBackground}
+          aria-describedby="disc-background-status"
+          onChange={(event) => {
+            if (hasBackground) handleBackgroundArtworkEnabledChange(event.target.checked)
+          }}
         />
         Show background image
       </label>
 
-      <p className="hint">
-        Current background: {backgroundStatus.summary}. {backgroundStatus.availabilityLabel}
-        {!isBackgroundArtworkEnabled ? ' Background image is hidden from preview and export.' : ''}
+      <p className="hint" id="disc-background-status">
+        {hasBackground ? (
+          <>
+            Current background: {backgroundStatus.summary}. {backgroundStatus.availabilityLabel}
+            {!isBackgroundArtworkEnabled ? ' Background image is hidden from preview and export.' : ''}
+          </>
+        ) : 'Choose an image below to show it on the disc.'}
       </p>
       <SteamArtworkControls
         {...props}
