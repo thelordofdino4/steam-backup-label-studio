@@ -426,3 +426,24 @@ test('enabled semantic targets stay registered and focus without guide dispatch 
     assert.deepEqual(await featureSnapshot(), before)
   }
 })
+
+test('Background setup reveals the pulsing file label in a tall role without opening a picker', async () => {
+  await openHarness()
+  await page.addStyleTag({ content: [
+    'aside { height: 300px; overflow: auto; }',
+    '[data-nested-panel="background-local-file"] { margin-top: 1200px; }',
+  ].join(' ') })
+  const route = routes[1]
+  const menu = await activateSlot(route)
+  await menu.getByRole('menuitem', { name: route.setupLabel }).click()
+  await assertRequest(route)
+  const visible = await page.evaluate(() => {
+    const input = document.activeElement
+    const label = input.labels[0]
+    const box = label.getBoundingClientRect()
+    const viewport = label.closest('aside').getBoundingClientRect()
+    return label.getAnimations().length > 0 && box.top >= viewport.top && box.bottom <= viewport.bottom &&
+      label.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  })
+  assert.ok(visible, 'the actual pulsing label must be visible and clickable')
+})

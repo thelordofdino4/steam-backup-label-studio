@@ -78,9 +78,13 @@ function getCurvedTextUsableArcLength(
   fontSize: number,
   letterSpacing: number,
 ) {
+  // The centered window converts the first line's padded width to degrees
+  // and back. Absorb only roundoff from that conversion, including at token
+  // boundaries, so a word that just fit cannot fall onto the next line.
+  const roundoff = 8 * Number.EPSILON * maxArcLength
   return Math.max(
     1,
-    maxArcLength - getCurvedTextPathPaintPadding(fontSize, letterSpacing),
+    maxArcLength - getCurvedTextPathPaintPadding(fontSize, letterSpacing) + roundoff,
   )
 }
 

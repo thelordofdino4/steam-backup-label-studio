@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  getCurvedLinePathWidth,
   getCurvedRichLineBoundaryProgresses,
   getCurvedRichLines,
   wrapCurvedTextBlock,
@@ -87,4 +88,37 @@ test('curved rich boundary progress keeps UTF-16 offsets at grapheme edges', () 
     index === 0 || boundary.progress >= boundaries[index - 1].progress))
   assert.ok(boundaries.every((boundary) =>
     boundary.progress >= 0 && boundary.progress <= 1))
+})
+
+test('typing on either arc keeps every fitting prefix on the original line', () => {
+  const text = 'Notice to all owners of this game. '.repeat(6)
+  const radius = 140 / 3
+  const fontSize = 3.1 * 25.4 / 72 / 120 * 100
+  const measure = (value: string) => value.length * 0.43
+  const arc = 210
+  const available = radius * arc * Math.PI / 180
+  for (const top of [false, true]) {
+    for (let end = 1; end <= text.length; end++) {
+      const typed = text.slice(0, end).trimEnd()
+      const width = getCurvedLinePathWidth(typed, '1px Arial', fontSize, 0.14, measure)
+      assert.ok(width < available)
+      const { lines, blockWindowDegrees } = wrapCurvedTextBlock(
+        typed, radius, 2.2, arc, '1px Arial', fontSize, 0.14, top, measure,
+      )
+      assert.deepEqual(lines, [typed], 'unexpected wrap at length ' + end)
+      assert.ok(Math.abs(blockWindowDegrees - width / radius * 180 / Math.PI) < 1e-10)
+    }
+  }
+})
+
+test('exactly fitting paint padding is preserved and real excess still wraps', () => {
+  const radius = 40
+  const text = 'One two'
+  const width = getCurvedLinePathWidth(text, '1px Arial', 1, 0, measureAsCharacters)
+  for (const top of [false, true]) {
+    const wrap = (space: number) => wrapCurvedTextBlock(text, radius, 2.2,
+      space / radius * 180 / Math.PI, '1px Arial', 1, 0, top, measureAsCharacters)
+    assert.deepEqual(wrap(width).lines, [text])
+    assert.ok(wrap(width - 0.00001).lines.length > 1)
+  }
 })
