@@ -3991,6 +3991,104 @@ test('Case preset Apply is one history step and repeat preserves the accepted re
   } finally { await page.close() }
 })
 
+for (const kind of ['Disc logo', 'Disc text', 'Case logo']) {
+  test(kind + ' preview nudges use the selected owner and existing history', { timeout: 60_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+    const disc = kind !== 'Case logo'
+    const text = kind === 'Disc text'
+    try {
+      await page.goto(origin + route)
+      await page.locator(disc ? '[data-smoke-id="home-new-disc"]' : '[data-smoke-id="home-new-case-insert"]').click()
+      if (text) {
+        await reveal(page, 'Game')
+        await reveal(page, 'Additional metadata')
+        await page.locator('#game-title').fill('Archive Studio')
+        await revealInspectorRole(page, 'Game Title')
+        const row = page.locator('[data-smoke-id="disc-sidebar-text-title"]')
+        await row.getByRole('checkbox').check()
+        await row.getByRole('button', { name: 'Edit in preview' }).click()
+      } else if (disc) {
+        await openDiscArtworkGestureTarget(page, 'title')
+      } else {
+        await reveal(page, 'Game')
+        await start(page, newer.id)
+        await page.evaluate(id => window.discSteamTransportFixture.resolveLogo(id), newer.id)
+        await page.waitForFunction(id => {
+          const state = window.readCaseSteamDiagnostic()
+          return state && !state.pending && state.project.game.selectedSteamGame?.appId === id
+        }, newer.id)
+      }
+      const read = async () => {
+        await drain(page)
+        return page.evaluate(({ disc, text }) => {
+          if (!disc) return window.readCaseSteamDiagnostic().project.caseInsert.templates.cover.titleArtwork.layout
+          const project = window.readDiscHistoryProject()
+          return text ? project.discText.layout.title : project.titleArtwork.layout
+        }, { disc, text })
+      }
+      const target = page.locator(text ? '[data-smoke-id="inline-text-move-handle"]'
+        : disc ? '.disc-title-artwork' : '.case-insert-template-titleArtwork')
+      const initial = await read()
+      if (text) {
+        await page.keyboard.press('ArrowRight')
+        assert.deepEqual(await read(), initial)
+      } else {
+        const snap = page.getByLabel('Snap', { exact: true })
+        assert.equal(await snap.isChecked(), false)
+        await snap.check()
+        assert.deepEqual(await read(), initial)
+      }
+      await target.click()
+      assert.deepEqual(await read(), initial)
+      await page.keyboard.press('ArrowRight')
+      const small = await read()
+      assert.ok(Math.abs(small.x - initial.x - 0.1) < 0.00001, JSON.stringify({
+        initial, small, active: await page.evaluate(() => [document.activeElement.className, document.activeElement.id]),
+      }))
+      await page.keyboard.press('Shift+ArrowLeft')
+      const large = await read()
+      assert.ok(Math.abs(large.x - small.x + 1) < 0.00001, JSON.stringify({ small, large }))
+      for (const direction of ['undo', 'redo']) {
+        assert.equal(await page.evaluate(([disc, dir]) => disc
+          ? window.stepDiscHistoryDiagnostic(dir) : window.stepCaseHistoryDiagnostic(dir), [disc, direction]), 'committed')
+        assert.deepEqual(await read(), direction === 'undo' ? small : large)
+      }
+      if (!text) {
+        if (disc) {
+          const drag = async dx => {
+            const box = await target.boundingBox()
+            const x = box.x + box.width / 2, y = box.y + box.height / 2
+            await page.mouse.move(x, y)
+            await page.mouse.down()
+            await page.mouse.move(x + dx, y)
+            await page.mouse.up()
+            return read()
+          }
+          const snapped = await drag(2)
+          assert.equal(snapped.x, 50)
+          await page.getByLabel('Snap', { exact: true }).uncheck()
+          const free = await drag(2)
+          assert.ok(free.x > 50 && free.x < 51)
+          const slider = page.locator('#title-artwork-x')
+          await slider.press('ArrowRight')
+          assert.ok((await read()).x > free.x)
+          const beforeDialog = await read()
+          await reveal(page, 'Layout Presets')
+          await target.click()
+          await page.getByRole('button', { name: 'Save current layout as preset' }).click()
+          await page.locator('#disc-preset-name').press('ArrowLeft')
+          await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+          assert.deepEqual(await read(), beforeDialog)
+        }
+        const previous = await read()
+        await page.getByLabel('Snap', { exact: true }).focus()
+        await page.keyboard.press('ArrowLeft')
+        assert.deepEqual(await read(), previous)
+      }
+    } finally { await page.close() }
+  })
+}
+
 test('Case cover artwork settles at the release point without replaying it', { timeout: 65_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {

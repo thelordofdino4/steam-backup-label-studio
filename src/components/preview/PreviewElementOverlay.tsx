@@ -1,3 +1,4 @@
+import { previewNudgeDelta, type PreviewMovement } from '../../interaction/previewMovement'
 import {
   useCallback,
   useEffect,
@@ -15,6 +16,7 @@ import {
 } from '../../editor/previewElementOverlay'
 
 export type PreviewElementOverlayProps = {
+  movement?: PreviewMovement
   previewRef: RefObject<HTMLElement | null>
 }
 
@@ -64,7 +66,12 @@ function toOverlayBoxState(
   return rect ? { element: editableElement, rect } : null
 }
 
-function usePreviewElementOverlayState(previewRef: RefObject<HTMLElement | null>) {
+function sameBox(left: OverlayBoxState | null, right: OverlayBoxState | null) {
+  return left?.element.id === right?.element.id && left?.rect.left === right?.rect.left &&
+    left?.rect.top === right?.rect.top && left?.rect.width === right?.rect.width && left?.rect.height === right?.rect.height
+}
+
+function usePreviewElementOverlayState({ previewRef, movement }: PreviewElementOverlayProps) {
   const [hoveredElement, setHoveredElement] =
     useState<PreviewEditableElement | null>(null)
   const [selectedElement, setSelectedElement] =
@@ -82,8 +89,11 @@ function usePreviewElementOverlayState(previewRef: RefObject<HTMLElement | null>
       return
     }
 
-    setHoveredBox(toOverlayBoxState(previewElement, hoveredElement))
-    setSelectedBox(toOverlayBoxState(previewElement, selectedElement))
+    const hover = toOverlayBoxState(previewElement, hoveredElement)
+    const selection = toOverlayBoxState(previewElement, selectedElement)
+    setHoveredBox(current => sameBox(current, hover) ? current : hover)
+    setSelectedBox(current => sameBox(current, selection) ? current : selection)
+    if (selectedElement && !selection) setSelectedElement(null)
   }, [hoveredElement, previewRef, selectedElement])
 
   const scheduleMeasure = useCallback(() => {
@@ -149,17 +159,38 @@ function usePreviewElementOverlayState(previewRef: RefObject<HTMLElement | null>
     }
 
     function handlePointerDown(event: PointerEvent) {
+      if (event.button !== 0 || !event.isPrimary || event.defaultPrevented) return
       const match = findClosestPreviewEditableElement(event.target)
-
       setEditableElementState(setSelectedElement, match?.editableElement ?? null)
+      if (match && movement?.supports(match.editableElement.id)) {
+        event.preventDefault()
+        previewElement?.focus({ preventScroll: true })
+      }
       scheduleMeasure()
     }
 
-    function clearPointerInteraction() {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!previewElement || event.target !== previewElement || document.activeElement !== previewElement ||
+          !selectedElement || !movement?.supports(selectedElement.id)) return
+      if (event.key === 'Escape') {
+        setSelectedElement(null)
+        return
+      }
+      const delta = previewNudgeDelta(event)
+      if (!delta || !findPreviewEditableElementsById(previewElement, selectedElement.id).length) return
+      event.preventDefault()
+      event.stopPropagation()
+      movement.nudge(selectedElement.id, delta)
+    }
+
+    function clearPointerInteraction(event: PointerEvent) {
       setEditableElementState(setHoveredElement, null)
-      setEditableElementState(setSelectedElement, null)
       setHoveredBox(null)
-      setSelectedBox(null)
+      if (event.type === 'pointercancel' || document.activeElement !== previewElement ||
+          !selectedElement || !movement?.supports(selectedElement.id)) {
+        setSelectedElement(null)
+        setSelectedBox(null)
+      }
     }
 
     function handlePointerMove(event: PointerEvent | MouseEvent) {
@@ -179,6 +210,7 @@ function usePreviewElementOverlayState(previewRef: RefObject<HTMLElement | null>
     }
 
     function handleFocusOut(event: FocusEvent) {
+      if (event.target === previewElement) setSelectedElement(null)
       const currentMatch = findClosestPreviewEditableElement(event.target)
       if (!currentMatch) {
         return
@@ -206,6 +238,7 @@ function usePreviewElementOverlayState(previewRef: RefObject<HTMLElement | null>
     previewElement.addEventListener('pointercancel', clearPointerInteraction, true)
     window.addEventListener('pointerup', clearPointerInteraction, true)
     window.addEventListener('pointercancel', clearPointerInteraction, true)
+    previewElement.addEventListener('keydown', handleKeyDown)
     previewElement.addEventListener('focusin', handleFocusIn)
     previewElement.addEventListener('focusout', handleFocusOut)
     window.addEventListener('resize', scheduleMeasure)
@@ -227,12 +260,13 @@ function usePreviewElementOverlayState(previewRef: RefObject<HTMLElement | null>
       previewElement.removeEventListener('pointercancel', clearPointerInteraction, true)
       window.removeEventListener('pointerup', clearPointerInteraction, true)
       window.removeEventListener('pointercancel', clearPointerInteraction, true)
+      previewElement.removeEventListener('keydown', handleKeyDown)
       previewElement.removeEventListener('focusin', handleFocusIn)
       previewElement.removeEventListener('focusout', handleFocusOut)
       window.removeEventListener('resize', scheduleMeasure)
       resizeObserver?.disconnect()
     }
-  }, [previewRef, scheduleMeasure])
+  }, [movement, previewRef, scheduleMeasure, selectedElement])
 
   return { hoveredBox, selectedBox }
 }
@@ -261,8 +295,9 @@ function OverlayBox({
 
 export function PreviewElementOverlay({
   previewRef,
+  movement,
 }: PreviewElementOverlayProps) {
-  const { hoveredBox, selectedBox } = usePreviewElementOverlayState(previewRef)
+  const { hoveredBox, selectedBox } = usePreviewElementOverlayState({ previewRef, movement })
   const shouldRenderHoveredBox =
     hoveredBox && hoveredBox.element.id !== selectedBox?.element.id
 

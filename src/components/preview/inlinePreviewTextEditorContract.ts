@@ -1,3 +1,4 @@
+import type { TextNudge } from '../../interaction/previewMovement'
 import type {
   CSSProperties,
   PointerEvent as ReactPointerEvent,
@@ -259,6 +260,7 @@ export type InlinePreviewTextEditorProps = {
     value: string,
     options?: { sourceMode?: boolean },
   ) => void
+  onNudge?: TextNudge
   onMoveHandlePointerDown: (event: ReactPointerEvent<Element>) => void
   onMoveHandlePointerMove: (event: ReactPointerEvent<Element>) => void
   onMoveHandlePointerUp: (event: ReactPointerEvent<Element>) => void

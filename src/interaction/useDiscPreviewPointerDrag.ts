@@ -1,4 +1,7 @@
-import { useCallback, type PointerEvent, type RefObject } from 'react'
+import { DISC_LAYOUT_CENTER_PERCENT } from '../disc/geometry'
+import { createDiscTextPreviewEditableElementId, createPreviewEditableElementId } from '../editor/previewEditableRegistry'
+import { offsetPreviewPoint, snapPreviewDrag, type PreviewMovement } from './previewMovement'
+import { useCallback, useState, type PointerEvent, type RefObject } from 'react'
 import {
   isCurvedCopyrightDiscTextLayout,
   updateDraggedDiscTextLayoutPosition,
@@ -9,6 +12,7 @@ import {
   createElementPercentDragState,
   createPercentDragState,
   createPixelDragState,
+  type DragPoint,
   type PercentDragState,
   type PixelDragState,
 } from './dragGeometry'
@@ -19,6 +23,8 @@ import {
   clampProjectPlatformMarksToSafeZone,
   clampProjectTechnicalMarksToSafeZone,
   clampTitleArtworkLayoutToSafeZone,
+  getTitleArtworkLayoutSliderRanges,
+  getStraightDiscTextLayoutSliderRanges,
   clampRatingBadgeLayoutToSafeZone,
   clampStraightDiscTextLayoutToSafeZone,
 } from '../layout/discElementSafeZone'
@@ -48,6 +54,7 @@ import {
   updateTechnicalMarkLayoutPosition,
 } from '../project/projectTechnicalMarks'
 import {
+  shouldRenderTitleArtwork,
   setTitleArtworkLayout,
   updateTitleArtworkLayoutPosition,
 } from '../project/projectTitleArtwork'
@@ -140,6 +147,7 @@ type UseDiscPreviewPointerDragOptions = {
   }
   discText: {
     layout: DiscTextLayoutSettings
+    titleEnabled: boolean
     styles: DiscTextStyleSettings
     getTextContent: (key: DiscTextKey) => string
     begin(gesture: string, key: DiscTextKey): boolean
@@ -207,35 +215,66 @@ export function useDiscPreviewPointerDrag({
     },
   })
 
+  const [snap, setSnap] = useState(false)
+
+  function moveText(gesture: string, key: DiscTextKey, point: DragPoint, drag?: PercentDragState) {
+    discText.update(gesture, current => {
+      const next = updateDraggedDiscTextLayoutPosition(current, key, point)
+      if (isCurvedCopyrightDiscTextLayout(key, current[key])) return next
+      const content = discText.getTextContent(key)
+      const ranges = snap && drag && getStraightDiscTextLayoutSliderRanges(
+        key, content, next[key], selectedDiscTemplate, undefined, discText.styles)
+      const placement = ranges && drag
+        ? updateDraggedDiscTextLayoutPosition(current, key, snapPreviewDrag(point, drag, ranges,
+          shouldRenderTitleArtwork(titleArtwork.value)
+            ? { x: titleArtwork.value.layout.x - DISC_LAYOUT_CENTER_PERCENT, y: titleArtwork.value.layout.y }
+            : undefined, 0))
+        : next
+      return { ...placement, [key]: clampStraightDiscTextLayoutToSafeZone(
+        key, placement[key], selectedDiscTemplate, content, undefined, discText.styles) }
+    })
+  }
+
+  function moveLogo(gesture: string, point: DragPoint, drag?: PercentDragState) {
+    titleArtwork.update(gesture, before => {
+      const target = snap && drag ? snapPreviewDrag(point, drag,
+        getTitleArtworkLayoutSliderRanges(updateTitleArtworkLayoutPosition(before, point), selectedDiscTemplate),
+        discText.titleEnabled && discText.getTextContent('title').trim()
+          ? { x: DISC_LAYOUT_CENTER_PERCENT + discText.layout.title.x, y: discText.layout.title.y }
+          : undefined,
+      ) : point
+      const next = updateTitleArtworkLayoutPosition(before, target)
+      return setTitleArtworkLayout(next,
+        clampTitleArtworkLayoutToSafeZone(next.layout, selectedDiscTemplate, next.imageSize))
+    })
+  }
+
+  function nudgeText(key: DiscTextKey, delta: DragPoint) {
+    const gesture = 'disc-text-nudge:' + key
+    if (discText.layout[key].mode !== 'straight' || !discText.begin(gesture, key)) return
+    moveText(gesture, key, offsetPreviewPoint(discText.layout[key], delta))
+    discText.finish(gesture)
+  }
+
+  const logoId = createPreviewEditableElementId('disc', 'title-artwork')
+  const badgeId = createDiscTextPreviewEditableElementId('discNumber')
+  const movement: PreviewMovement = {
+    snap, setSnap,
+    supports: id => id === logoId || id === badgeId,
+    nudge(id, delta) {
+      if (id === badgeId) return nudgeText('discNumber', delta)
+      const gesture = 'disc-logo-nudge'
+      if (id !== logoId || !titleArtwork.begin(gesture)) return
+      moveLogo(gesture, offsetPreviewPoint(titleArtwork.value.layout, delta))
+      titleArtwork.finish(gesture)
+    },
+  }
+
   const discTextPointerDrag = usePercentPointerDrag<TextDragState>({
     applyReleasePoint: true,
     getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
-    onDraggedPoint(dragState, draggedPoint) {
-      discText.update(textPointerKey(dragState.pointerId), currentLayout => {
-        const nextLayout = updateDraggedDiscTextLayoutPosition(
-          currentLayout,
-          dragState.key,
-          draggedPoint,
-        )
-        const nextTextLayout = nextLayout[dragState.key]
-
-        return {
-          ...nextLayout,
-          [dragState.key]: isCurvedCopyrightDiscTextLayout(
-            dragState.key,
-            currentLayout[dragState.key],
-          )
-            ? nextTextLayout
-            : clampStraightDiscTextLayoutToSafeZone(
-                dragState.key,
-                nextTextLayout,
-                selectedDiscTemplate,
-                discText.getTextContent(dragState.key),
-                undefined,
-                discText.styles,
-              ),
-        }
-      })
+    onDraggedPoint(drag, point) {
+      moveText(textPointerKey(drag.pointerId), drag.key, point, drag)
     },
     onDragEnd(drag, commit) {
       const gesture = textPointerKey(drag.pointerId)
@@ -266,11 +305,7 @@ export function useDiscPreviewPointerDrag({
     applyReleasePoint: true,
     getBounds: () => discPreviewRef.current?.getBoundingClientRect(),
     onDraggedPoint(drag, point) {
-      titleArtwork.update(artworkPointerKey(drag.pointerId), before => {
-        const next = updateTitleArtworkLayoutPosition(before, point)
-        const layout = clampTitleArtworkLayoutToSafeZone(next.layout, selectedDiscTemplate, next.imageSize)
-        return setTitleArtworkLayout(next, layout)
-      })
+      moveLogo(artworkPointerKey(drag.pointerId), point, drag)
     },
     onDragEnd(drag, commit) {
       const key = artworkPointerKey(drag.pointerId)
@@ -626,6 +661,7 @@ export function useDiscPreviewPointerDrag({
   return {
     cancelPreviewPointerDrag,
     previewPointerHandlers: {
+      movement,
       background: {
         handleBackgroundPointerDown,
         handleBackgroundPointerMove: backgroundPointerDrag.handlePointerMove,
@@ -637,6 +673,7 @@ export function useDiscPreviewPointerDrag({
         },
       },
       discText: {
+        nudgeText,
         handleDiscTextPointerDown,
         handleDiscTextMoveHandlePointerDown,
         handleDiscTextPointerMove: discTextPointerDrag.handlePointerMove,

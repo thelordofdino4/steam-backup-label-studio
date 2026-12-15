@@ -814,6 +814,11 @@ button.inline-preview-text-planned-control:disabled {
   z-index: 10003;
 }
 
+.inline-preview-text-move-handle:focus-visible {
+  outline: 2px solid #a5f3fc;
+  outline-offset: 2px;
+}
+
 .inline-preview-text-move-handle:active,
 .inline-preview-text-move-handle.is-dragging {
   cursor: grabbing;

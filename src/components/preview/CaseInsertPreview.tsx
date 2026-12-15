@@ -307,6 +307,7 @@ export function CaseInsertPreview({
         aria-labelledby="case-insert-preview-title"
       >
         <PreviewHeader
+          movement={pointerHandlers.movement}
           contextualTextRibbonActive={Boolean(selectedTextTarget)}
           title={`${activePaneConfig.label} Preview`}
           titleId="case-insert-preview-title"
@@ -318,6 +319,7 @@ export function CaseInsertPreview({
           <PreviewViewport label={`${activePaneConfig.label} preview`}>
             <div
               ref={caseInsertPreviewRef}
+              tabIndex={-1}
               className="case-insert-preview"
               data-smoke-id={`case-preview-${activeTemplatePane}`}
               style={previewStyle}
@@ -326,7 +328,7 @@ export function CaseInsertPreview({
               {CASE_INSERT_EDITOR_PREVIEW_LAYER_ORDER.map((layerId) => (
                 <Fragment key={layerId}>{previewLayers[layerId]}</Fragment>
               ))}
-              <PreviewElementOverlay previewRef={caseInsertPreviewRef} />
+              <PreviewElementOverlay movement={pointerHandlers.movement} previewRef={caseInsertPreviewRef} />
             </div>
           </PreviewViewport>
 
