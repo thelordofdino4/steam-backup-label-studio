@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   fit:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.platform }}
     timeout-minutes: 35
     env:
       TESTED_COMMIT: ce4dfcbc6ed4eb29349af447cc71c8301f89ae48
