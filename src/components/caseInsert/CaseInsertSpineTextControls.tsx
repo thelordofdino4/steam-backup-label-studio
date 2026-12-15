@@ -1,3 +1,4 @@
+import { caseSettingsId } from './caseSettingsId'
 import type { JewelCaseSpineSide } from '../../caseInsert/types'
 import {
   getCaseInsertTextBlockPriority,
@@ -99,6 +100,7 @@ export function CaseInsertSpineTitleTextControl({
       <label className="checkbox-row editor-text-enable-row">
         <input
           type="checkbox"
+          id={caseSettingsId(side, 'title')}
           checked={title.enabled}
           onChange={(event) =>
             actions.handleSpineTitleEnabledChange(side, event.target.checked)}
@@ -194,6 +196,7 @@ function SpineTextBlockControls({
       <label className="checkbox-row editor-text-enable-row">
         <input
           type="checkbox"
+          id={caseSettingsId(side, 'text-block', textBlock.id)}
           checked={textBlock.enabled}
           onChange={(event) =>
             actions.handleSpineTextBlockEnabledChange(

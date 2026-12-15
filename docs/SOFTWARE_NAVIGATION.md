@@ -981,6 +981,12 @@ Right-click the Disc or Case sheet. From the keyboard, Tab to the sheet and use 
 
 Test with a disposable project. Compare the project and decoded export before opening and after dismissing. Check that one Undo removes the created card or note enable and Redo restores it. Save, reopen and re-export after filling the item. Check both spine faces with Mirror off, then both together with Mirror on.
 
+### Preview to sidebar settings (#175)
+
+Right-click a visible item and choose **Settings**. For a supported selected image or mark, use Shift+F10 or the Menu key and press Enter. The sidebar reveals the existing owner and focuses the control. For example, on the Back of a jewel case with two screenshots, use the second image and check that its own label receives focus. A spine item on the Tray Card opens Spine. Independent sides have separate controls. Mirror uses the single shared set. Right-click inactive text to reach its controls. While editing text, the text editor owns selection and context commands. Double-click never opens Settings.
+
+In isolated Windows tests, the Disc custom note placed its caret on double-click on both the earlier build and the Settings build. Drag across the text to select a range. Check the selection before leaving the window, since a focus change can end the edit. When a title covers a spine image, the title receives the click. For a separate artwork check, hide that title in a disposable project, take a new baseline, and restore the title afterward.
+
 ### Selection and Snap feedback (#174, #535)
 
 Click the game logo on a Disc or on Case Front or Back. A plain label below **Snap** identifies the selection. Escape clears it. Tab follows the normal focus order. For visibility or reset, open **Game Title** in the active sidebar and use **Show game logo** or **Reset game logo layout**. There is no second action panel. Disc artwork, the number badge and Case artwork slots can also show selection labels. A selection label alone does not imply Snap support.

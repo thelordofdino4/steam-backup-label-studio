@@ -279,12 +279,14 @@ export function EditorRangeField({
 
 export type EditorStackedRangeFieldProps = EditorRangeFieldProps & {
   labelValue?: ReactNode
+  labelId?: string
   spacingTop?: boolean
 }
 
 export function EditorStackedRangeField({
   label,
   labelValue,
+  labelId,
   spacingTop = true,
   ...inputProps
 }: EditorStackedRangeFieldProps) {
@@ -294,7 +296,7 @@ export function EditorStackedRangeField({
 
   return (
     <>
-      <label className={labelClassName} htmlFor={inputProps.id}>
+      <label id={labelId} className={labelClassName} htmlFor={inputProps.id}>
         {label}
         {labelValue}
       </label>

@@ -1,3 +1,4 @@
+import { caseSettingsId } from './caseSettingsId'
 import { caseArtworkUploadId } from './caseArtworkUploadId'
 import type { CaseInsertPreviewLayout } from '../../layout/caseInsertPreviewLayout'
 import type {
@@ -118,6 +119,7 @@ export function SpineImageSlotControls({
       <label className="field-label">
         <input
           type="checkbox"
+          id={`${uploadId}-enabled`}
           checked={slot.enabled}
           onChange={(event) =>
             actions.handleSpineImageSlotEnabledChange(
@@ -258,6 +260,7 @@ export function SpineGroupedImageSlotControls({
     <RepeatedVisualElementCard
       title={slotTitle}
       label={slot.label}
+      enableControlId={slotKey === 'logoSlots' ? caseSettingsId(side, 'logoSlots', slot.id) : undefined}
       labelInputId={`${uploadId}-label`}
       enabled={slot.enabled}
       enableLabel={`Show ${slotTitle.toLocaleLowerCase()}`}

@@ -10,6 +10,7 @@ type RepeatedVisualElementCardProps = {
   summary: string
   deleteLabel?: string
   detailsRef?: Ref<HTMLDetailsElement>
+  enableControlId?: string
   enableControlRef?: Ref<HTMLInputElement>
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -54,6 +55,7 @@ export function RepeatedVisualElementCard({
   summary,
   deleteLabel,
   detailsRef,
+  enableControlId,
   enableControlRef,
   open,
   onOpenChange,
@@ -75,6 +77,7 @@ export function RepeatedVisualElementCard({
       <div className="repeated-visual-card-toolbar">
         <label className="field-label">
           <input
+            id={enableControlId}
             ref={enableControlRef}
             type="checkbox"
             checked={enabled}

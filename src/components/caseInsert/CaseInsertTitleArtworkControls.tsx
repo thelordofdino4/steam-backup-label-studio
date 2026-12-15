@@ -62,6 +62,7 @@ export function CaseInsertTitleArtworkControls({
 
   return (
     <OptionalFeatureSection
+      enableControlId={`${uploadId}-enabled`}
       className="feature-control-body title-artwork-control case-insert-title-artwork-control"
       enabled={isFeatureEnabled}
       enableLabel="Show game logo"

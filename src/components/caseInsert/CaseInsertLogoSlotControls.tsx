@@ -92,6 +92,7 @@ export function CaseInsertLogoSlotControls({
 
   return (
     <OptionalFeatureSection
+      enableControlId={`${uploadId}-enabled`}
       className="logo-asset-card"
       enabled={enabled}
       enableLabel={`Show ${label.toLocaleLowerCase()}`}

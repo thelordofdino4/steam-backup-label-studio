@@ -5059,3 +5059,125 @@ test('preview quick menu reuses Case artwork cards and leaves stale targets behi
     assert.deepEqual((await read()).spine, before.spine)
   } finally { await page.close() }
 })
+
+async function previewSettings(page, image, expected, key) {
+  const menu = page.getByRole('menu', { name: 'Preview actions' })
+  if (key) {
+    await image.click()
+    await page.keyboard.press(key)
+  } else await image.click({ button: 'right' })
+  await menu.waitFor()
+  assert.equal(await menu.getByRole('menuitem').first().innerText(), 'Settings')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(id => document.activeElement.id === id, expected, { timeout: 4500 })
+  const result = await page.evaluate(() => {
+    const active = document.activeElement
+    const r = active.getBoundingClientRect()
+    const top = document.querySelector('[role=tablist]')?.getBoundingClientRect().bottom ?? 0
+    return {
+      inView: r.top >= Math.max(top, 0) && r.bottom <= innerHeight && active.closest('aside.sidebar') !== null,
+      focused: active.matches(':focus-visible'),
+      collapsed: !!active.closest('details:not([open])'),
+    }
+  })
+  assert.deepEqual(result, { inView: true, focused: true, collapsed: false })
+}
+
+for (const [kind, selector, expected] of [
+  ['technical', '[data-preview-editable-id="disc:technical-mark:audio"]', 'technical-mark-label-audio'],
+  ['repeatLogo', '[data-preview-editable-id^="disc:logo:developer:"]', 'developer-additional-logo-1-label'],
+  ['platform', '[data-preview-editable-id="disc:platform-mark:pc"]', 'platform-mark-source-pc'],
+  ['usk', '[data-preview-editable-id="disc:rating-badge:usk"]', 'branding-usk-rating-value'],
+]) {
+  test('preview Settings focuses the exact Disc control without creating history for ' + kind, async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator('[data-smoke-id=home-new-disc]').click()
+      const panel = await openDiscArtworkGestureTarget(page, kind)
+      if (await panel.evaluate(node => node.open)) await panel.locator(':scope > summary').click()
+      await drain(page)
+      const read = () => page.evaluate(() => [window.readDiscHistoryProject(), window.readDiscHistoryDiagnostic()])
+      const before = await read()
+      await previewSettings(page, page.locator(selector), expected, 'Shift+F10')
+      assert.deepEqual(await read(), before)
+    } finally { await page.close() }
+  })
+}
+
+async function caseSettingsSnapshot(page) {
+  await drain(page)
+  return page.evaluate(() => {
+    const { project, revision, past } = window.readCaseSteamDiagnostic()
+    return { caseInsert: project.caseInsert, revision, past }
+  })
+}
+
+test('preview Settings targets the Front logo and second Back screenshot by identity', { timeout: 45000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
+  const upload = async input => input.setInputFiles({ name: 'art.png', mimeType: 'image/png', buffer: Buffer.from(newer.bytes) })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id=home-new-case-insert]').click()
+    page.setDefaultTimeout(5500)
+    await revealInspectorRole(page, 'Game Title')
+    await page.getByLabel('Show game logo', { exact: true }).check()
+    await upload(page.locator('#cover-title-artwork-upload'))
+    const logo = page.locator('[data-preview-editable-id="case:cover:titleArtwork"]')
+    await logo.waitFor()
+    const front = await caseSettingsSnapshot(page)
+    await previewSettings(page, logo, 'cover-title-artwork-upload-enabled', 'ContextMenu')
+    assert.deepEqual(await caseSettingsSnapshot(page), front)
+    await page.getByRole('tab', { name: 'Back' }).click()
+    await revealInspectorRole(page, 'Screenshots')
+    await page.getByLabel('Show screenshots', { exact: true }).check()
+    const add = page.getByRole('button', { name: 'Add screenshot/supporting art' })
+    await add.click()
+    await add.click()
+    const files = page.locator('input[type=file][id^="tray-artworkSlots-"]')
+    const second = files.nth(1)
+    await second.setInputFiles({ name: 'second.png', mimeType: 'image/png', buffer: Buffer.from(older.bytes) })
+    await page.waitForFunction(() => !!window.readCaseSteamDiagnostic().project.caseInsert.templates.tray.artworkSlots[1].imageDataUrl,
+      undefined, { timeout: 4500 })
+    const image = page.locator('[data-preview-editable-id^="case:tray:artworkSlots:"]')
+    await image.waitFor()
+    const expected = (await second.getAttribute('id')) + '-label'
+    const before = await caseSettingsSnapshot(page)
+    assert.equal(await image.getAttribute('data-preview-editable-id'),
+      'case:tray:artworkSlots:' + before.caseInsert.templates.tray.artworkSlots[1].id)
+    for (const file of [files.first(), second]) {
+      const card = file.locator('xpath=ancestor::details[1]')
+      if (await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
+    }
+    await page.getByRole('tab', { name: 'Spine' }).click()
+    await previewSettings(page, image, expected, 'Shift+F10')
+    assert.equal(await page.getByRole('tab', { name: 'Back' }).getAttribute('aria-selected'), 'true')
+    assert.deepEqual(await caseSettingsSnapshot(page), before)
+    await previewSettings(page, image, expected)
+    assert.deepEqual(await caseSettingsSnapshot(page), before)
+  } finally { await page.close() }
+})
+
+test('preview Settings follows independent and mirrored spine title controls without starting an edit', async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id=home-new-case-insert]').click()
+    page.setDefaultTimeout(4500)
+    const tab = name => page.getByRole('tab', { name, exact: true })
+    await tab('Spine').click()
+    const mirror = page.locator('[data-smoke-id=case-spine-mirror-toggle]')
+    for (const mirrored of [true, false]) {
+      if ((await mirror.getAttribute('aria-pressed') === 'true') !== mirrored) await mirror.click()
+      for (const side of ['right', 'left']) {
+        await tab('Back').click()
+        const before = await caseSettingsSnapshot(page)
+        await previewSettings(page, page.locator('[data-smoke-id="case-spine-title-' + side + '"]'),
+          'case-settings:' + (mirrored ? 'left' : side) + ':title')
+        assert.equal(await tab('Spine').getAttribute('aria-selected'), 'true')
+        assert.equal(await page.locator('[data-smoke-id=inline-text-input]').count(), 0)
+        assert.deepEqual(await caseSettingsSnapshot(page), before)
+      }
+    }
+  } finally { await page.close() }
+})

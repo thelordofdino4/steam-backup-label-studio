@@ -1,3 +1,4 @@
+import { caseSettingsId } from './caseSettingsId'
 import { TrayCopyFitControls } from './TrayCopyFitControls'
 import type { CaseInsertTemplatePaneId } from '../../caseInsert/templateSurfaces'
 import {
@@ -102,6 +103,7 @@ function TextBlockControls({
       <label className="checkbox-row editor-text-enable-row">
         <input
           type="checkbox"
+          id={caseSettingsId(paneId, 'text-block', textBlock.id)}
           checked={textBlock.enabled}
           onChange={(event) =>
             actions.handleTextBlockEnabledChange(
@@ -189,6 +191,7 @@ function TextListControls({
       <label className="checkbox-row editor-text-enable-row">
         <input
           type="checkbox"
+          id={caseSettingsId(paneId, 'text-list', textList.id)}
           checked={textList.enabled}
           onChange={(event) =>
             actions.handleTextListEnabledChange(

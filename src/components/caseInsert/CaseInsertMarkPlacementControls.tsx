@@ -1,3 +1,5 @@
+import type { CaseQuickSurface } from '../../editor/previewQuickActions'
+import { caseSettingsId } from './caseSettingsId'
 import type {
   ProjectCaseInsertImageSlot,
   ProjectCaseInsertLayout,
@@ -8,6 +10,7 @@ import type {
 import { EditorStackedRangeField, type EditorRangePointerGesture } from '../editor/EditorRangeField'
 
 export type CaseInsertMarkPlacementControlsProps = {
+  surface: CaseQuickSurface
   rangeGesture: (field: keyof ProjectCaseInsertLayout) => EditorRangePointerGesture | undefined
   fields: CaseInsertMarkPlacementField[]
   idPrefix: string
@@ -37,6 +40,7 @@ export type CaseInsertMarkPlacementControlsProps = {
 
 export function CaseInsertMarkPlacementControls({
   fields,
+  surface,
   rangeGesture,
   idPrefix,
   layoutPresets = [],
@@ -91,9 +95,10 @@ export function CaseInsertMarkPlacementControls({
           </select>
         </>
       ) : null}
-      {fields.map((field) => (
+      {fields.map((field, index) => (
         <EditorStackedRangeField
           key={field.field}
+          labelId={index === 0 ? caseSettingsId(surface, 'markSlots', slot.id) : undefined}
           id={`${idPrefix}-${field.field}`}
           label={field.label}
           min={field.min}

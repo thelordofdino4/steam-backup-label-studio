@@ -80,7 +80,7 @@ function sameBox(left: OverlayBoxState | null, right: OverlayBoxState | null) {
 }
 
 function usePreviewElementOverlayState({
-  previewRef, movement, resolveInspector,
+  previewRef, movement, resolveInspector, commands,
 }: PreviewElementOverlayProps) {
   const [hoveredElement, setHoveredElement] =
     useState<PreviewEditableElement | null>(null)
@@ -169,15 +169,18 @@ function usePreviewElementOverlayState({
       scheduleMeasure()
     }
 
-    function canSelect(id: string) {
-      return movement?.supports(id) || Boolean(resolveInspector?.(id))
+    function canSelect({ id, kind }: PreviewEditableElement) {
+      // An image can have Settings without a nudge adapter. Text retains
+      // its original pointer handling for word selection and caret placement.
+      return movement?.supports(id) || Boolean(resolveInspector?.(id)) ||
+        (kind !== 'text' && commands?.({ id, keyboard: true, x: 0, y: 0 }).some(item => item.settings))
     }
 
     function handlePointerDown(event: PointerEvent) {
       if (event.button !== 0 || !event.isPrimary || event.defaultPrevented) return
       const match = findClosestPreviewEditableElement(event.target)
       setEditableElementState(setSelectedElement, match?.editableElement ?? null)
-      if (match && canSelect(match.editableElement.id)) {
+      if (match && canSelect(match.editableElement)) {
         event.preventDefault()
         previewElement?.focus({ preventScroll: true })
       }
@@ -187,7 +190,7 @@ function usePreviewElementOverlayState({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || !previewElement ||
           event.target !== previewElement || document.activeElement !== previewElement ||
-          !selectedElement || !canSelect(selectedElement.id)) return
+          !selectedElement || !canSelect(selectedElement)) return
       if (event.key === 'Escape') {
         setSelectedElement(null)
         return
@@ -204,7 +207,7 @@ function usePreviewElementOverlayState({
       setEditableElementState(setHoveredElement, null)
       setHoveredBox(null)
       if (event.type === 'pointercancel' || document.activeElement !== previewElement ||
-          !selectedElement || !canSelect(selectedElement.id)) {
+          !selectedElement || !canSelect(selectedElement)) {
         setSelectedElement(null)
         setSelectedBox(null)
       }
@@ -283,7 +286,7 @@ function usePreviewElementOverlayState({
       window.removeEventListener('resize', scheduleMeasure)
       resizeObserver?.disconnect()
     }
-  }, [movement, previewRef, resolveInspector, scheduleMeasure, selectedElement])
+  }, [commands, movement, previewRef, resolveInspector, scheduleMeasure, selectedElement])
 
   return { hoveredBox, selectedBox, target, selectedId: selectedElement?.id }
 }
