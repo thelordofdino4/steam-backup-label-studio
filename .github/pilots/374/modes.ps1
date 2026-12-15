@@ -37,7 +37,7 @@ public static class DisplayModes374 {
  public static void SetTemporary(DisplayMode m) {
    m.fields=0x180000;
    if(ChangeDisplaySettingsW(ref m,2)!=0)throw new Exception("Mode not available for this session");
-   int result=ChangeDisplaySettingsW(ref m,0);
+   int result=ChangeDisplaySettingsW(ref m,m.width==1920?4U:0U);
    if(result!=0)throw new Exception("Temporary mode failed: "+result);
  }
 }
@@ -98,12 +98,7 @@ try {
  Set-OfferedDpi 200
  if((Get-WindowScale) -ne 192){throw 'Missing 200% before mode change'}
  Set-ListedResolution 1920 1080
- if((Get-WindowScale) -ne 192){
-    Set-OfferedDpi 175
-    [void](Get-WindowScale)
-    Set-OfferedDpi 200
- }
- if((Get-WindowScale) -ne 192){throw 'Reapplied scale was not 200% at native 1080p'}
+ if((Get-WindowScale) -ne 192){throw '200% did not persist across mode change'}
  Write-Host 'Native 1080p 200% available'
 } finally {
  try{ Set-OfferedDpi 100 }
