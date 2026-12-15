@@ -3,6 +3,8 @@ import { ContextualTextRibbonHost } from './ContextualTextRibbon'
 import { useContextualTextRibbonContent } from './contextualTextRibbonBridgeContext'
 
 export type PreviewHeaderProps = {
+  inspectorRef?: (node: HTMLDivElement | null) => void
+  textSelection?: string
   movement?: PreviewMovement
   contextualTextRibbonActive?: boolean
   title: string
@@ -11,6 +13,8 @@ export type PreviewHeaderProps = {
 
 export function PreviewHeader({
   movement,
+  inspectorRef,
+  textSelection,
   contextualTextRibbonActive = false,
   title,
   titleId,
@@ -30,7 +34,11 @@ export function PreviewHeader({
             Snap
           </label>
         )}
+        {textSelection && <div role="status" className="preview-text-selection" title={textSelection}>
+          {textSelection}
+        </div>}
       </div>
+      <div className="preview-inspector-host" ref={inspectorRef} />
       <ContextualTextRibbonHost
         active={contextualTextRibbonActive && Boolean(contextualTextRibbonContent)}
       >

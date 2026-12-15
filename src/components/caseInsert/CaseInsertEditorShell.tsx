@@ -132,6 +132,7 @@ import type {
 } from '../../editor/editorNavigationShell'
 
 export type CaseInsertEditorShellProps = {
+  sessionId?: string
   editorHeadingRef: RefObject<HTMLHeadingElement | null>
   caseInsert: ProjectJewelCaseState
   activeTemplatePane: CaseInsertTemplatePaneId
@@ -396,6 +397,7 @@ function CaseInsertTemplatePanel({
 }
 
 export function CaseInsertEditorShell({
+  sessionId,
   editorHeadingRef,
   caseInsert,
   activeTemplatePane,
@@ -821,6 +823,8 @@ export function CaseInsertEditorShell({
       </aside>
 
       <CaseInsertPreview
+        inspectorKey={JSON.stringify([sessionId, caseInsert.templateType, activeTemplatePane, activeNavigationSurface])}
+        inspectorOwner={editor}
         caseInsert={caseInsert}
         activeTemplatePane={activeTemplatePane}
         brandingSources={brandingSources}
