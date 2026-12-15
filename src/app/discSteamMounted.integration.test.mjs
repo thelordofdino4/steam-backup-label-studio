@@ -731,7 +731,7 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
     await preset.selectOption('classic-top-title')
     await drain(page)
     const before = (await receipt(page)).revisions.at(-1)
-    const slots = page.locator('g[data-guided-slot-id] > foreignObject')
+    const slots = page.locator('g[data-guided-slot-id] > .disc-guided-placeholder-shape')
     const geometry = () => slots.evaluateAll(items => items.map(node => ({
       id: node.parentElement.getAttribute('data-guided-slot-id'),
       x: node.getAttribute('x'), y: node.getAttribute('y'),

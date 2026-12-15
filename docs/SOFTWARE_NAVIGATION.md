@@ -886,3 +886,9 @@ for two slow pulses or a steady highlight with reduced motion. Use **Remove
 from layout** on the canvas to omit a guide. There is no Guided progress list.
 Imported legal text depends on available eligible game metadata. If none was
 imported, use **Legal Text** to enter the destination game's own notice.
+
+The mounted Classic history check at 60cc74d waited for a retired SVG
+foreignObject. The visible guide now uses an SVG rect with a non-scaling
+stroke. Read the shape by its class under the slot group and retain the
+same position, dimensions, rotation and Undo/Redo assertions.
+The corrected mounted check passed, including history restoration.
