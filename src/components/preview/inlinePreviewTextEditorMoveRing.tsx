@@ -1,3 +1,4 @@
+import { previewNudgeDelta, type TextNudge } from '../../interaction/previewMovement'
 import type {
   PointerEventHandler,
   Ref,
@@ -18,6 +19,7 @@ const INLINE_TEXT_EDGE_MOVE_HITS = [
 ]
 
 type InlinePreviewTextEditorMoveRingProps = {
+  onNudge?: TextNudge
   isDragging: boolean
   moveEdgeRef: Ref<HTMLDivElement>
   moveHandleRef: Ref<HTMLButtonElement>
@@ -25,6 +27,7 @@ type InlinePreviewTextEditorMoveRingProps = {
 }
 
 export function InlinePreviewTextEditorMoveRing({
+  onNudge,
   isDragging,
   moveEdgeRef,
   moveHandleRef,
@@ -33,7 +36,7 @@ export function InlinePreviewTextEditorMoveRing({
   return (
     <div
       ref={moveEdgeRef}
-      aria-hidden="true"
+      aria-hidden={onNudge ? undefined : true}
       className={[
         'inline-preview-text-edge-move-ring',
         isDragging ? 'is-dragging' : '',
@@ -62,7 +65,16 @@ export function InlinePreviewTextEditorMoveRing({
         ].filter(Boolean).join(' ')}
         data-smoke-id="inline-text-move-handle"
         type="button"
+        title={onNudge ? 'Move with arrows. Hold Shift for larger steps.' : undefined}
         onClick={stopInlineTextEditorClick}
+        onKeyDown={event => {
+          if (!onNudge || isDragging || event.defaultPrevented) return
+          const delta = previewNudgeDelta(event.nativeEvent)
+          if (!delta) return
+          event.preventDefault()
+          event.stopPropagation()
+          onNudge(delta)
+        }}
       >
         Move
       </button>

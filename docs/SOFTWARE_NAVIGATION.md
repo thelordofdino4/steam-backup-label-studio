@@ -969,3 +969,14 @@ For a repeat run, get a fresh screenshot when an accessibility-only binding lack
 ### Windows Background setup result (#528)
 
 At 1000 × 701 logical pixels and 200% scaling, both Classic Top Title and a newly captured named Disc preset focused the unchecked **Show background image** row when choosing **Set up Background Image**. The entire row was in view and pulsed twice at 1.8 seconds per cycle. Space with no image left the guide pending. A valid local image checked the box and resolved the guide. Hiding the artwork survived native Save/Open; showing it again did not require reimporting. The regular local-file route remains available. [Native Windows receipt](https://github.com/thelordofdino4/steam-backup-label-studio/pull/528).
+
+
+### Preview movement (#172)
+
+The mounted Disc text check found the Game title input inside the closed Additional metadata disclosure. Open Game → Additional metadata before entering the title. Enable Game title in the Game Title role. Click the printed text to edit it, then focus Move for arrows. While the caret owns focus, arrows navigate the text. For artwork use Show game logo and upload a disposable image in Disc or Case Front. Check selection, Snap and a real placement change separately against saved coordinates and decoded PNGs. Disc text X is an offset from center. Disc logo X is stored as a percentage and displayed as an offset.
+
+
+After opening Additional metadata the text test reached Move, but focus remained in the inline textarea and ArrowRight correctly went to the caret. Pointer capture belongs to the move ring, so its button cannot rely on receiving the eventual click. Focus the explicit Move button when its primary pointer gesture starts. Check a second arrow and Undo/Redo as well as caret ownership.
+
+
+The mounted preview now passed for a Disc game logo, Disc title text and Case Front game logo. Select a logo by clicking it. For straight Disc text, click the text and then Move. Arrows adjust by 0.1 percentage point and Shift plus an arrow by 1 point. Each step uses the existing editor history. Snap under Live Preview starts off. While dragging, it attracts a moving axis within one percentage point of center or a placement limit. Disc title text and a game logo can also align with each other. Leave Snap off for unrestricted placement inside the normal limits. Slider edits and keyboard nudges always allow fine adjustment.

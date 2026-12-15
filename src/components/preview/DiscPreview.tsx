@@ -1,3 +1,4 @@
+import type { PreviewMovement } from '../../interaction/previewMovement'
 import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { shouldRenderTitleArtwork } from '../../project/projectTitleArtwork'
 import { isDiscTextHtmlEnabled } from '../../discText/index'
@@ -161,6 +162,7 @@ export type DiscPreviewProps = {
     onResetTextLayout: (key: DiscTextKey) => void
   }
   pointerHandlers: {
+    movement: PreviewMovement
     background: {
       handleBackgroundPointerDown: (event: PointerEvent<HTMLDivElement>) => void
       handleBackgroundPointerMove: (event: PointerEvent<HTMLDivElement>) => void
@@ -219,6 +221,7 @@ export type DiscPreviewProps = {
       handleAdditionalArtworkPointerUp: (event: PointerEvent<Element>) => void
     }
     discText: {
+      nudgeText: (key: DiscTextKey, delta: { x: number; y: number }) => void
       handleDiscTextPointerDown: (event: PointerEvent<Element>, key: DiscTextKey) => void
       handleDiscTextMoveHandlePointerDown: (
         event: PointerEvent<Element>,
@@ -499,6 +502,7 @@ export function DiscPreview({
         aria-labelledby="disc-preview-title"
       >
         <PreviewHeader
+          movement={pointerHandlers.movement}
           contextualTextRibbonActive={Boolean(discText.selectedKey)}
           title="Disc Preview"
           titleId="disc-preview-title"
@@ -532,7 +536,7 @@ export function DiscPreview({
                   fallbackFocusRef={discPreviewRef}
                 />
               ) : null}
-              <PreviewElementOverlay previewRef={discPreviewRef} />
+              <PreviewElementOverlay movement={pointerHandlers.movement} previewRef={discPreviewRef} />
             </div>
           </PreviewViewport>
 

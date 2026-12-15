@@ -197,6 +197,7 @@ export function InlinePreviewTextEditor({
   sourceMode = false,
   suppressCanvasInput = false,
   onValueChange,
+  onNudge,
   onMoveHandlePointerDown,
   onMoveHandlePointerMove,
   onMoveHandlePointerUp,
@@ -1058,6 +1059,8 @@ export function InlinePreviewTextEditor({
       controlPointerStartedAtRef.current = Date.now()
       activeMoveHandlePointerIdRef.current = event.pointerId
       activeMoveEdgePointerIdRef.current = isEdgeHit ? event.pointerId : null
+      // The ring captures the pointer, so the click may be retargeted to it.
+      if (isMoveHandle && onNudge) moveHandleRef.current?.focus({ preventScroll: true })
       setIsMoveHandleDragging(true)
       onMoveHandlePointerDown(event as never)
     }
@@ -1071,7 +1074,7 @@ export function InlinePreviewTextEditor({
       edgeRing.removeEventListener('pointerleave', clearEdgeGrabCursor)
       edgeRing.removeEventListener('pointerdown', handleEdgeRingPointerDown)
     }
-  }, [onMoveHandlePointerDown, rotationDegrees])
+  }, [onMoveHandlePointerDown, onNudge, rotationDegrees])
   const ribbonControls = useMemo(() => (
     <InlinePreviewTextEditorRibbon
       activeTab={activeTab}
@@ -1155,6 +1158,7 @@ export function InlinePreviewTextEditor({
           : textareaElement
       ) : null}
       <InlinePreviewTextEditorMoveRing
+        onNudge={onNudge}
         isDragging={isMoveHandleDragging}
         moveEdgeRef={moveEdgeRef}
         moveHandleRef={moveHandleRef}

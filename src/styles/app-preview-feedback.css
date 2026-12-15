@@ -11,6 +11,22 @@
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
+.preview-snap-control {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  font-size: 13px;
+  color: #e5e7eb;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.preview-snap-control input {
+  margin: 0;
+}
+
 .preview-pane-label span {
   color: #9ca3af;
   font-size: 12px;

@@ -130,6 +130,7 @@ export type DiscTextLayerProps = {
   ) => void
   onResetDiscTextLayout: (key: DiscTextKey) => void
   handleDiscTextPointerDown: (event: PointerEvent<Element>, key: DiscTextKey) => void
+  nudgeText: (key: DiscTextKey, delta: { x: number; y: number }) => void
   handleDiscTextMoveHandlePointerDown: (
     event: PointerEvent<Element>,
     key: DiscTextKey,
@@ -185,6 +186,7 @@ export function DiscTextLayer({
   onDiscTextVisualAvoidanceChange,
   onResetDiscTextLayout,
   handleDiscTextPointerDown,
+  nudgeText,
   handleDiscTextMoveHandlePointerDown,
   handleDiscTextPointerMove,
   handleDiscTextPointerUp,
@@ -406,6 +408,7 @@ export function DiscTextLayer({
         onDiscTextArcSideChange={onDiscTextArcSideChange}
         onDiscTextVisualAvoidanceChange={onDiscTextVisualAvoidanceChange}
         onResetDiscTextLayout={onResetDiscTextLayout}
+        nudgeText={nudgeText}
         onMoveHandlePointerDown={handleDiscTextMoveHandlePointerDown}
         onMoveHandlePointerMove={handleDiscTextPointerMove}
         onMoveHandlePointerUp={handleDiscTextPointerUp}

@@ -162,6 +162,7 @@ export type DiscInlineTextEditorLayerProps = {
     avoidVisualElements: boolean,
   ) => void
   onResetDiscTextLayout: (key: DiscTextKey) => void
+  nudgeText: (key: DiscTextKey, delta: { x: number; y: number }) => void
   onMoveHandlePointerDown: (
     event: PointerEvent<Element>,
     key: DiscTextKey,
@@ -321,6 +322,7 @@ export function DiscInlineTextEditorLayer({
   onDiscTextArcSideChange,
   onDiscTextVisualAvoidanceChange,
   onResetDiscTextLayout,
+  nudgeText,
   onMoveHandlePointerDown,
   onMoveHandlePointerMove,
   onMoveHandlePointerUp,
@@ -658,6 +660,7 @@ export function DiscInlineTextEditorLayer({
               ariaLabel={`Edit ${getDiscTextLabel(key)}`}
               caretValue={editValue}
               controls={controls}
+              onNudge={isHtmlSourceEditing ? undefined : delta => nudgeText(key, delta)}
               geometryLines={geometryLines}
               inputMode="adapter"
               lines={renderLayout.lines}

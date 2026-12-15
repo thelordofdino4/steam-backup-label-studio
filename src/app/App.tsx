@@ -904,6 +904,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     },
     discText: {
       layout: discTextLayout,
+      titleEnabled: discTextSettings.title,
       styles: discTextStyles,
       getTextContent: getCurrentDiscTextContent,
       ...discTextDrag,

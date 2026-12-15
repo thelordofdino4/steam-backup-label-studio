@@ -1,9 +1,14 @@
 import {
   useCallback,
   useMemo,
+  useState,
   type PointerEvent,
   type RefObject,
 } from 'react'
+import { createPreviewEditableElementId } from '../editor/previewEditableRegistry.ts'
+import { getJewelCaseFrontImageSlotLayoutSliderRanges } from '../layout/jewelCaseFrontLayout.ts'
+import { getJewelCaseBackImageSlotLayoutSliderRanges } from '../layout/jewelCaseBackLayout.ts'
+import { offsetPreviewPoint, snapPreviewDrag, type PreviewMovement } from './previewMovement.ts'
 import {
   updateCaseInsertImageSlotLayoutPosition,
 } from '../caseInsert/imageSlotTransitions.ts'
@@ -180,6 +185,7 @@ export type CaseInsertSpinePreviewPointerHandlers = {
 }
 
 export type CaseInsertPreviewPointerHandlers = {
+  movement: PreviewMovement
   template: CaseInsertTemplatePreviewPointerHandlers
   spine: CaseInsertSpinePreviewPointerHandlers
 }
@@ -392,6 +398,23 @@ export function useCaseInsertPreviewPointerDrag({
     () => createCaseInsertSpineGuideLayout(layout, caseInsert.spine),
     [layout, caseInsert.spine],
   )
+  const [snap, setSnap] = useState(false)
+  const logoRanges = useCallback((pane: CaseInsertTemplatePaneId, slot: ProjectCaseInsertImageSlot) =>
+    pane === 'cover'
+      ? getJewelCaseFrontImageSlotLayoutSliderRanges(slot, layout, 'titleArtwork')
+      : getJewelCaseBackImageSlotLayoutSliderRanges(slot, layout, 'logo'), [layout])
+  const logoId = createPreviewEditableElementId('case', activeTemplatePane, 'titleArtwork')
+  const movement: PreviewMovement = {
+    snap, setSnap,
+    supports: id => id === logoId,
+    nudge(id, delta) {
+      const key = 'case-logo-nudge'
+      if (id !== logoId || !artworkDraft.begin(key, activeTemplatePane, { primary: 'titleArtwork' })) return
+      artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot,
+        clampDragPointToRange(offsetPreviewPoint(slot.layout, delta), toDragPointRange(logoRanges(activeTemplatePane, slot)))))
+      artworkDraft.finish(key)
+    },
+  }
   const caseInsertPointerDrag = usePercentPointerDrag<
     CaseInsertDragState,
     Element
@@ -416,7 +439,12 @@ export function useCaseInsertPreviewPointerDrag({
       if (target.scope === 'spineTitle') artworkDraft.updateSpineTitleLayout(key, draggedPoint)
       else if (target.scope === 'templateTextBlock' || target.scope === 'templateTextList' || target.scope === 'spineTextBlock')
         artworkDraft.updateText(key, draggedPoint)
-      else artworkDraft.update(key, slot => updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint))
+      else artworkDraft.update(key, slot => {
+        if (!snap || target.scope !== 'templatePrimaryImage' || target.slotKey !== 'titleArtwork')
+          return updateCaseInsertImageSlotLayoutPosition(slot, draggedPoint)
+        const ranges = logoRanges(target.paneId, slot)
+        return updateCaseInsertImageSlotLayoutPosition(slot, snapPreviewDrag(draggedPoint, dragState, ranges))
+      })
     },
   })
 
@@ -470,7 +498,7 @@ export function useCaseInsertPreviewPointerDrag({
         event,
         getTemplatePrimaryImageDragRegion(paneId, slotKey, layout),
         slot.layout,
-        getPrimaryImageRange(slotKey),
+        slotKey === 'titleArtwork' ? toDragPointRange(logoRanges(paneId, slot)) : getPrimaryImageRange(slotKey),
         {
           scope: 'templatePrimaryImage',
           paneId,
@@ -478,7 +506,7 @@ export function useCaseInsertPreviewPointerDrag({
         },
       )
     },
-    [beginDrag, caseInsert.templates, layout],
+    [beginDrag, caseInsert.templates, layout, logoRanges],
   )
 
   const handleTemplateGroupedImageSlotPointerDown = useCallback(
@@ -717,6 +745,7 @@ export function useCaseInsertPreviewPointerDrag({
   return {
     cancelCaseInsertPreviewPointerDrag,
     caseInsertPreviewPointerHandlers: {
+      movement,
       template: {
         handleTemplatePrimaryImageSlotPointerDown,
         handleTemplateGroupedImageSlotPointerDown,
