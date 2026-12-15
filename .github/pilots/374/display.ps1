@@ -1,4 +1,4 @@
-param([ValidateSet(100,125,150,175)][int]$Target)
+param([ValidateSet(100,125,150,175,200)][int]$Target)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:PILOT_HOST_TYPE -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'){throw 'Hosted Windows only'}
 [void][Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]
@@ -30,7 +30,7 @@ Start-Sleep -Milliseconds 750
 $options=Get-ScaleOptions
 foreach($item in $options){"DPI option $($item.Current.Name)"}
 $match=@($options|Where-Object {$_.Current.Name -match "^$Target%($| )"})
-if($match.Count -ne 1){throw 'Expected one supported scale choice'}
+if($match.Count -ne 1){$expand.Collapse();throw 'Expected one supported scale choice'}
 $select=$match[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
 if(!$select.Current.IsSelected){$select.Select()}else{$expand.Collapse()}
 Start-Sleep -Seconds 5

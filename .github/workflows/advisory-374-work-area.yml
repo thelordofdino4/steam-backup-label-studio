@@ -21,33 +21,9 @@ jobs:
           path: app
           ref: ${{ env.TESTED_COMMIT }}
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: app/src-tauri -> target
-          shared-key: advisory-454-release
-      - name: Build exact standalone
-        working-directory: app
-        run: |
-          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
-          npm ci --no-audit --no-fund
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          npm run tauri -- build --no-bundle -- --locked
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-      - name: Setup Tauri and matching WebView2 driver
+      - name: Check actual mode and DPI before starting a build
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
-        run: |
-          cargo install tauri-driver --locked
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          & ./harness/.github/pilots/374/drivers.ps1
-      - name: Test the offered 1080p display scales and 1366 by 768
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          TEXT_TARGET: "100"
         working-directory: app
         shell: powershell
         run: |

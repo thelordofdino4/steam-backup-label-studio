@@ -72,23 +72,41 @@ function Test-CurrentMode {
  node "$PSScriptRoot/probe.mjs"
  if($LASTEXITCODE){throw 'Check the reported geometry and interactions before another attempt.'}
 }
-try{
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ActiveDpi374 {
+ [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+ [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+}
+'@
+function Get-WindowScale {
+ $prior=[ActiveDpi374]::SetThreadDpiAwarenessContext([IntPtr](-4))
+ $form=New-Object System.Windows.Forms.Form
+ try {
+   $actual=[DisplayModes374]::Read(-1)
+   $dpi=[ActiveDpi374]::GetDpiForWindow($form.Handle)
+   Write-Host "Native mode $($actual.width)x$($actual.height) with $dpi window DPI"
+   return $dpi
+ } finally {$form.Dispose(); [void][ActiveDpi374]::SetThreadDpiAwarenessContext($prior)}
+}
+$original=Get-WindowScale
+if($original -ne 96){throw 'Expected initial 100%'}
+try {
+ Set-ListedResolution 1600 1200
+ Set-OfferedDpi 200
+ if((Get-WindowScale) -ne 192){throw 'Missing 200% before mode change'}
  Set-ListedResolution 1920 1080
- $env:DPI_TARGET='96'
- Test-CurrentMode
- foreach($factor in @(125,150,175)){
-   Set-OfferedDpi $factor
-   Test-CurrentMode
- }
- Set-OfferedDpi 100
- Set-ListedResolution 1366 768
- Set-OfferedDpi 125
- Test-CurrentMode
-}finally{
+ if((Get-WindowScale) -ne 192){throw '200% did not persist across mode change'}
+ Write-Host 'Native 1080p 200% available'
+} finally {
  try{ Set-OfferedDpi 100 }
  finally{
    [DisplayModes374]::SetTemporary($old)
+   Start-Sleep -Seconds 3
    $restored=[DisplayModes374]::Read(-1)
-   "Restored resolution $($restored.width) x $($restored.height)"
+   if((Get-WindowScale) -ne $original -or $restored.width -ne $old.width -or $restored.height -ne $old.height){throw 'Mode did not restore'}
+   Write-Host 'Desktop restored'
  }
 }
