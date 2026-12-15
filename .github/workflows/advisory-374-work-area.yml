@@ -21,6 +21,12 @@ jobs:
           path: app
           ref: ${{ env.TESTED_COMMIT }}
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: prior
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -43,7 +49,7 @@ jobs:
         run: |
           cargo install tauri-driver --locked
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          & ./harness/.github/pilots/374/drivers.ps1
+          & ./prior/.github/pilots/360/prepare.ps1
       - name: Verify native Disc Fit, keyboard and exports at 1080p 175% and constrained 1200p 200%
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}

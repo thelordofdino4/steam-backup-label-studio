@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {execFileSync,spawn} from 'node:child_process'
-import {readFileSync} from 'node:fs'
+import {readFileSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
@@ -35,7 +35,84 @@ async function wait(check,what){
 const key=async value=>{await cmd('/actions',{actions:[{type:'key',id:'keyboard',actions:[{type:'keyDown',value},{type:'keyUp',value}]}]});await sleep(170)}
 const {PNG}=createRequire(resolve('package.json'))('playwright-core/lib/utilsBundle')
 const file=(name)=>fileURLToPath(new URL('./'+name,import.meta.url))
-const native=(helper,title,dest)=>{
+let mainHwnd,appPid,winDriver,winSession
+const record=(...args)=>console.log(...args)
+const noteLimitation=s=>{throw Error(s)}
+async function waitFor(description, observe, timeout = 15000) {
+  const started = Date.now()
+  do {
+    const result = await observe()
+    if (result) return result
+    await sleep(200)
+  } while (Date.now() - started < timeout)
+  throw new Error('Timed out waiting for ' + description)
+}
+const native = (operation, ...args) => {
+  policy()
+  return JSON.parse(execFileSync(process.env.WINDOW_PROBE,[exe,operation,...(mainHwnd?[mainHwnd]:[]),...args],
+    {encoding:'utf8',timeout:20000}))
+}
+const observe = () => native('observe')
+async function dialogIs(titles) {
+  return waitFor('native dialog ' + titles.join('/'), () => {
+    const s=observe()
+    return s.modal && titles.includes(s.dialog) && s.visibleDialogCount===1 && s
+  },18000)
+}
+async function inApp() { return waitFor('enabled app foreground',()=>{
+  const s=observe(); return s.foregroundIsMain && s.mainEnabled && s.visibleDialogCount===0 && s
+}) }
+async function win(method,path,body) {
+  const r=await fetch('http://127.0.0.1:4727'+path,{method,headers:{'Content-Type':'application/json'},
+    ...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(path==='/session'?60000:10000)})
+  const j=await r.json()
+  if(!r.ok || j.status) throw new Error('Windows driver '+path+' '+JSON.stringify(j).slice(0,500))
+  return j
+}
+async function prepareWindowsKeys() {
+  if(!process.env.NATIVE_KEYS_DRIVER){noteLimitation('The preinstalled Windows Application Driver executable is unavailable.');return}
+  winDriver=spawn(process.env.NATIVE_KEYS_DRIVER,['127.0.0.1','4727'],{stdio:['pipe','inherit','inherit'],windowsHide:true})
+  let ready=false
+  for(let i=0;i<24 && winDriver.exitCode===null;i++){
+    try {await win('GET','/status');ready=true;break}catch{}
+    await sleep(250)
+  }
+  if(!ready){noteLimitation('Windows Application Driver did not provide its status on the dedicated loopback port. Exit '+winDriver.exitCode+'.');return}
+  const top=Number(mainHwnd).toString(16)
+  const s=await win('POST','/session',{desiredCapabilities:{platformName:'Windows',deviceName:'WindowsPC',appTopLevelWindow:top}})
+  winSession=s.sessionId
+  assert(winSession)
+  record('Native keyboard session attached to original main HWND before any picker')
+}
+
+async function nativeFocused(dlg){
+  assert(dlg.ownerIsMain && !dlg.mainEnabled && dlg.focusWithinDialog)
+  const active=(await win('POST','/session/'+winSession+'/element/active',{})).value.ELEMENT
+  const endpoint='/session/'+winSession+'/element/'+active
+  assert.equal(Number((await win('GET',endpoint+'/attribute/ProcessId')).value),appPid)
+  assert.equal(String((await win('GET',endpoint+'/attribute/HasKeyboardFocus')).value).toLowerCase(),'true')
+  return endpoint
+}
+const preflights={}
+async function acceptExport(output){
+  let dlg=await dialogIs(['Export PNG preflight','Save As'])
+  if(dlg.dialog==='Export PNG preflight'){
+    assert.equal(dlg.focusName,'Export PNG'); record('Owned export preflight')
+    const target=await nativeFocused(dlg)
+    policy();await win('POST',target+'/value',{value:['\uE007']})
+    dlg=await dialogIs(['Save As'])
+  }
+  assert.equal(dlg.focusName.replace(/:$/,''),'File name')
+  const target=await nativeFocused(dlg)
+  assert(!existsSync(output))
+  policy();await win('POST',target+'/value',{value:['\uE009','a','\uE000',...output]})
+  const after=await dialogIs(['Save As'])
+  assert.equal(after.dialogHex,dlg.dialogHex);assert.equal(after.fileName,output)
+  policy();await win('POST',target+'/value',{value:['\uE007']})
+  await inApp()
+  console.log('Confirmed destination and return to SBLS')
+}
+const picker=(helper,title,dest)=>{
  policy()
  execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',file(helper+'.ps1'),exe,title,dest,resolve(file('.'))],{stdio:'inherit',timeout:40000})
 }
@@ -55,12 +132,14 @@ const open=async name=>{
  return holder
 }
 const png=async tag=>{
- const dest=file('out-'+process.env.DPI_TARGET+'-'+tag+'.png')
+ const dest=resolve(process.env.RUNNER_TEMP,'out-'+process.env.DPI_TARGET+'-'+tag+'.png')
  const panel=await open('Project File')
  await click(await inspect('return [...arguments[0].querySelectorAll("button")].find(e=>e.textContent.trim()==="Export PNG")',panel))
- native('export-dialog','Export PNG preflight',dest)
- native('file-dialog','Save As',dest)
- await wait(()=>{try{return readFileSync(dest).length>1000}catch{return false}},'export file')
+ await acceptExport(dest)
+ try{await waitFor('exported PNG',()=>existsSync(dest)&&readFileSync(dest).length>1000,30000)}catch(e){
+  console.log('Export status',await read('return [...document.querySelectorAll("[role=status], [role=alert], aside.sidebar details")].map(e=>e.innerText).filter(t=>/PNG|exported/i.test(t)).map(t=>t.slice(0,280))'))
+  throw e
+ }
  await sleep(360)
  const p=PNG.sync.read(readFileSync(dest)),digest=createHash('sha256').update(p.data).digest('hex')
  console.log('PNG',tag,p.width,p.height,digest)
@@ -93,8 +172,10 @@ try{
   const f=await focus()
   console.log('Home focus',JSON.stringify(f));assert.equal(f[0],id);assert(f[1]>=0&&f[2]<=f[3]&&f[4])
  }
+ const identity=native('identify');mainHwnd=identity.main;appPid=identity.pid
+ await prepareWindowsKeys();assert(winSession)
  await click(await css('[data-smoke-id=home-load-project]'))
- native('file-dialog','Open',file('pattern.sbls'))
+ picker('file-dialog','Open',file('pattern.sbls'))
  await wait(()=>css('.background-image-layer'),'patterned Disc')
  await sleep(500)
  const template=await open('Template')
@@ -124,5 +205,6 @@ try{
  console.log('PASS native keyboard, Disc Fit and decoded exports before and after resize')
 }finally{
  if(session)await req('DELETE','/session/'+session).catch(()=>{})
+ if(winDriver)winDriver.kill()
  driver.kill()
 }
