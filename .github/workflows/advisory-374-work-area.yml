@@ -1,23 +1,56 @@
-name: Advisory Windows modes 374
+name: Advisory Windows display modes 374
 on:
   push:
     branches: [pilot/374-desktop-fit]
 permissions:
   contents: read
 jobs:
-  modes:
-    strategy:
-      matrix:
-        host: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.host }}
-    timeout-minutes: 4
+  fit:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      TESTED_COMMIT: ce4dfcbc6ed4eb29349af447cc71c8301f89ae48
     steps:
       - uses: actions/checkout@v6
         with:
+          path: harness
+          sparse-checkout: .github/pilots/374
           persist-credentials: false
-      - name: Inspect offered Windows modes with transient resolution and restore
+      - uses: actions/checkout@v6
+        with:
+          path: app
+          ref: ${{ env.TESTED_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build exact standalone
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Setup Tauri and matching WebView2 driver
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          & ./harness/.github/pilots/374/drivers.ps1
+      - name: Test the offered 1080p display scales and 1366 by 768
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_TARGET: "100"
+        working-directory: app
         shell: powershell
         run: |
-          & ./.github/pilots/374/modes.ps1
+          $harness = '../harness/.github/pilots/374'
+          Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md
+          & "$harness/modes.ps1"

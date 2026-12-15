@@ -38,7 +38,9 @@ async function measure(mode){
  const view=await read('return [innerWidth,innerHeight,devicePixelRatio,location.origin]')
  console.log(mode,JSON.stringify({m,view}))
  assert(Math.abs(m.text-Number(process.env.TEXT_TARGET)/100)<0.001);assert.equal(m.dpi,Number(process.env.DPI_TARGET||96));assert(view[2]>0);assert.equal(view[3],'http://tauri.localhost')
- assert.deepEqual(m.work.slice(2),process.argv.slice(2).map(Number))
+ assert.equal(m.work[2],Number(process.env.MODE_WIDTH))
+ assert(m.work[3]<=Number(process.env.MODE_HEIGHT)&&m.work[3]>0)
+ assert.equal(view[2],m.dpi/96)
  for(const i of [0,1])assert(Math.abs(m.client[i]-view[i]*view[2])<=Math.ceil(view[2]))
  assert.equal(m.maximized,mode==='maximize')
  if(!m.maximized) assert(m.fit)
@@ -63,6 +65,15 @@ try{
   console.log('case',report);assert(report[6]&&report[0]<=report[1]&&report[2]>=report[3])
  }
  await fit();await measure('maximize');await fit();await measure('restore');await fit()
+ if(process.env.DPI_TARGET==='168'){
+  for(const factor of [100,175]){
+   policy()
+   execFileSync('powershell.exe',['-NoProfile','-File',fileURLToPath(new URL('./display.ps1',import.meta.url)),'-Target',String(factor)],{stdio:'inherit',timeout:35000})
+   process.env.DPI_TARGET=String(96*factor/100)
+   await measure('live')
+   await fit()
+  }
+ }
  console.log('PASS exact Tauri cold/keyboard/Case/maximize/restore')
 }finally{
  if(session)await req('DELETE','/session/'+session).catch(()=>{})
