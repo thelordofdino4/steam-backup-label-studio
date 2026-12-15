@@ -9,7 +9,8 @@ import { canQuickAddArtwork, caseQuickSurfaces, noteCommandLabel,
   type CaseQuickSurface, type PreviewCommand, type PreviewCommands } from '../../editor/previewQuickActions'
 import type { CaseInsertTemplateEditorActions } from '../../hooks/useCaseInsertTemplateEditor'
 import type { JewelCaseSpineEditorActions } from '../../hooks/useJewelCaseSpineEditor'
-import type { CaseInsertPreviewProps } from './CaseInsertPreview'
+import type { ProjectJewelCaseState } from '../../project/projectTypes'
+import type { CaseInsertTemplatePaneId } from '../../caseInsert/templateSurfaces'
 import { caseArtworkUploadId } from '../caseInsert/caseArtworkUploadId'
 
 export type CaseMenuOwners = {
@@ -35,10 +36,12 @@ function focusCard(surface: CaseQuickSurface, id: string, index: number) {
 }
 
 export function useCasePreviewCommands(
-  { caseInsert, activeTemplatePane, selectedTextTarget, onSelectedTextTargetChange, previewTextControlHandlers, menuOwners }:
-    Pick<CaseInsertPreviewProps, 'caseInsert' | 'activeTemplatePane' | 'selectedTextTarget' |
-      'onSelectedTextTargetChange' | 'previewTextControlHandlers' | 'menuOwners'>,
+  caseInsert: ProjectJewelCaseState,
+  activeTemplatePane: CaseInsertTemplatePaneId,
   layout: CaseInsertPreviewLayout,
+  onSelectedTextTargetChange: (target: CaseInsertPreviewTextTarget) => void,
+  enableText: (target: CaseInsertPreviewTextTarget, enabled: boolean) => void,
+  menuOwners?: CaseMenuOwners,
 ): PreviewCommands | undefined {
   const { spine, templates } = caseInsert
   const pending = useRef<{ surface: CaseQuickSurface; index: number; session?: string; id?: string } | null>(null)
@@ -55,7 +58,7 @@ export function useCasePreviewCommands(
     if (slot && (!request.id || slot.id === request.id)) focusCard(surface, slot.id, index)
   })
 
-  if (!menuOwners || selectedTextTarget) return
+  if (!menuOwners) return
   const { surface, navigate, addSlot, addSpineSlot, session } = menuOwners
   return hit => {
     const surfaces = caseQuickSurfaces(hit, activeTemplatePane, layout, surface === 'spine', spine.mirrored)
@@ -87,7 +90,7 @@ export function useCasePreviewCommands(
         const target: CaseInsertPreviewTextTarget = side
           ? { scope: 'spineTextBlock', side: face, textBlockId }
           : { scope: 'templateTextBlock', paneId: face, textBlockId }
-        if (!note.enabled) previewTextControlHandlers.onEnabledChange(target, true)
+        if (!note.enabled) enableText(target, true)
         onSelectedTextTargetChange(target)
       } })
       const affected = side ? getJewelCaseSpineEditSides(spine, face).map(key => spine[key]) : [owner]

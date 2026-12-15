@@ -182,10 +182,10 @@ export function CaseInsertPreview({
     ),
     [activePaneConfig.surfaceId, caseInsert],
   )
-  const commands = useCasePreviewCommands({
-    caseInsert, activeTemplatePane, selectedTextTarget, onSelectedTextTargetChange,
-    previewTextControlHandlers, menuOwners,
-  }, layout)
+  const commands = useCasePreviewCommands(
+    caseInsert, activeTemplatePane, layout, onSelectedTextTargetChange,
+    previewTextControlHandlers.onEnabledChange, selectedTextTarget ? undefined : menuOwners,
+  )
   const previewStyle = useMemo(
     () => ({
       '--case-insert-preview-aspect': `${layout.width} / ${layout.height}`,

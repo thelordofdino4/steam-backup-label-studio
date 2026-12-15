@@ -1,14 +1,22 @@
-import type { DiscPreviewProps } from './DiscPreview'
+import type { ProjectAdditionalArtwork } from '../../project/projectTypes'
 import { useOptionalEditorRoleFocus } from '../editor/editorRoleFocusContext'
 import { canQuickAddArtwork, discSettingsTarget, noteCommandLabel, type PreviewCommands, type PreviewCommand } from '../../editor/previewQuickActions'
 
+export type DiscMenuOwners = {
+  editNote: () => void
+  addArtwork: () => string | undefined
+  fitBackground?: PreviewCommand
+}
+
 export function useDiscPreviewCommands(
-  { artwork, discText, editorAffordances }: Pick<DiscPreviewProps, 'artwork' | 'discText' | 'editorAffordances'>,
+  group: ProjectAdditionalArtwork,
+  noteEnabled: boolean,
+  noteValue: string,
+  owners?: DiscMenuOwners,
 ): PreviewCommands | undefined {
   const focus = useOptionalEditorRoleFocus()
-  if (!editorAffordances || discText.selectedKey) return
-  const { addArtwork, editNote, fitBackground } = editorAffordances
-  const group = artwork.additionalArtwork
+  if (!owners) return
+  const { addArtwork, editNote, fitBackground } = owners
   return hit => {
     const commands: PreviewCommand[] = []
     const destination = discSettingsTarget(hit.id, group)
@@ -18,7 +26,7 @@ export function useDiscPreviewCommands(
     if (destination?.roleId === 'background-artwork' && fitBackground)
       commands.push(fitBackground)
     commands.push({
-      label: noteCommandLabel(discText.settings.customNote, discText.values.customNote),
+      label: noteCommandLabel(noteEnabled, noteValue),
       run: editNote,
     })
     if (canQuickAddArtwork(group.enabled, group.elements.length)) {

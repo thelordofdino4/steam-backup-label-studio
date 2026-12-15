@@ -1,5 +1,4 @@
-import { useDiscPreviewCommands } from './useDiscPreviewCommands'
-import type { PreviewCommand } from '../../editor/previewQuickActions'
+import { useDiscPreviewCommands, type DiscMenuOwners } from './useDiscPreviewCommands'
 import type { PreviewMovement } from '../../interaction/previewMovement'
 import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { shouldRenderTitleArtwork } from '../../project/projectTitleArtwork'
@@ -242,10 +241,7 @@ export type DiscPreviewProps = {
     safeInsetPercent: number
     physicalCenterHolePercent: number
   }
-  editorAffordances?: {
-    editNote: () => void
-    addArtwork: () => string | undefined
-    fitBackground?: PreviewCommand
+  editorAffordances?: DiscMenuOwners & {
     guidedPlaceholders: readonly DiscGuidedPlaceholderViewModel[]
     guidedWorkflow: DiscGuidedWorkflowState
     onOmitGuidedSlot: (slotId: DiscGuidedSlotId) => void
@@ -270,7 +266,10 @@ export function DiscPreview({
   guideOverlay,
   editorAffordances,
 }: DiscPreviewProps) {
-  const commands = useDiscPreviewCommands({ artwork, discText, editorAffordances })
+  const commands = useDiscPreviewCommands(
+    artwork.additionalArtwork, discText.settings.customNote, discText.values.customNote,
+    discText.selectedKey ? undefined : editorAffordances,
+  )
   useDiscInteractionCommit(artwork.titleArtwork, discText.values,
     shouldRenderTitleArtwork(artwork.titleArtwork),
     discText.settings.customNote && !isDiscTextHtmlEnabled(discText.htmlSources, 'customNote'))
