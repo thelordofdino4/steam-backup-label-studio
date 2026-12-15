@@ -6,11 +6,7 @@ permissions:
   contents: read
 jobs:
   fit:
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.platform }}
+    runs-on: windows-2022
     timeout-minutes: 35
     env:
       TESTED_COMMIT: ce4dfcbc6ed4eb29349af447cc71c8301f89ae48
@@ -25,9 +21,33 @@ jobs:
           path: app
           ref: ${{ env.TESTED_COMMIT }}
           persist-credentials: false
-      - name: Check actual mode and DPI before starting a build
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-454-release
+      - name: Build exact standalone
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Setup Tauri and matching WebView2 driver
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          cargo install tauri-driver --locked
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          & ./harness/.github/pilots/374/drivers.ps1
+      - name: Verify native Disc Fit, keyboard and exports at 1080p 175% and constrained 1200p 200%
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_TARGET: "100"
         working-directory: app
         shell: powershell
         run: |

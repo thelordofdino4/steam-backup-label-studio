@@ -93,29 +93,54 @@ function Get-WindowScale {
 }
 $original=Get-WindowScale
 if($original -ne 96){throw 'Expected initial 100%'}
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class DesktopFit {
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l,t,r,b; }
+  [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+  [DllImport("user32",SetLastError=true)] public static extern bool SystemParametersInfoW(uint op,uint unused,ref R r,uint flags);
+}
+'@
+function Get-WorkArea {
+ $r=New-Object DesktopFit+R
+ if(![DesktopFit]::SystemParametersInfoW(48,0,[ref]$r,0)){throw 'read work area failed'}
+ return $r
+}
+function Set-TransientReservation([DesktopFit+R]$r) {
+ if(![DesktopFit]::SystemParametersInfoW(47,0,[ref]$r,2)){throw 'temporary reservation failed'}
+ Start-Sleep -Milliseconds 350
+ $a=Get-WorkArea
+ "Actual work area $($a.l) $($a.t) $($a.r) $($a.b)"
+ if($a.l -ne $r.l -or $a.t -ne $r.t -or $a.r -ne $r.r -or $a.b -ne $r.b){throw 'work area update did not take effect'}
+}
 try {
  Set-ListedResolution 1920 1080
- Start-Process -FilePath 'ms-settings:display' -WindowStyle Hidden
- Start-Sleep -Seconds 6
- $windows=@($auto::RootElement.FindAll($child,$all) | Where-Object {$_.Current.Name -eq 'Settings'})
- if($windows.Count -ne 1){throw 'No unique Settings window'}
- $w=$windows[0]
- $combos=@($w.FindAll($desc,$all)|Where-Object {$_.Current.ControlType.ProgrammaticName -eq 'ControlType.ComboBox'})
- foreach($c in $combos){"ComboBox $($c.Current.Name) $($c.Current.AutomationId)"}
- $scale=@($combos | Where-Object {$_.Current.AutomationId -match 'ItemSizeOverride|DpiScaling|DisplayScale|ScaleFactor' -or $_.Current.Name -eq 'Scale' -or $_.Current.Name -like 'Change the size of text, apps*'})
- if($scale.Count -ne 1 -or !$scale[0].Current.IsEnabled){throw 'Scale selection unavailable'}
- $expand=$scale[0].GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
- $expand.Expand()
- Start-Sleep -Milliseconds 950
- $options=@($w.FindAll($desc,$all)|Where-Object {$_.Current.ControlType.ProgrammaticName -eq 'ControlType.ListItem' -and $_.Current.Name -match '^[0-9]+%'})
- foreach($o in $options){"DPI option $($o.Current.Name)"}
- $expand.Collapse()
- if(!$options.Count){throw 'No dropdown options found'}
- $null=Get-WindowScale
-}finally{
- [DisplayModes374]::SetTemporary($old)
- Start-Sleep -Seconds 3
- $restored=[DisplayModes374]::Read(-1)
- if((Get-WindowScale) -ne $original -or $restored.width -ne $old.width -or $restored.height -ne $old.height){throw 'Mode did not restore'}
- Write-Host 'Desktop restored'
+ Set-OfferedDpi 175
+ if((Get-WindowScale) -ne 168){throw 'Missing 175%'}
+ Test-CurrentMode
+ Set-OfferedDpi 100
+ Set-ListedResolution 1600 1200
+ Set-OfferedDpi 200
+ if((Get-WindowScale) -ne 192){throw 'Missing 200%'}
+ $prior=[DesktopFit]::SetThreadDpiAwarenessContext([IntPtr](-4))
+ $area=Get-WorkArea
+ try {
+   $limited=Get-WorkArea
+   if($limited.r -ne 1600 -or $limited.b -lt 984){throw 'Unexpected work area'}
+   $limited.b=984
+   Set-TransientReservation $limited
+   Test-CurrentMode
+ } finally {
+   try{Set-TransientReservation $area}finally{[void][DesktopFit]::SetThreadDpiAwarenessContext($prior)}
+ }
+} finally {
+ try{Set-OfferedDpi 100}
+ finally{
+  [DisplayModes374]::SetTemporary($old)
+  Start-Sleep -Seconds 3
+  $restored=[DisplayModes374]::Read(-1)
+  if((Get-WindowScale) -ne $original -or $restored.width -ne $old.width -or $restored.height -ne $old.height){throw 'Mode did not restore'}
+  Write-Host 'Desktop restored'
+ }
 }
