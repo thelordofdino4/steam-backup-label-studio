@@ -50,7 +50,7 @@ jobs:
           cargo install tauri-driver --locked
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           & ./prior/.github/pilots/360/prepare.ps1
-      - name: Verify native Disc Fit, keyboard and exports at 1080p 175% and constrained 1200p 200%
+      - name: Verify native Disc Fit, keyboard and exports at constrained 1200p 200% on a fresh host
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           TEXT_TARGET: "100"

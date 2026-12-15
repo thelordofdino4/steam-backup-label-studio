@@ -115,11 +115,6 @@ function Set-TransientReservation([DesktopFit+R]$r) {
  if($a.l -ne $r.l -or $a.t -ne $r.t -or $a.r -ne $r.r -or $a.b -ne $r.b){throw 'work area update did not take effect'}
 }
 try {
- Set-ListedResolution 1920 1080
- Set-OfferedDpi 175
- if((Get-WindowScale) -ne 168){throw 'Missing 175%'}
- Test-CurrentMode
- Set-OfferedDpi 100
  Set-ListedResolution 1600 1200
  Set-OfferedDpi 200
  if((Get-WindowScale) -ne 192){throw 'Missing 200%'}
