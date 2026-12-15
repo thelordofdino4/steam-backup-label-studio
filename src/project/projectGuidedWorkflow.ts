@@ -5,6 +5,8 @@ import {
 } from '../guidedPresets/discGuidedWorkflow.ts'
 import type { SavedDiscGuidedLayoutState } from './projectTypes.ts'
 
+import { readNamedGuidance, saveNamedGuidance } from '../guidedPresets/discNamedGuidance.ts'
+
 type UnknownRecord = Record<string, unknown>
 
 function asRecord(value: unknown): UnknownRecord | null {
@@ -14,8 +16,9 @@ function asRecord(value: unknown): UnknownRecord | null {
 }
 
 export function createSavedDiscGuidedLayout(
-  workflow: DiscGuidedWorkflowState,
+  workflow: DiscGuidedWorkflowState | null | undefined,
 ): SavedDiscGuidedLayoutState | null {
+  if (workflow?.named) return saveNamedGuidance(workflow.named)
   const normalized = normalizeDiscGuidedWorkflowState(workflow)
 
   if (!normalized.activeLayout) return null
@@ -35,6 +38,8 @@ export function restoreSavedDiscGuidedWorkflow(
 
   if (!guidedLayout) return INITIAL_DISC_GUIDED_WORKFLOW_STATE
 
+  const named = readNamedGuidance(guidedLayout)
+  if (named) return { ...INITIAL_DISC_GUIDED_WORKFLOW_STATE, named }
   return normalizeDiscGuidedWorkflowState({
     activeLayout: {
       id: guidedLayout.id,

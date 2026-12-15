@@ -12,6 +12,8 @@ const html = `<!doctype html><div id="root"></div><script type="module">
 import { act, createElement as h, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EditorNavigationRolePanel } from '/src/components/editor/EditorNavigationShell.tsx'
+import { EditorRoleFocusProvider } from '/src/components/editor/EditorRoleFocusProvider.tsx'
+import { DiscAdditionalArtworkRoleControls } from '/src/components/editor/DiscAdditionalArtworkRoleControls.tsx'
 import { EditorFeaturePanel } from '/src/components/editor/EditorPanel.tsx'
 import { OptionalFeatureSection } from '/src/components/editor/OptionalFeatureSection.tsx'
 import { RepeatedVisualElementCard } from '/src/components/sidebar/RepeatedVisualElementCard.tsx'
@@ -23,6 +25,17 @@ const initial = { enabled: false, label: 'Saved label', customImage: 'saved-imag
 const saved = Object.fromEntries(['Disc', 'Front', 'Back', 'left', 'right'].map(id => [id, { ...initial }]))
 function Fixture() {
   const [owners, setOwners] = useState(saved)
+  const [artEnabled, setArtEnabled] = useState(false)
+  const [pendingArt, setPendingArt] = useState([0, 1])
+  const artworkControls = {
+    projectAdditionalArtwork: { enabled: artEnabled, elements: [] },
+    handleAdditionalArtworkEnabledChange: setArtEnabled,
+    localSteamScreenshots: [], localSteamScreenshotThumbnails: {}, webArtworkDiscovery: { candidates: [] },
+  }
+  const presetGuides = pendingArt.map(i => ({
+    id: 'named:additionalArtwork:additionalArtwork:' + i, label: 'Additional Artwork ' + (i + 1),
+    omit: () => setPendingArt(current => current.filter(index => index !== i)),
+  }))
   const [mirrored, setMirrored] = useState(false)
   const [legacyOpen, setLegacyOpen] = useState(false)
   const sectionRef = useRef(null)
@@ -47,6 +60,9 @@ function Fixture() {
       h(EditorFeaturePanel, { title: 'Additional artwork' },
         h(RepeatedVisualElementCard, { title: 'Artwork item', label: 'Saved card', labelInputId: 'card-label', enabled: true, enableLabel: 'Show card', summary: 'Saved image', onEnabledChange: () => {}, onLabelChange: () => {} },
           h(EditorFeaturePanel, { title: 'Local file' }, h('button', { type: 'button' }, 'Choose saved-card artwork'))))),
+    h(EditorRoleFocusProvider, null,
+      h(EditorNavigationRolePanel, { label: 'Preset artwork role', smokeId: 'pending-art' },
+        h(DiscAdditionalArtworkRoleControls, { artworkControls, presetGuides }))),
     h(EditorFeaturePanel, { title: 'Standalone workflow', open: legacyOpen, onOpenChange: setLegacyOpen, detailsRef, summaryRef },
       h('button', { type: 'button' }, 'Workflow action')))
 }
@@ -89,6 +105,26 @@ test.beforeEach(async () => {
 const snapshot = () => page.evaluate(() => window.__inspector.snapshot())
 const role = label => page.locator('details').filter({ has: page.locator(':scope > summary').filter({ hasText: label + ' role' }) })
 async function openRole(label) { const panel = role(label); await panel.locator(':scope > summary').click(); return panel }
+
+test('pending preset artwork uses the enabled group, repeated cards and ordinary source sections', async () => {
+  const panel = await openRole('Preset artwork')
+  const toggle = panel.getByRole('checkbox', { name: 'Show additional artwork' })
+  const cards = panel.locator('details.repeated-visual-card')
+  assert.equal(await cards.count(), 0)
+  await toggle.check()
+  assert.deepEqual(await cards.locator('summary .repeated-visual-card-title').allTextContents(), ['Additional Artwork 1', 'Additional Artwork 2'])
+  const second = cards.nth(1)
+  assert.deepEqual(await second.getByRole('heading').allTextContents(), ['Imported Steam artwork', 'Web artwork', 'Local Steam screenshots', 'Local file'])
+  assert.equal(await second.locator('details').count(), 0)
+  await second.locator('summary').focus()
+  await page.keyboard.press('Space')
+  assert.equal(await second.getByRole('heading', { name: 'Local file' }).isVisible(), false)
+  await toggle.uncheck()
+  assert.equal(await cards.count(), 0)
+  await toggle.check()
+  await second.getByRole('button', { name: 'Remove Additional Artwork 2 from layout' }).click()
+  assert.deepEqual(await cards.locator('summary .repeated-visual-card-title').allTextContents(), ['Additional Artwork 1'])
+})
 
 for (const surface of ['Disc', 'Front', 'Back', 'Spine']) {
   test(`${surface} role exposes primary controls after one expansion without changing saved owners`, async () => {

@@ -39,6 +39,11 @@ import {
   type ImportedImageAsset,
 } from '../utils/importedImageAsset'
 
+import type { AdditionalArtworkSourceTarget, NamedGuideId } from '../presets/discNamedGuideSlots.ts'
+import { restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
+import { pendingNamedSlots } from '../guidedPresets/discNamedGuidance.ts'
+
+type GuideUpload = { slotId: NamedGuideId; group: ProjectAdditionalArtwork }
 type UseAdditionalArtworkOptions = {
   selectedDiscTemplate: DiscTemplate
   announceStatus: (message: string) => void
@@ -59,10 +64,15 @@ export function useAdditionalArtwork({
     [field.value, selectedDiscTemplate],
   )
 
-  function editCollection(update: (current: ProjectAdditionalArtwork) => ProjectAdditionalArtwork) {
+  function editCollection(update: (current: ProjectAdditionalArtwork) => ProjectAdditionalArtwork, guideId?: NamedGuideId) {
     if (finishOtherGesture && !finishOtherGesture()) return false
     return field.edit((root, session) => {
       if (session.revision !== renderedRevision || session.project.additionalArtwork !== field.value) return false
+      if (guideId) {
+        const named = restoreSavedDiscGuidedWorkflow(session.project.editor).named
+        if (!named || !pendingNamedSlots(named).some(slot => slot.kind === 'additionalArtwork' && slot.id === guideId)) return false
+        root.preferNamedGuide(session, guideId)
+      }
       const expectedGeneration = root.getStateSnapshot().generation
       const result = root.commitDiscEditorDocumentEdit({
         kind: 'additional-artwork', sessionId: session.id, expectedGeneration, group: update(projectAdditionalArtwork),
@@ -106,23 +116,36 @@ export function useAdditionalArtwork({
     field.value, asyncWork, 'image.disc-additional-artwork-import', announceStatus,
   )
 
-  function target(elementId: string) {
+  function prepareTarget(target: AdditionalArtworkSourceTarget) {
+    if (typeof target === 'string') return { elementId: target, laneId: target }
+    // Allocate only in the staged group. The checked image commit adopts it.
+    const group = addAdditionalArtworkElement(projectAdditionalArtwork, selectedDiscTemplate)
+    const elementId = group.elements[group.elements.length - 1].id
     return {
-      lane: `image:additional:${elementId}` as const,
+      elementId,
+      laneId: target.slotId,
+      guide: { slotId: target.slotId, group: updateAdditionalArtworkElementLabel(group, elementId, target.label) },
+    }
+  }
+
+  function imageTarget(elementId: string, laneId: string) {
+    return {
+      lane: `image:additional:${laneId}` as const,
       selectSize: (state: typeof field.value) => state?.elements?.find(element => element.id === elementId)?.imageSize,
       acceptedSize: (size: BackgroundImageSize | null | undefined) => size,
     }
   }
 
-  function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource) {
+  function adoptImage(elementId: string, importedImage: ImportedImageAsset, source: AdditionalArtworkImportSource, guide?: GuideUpload) {
     const accepted = editCollection(current =>
-      applyImportedAdditionalArtwork(current, elementId, importedImage, selectedDiscTemplate, source))
+      applyImportedAdditionalArtwork(guide?.group ?? current, elementId, importedImage, selectedDiscTemplate, source), guide?.slotId)
     return accepted ? field.readField()?.elements?.find(element => element.id === elementId)?.imageSize ?? null : null
   }
 
-  async function handleAdditionalArtworkUpload(elementId: string, event: ChangeEvent<HTMLInputElement>) {
+  async function handleAdditionalArtworkUpload(target: AdditionalArtworkSourceTarget, event: ChangeEvent<HTMLInputElement>) {
+    const { elementId, laneId, guide } = prepareTarget(target)
     await imageImport.upload({
-      ...target(elementId),
+      ...imageTarget(elementId, laneId),
       event,
       invalidFileMessage: 'Choose an image file for additional artwork.',
       successMessage: file => `Using ${file.name} as additional artwork.`,
@@ -130,43 +153,44 @@ export function useAdditionalArtwork({
         source: 'custom',
         sourceId: null,
         sourceLabel: file.name,
-      }),
+      }, guide),
     })
   }
 
   async function importArtworkSource(
-    elementId: string,
+    target: AdditionalArtworkSourceTarget,
     initialStage: 'download' | 'read',
     load: () => Promise<string>,
     source: AdditionalArtworkImportSource,
   ) {
+    const { elementId, laneId, guide } = prepareTarget(target)
     await imageImport.applySource({
-      ...target(elementId),
+      ...imageTarget(elementId, laneId),
       initialStage,
       read: async stage => createImportedImageAssetFromDataUrl(await load(), undefined, undefined, stage),
-      apply: image => adoptImage(elementId, image, source),
+      apply: image => adoptImage(elementId, image, source, guide),
       successMessage: `Using ${source.sourceLabel} as additional artwork.`,
     })
   }
 
-  function handleUseSteamArtworkAsAdditionalArtwork(elementId: string, asset: SteamArtworkAsset) {
-    return importArtworkSource(elementId, 'download', () => downloadSteamArtworkAsDataUrl(asset.url), {
+  function handleUseSteamArtworkAsAdditionalArtwork(target: AdditionalArtworkSourceTarget, asset: SteamArtworkAsset) {
+    return importArtworkSource(target, 'download', () => downloadSteamArtworkAsDataUrl(asset.url), {
       source: 'steam-artwork',
       sourceId: asset.id,
       sourceLabel: asset.label,
     })
   }
 
-  function handleUseLocalSteamScreenshotAsAdditionalArtwork(elementId: string, asset: LocalSteamScreenshotAsset) {
-    return importArtworkSource(elementId, 'read', () => readLocalImageAsDataUrl(asset.path), {
+  function handleUseLocalSteamScreenshotAsAdditionalArtwork(target: AdditionalArtworkSourceTarget, asset: LocalSteamScreenshotAsset) {
+    return importArtworkSource(target, 'read', () => readLocalImageAsDataUrl(asset.path), {
       source: 'local-steam-screenshot',
       sourceId: asset.id,
       sourceLabel: asset.label,
     })
   }
 
-  function handleUseWebArtworkCandidateAsAdditionalArtwork(elementId: string, candidate: RemoteLogoCandidate) {
-    return importArtworkSource(elementId, 'download', () => downloadRemoteLogoCandidateAsDataUrl(candidate), {
+  function handleUseWebArtworkCandidateAsAdditionalArtwork(target: AdditionalArtworkSourceTarget, candidate: RemoteLogoCandidate) {
+    return importArtworkSource(target, 'download', () => downloadRemoteLogoCandidateAsDataUrl(candidate), {
       source: 'web-artwork',
       sourceId: candidate.id,
       sourceLabel: candidate.label,

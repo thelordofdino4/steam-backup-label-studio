@@ -1,4 +1,9 @@
-import { readDiscPointLayout, type DiscPresetRatingLayoutPatch } from './discLayoutFootprint.ts'
+import { completeNamedGuideFills, applyDiscPresetSettings } from './discNamedGuideCompletion.ts'
+import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
+import { saveNamedGuidance, pendingNamedSlots } from '../guidedPresets/discNamedGuidance.ts'
+import { discPresetSiblingKeys, type DiscPresetSiblingFields } from './discPresetSiblingFields.ts'
+export type { DiscPresetSiblingFields } from './discPresetSiblingFields.ts'
+import { readDiscPointLayout } from './discLayoutFootprint.ts'
 import type { JewelCaseGuideId } from '../templates/caseInsertTemplates.ts'
 import { prepareCaseLegalSuggestion, prepareCaseSteamImport, type CaseSteamImport } from './caseSteamOperation.ts'
 import { readClosedDataFootprint } from './closedDocumentFootprint.ts'
@@ -121,12 +126,6 @@ export type ApplicationLifecycleCompositionRootOptions = Readonly<{
   onSubscriberError?: (error: unknown) => void
 }>
 
-const discPresetSiblingKeys = [
-  'titleArtwork', 'logoAssets', 'ratingBadge', 'mediaMark',
-  'platformMarks', 'technicalMarks', 'discText', 'additionalArtwork', 'discNumberArtwork', 'steamBackupLogo',
-] as const
-
-
 const presetCompanionKeys = new Set(['kind', 'fields', 'guidedLayout'])
 const guidedCompanionKeys = new Set(['kind', 'guidedLayout'])
 const optionalGuidedKey = new Set(['guidedLayout'])
@@ -138,8 +137,6 @@ function discRemainderOf(project: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(project).filter(([key]) => key !== 'background'))
 }
 
-type DiscPresetTextFields = Pick<NonNullable<SavedDiscProject['discText']>, 'layout' | 'settings' | 'styles'>
-type DiscPresetRatingFields = Readonly<{ layout: DiscPresetRatingLayoutPatch; uskLayout: DiscPresetRatingLayoutPatch }>
 type DiscSupplementalUskEdit = Readonly<{
   sessionId: ProjectSessionId
   expectedGeneration: number
@@ -181,12 +178,6 @@ function prepareDiscRatingProjection(
     uskBadge: { ...withValue.uskBadge, layout: accepted.uskBadge.layout },
   } }
 }
-export type DiscPresetSiblingFields = Partial<Pick<SavedDiscProject,
-  Exclude<typeof discPresetSiblingKeys[number], 'discText' | 'ratingBadge' | 'steamBackupLogo'>>> & {
-    steamBackupLogo?: Pick<SavedDiscProject['steamBackupLogo'], 'placement' | 'bannerColors' | 'lockupLayout'>
-    discText?: DiscPresetTextFields
-    ratingBadge?: DiscPresetRatingFields
-  }
 export type DiscBackgroundCompoundCompanion =
   | Readonly<{ kind: 'preset'; fields: DiscPresetSiblingFields; guidedLayout?: SavedDiscGuidedLayoutState | null }>
   | Readonly<{ kind: 'guided'; guidedLayout: SavedDiscGuidedLayoutState }>
@@ -205,6 +196,7 @@ type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGe
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
    Readonly<{ kind: 'reset-guided-progress' }> |
+   Readonly<{ kind: 'omit-named-slot'; slotId: NamedGuideId }> |
    Readonly<{ kind: 'edit-guided-slot'; action: 'omit' | 'include' | 'show-again'; slotId: DiscGuidedSlotId }>)
 
 export interface ApplicationLifecycleCompositionRoot {
@@ -236,6 +228,7 @@ export interface ApplicationLifecycleCompositionRoot {
   acknowledgeCaseSteamProjection(input: Readonly<{
     sessionId: ProjectSessionId; expectedGeneration: number; document: NormalizedCaseInsertProject
   }>): 'committed' | 'no-op' | 'stale' | 'invalid'
+  preferNamedGuide(session: DiscProjectSession, slotId: NamedGuideId): void
   commitDiscEditorDocumentEdit(edit: DiscEditorDocumentEdit): ReturnType<ApplicationLifecycleCompositionRoot['commitDiscBackground']>
   stepDiscDocumentHistory(input: Readonly<{
     sessionId: ProjectSessionId
@@ -662,6 +655,24 @@ export function createApplicationLifecycleCompositionRoot(
       state.visibleWorkspace === 'disc' && state.activeSession?.kind === 'disc'
   }
 
+  let preferredGuide: { sessionId: string; editor: DiscProjectSession['project']['editor']; slotId: NamedGuideId } | undefined
+  function commitDiscTransition(generation: number, transition: (state: ApplicationLifecycleState) => ApplicationLifecycleState,
+    policy: 'record-disc-transaction' | 'record-disc-transaction-with-projection') {
+    const basis = stateStore.getSnapshot()
+    const prior = basis.state.activeSession
+    if (basis.generation !== generation || prior?.kind !== 'disc' || !prior.project.editor?.guidedLayout?.namedLayout)
+      return stateStore.commitTransition(generation, transition, policy)
+    const prepared = transition(basis.state)
+    const accepted = prepared.activeSession
+    if (accepted?.kind !== 'disc' || accepted.id !== prior.id || accepted.revision !== prior.revision + 1)
+      return stateStore.commitTransition(generation, () => prepared, policy)
+    const selected = preferredGuide?.sessionId === prior.id && preferredGuide.editor === prior.project.editor ? preferredGuide.slotId : undefined
+    const fitted = completeNamedGuideFills(prior.project, accepted.project, selected)
+    if (fitted === accepted.project) return stateStore.commitTransition(generation, () => prepared, policy)
+    return stateStore.commitTransition(generation, state => replaceActiveDiscDocumentHead(state, prior, fitted),
+      'record-disc-transaction-with-projection')
+  }
+
   const root: ApplicationLifecycleCompositionRoot = Object.freeze({
     getLifecycleState: () => stateStore.getSnapshot().state,
     getStateSnapshot: () => stateStore.getSnapshot(),
@@ -760,6 +771,11 @@ export function createApplicationLifecycleCompositionRoot(
       if (input.document !== current.project) return 'invalid'
       return stateStore.acknowledgeDocumentProjection(snapshot.generation, 'caseInsert').status
     },
+    preferNamedGuide(session: DiscProjectSession, slotId: NamedGuideId) {
+      if (stateStore.getSnapshot().state.activeSession === session && session.project.editor?.guidedLayout?.namedLayout) {
+        preferredGuide = { sessionId: session.id, editor: session.project.editor, slotId }
+      }
+    },
     commitDiscEditorDocumentEdit(edit: DiscEditorDocumentEdit) {
       if (!canCommitDiscBackground()) return 'unavailable'
       const snapshot = stateStore.getSnapshot()
@@ -772,31 +788,31 @@ export function createApplicationLifecycleCompositionRoot(
             sessionId: edit.sessionId, expectedRevision: edit.expectedRevision, after: edit.after,
           })
           if (prepared.status !== 'prepared') return prepared.status
-          return stateStore.commitTransition(snapshot.generation, () => prepared.state,
+          return commitDiscTransition(snapshot.generation, () => prepared.state,
             'record-disc-transaction-with-projection').status
         }
         if (edit.kind === 'media-mark' || edit.kind === 'platform-marks' || edit.kind === 'company-logos') {
           const project = replaceCapturedDiscBrandingMark(session.project, edit)
           const policy = project.editor === session.project.editor ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }
         if (edit.kind === 'technical-marks') {
           const project = replaceCapturedDiscTechnicalMarks(session.project, edit.marks)
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), 'record-disc-transaction').status
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), 'record-disc-transaction').status
         }
         if (edit.kind === 'title-artwork') {
           const project = replaceCapturedDiscTitleArtwork(session.project, edit)
           const policy = project.editor === session.project.editor ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }
         if (edit.kind === 'additional-artwork') {
           const project = replaceCapturedDiscAdditionalArtwork(session.project, edit.group)
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction').status
         }
         if (edit.kind === 'metadata-suggestions') {
           const project = replaceCapturedDiscMetadataSuggestions(session.project, edit)
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction-with-projection').status
         }
         if (edit.kind === 'text-appearance' || edit.kind === 'text-content' || edit.kind === 'text-visibility' || edit.kind === 'game-text-field' || edit.kind === 'primary-rating' || edit.kind === 'rating-appearance') {
@@ -805,7 +821,7 @@ export function createApplicationLifecycleCompositionRoot(
             replaceCapturedDiscRating(session.project, edit)
           const policy = session.project.editor === project.editor
             ? 'record-disc-transaction' : 'record-disc-transaction-with-projection'
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), policy).status
         }
         const remainder = discRemainderOf(session.project)
         if (edit.kind === 'flip-banner') {
@@ -817,7 +833,7 @@ export function createApplicationLifecycleCompositionRoot(
           const prepared = replaceActiveDiscRemainder(snapshot.state, session, remainder).activeSession
           if (prepared?.kind !== 'disc') return 'invalid'
           const project = flipCapturedDiscBanner(prepared.project, edit.placement)
-          return stateStore.commitTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
             'record-disc-transaction-with-projection').status
         }
         if (edit.kind === 'template') {
@@ -833,6 +849,12 @@ export function createApplicationLifecycleCompositionRoot(
               layout.enabled !== artwork.layout.enabled) return 'invalid'
           if (normalizedProjectValueMatches(artwork.layout, layout)) return 'no-op'
           Object.assign(remainder, { titleArtwork: { ...artwork, layout } })
+        } else if (edit.kind === 'omit-named-slot') {
+          const named = restoreSavedDiscGuidedWorkflow(session.project.editor).named
+          if (!named || !pendingNamedSlots(named).some(slot => slot.id === edit.slotId)) return 'no-op'
+          remainder.editor = { ...session.project.editor, guidedLayout: saveNamedGuidance({
+            ...named, omittedSlotIds: [...named.omittedSlotIds, edit.slotId],
+          }) }
         } else if (edit.kind === 'reset-guided-progress' || edit.kind === 'edit-guided-slot') {
           const workflow = restoreSavedDiscGuidedWorkflow(session.project.editor)
           const result = edit.kind === 'reset-guided-progress' ? resetDiscGuidedProgress(workflow) :
@@ -846,7 +868,7 @@ export function createApplicationLifecycleCompositionRoot(
           Object.assign(remainder, { editor: { ...session.project.editor, guidedLayout } })
         } else return 'invalid'
         const prepared = replaceActiveDiscRemainder(snapshot.state, session, remainder)
-        return stateStore.commitTransition(snapshot.generation, () => prepared, 'record-disc-transaction-with-projection').status
+        return commitDiscTransition(snapshot.generation, () => prepared, 'record-disc-transaction-with-projection').status
       } catch {
         return 'invalid'
       }
@@ -883,7 +905,7 @@ export function createApplicationLifecycleCompositionRoot(
           uskBadge: { ...defaults.uskBadge, ...current?.uskBadge, layout: supplemental, ratingValue },
         } })
         const prepared = replaceActiveDiscRemainder(snapshot.state, session, remainder)
-        return stateStore.commitTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
+        return commitDiscTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
       } catch {
         return 'invalid'
       }
@@ -932,8 +954,7 @@ export function createApplicationLifecycleCompositionRoot(
       if (session.id !== edit.sessionId || session.revision !== edit.expectedRevision) return 'stale'
       try {
         const project = replaceCapturedDiscSetting(session.project, edit.operation)
-        return stateStore.commitTransition(snapshot.generation,
-          state => replaceActiveDiscDocumentHead(state, session, project), 'record-disc-transaction').status
+        return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project), 'record-disc-transaction').status
       } catch {
         return 'invalid'
       }
@@ -946,7 +967,7 @@ export function createApplicationLifecycleCompositionRoot(
       if (session.id !== edit.sessionId || session.revision !== edit.expectedRevision) return 'stale'
       try {
         const prepared = editDiscBackground(snapshot.state, edit)
-        return stateStore.commitTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
+        return commitDiscTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
       } catch {
         return 'invalid'
       }
@@ -961,6 +982,7 @@ export function createApplicationLifecycleCompositionRoot(
         if (edit.operation.kind !== 'asset' && edit.operation.kind !== 'visibility') return 'invalid'
         const envelope = readClosedDataFootprint(companion, presetCompanionKeys, optionalGuidedKey)
         if (!envelope || (envelope.kind !== 'preset' && envelope.kind !== 'guided')) return 'invalid'
+        let settings = session.project
         const remainder = discRemainderOf(session.project)
         if (envelope.kind === 'preset') {
           const fields = readClosedDataFootprint(envelope.fields, presetSiblingFootprint)
@@ -993,7 +1015,12 @@ export function createApplicationLifecycleCompositionRoot(
               },
             } })
           }
+          settings = applyDiscPresetSettings(session.project, fields as DiscPresetSiblingFields)
           Object.assign(remainder, directFields)
+          if (settings !== session.project) {
+            remainder.steamBackupLogo = settings.steamBackupLogo
+            if (settings.discNumberArtwork) remainder.discNumberArtwork = settings.discNumberArtwork
+          }
         } else if (Object.keys(envelope).some(key => !guidedCompanionKeys.has(key)) ||
                    envelope.guidedLayout === undefined || envelope.guidedLayout === null) {
           return 'invalid'
@@ -1008,8 +1035,12 @@ export function createApplicationLifecycleCompositionRoot(
             Object.assign(remainder, { editor: { ...session.project.editor, guidedLayout: envelope.guidedLayout } })
           }
         }
-        const prepared = replaceActiveDiscRemainder(snapshot.state, session, remainder, edit)
-        return stateStore.commitTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
+        const settingsSession = settings === session.project ? session : { ...session, project: settings }
+        const state = settingsSession === session ? snapshot.state : { ...snapshot.state, activeSession: settingsSession }
+        const prepared = replaceActiveDiscRemainder(state, settingsSession, remainder, edit)
+        if (settings !== session.project && prepared === state)
+          return stateStore.commitTransition(snapshot.generation, base => replaceActiveDiscDocumentHead(base, session, settings), 'record-disc-transaction').status
+        return commitDiscTransition(snapshot.generation, () => prepared, 'record-disc-transaction').status
       } catch {
         return 'invalid'
       }

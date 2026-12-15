@@ -275,6 +275,7 @@ export function LogoAssetControls({
     <OptionalFeatureSection
       className="logo-asset-card"
       enabled={layout.enabled}
+      enableControlId={`disc-${logoKey}-logo-enable`}
       enableControlRef={enableControlRef}
       enableLabel={`Show ${label.toLowerCase()} logo`}
       onEnabledChange={(enabled) =>
@@ -310,6 +311,7 @@ export function LogoAssetControls({
       <button
         className="secondary-button icon-text-button"
         type="button"
+        id={`disc-${logoKey}-logo-add`}
         onClick={() => handleAddAdditionalLogoAsset(logoKey)}
       >
         <PlusIcon />

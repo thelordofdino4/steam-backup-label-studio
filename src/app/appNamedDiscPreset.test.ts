@@ -3,18 +3,22 @@ import test from 'node:test'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import { createLoadedProjectSession } from '../lifecycle/projectSession.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
+import { readDiscUserPresetOwners } from './appDiscUserPresetOwners.ts'
+import { restoreSavedDiscGuidedWorkflow, createSavedDiscGuidedLayout } from '../project/projectGuidedWorkflow.ts'
+import { pendingNamedSlots } from '../guidedPresets/discNamedGuidance.ts'
+import { addAdditionalArtworkElement } from '../project/projectAdditionalArtwork.ts'
 import { DEFAULT_ADDITIONAL_ARTWORK_FRAME } from '../project/additionalArtworkFrame.ts'
 import { discTemplates } from '../templates/discTemplateStateModel.ts'
 import { isNamedDiscPreset, type NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { captureCurrentDiscPreset, applyNamedDiscPreset } from './appNamedDiscPreset.ts'
 
 const stock = discTemplates.standardPrintableDisc
-function project(name: string, count: number, x: number) {
+function project(name: string, count: number, x: number, artworkEnabled = true) {
   const saved = createBlankDiscSavedProject()
   saved.metadata!.title = name
   saved.discText = { ...saved.discText, settings: { title: true, subtitle: false },
     htmlSources: { title: '<b>' + name + '</b>' }, styles: { title: { color: name === 'A' ? '#224488' : '#bb3344' } } }
-  saved.additionalArtwork = { enabled: true, elements: Array.from({ length: count }, (_, i) => ({
+  saved.additionalArtwork = { enabled: artworkEnabled, elements: Array.from({ length: count }, (_, i) => ({
     id: name + i, label: name, source: 'custom', sourceId: name + i, sourceLabel: name,
     imageDataUrl: 'data:image/png;base64,' + (name === 'A' ? 'AA==' : 'AQ=='), imageSize: { width: 40, height: 20 },
     layout: { enabled: true, x: x + i, y: 20, scale: 0.6 },
@@ -46,7 +50,7 @@ test('named layout captures A without edits, applies only included slots to B in
   assert.equal(b.read(), original)
   const applied = apply()
   assert.ok(applied.ok)
-  assert.match(applied.message, /Skipped 2 unmatched slots/)
+  assert.match(applied.message, /fill 2 empty slots/)
   const edited = b.read()
   assert.equal(edited.revision, original.revision + 1)
   assert.deepEqual(edited.project.discText?.htmlSources, original.project.discText?.htmlSources)
@@ -70,3 +74,72 @@ test('named layout captures A without edits, applies only included slots to B in
   assert.equal(step('redo'), 'committed')
   assert.equal(b.read().project, edited.project)
 })
+
+test('fresh named Apply, Choose artwork 2 first, omit artwork 1, and portable unfinished guidance', () => {
+  const a = project('A', 2, 42), b = project('B', 0, 17, false)
+  const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
+  layout.titleArtwork = { x: 35, y: 24, scale: 0.8 }
+  layout.text = []
+  const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8',
+    name: 'Guided layout', layout }
+  assert.equal(applyNamedDiscPreset(b.root, b.read(), stock, preset, () => {}).ok, true)
+  const named = () => restoreSavedDiscGuidedWorkflow(b.read().project.editor).named!
+  const guides = () => pendingNamedSlots(named())
+  const first = guides().find(slot => slot.label === 'Additional Artwork 1')!
+  const second = guides().find(slot => slot.label === 'Additional Artwork 2')!
+  assert.ok(first && second)
+  assert.equal(b.read().project.additionalArtwork?.enabled, true)
+  assert.equal(b.read().project.additionalArtwork?.elements?.length, 0)
+  const hidden = project('Hidden', 1, 40, false)
+  assert.ok(applyNamedDiscPreset(hidden.root, hidden.read(), stock, preset, () => {}).ok)
+  assert.equal(hidden.read().project.additionalArtwork?.enabled, false)
+  assert.equal(b.read().project.titleArtwork?.imageDataUrl ?? null, null)
+  const roundTrip = restoreSavedDiscGuidedWorkflow(JSON.parse(JSON.stringify(b.read().project.editor)))
+  assert.deepEqual(createSavedDiscGuidedLayout(roundTrip), b.read().project.editor?.guidedLayout)
+  b.root.preferNamedGuide(b.read(), second.id)
+  const group = addAdditionalArtworkElement(readDiscUserPresetOwners(b.read().project, stock).projectAdditionalArtwork)
+  const commit = () => b.root.commitDiscEditorDocumentEdit({ kind: 'additional-artwork', sessionId: b.read().id,
+    expectedGeneration: b.root.getStateSnapshot().generation, group })
+  assert.equal(commit(), 'committed')
+  assert.ok(guides().some(slot => slot.id === second.id))
+  group.elements[0].imageDataUrl = 'data:image/png;base64,AQ=='
+  group.elements[0].imageSize = { width: 40, height: 20 }
+  assert.equal(commit(), 'committed')
+  const filled = b.read().project.additionalArtwork!.elements![0]!
+  assert.equal(filled.id, group.elements[0].id)
+  assert.equal(filled.imageDataUrl, group.elements[0].imageDataUrl)
+  assert.equal(filled.layout!.x, 43)
+  assert.equal(filled.frame!.shape, 'circle')
+  assert.ok(guides().some(slot => slot.id === first.id))
+  assert.ok(!guides().some(slot => slot.id === second.id))
+  assert.equal(b.root.acknowledgeDiscDocumentRender({ sessionId: b.read().id, expectedGeneration: b.root.getStateSnapshot().generation,
+    project: b.read().project }), 'committed')
+  assert.equal(b.root.commitDiscEditorDocumentEdit({ kind: 'omit-named-slot', slotId: first.id, sessionId: b.read().id,
+    expectedGeneration: b.root.getStateSnapshot().generation }), 'committed')
+  assert.deepEqual(guides().map(slot => slot.label), ['Game Title Artwork'])
+  const malformed = structuredClone(createSavedDiscGuidedLayout(roundTrip))!
+  ;(malformed.namedLayout as typeof layout).additionalArtwork[0] = { ...layout.additionalArtwork[0], imageDataUrl: 'unexpected' } as never
+  assert.equal(restoreSavedDiscGuidedWorkflow({ guidedLayout: malformed }).named, undefined)
+})
+
+test('enabling an unfilled named text slot keeps the guide until accepted destination copy exists', () => {
+  const a = project('A', 0, 40), b = project('B', 0, 16)
+  const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
+  const title = layout.text[0]
+  layout.text = [{ ...title, role: 'customNote' }]
+  const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8',
+    name: 'Text guide', layout }
+  assert.ok(applyNamedDiscPreset(b.root, b.read(), stock, preset, () => {}).ok)
+  const remaining = () => pendingNamedSlots(restoreSavedDiscGuidedWorkflow(b.read().project.editor).named!)
+  assert.ok(remaining().some(slot => slot.role === 'customNote'))
+  const basis = () => ({ sessionId: b.read().id, expectedGeneration: b.root.getStateSnapshot().generation })
+  assert.equal(b.root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'text-visibility', key: 'customNote',
+    enabled: true, completeSlot: false }), 'committed')
+  assert.ok(remaining().some(slot => slot.role === 'customNote'))
+  assert.equal(b.root.commitDiscEditorDocumentEdit({ ...basis(), kind: 'text-content', key: 'customNote',
+    value: 'Destination copy', html: null, completeSlot: false }), 'committed')
+  assert.ok(!remaining().some(slot => slot.role === 'customNote'))
+  assert.equal(b.read().project.discText?.values?.customNote, 'Destination copy')
+  assert.equal(b.read().project.discText?.styles?.customNote?.color, '#224488')
+})
+

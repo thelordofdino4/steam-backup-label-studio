@@ -324,7 +324,7 @@ Image dimensions and active-content bounds belong to the destination artwork.
 The Disc owner has no separately authored rectangular viewport ratio to capture.
 The Case reserved viewport is a separate owner.
 
-Only included source roles contribute slots. A disabled subtitle contributes no text slot. Each included additional artwork contributes one slot with its own placement and frame. Destinations retain their item visibility, text, images and identifiers. Repeated artwork and logos match existing usable items by role and order. Apply reports skipped source slots and leaves extra destination items alone. The named library lives on the device and survives restarting the app.
+Only included source roles contribute slots. A disabled subtitle contributes no text slot. Each included additional artwork contributes one slot with its own placement and frame. Destinations retain their item visibility, text, images and identifiers. Repeated artwork and logos match existing usable items by role and order. On Disc, Apply fits matching destination items immediately and shows a labeled canvas guide for each remaining captured slot. Choose a guide to reach its owner control or remove it from the layout. A fresh Disc with captured additional artwork enables that role and lists each missing image in the Additional Artwork panel. Sidebar and canvas address the same slot. A file becomes an artwork item after successful import. Adding content fits the newly populated item once. Extra destination items keep their own layout. The named library lives on the device and survives restarting the app.
 
 The capture copies the scalar layout values into fresh slots. The source
 project's names, object IDs, text, HTML, metadata, source bindings and image

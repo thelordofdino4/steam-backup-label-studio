@@ -1,8 +1,7 @@
 import { readDiscBannerSettings } from '../branding/discBannerAppearance.ts'
 import { normalizeProjectDiscNumberArtwork } from '../discText/discNumberArtwork.ts'
-import { readCommittedDiscTextLayout } from '../discText/committedContent.ts'
-import { normalizeDiscTextSettings } from '../discText/index.ts'
-import { normalizeDiscTextStyles } from '../discText/styles.ts'
+import { createDiscTextContentSelector, readCommittedDiscTextLayout } from '../discText/committedContent.ts'
+import { isDiscGuidedTextOwnerSatisfied } from '../guidedPresets/discGuidedCompletion.ts'
 import { readDiscBackgroundAsset } from '../image/discBackgroundAsset.ts'
 import type { CommittedDiscProject } from '../lifecycle/canonicalProject.ts'
 import type { DiscLayoutOwners } from '../presets/discUserPresetLayout.ts'
@@ -20,7 +19,9 @@ import type { DiscTemplate } from '../types/template.ts'
 export function readDiscUserPresetOwners(project: CommittedDiscProject, template: DiscTemplate): DiscLayoutOwners {
   const banner = project.steamBackupLogo
   const metadata = project.metadata ?? createDefaultProjectMetadata()
+  const text = createDiscTextContentSelector()(project.discText, project.game.selectedSteamGame?.appId, metadata)
   return {
+    hasPrintedText: key => isDiscGuidedTextOwnerSatisfied({ metadata, discText: text }, key),
     isBackgroundArtworkEnabled: project.background.enabled ?? true,
     backgroundImageUrl: readDiscBackgroundAsset(project.background.asset),
     backgroundScale: project.background.scale, backgroundOffset: project.background.offset,
@@ -32,8 +33,8 @@ export function readDiscUserPresetOwners(project: CommittedDiscProject, template
     projectTechnicalMarks: readCommittedTechnicalMarks(project.technicalMarks, template),
     projectAdditionalArtwork: normalizeProjectAdditionalArtwork(project.additionalArtwork, template),
     discTextLayout: readCommittedDiscTextLayout(project.discText?.layout, banner.placement, template),
-    discTextStyles: normalizeDiscTextStyles(project.discText?.styles),
-    discTextSettings: normalizeDiscTextSettings(project.discText?.settings),
+    discTextStyles: text.styles,
+    discTextSettings: text.settings,
     projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(project.discNumberArtwork),
     steamLogoPlacement: banner.placement, ...readDiscBannerSettings(banner),
   }

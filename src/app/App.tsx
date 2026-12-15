@@ -8,6 +8,7 @@ import { normalizeProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalArtwork.ts'
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
 import { usePresetHistory } from '../hooks/usePresetHistory.ts'
+import { isNamedArtworkGuideId } from '../presets/discNamedGuideSlots.ts'
 import { applyNamedDiscPreset, captureCurrentDiscPreset } from './appNamedDiscPreset.ts'
 import type { NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
@@ -990,6 +991,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     workflow: discGuidedWorkflow,
     activePresetState: activeDiscPreset.activePresetState,
     resetProgress: () => handleDiscGuidedDocumentEdit({ kind: 'reset-guided-progress' }),
+    namedActions: {
+      choose: slotId => {
+        if (!renderedDisc) return
+        applicationLifecycleRoot.preferNamedGuide(renderedDisc, slotId)
+        if (isNamedArtworkGuideId(slotId) && !projectAdditionalArtwork.enabled) handleAdditionalArtworkEnabledChange(true)
+      },
+      omit: slotId => handleDiscGuidedDocumentEdit({ kind: 'omit-named-slot', slotId }),
+    },
     editSlot: (action, slotId) => handleDiscGuidedDocumentEdit({ kind: 'edit-guided-slot', action, slotId }),
   })
 
@@ -1033,7 +1042,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
   }
 
-  function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' }>) {
+  function handleDiscGuidedDocumentEdit(operation: Extract<DiscEditorDocumentOperation, { kind: 'reset-guided-progress' | 'edit-guided-slot' | 'omit-named-slot' }>) {
     if (finishBackgroundDrag().status !== 'success') return
     const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
     if (!basis) return
@@ -2423,6 +2432,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             ) : section.id === 'additional-artwork' ? (
               <DiscAdditionalArtworkRoleControls
                 artworkControls={artworkPanelProps}
+                presetGuides={discGuidedPlaceholderPreview.artworkGuides}
               />
             ) : section.id === 'additional-text' ? (
               <DiscAdditionalTextRoleControls textControls={textPanelProps} />

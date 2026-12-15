@@ -1,3 +1,4 @@
+import type { AdditionalArtworkSourceTarget } from '../../../presets/discNamedGuideSlots.ts'
 import type { EditorRangePointerGesture } from '../../editor/EditorRangeField'
 import type { ChangeEvent } from 'react'
 import type {
@@ -77,19 +78,19 @@ export type ArtworkPanelProps = {
   handleAdditionalArtworkEnabledChange: (enabled: boolean) => void
   handleAddAdditionalArtworkElement: () => void
   handleAdditionalArtworkUpload: (
-    elementId: string,
+    target: AdditionalArtworkSourceTarget,
     event: ChangeEvent<HTMLInputElement>,
   ) => void | Promise<void>
   handleUseSteamArtworkAsAdditionalArtwork: (
-    elementId: string,
+    target: AdditionalArtworkSourceTarget,
     asset: SteamArtworkAsset,
   ) => void | Promise<void>
   handleUseWebArtworkCandidateAsAdditionalArtwork: (
-    elementId: string,
+    target: AdditionalArtworkSourceTarget,
     candidate: RemoteLogoCandidate,
   ) => void | Promise<void>
   handleUseLocalSteamScreenshotAsAdditionalArtwork: (
-    elementId: string,
+    target: AdditionalArtworkSourceTarget,
     asset: LocalSteamScreenshotAsset,
   ) => void | Promise<void>
   artworkRangeGesture?: (id: string, ...target: ['layout', AdditionalArtworkLayoutField] | ['frame', AdditionalArtworkFrameField]) => EditorRangePointerGesture

@@ -23,6 +23,11 @@ import {
 import type { DiscGuidedSlotId } from '../../guidedPresets/discGuidedSlots.ts'
 import { useEditorRoleFocus } from '../editor/editorRoleFocusContext.ts'
 
+type CanvasSlotId = DiscGuidedPlaceholderViewModel['slotId']
+function isBuiltInSlot(slotId: CanvasSlotId): slotId is DiscGuidedSlotId {
+  return !slotId.startsWith('named:')
+}
+
 type DiscGuidedPlaceholderActionsProps = {
   placeholders: readonly DiscGuidedPlaceholderViewModel[]
   workflowRevision: object
@@ -36,6 +41,7 @@ type DiscGuidedPlaceholderSetupMenuProps = {
   menuId: string
   onClose: () => void
   onOmit: () => void
+  onNamedSetup?: () => void
   onSetup: (action: DiscGuidedSetupAction) => void
 }
 
@@ -75,6 +81,7 @@ export function DiscGuidedPlaceholderSetupMenu({
   onClose,
   onOmit,
   onSetup,
+  onNamedSetup,
 }: DiscGuidedPlaceholderSetupMenuProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape') return
@@ -95,6 +102,11 @@ export function DiscGuidedPlaceholderSetupMenu({
     >
       <p>{actionViewModel.setup.label}</p>
       <div className="disc-guided-placeholder-setup-actions">
+        {actionViewModel.namedAction && (
+          <button type="button" role="menuitem" ref={firstItemRef} onClick={onNamedSetup}>
+            {actionViewModel.namedAction.label}
+          </button>
+        )}
         {actionViewModel.setup.actions.map((action, index) => (
           <button
             key={action.id}
@@ -127,13 +139,13 @@ export function DiscGuidedPlaceholderActions({
 }: DiscGuidedPlaceholderActionsProps) {
   const { requestRoleFocus } = useEditorRoleFocus()
   const menuId = `disc-guided-placeholder-setup-${useId().replaceAll(':', '')}`
-  const originButtonRefs = useRef(new Map<DiscGuidedSlotId, HTMLButtonElement>())
+  const originButtonRefs = useRef(new Map<CanvasSlotId, HTMLButtonElement>())
   const firstMenuItemRef = useRef<HTMLButtonElement | null>(null)
-  const pendingFocusSlotIdsRef = useRef<readonly DiscGuidedSlotId[] | null>(null)
+  const pendingFocusSlotIdsRef = useRef<readonly CanvasSlotId[] | null>(null)
   const previousWorkflowRevisionRef = useRef(workflowRevision)
-  const previousOpenSlotIdRef = useRef<DiscGuidedSlotId | null>(null)
+  const previousOpenSlotIdRef = useRef<CanvasSlotId | null>(null)
   const [openMenu, setOpenMenu] = useState<Readonly<{
-    slotId: DiscGuidedSlotId
+    slotId: CanvasSlotId
   }> | null>(null)
   const openSlotId = openMenu?.slotId ?? null
   const actions = useMemo(
@@ -233,7 +245,8 @@ export function DiscGuidedPlaceholderActions({
 
     pendingFocusSlotIdsRef.current = [...nextSlotIds, ...previousSlotIds]
     setOpenMenu(null)
-    onOmitSlot(openAction.slotId)
+    if (openAction.namedAction) openAction.namedAction.omit()
+    else if (isBuiltInSlot(openAction.slotId)) onOmitSlot(openAction.slotId)
   }
 
   if (actions.length === 0) {
@@ -298,6 +311,10 @@ export function DiscGuidedPlaceholderActions({
           onClose={closeMenuAndReturnFocus}
           onOmit={omitOpenSlot}
           onSetup={dispatchSetupAction}
+          onNamedSetup={() => {
+            setOpenMenu(null)
+            openAction.namedAction?.activate(requestRoleFocus)
+          }}
         />
       ) : null}
     </>

@@ -1,4 +1,5 @@
-import type { ComponentType, Ref } from 'react'
+import type { AdditionalArtworkSourceTarget } from '../../../presets/discNamedGuideSlots.ts'
+import type { ComponentType, ReactNode, Ref } from 'react'
 import { getAdditionalArtworkLayoutSliderRanges } from '../../../layout/discElementSafeZone'
 import {
   ADDITIONAL_ARTWORK_SCALE_MAX,
@@ -76,17 +77,41 @@ export type AdditionalArtworkElementControlsProps = Pick<
   uploadControlRef?: Ref<HTMLInputElement>
 }
 
-export function AdditionalArtworkElementControls({
-  element,
-  elementIndex,
+type AdditionalArtworkSourcesProps = Pick<ArtworkPanelProps,
+  | 'selectedSteamGame'
+  | 'webArtworkDiscovery'
+  | 'localSteamScreenshots'
+  | 'localSteamScreenshotThumbnails'
+  | 'hasCheckedLocalSteamScreenshots'
+  | 'isLocalSteamScreenshotsLoading'
+  | 'handleFindWebArtworkCandidates'
+  | 'handleAdditionalArtworkUpload'
+  | 'handleUseSteamArtworkAsAdditionalArtwork'
+  | 'handleUseWebArtworkCandidateAsAdditionalArtwork'
+  | 'handleFindLocalSteamScreenshots'
+  | 'handleOpenLocalSteamScreenshotFolder'
+  | 'handleUseLocalSteamScreenshotAsAdditionalArtwork'
+> & {
+  target: AdditionalArtworkSourceTarget
+  title: string
+  uploadId: string
+  hasImage: boolean
+  imageSource?: { source?: string | null; sourceId?: string | null }
+  actionLabel?: string
+  localFilePanelOpen?: boolean
+  onLocalFilePanelOpenChange?: (open: boolean) => void
+  localFileUploadControlRef?: Ref<HTMLInputElement>
+}
+
+export function AdditionalArtworkSources({
+  target, title, uploadId, hasImage, imageSource, actionLabel,
+  localFilePanelOpen, onLocalFilePanelOpenChange, localFileUploadControlRef,
   selectedSteamGame,
   webArtworkDiscovery,
   localSteamScreenshots,
   localSteamScreenshotThumbnails,
   hasCheckedLocalSteamScreenshots,
   isLocalSteamScreenshotsLoading,
-  selectedDiscTemplate,
-  projectAdditionalArtwork,
   handleFindWebArtworkCandidates,
   handleAdditionalArtworkUpload,
   handleUseSteamArtworkAsAdditionalArtwork,
@@ -94,6 +119,57 @@ export function AdditionalArtworkElementControls({
   handleFindLocalSteamScreenshots,
   handleOpenLocalSteamScreenshotFolder,
   handleUseLocalSteamScreenshotAsAdditionalArtwork,
+}: AdditionalArtworkSourcesProps) {
+  return (
+    <>
+      <span className="field-label spacing-top">Image source</span>
+      <ArtworkImageSourceControls
+        selectedSteamGame={selectedSteamGame}
+        localSteamScreenshots={localSteamScreenshots}
+        localSteamScreenshotThumbnails={localSteamScreenshotThumbnails}
+        hasCheckedLocalSteamScreenshots={hasCheckedLocalSteamScreenshots}
+        isLocalSteamScreenshotsLoading={isLocalSteamScreenshotsLoading}
+        onFindLocalSteamScreenshots={handleFindLocalSteamScreenshots}
+        onOpenLocalSteamScreenshotFolder={
+          handleOpenLocalSteamScreenshotFolder
+        }
+        webArtworkDiscovery={webArtworkDiscovery}
+        onFindWebArtworkCandidates={handleFindWebArtworkCandidates}
+        uploadId={uploadId}
+        title={title}
+        hasImage={hasImage}
+        imageSource={imageSource}
+        localFileActionLabel={
+          actionLabel ?? (hasImage ? 'Replace with local image' : 'Choose local image')
+        }
+        localFileHint="Choose a local image from this computer when Steam, web, or screenshot sources do not have the artwork you want."
+        localFilePanelOpen={localFilePanelOpen}
+        localFileUploadControlRef={localFileUploadControlRef}
+        onLocalFilePanelOpenChange={onLocalFilePanelOpenChange}
+        onUpload={(event) =>
+          handleAdditionalArtworkUpload(target, event)}
+        onUseSteamArtwork={(asset) =>
+          handleUseSteamArtworkAsAdditionalArtwork(target, asset)}
+        onUseLocalSteamScreenshot={(asset) =>
+          handleUseLocalSteamScreenshotAsAdditionalArtwork(
+            target,
+            asset,
+          )}
+        onUseWebArtworkCandidate={(candidate) =>
+          handleUseWebArtworkCandidateAsAdditionalArtwork(
+            target,
+            candidate,
+          )}
+      />
+    </>
+  )
+}
+
+export function AdditionalArtworkElementControls({
+  element,
+  elementIndex,
+  selectedDiscTemplate,
+  projectAdditionalArtwork,
   artworkRangeGesture,
   handleAdditionalArtworkLayoutChange,
   handleAdditionalArtworkLabelChange,
@@ -109,6 +185,7 @@ export function AdditionalArtworkElementControls({
   onItemCardOpenChange,
   onLocalFilePanelOpenChange,
   uploadControlRef,
+  ...sources
 }: AdditionalArtworkElementControlsProps) {
   const hasImage = canUseAdditionalArtworkElement(element)
   const isRenderable = shouldRenderAdditionalArtworkElement(
@@ -153,44 +230,16 @@ export function AdditionalArtworkElementControls({
         onDelete={() => handleRemoveAdditionalArtworkElement(element.id)}
       >
         <>
-          <span className="field-label spacing-top">Image source</span>
-          <ArtworkImageSourceControls
-            selectedSteamGame={selectedSteamGame}
-            localSteamScreenshots={localSteamScreenshots}
-            localSteamScreenshotThumbnails={localSteamScreenshotThumbnails}
-            hasCheckedLocalSteamScreenshots={hasCheckedLocalSteamScreenshots}
-            isLocalSteamScreenshotsLoading={isLocalSteamScreenshotsLoading}
-            onFindLocalSteamScreenshots={handleFindLocalSteamScreenshots}
-            onOpenLocalSteamScreenshotFolder={
-              handleOpenLocalSteamScreenshotFolder
-            }
-            webArtworkDiscovery={webArtworkDiscovery}
-            onFindWebArtworkCandidates={handleFindWebArtworkCandidates}
-            uploadId={uploadId}
+          <AdditionalArtworkSources
+            {...sources}
+            target={element.id}
             title={title}
+            uploadId={uploadId}
             hasImage={hasImage}
             imageSource={imageSource}
-            localFileActionLabel={
-              hasImage ? 'Replace with local image' : 'Choose local image'
-            }
-            localFileHint="Choose a local image from this computer when Steam, web, or screenshot sources do not have the artwork you want."
             localFilePanelOpen={localFilePanelOpen}
-            localFileUploadControlRef={uploadControlRef}
             onLocalFilePanelOpenChange={onLocalFilePanelOpenChange}
-            onUpload={(event) =>
-              handleAdditionalArtworkUpload(element.id, event)}
-            onUseSteamArtwork={(asset) =>
-              handleUseSteamArtworkAsAdditionalArtwork(element.id, asset)}
-            onUseLocalSteamScreenshot={(asset) =>
-              handleUseLocalSteamScreenshotAsAdditionalArtwork(
-                element.id,
-                asset,
-              )}
-            onUseWebArtworkCandidate={(candidate) =>
-              handleUseWebArtworkCandidateAsAdditionalArtwork(
-                element.id,
-                candidate,
-              )}
+            localFileUploadControlRef={uploadControlRef}
           />
 
           {hasImage ? (
@@ -303,12 +352,14 @@ export function AdditionalArtworkElementControls({
 }
 
 export type AdditionalArtworkControlsProps = ArtworkPanelProps & {
+  pendingItems?: ReactNode
   addControlRef?: Ref<HTMLButtonElement>
   enableControlRef?: Ref<HTMLInputElement>
   ElementControlsComponent?: ComponentType<AdditionalArtworkElementControlsProps>
 }
 
 export function AdditionalArtworkControls({
+  pendingItems,
   addControlRef,
   enableControlRef,
   ElementControlsComponent = AdditionalArtworkElementControls,
@@ -335,7 +386,8 @@ export function AdditionalArtworkControls({
         onClick={handleAddAdditionalArtworkElement}
       />
 
-      {!hasArtworkElements ? (
+      {pendingItems}
+      {!hasArtworkElements && !pendingItems ? (
         <p className="hint">
           Add a disc-surface image for characters, screenshots, key art, or other extra artwork.
         </p>

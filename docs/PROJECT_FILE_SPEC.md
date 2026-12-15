@@ -599,6 +599,13 @@ layout remains active when both progress arrays are empty. A valid `0.2.0`,
 payload that predates completion and omits `completedSlotIds` normalizes it to
 an empty array.
 
+A named Disc layout with unfinished slots embeds its validated, content-free
+`namedLayout` in the same guided envelope. Its ID identifies the named preset,
+and its stable slot IDs include the role and captured ordinal. Completed and
+omitted IDs determine which guides remain after Open, even on a device without
+the named preset in its library. Background images, artwork bytes, metadata
+and authored text remain with the destination document owners.
+
 Loading translates persistence-boundary strings through the pure Disc guided
 workflow normalizer. Unknown layout IDs, unsupported future versions, and
 malformed guided metadata deactivate guidance without rejecting the project.

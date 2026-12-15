@@ -8,6 +8,7 @@ export type OptionalFeatureSectionProps = {
   className?: string
   contentClassName?: string
   enabled: boolean
+  enableControlId?: string
   enableControlRef?: Ref<HTMLInputElement>
   enableLabel: ReactNode
   onEnabledChange: (enabled: boolean) => void
@@ -21,6 +22,7 @@ export function OptionalFeatureSection({
   className,
   contentClassName,
   enabled,
+  enableControlId,
   enableControlRef,
   enableLabel,
   onEnabledChange,
@@ -39,6 +41,7 @@ export function OptionalFeatureSection({
     <div ref={sectionRef} className={className}>
       <label className="field-label">
         <input
+          id={enableControlId}
           ref={enableControlRef}
           type="checkbox"
           checked={enabled}

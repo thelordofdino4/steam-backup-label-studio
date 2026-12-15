@@ -15,12 +15,16 @@ import {
 import { DiscAdditionalArtworkItemControls } from './DiscAdditionalArtworkItemControls.tsx'
 import { useEditorRoleFocus } from './editorRoleFocusContext.ts'
 
+import { PresetArtworkInput, type PresetArtworkGuide } from './PresetArtworkInput.tsx'
+
 export type DiscAdditionalArtworkRoleControlsProps = {
+  presetGuides?: readonly PresetArtworkGuide[]
   artworkControls: ComponentProps<typeof AdditionalArtworkControls>
 }
 
 export function DiscAdditionalArtworkRoleControls({
   artworkControls,
+  presetGuides = [],
 }: DiscAdditionalArtworkRoleControlsProps) {
   const {
     registerFocusTarget,
@@ -61,6 +65,9 @@ export function DiscAdditionalArtworkRoleControls({
       ElementControlsComponent={DiscAdditionalArtworkItemControls}
       addControlRef={addRef}
       enableControlRef={enableRef}
+      pendingItems={presetGuides.length ? presetGuides.map(guide => (
+        <PresetArtworkInput key={guide.id} guide={guide} artworkControls={artworkControls} />
+      )) : undefined}
     />
   )
 }

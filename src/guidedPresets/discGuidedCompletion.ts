@@ -10,6 +10,7 @@ import {
   isDiscTextHtmlEnabled,
   type DiscTextHtmlSources,
   type DiscTextSettings,
+  type DiscTextKey,
   type DiscTextValues,
 } from '../discText/index.ts'
 import { resolveDiscTextMetadataState } from '../discText/metadataStateTransitions.ts'
@@ -75,7 +76,7 @@ export function isMeaningfulDiscGuidedTextContent(content: string) {
 
 function getResolvedDiscTextContent(
   state: DiscGuidedTextOwnerState,
-  key: 'title' | 'copyright' | 'customNote',
+  key: DiscTextKey,
 ) {
   const resolution = resolveDiscTextMetadataState(state.metadata, {
     discTextValues: state.discText.values,
@@ -112,7 +113,7 @@ function isUntouchedDefaultTitle(
 
 export function isDiscGuidedTextOwnerSatisfied(
   state: DiscGuidedTextOwnerState,
-  key: 'title' | 'copyright' | 'customNote',
+  key: DiscTextKey,
 ) {
   if (!state.discText.settings[key]) {
     return false
