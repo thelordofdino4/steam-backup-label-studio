@@ -1,3 +1,4 @@
+import { useDiscPreviewCommands, type DiscMenuOwners } from './useDiscPreviewCommands'
 import type { PreviewMovement } from '../../interaction/previewMovement'
 import type { DiscTextRangeGestures } from './discInlineTextEditorControls'
 import { shouldRenderTitleArtwork } from '../../project/projectTitleArtwork'
@@ -46,6 +47,7 @@ import type { DiscGuidedWorkflowState } from '../../guidedPresets/discGuidedWork
 
 export type DiscPreviewProps = {
   sessionId?: string
+  menuRevision?: number
   discPreviewRef: RefObject<HTMLDivElement | null>
   selectedDiscTemplateId: SelectedDiscTemplateId
   statusToasts: PreviewToast[]
@@ -239,7 +241,7 @@ export type DiscPreviewProps = {
     safeInsetPercent: number
     physicalCenterHolePercent: number
   }
-  editorAffordances?: {
+  editorAffordances?: DiscMenuOwners & {
     guidedPlaceholders: readonly DiscGuidedPlaceholderViewModel[]
     guidedWorkflow: DiscGuidedWorkflowState
     onOmitGuidedSlot: (slotId: DiscGuidedSlotId) => void
@@ -250,6 +252,7 @@ type PreviewLayerMap = Record<DiscEditorPreviewLayerId, ReactNode>
 
 export function DiscPreview({
   sessionId,
+  menuRevision,
   discPreviewRef,
   selectedDiscTemplateId,
   statusToasts,
@@ -263,6 +266,10 @@ export function DiscPreview({
   guideOverlay,
   editorAffordances,
 }: DiscPreviewProps) {
+  const commands = useDiscPreviewCommands(
+    artwork.additionalArtwork, discText.settings.customNote, discText.values.customNote,
+    discText.selectedKey ? undefined : editorAffordances,
+  )
   useDiscInteractionCommit(artwork.titleArtwork, discText.values,
     shouldRenderTitleArtwork(artwork.titleArtwork),
     discText.settings.customNote && !isDiscTextHtmlEnabled(discText.htmlSources, 'customNote'))
@@ -523,7 +530,9 @@ export function DiscPreview({
               className="disc-preview"
               data-smoke-id="disc-preview"
               aria-label="Blank standard printable disc preview"
-              tabIndex={-1}
+              tabIndex={0}
+              aria-haspopup={commands ? 'menu' : undefined}
+              aria-keyshortcuts={commands ? 'Shift+F10' : undefined}
             >
               {DISC_EDITOR_PREVIEW_LAYER_ORDER.map((layerId) => (
                 <Fragment key={layerId}>{previewLayers[layerId]}</Fragment>
@@ -543,6 +552,8 @@ export function DiscPreview({
                 />
               ) : null}
               <PreviewElementOverlay
+                menuRevision={menuRevision}
+                commands={commands}
                 key={JSON.stringify([sessionId, selectedDiscTemplateId])}
                 movement={pointerHandlers.movement}
                 previewRef={discPreviewRef}

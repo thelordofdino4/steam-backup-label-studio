@@ -133,6 +133,7 @@ import type {
 
 export type CaseInsertEditorShellProps = {
   sessionId?: string
+  menuRevision?: number
   editorHeadingRef: RefObject<HTMLHeadingElement | null>
   caseInsert: ProjectJewelCaseState
   activeTemplatePane: CaseInsertTemplatePaneId
@@ -398,6 +399,7 @@ function CaseInsertTemplatePanel({
 
 export function CaseInsertEditorShell({
   sessionId,
+  menuRevision,
   editorHeadingRef,
   caseInsert,
   activeTemplatePane,
@@ -823,6 +825,14 @@ export function CaseInsertEditorShell({
       </aside>
 
       <CaseInsertPreview
+        menuRevision={menuRevision}
+        menuOwners={{
+          session: sessionId,
+          surface: activeNavigationSurface,
+          navigate: onNavigationSurfaceChange,
+          addSlot: editor.handleAddGroupedImageSlot,
+          addSpineSlot: spineEditor.handleAddSpineGroupedImageSlot,
+        }}
         inspectorKey={JSON.stringify([sessionId, caseInsert.templateType, activeTemplatePane, activeNavigationSurface])}
         caseInsert={caseInsert}
         activeTemplatePane={activeTemplatePane}

@@ -1,3 +1,4 @@
+import { useCasePreviewCommands, type CaseMenuOwners } from './useCasePreviewCommands'
 import {
   Fragment,
   type CSSProperties,
@@ -58,6 +59,8 @@ import type {
 
 export type CaseInsertPreviewProps = {
   inspectorKey: string
+  menuOwners?: CaseMenuOwners
+  menuRevision?: number
   caseInsert: ProjectJewelCaseState
   activeTemplatePane: CaseInsertTemplatePaneId
   brandingSources: CaseInsertBrandingSourceCatalog
@@ -130,6 +133,8 @@ function EmptyCaseLayer() {
 
 export function CaseInsertPreview({
   inspectorKey,
+  menuOwners,
+  menuRevision,
   caseInsert,
   activeTemplatePane,
   brandingSources,
@@ -176,6 +181,10 @@ export function CaseInsertPreview({
       caseInsert,
     ),
     [activePaneConfig.surfaceId, caseInsert],
+  )
+  const commands = useCasePreviewCommands(
+    caseInsert, activeTemplatePane, layout, onSelectedTextTargetChange,
+    previewTextControlHandlers.onEnabledChange, selectedTextTarget ? undefined : menuOwners,
   )
   const previewStyle = useMemo(
     () => ({
@@ -325,7 +334,9 @@ export function CaseInsertPreview({
           <PreviewViewport label={`${activePaneConfig.label} preview`}>
             <div
               ref={caseInsertPreviewRef}
-              tabIndex={-1}
+              tabIndex={0}
+              aria-haspopup={commands ? 'menu' : undefined}
+              aria-keyshortcuts={commands ? 'Shift+F10' : undefined}
               className="case-insert-preview"
               data-smoke-id={`case-preview-${activeTemplatePane}`}
               style={previewStyle}
@@ -335,6 +346,8 @@ export function CaseInsertPreview({
                 <Fragment key={layerId}>{previewLayers[layerId]}</Fragment>
               ))}
               <PreviewElementOverlay
+                menuRevision={menuRevision}
+                commands={commands}
                 key={inspectorKey}
                 movement={pointerHandlers.movement}
                 previewRef={caseInsertPreviewRef}

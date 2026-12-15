@@ -215,6 +215,18 @@ export function DiscGuidedPlaceholderActions({
     setOpenMenu(null)
   }, [fallbackFocusRef, openSlotId, workflowRevision])
 
+  useLayoutEffect(() => {
+    if (!openSlotId) return
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Element &&
+          !event.target.closest('.disc-guided-placeholder-setup-popover, .disc-guided-placeholder-action')) {
+        setOpenMenu(null)
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside, true)
+    return () => document.removeEventListener('pointerdown', dismissOutside, true)
+  }, [openSlotId])
+
   function closeMenuAndReturnFocus() {
     const origin = openSlotId
       ? originButtonRefs.current.get(openSlotId)
@@ -287,6 +299,16 @@ export function DiscGuidedPlaceholderActions({
               data-guided-slot-id={actionViewModel.slotId}
               data-guided-lifecycle={actionViewModel.lifecycle}
               draggable={false}
+              onContextMenu={event => {
+                event.preventDefault()
+                setOpenMenu({ slotId: actionViewModel.slotId })
+              }}
+              onKeyDown={event => {
+                if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                  event.preventDefault()
+                  setOpenMenu({ slotId: actionViewModel.slotId })
+                }
+              }}
               onClick={() => {
                 setOpenMenu({ slotId: actionViewModel.slotId })
               }}

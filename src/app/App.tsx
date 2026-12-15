@@ -2254,6 +2254,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         >
         <CaseInsertEditorShell
         sessionId={renderedSessionId}
+        menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
         editorHeadingRef={caseEditorHeadingRef}
         caseInsert={projectJewelCase}
         activeTemplatePane={activeCaseInsertTemplatePane}
@@ -2440,6 +2441,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
       <DiscPreview
         sessionId={renderedSessionId}
+        menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
         discPreviewRef={discPreviewRef}
         selectedDiscTemplateId={selectedDiscTemplateId}
         statusToasts={statusToasts}
@@ -2507,6 +2509,12 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         pointerHandlers={previewPointerHandlers}
         guideOverlay={guideOverlay}
         editorAffordances={{
+          editNote: () => handleDiscTextPreviewEditStart('customNote'),
+          addArtwork: handleAddAdditionalArtworkElement,
+          fitBackground: effectiveBackgroundImageUrl ? {
+            label: artworkPanelProps.backgroundFitButtonLabel,
+            run: handleFitBackgroundToSteamBannerOpenArea,
+          } : undefined,
           guidedPlaceholders: discGuidedPlaceholderPreview.placeholders,
           guidedWorkflow: discGuidedWorkflow,
           onOmitGuidedSlot: discGuidedPlaceholderPreview.omitSlot,

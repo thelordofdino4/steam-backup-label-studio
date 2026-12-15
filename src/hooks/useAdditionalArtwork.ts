@@ -103,13 +103,13 @@ export function useAdditionalArtwork({
   }
 
   function handleAddAdditionalArtworkElement() {
-    const accepted = editCollection((currentAdditionalArtwork) =>
-      clampProjectAdditionalArtworkToSafeZone(
-        addAdditionalArtworkElement(currentAdditionalArtwork, selectedDiscTemplate),
-        selectedDiscTemplate,
-      ),
+    const group = clampProjectAdditionalArtworkToSafeZone(
+      addAdditionalArtworkElement(projectAdditionalArtwork, selectedDiscTemplate),
+      selectedDiscTemplate,
     )
-    if (accepted) announceStatus('Added an additional artwork element.')
+    if (!editCollection(() => group)) return
+    announceStatus('Added an additional artwork element.')
+    return group.elements.at(-1)?.id
   }
 
   const imageImport = useDiscImageImport(
