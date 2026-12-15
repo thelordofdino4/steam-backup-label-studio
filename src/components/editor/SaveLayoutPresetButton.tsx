@@ -66,12 +66,12 @@ function PresetNameDialog({ id, initialName, onSave, dismiss }: {
       <form onSubmit={submit}>
         <h2 id={id + '-heading'}>Save current layout as preset</h2>
         <label className="field-label" htmlFor={id}>Preset name</label>
-        <input id={id} ref={input} maxLength={100} value={name} readOnly={saving}
+        <input type="text" id={id} ref={input} maxLength={100} value={name} readOnly={saving}
           onChange={event => { setName(event.target.value); setError('') }} />
         {error && <p role="alert">{error}</p>}
-        <div className="project-replacement-actions">
-          <button type="button" className="secondary-button" disabled={saving} onClick={dismiss}>Cancel</button>
-          <button type="submit" className="primary-button" disabled={saving || !name.trim()}>Save</button>
+        <div className="preset-name-actions">
+          <button type="submit" disabled={saving || !name.trim()}>Save</button>
+          <button type="button" disabled={saving} onClick={dismiss}>Cancel</button>
         </div>
       </form>
     </dialog>

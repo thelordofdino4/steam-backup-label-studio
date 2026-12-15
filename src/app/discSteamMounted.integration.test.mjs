@@ -3991,6 +3991,38 @@ test('Case preset Apply is one history step and repeat preserves the accepted re
   } finally { await page.close() }
 })
 
+for (const [editor, panel] of [['disc', 'Layout Presets'], ['case-insert', 'Case Layout Presets']]) {
+  test(editor + ' preset naming puts Save immediately before Cancel', async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
+    try {
+      await page.goto(origin + route)
+      await page.locator(`[data-smoke-id="home-new-${editor}"]`).click()
+      await reveal(page, panel)
+      await page.getByRole('button', { name: 'Save current layout as preset' }).click()
+      const dialog = page.getByRole('dialog')
+      const cancel = dialog.getByRole('button', { name: 'Cancel' })
+      const save = dialog.getByRole('button', { name: 'Save', exact: true })
+      const [left, right] = await Promise.all([save.boundingBox(), cancel.boundingBox()])
+      assert.equal(left.y, right.y)
+      const gap = right.x - (left.x + left.width)
+      assert.ok(gap > 0 && gap <= 12)
+      const rgb = button => button.evaluate(node => getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number))
+      const [neutral, red] = await Promise.all([rgb(save), rgb(cancel)])
+      assert.ok(Math.max(...neutral) - Math.min(...neutral) < 32)
+      assert.ok(red[0] > red[1] && red[0] > red[2])
+      const name = dialog.getByLabel('Preset name')
+      await name.press('Tab')
+      assert.ok(await save.evaluate(node => node === document.activeElement))
+      await page.keyboard.press('Tab')
+      assert.ok(await cancel.evaluate(node => node === document.activeElement))
+      await name.fill('  ')
+      assert.ok(await save.isDisabled())
+      await cancel.click()
+      assert.equal(await dialog.count(), 0)
+    } finally { await page.close() }
+  })
+}
+
 for (const kind of ['Disc logo', 'Disc text', 'Case logo']) {
   test(kind + ' preview nudges use the selected owner and existing history', { timeout: 60_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
