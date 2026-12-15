@@ -80,4 +80,6 @@ test('excluded marks and disabled repeated items produce no preset slots', async
   assert.deepEqual(layout.technicalMarks.map(mark => mark.role), ['audio'])
   assert.deepEqual(layout.technicalMarks[0].additional, [{ x: 1, y: 35, scale: 0.9 }])
   assert.doesNotMatch(JSON.stringify(layout), /project-a-|third|first/)
+  project.projectTechnicalMarks.groupEnabled = false
+  assert.deepEqual(captureDiscUserPresetLayout(project, template).technicalMarks, [])
 })

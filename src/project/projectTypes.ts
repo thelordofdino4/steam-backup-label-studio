@@ -355,6 +355,7 @@ export type ProjectTechnicalMarkAsset = {
 }
 
 export type ProjectTechnicalMarks = {
+  groupEnabled?: boolean
   values: TechnicalMarkValue[]
   assets: Partial<Record<TechnicalMarkValue, ProjectTechnicalMarkAsset>>
   additionalAssets?: Partial<Record<TechnicalMarkValue, ProjectTechnicalMarkAsset[]>>

@@ -1048,6 +1048,7 @@ async function openDiscArtworkGestureTarget(page, kind) {
     await revealInspectorRole(page, 'Game Info Logos')
     await requireInspectorSection(page, 'Technical marks')
     await page.getByLabel('Show technical marks', { exact: true }).check()
+    await page.locator('#disc-technical-enable-audio').check()
     const card = page.locator('#technical-mark-label-audio').locator('xpath=ancestor::details[1]')
     if (!await card.evaluate(node => node.open)) await card.locator(':scope > summary').click()
     await card.locator('#technical-mark-source-audio').selectOption('custom')
@@ -1596,6 +1597,54 @@ test('Disc rating artwork and supplemental USK controls keep distinct revisions 
   } finally { await page.close() }
 })
 
+test('ordinary import keeps authored Disc title and copyright without enabling a second title', { timeout: 60_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    for (const [key, role] of [['title', 'Game Title'], ['copyright', 'Legal Text']]) {
+      await revealInspectorRole(page, role)
+      const row = page.locator('[data-smoke-id="disc-sidebar-text-' + key + '"]')
+      await row.getByRole('checkbox').check()
+      await row.getByRole('button', { name: 'Edit in preview' }).click()
+      await page.locator('[data-smoke-id="inline-text-input"]').fill('My ' + key)
+      await page.locator('[data-smoke-id="inline-text-done"]').click()
+    }
+    await reveal(page, 'Game')
+    await start(page, newer.id)
+    await page.evaluate(appId => window.discSteamTransportFixture.resolveLogo(appId), newer.id)
+    await page.waitForFunction(id => window.readDiscSteamReceipt().revisions.at(-1)?.game.appId === id, newer.id)
+    await drain(page)
+    const { discText, titleArtwork } = await page.evaluate(() => window.readDiscHistoryProject())
+    assert.equal(discText.titleValue, 'My title')
+    assert.equal(discText.values.copyright, 'My copyright')
+    assert.equal(discText.valueSources.copyright, 'manual')
+    assert.equal(discText.settings.copyright, true)
+    assert.equal(discText.settings.title, true)
+    assert.equal(titleArtwork.layout.enabled, false)
+    assert.ok(titleArtwork.defaultSteamLogo)
+  } finally { await page.close() }
+})
+
+test('Disc technical marks stay open after clearing the only choice', async () => {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Game Info Logos')
+    await requireInspectorSection(page, 'Technical marks')
+    const group = page.getByLabel('Show technical marks', { exact: true })
+    await group.check()
+    const middleware = page.locator('#disc-technical-enable-middleware')
+    await middleware.check()
+    assert.deepEqual(await page.evaluate(() => window.readDiscHistoryProject().technicalMarks.values), ['middleware'])
+    await middleware.uncheck()
+    assert.equal(await group.isChecked(), true)
+    assert.ok(await page.locator('#disc-technical-enable-audio').isVisible())
+    assert.equal(await page.locator('.disc-technical-mark-layer').count(), 0)
+  } finally { await page.close() }
+})
+
 test('Disc technical marks retain earlier history across group visibility and repeated assets', { timeout: 120_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } })
   try {
@@ -1620,6 +1669,11 @@ test('Disc technical marks retain earlier history across group visibility and re
     }
     const before = await captureProjectAndPng(page, 'before')
     await step(() => group.check())
+    const audio = page.locator('#disc-technical-enable-audio')
+    assert.deepEqual(history.at(-1).marks.values, [])
+    assert.equal(await audio.isChecked(), false)
+    assert.equal((await captureProjectAndPng(page, 'shown')).png.pixels, before.png.pixels)
+    await step(() => audio.check())
     const openCard = async id => {
       const card = page.locator('#technical-mark-label-' + id).locator('xpath=ancestor::details[1]')
       if (!await card.evaluate(element => element.open)) await card.locator(':scope > summary').click()
@@ -1631,10 +1685,13 @@ test('Disc technical marks retain earlier history across group visibility and re
     await step(() => page.locator('#technical-mark-label-' + id).fill('Archive audio'))
     await step(() => group.uncheck())
     const hidden = history.at(-1).marks
-    assert.equal(hidden.assets.audio.layout.enabled, false)
-    assert.equal(hidden.additionalAssets.audio[0].layout.enabled, false)
+    assert.equal(hidden.groupEnabled, false)
+    assert.equal(hidden.assets.audio.layout.enabled, true)
+    assert.equal(hidden.additionalAssets.audio[0].layout.enabled, true)
+    assert.equal(await page.locator('.disc-technical-mark-layer').count(), 0)
     assert.equal(hidden.additionalAssets.audio[0].label, 'Archive audio')
     await step(() => group.check())
+    assert.equal(await page.locator('.disc-technical-mark-layer').count(), 2)
     const edited = await captureProjectAndPng(page, 'applied')
     assert.notEqual(edited.png.pixels, before.png.pixels)
     assert.deepEqual(history.map(s => s.past), history.map((_, i) => i + 1))

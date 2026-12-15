@@ -79,7 +79,7 @@ export function captureDiscUserPresetLayout(owners: DiscLayoutOwners, template: 
       const asset = getProjectPlatformMarkAsset(platforms, value, template)
       return { role: value, layout: placement(asset.layout), theme: asset.theme }
     }),
-    technicalMarks: TECHNICAL_MARK_OPTIONS.filter(({ value }) => technical.values.includes(value)).flatMap(({ value }) => {
+    technicalMarks: technical.groupEnabled === false ? [] : TECHNICAL_MARK_OPTIONS.filter(({ value }) => technical.values.includes(value)).flatMap(({ value }) => {
       const asset = getProjectTechnicalMarkAsset(technical, value, template)
       const primary = asset.layout.enabled ? placement(asset.layout) : null
       const additional = (technical.additionalAssets?.[value] ?? []).filter(item => item.layout.enabled).map(item => placement(item.layout))

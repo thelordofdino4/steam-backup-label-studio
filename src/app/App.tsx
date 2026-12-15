@@ -1624,9 +1624,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           })
           if (!committed) throw new Error('The checked Disc import could not be applied.')
           announceStatus(importedState.statusMessage)
-          announceStatus(preparedDiscVisualImport.titleArtwork.statusMessage)
+          announceStatus(plan.titleArtworkStatusMessage)
           announceStatus(preparedDiscVisualImport.platform.statusMessage)
-          announceAutoAppliedMetadataCandidates(autoRatingCandidate, autoLegalCandidate, { applyDiscVisualDefaults })
+          announceAutoAppliedMetadataCandidates(autoRatingCandidate, plan.autoLegalCandidate, { applyDiscVisualDefaults })
           return changed ? 'committed' as const : 'no-op' as const
         }
         if (activeWorkspace === 'caseInsert') {

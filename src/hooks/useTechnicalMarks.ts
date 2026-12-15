@@ -14,8 +14,7 @@ import {
   clearTechnicalMarkImage,
   createDefaultProjectTechnicalMarks,
   getProjectTechnicalMarkAsset,
-  getProjectTechnicalMarkAssetEntries,
-  getTechnicalMarkValuesForRestore,
+  setDiscTechnicalMarkGroupEnabled,
   readCommittedTechnicalMarks,
   removeTechnicalMarkAsset,
   resetProjectTechnicalMarkLayout,
@@ -88,31 +87,15 @@ export function useTechnicalMarks({
       finish: draft.finish, cancel: draft.cancel,
     }
   }
-  function setGroupVisibility(enabled: boolean, remembered: TechnicalMarkValue[]) {
-    editMarks(before => {
-      let next = before
-      if (enabled) {
-        for (const value of getTechnicalMarkValuesForRestore(before, remembered)) {
-          next = before.values.includes(value) ? updateTechnicalMarkLayoutField(next, value, 'enabled', true) :
-            updateTechnicalMarkToggle(next, value, true, selectedDiscTemplate)
-          next = clampProjectTechnicalMarksToSafeZone(next, selectedDiscTemplate)
-        }
-      } else {
-        for (const value of before.values) {
-          for (const { assetId } of getProjectTechnicalMarkAssetEntries(before, value)) {
-            next = clampProjectTechnicalMarksToSafeZone(updateTechnicalMarkLayoutField(next, value, 'enabled', false, assetId), selectedDiscTemplate)
-          }
-        }
-      }
-      return next
-    })
+  function setGroupVisibility(enabled: boolean) {
+    editMarks(before => setDiscTechnicalMarkGroupEnabled(before, enabled))
   }
 
   function handleTechnicalMarkToggle(value: TechnicalMarkValue, enabled: boolean) {
     editMarks((currentMarks) =>
       clampProjectTechnicalMarksToSafeZone(
         updateTechnicalMarkToggle(
-          currentMarks,
+          disc ? { ...currentMarks, groupEnabled: true } : currentMarks,
           value,
           enabled,
           selectedDiscTemplate,

@@ -4,6 +4,7 @@ import { clampTitleArtworkLayoutToSafeZone } from '../layout/discElementSafeZone
 import {
   clearTitleArtworkDefaultSteamLogo,
   clearTitleArtworkImage,
+  rememberTitleArtworkDefaultSteamLogo,
   setTitleArtworkImage,
   setTitleArtworkLayout,
 } from '../project/projectTitleArtwork.ts'
@@ -22,6 +23,7 @@ import { getSteamTitleArtworkAssetPriority } from './steamArtworkAssets.ts'
 
 export type SteamTitleArtworkImportStatus =
   | 'seeded'
+  | 'remembered'
   | 'unavailable'
   | 'failed'
 
@@ -110,6 +112,14 @@ export async function createSteamTitleArtworkImport(
     const importedImage = await createImportedImageAsset(
       await downloadArtworkAsDataUrl(steamLogoAsset.url),
     )
+    if (currentTitleArtwork.source === 'custom' && currentTitleArtwork.imageDataUrl) {
+      return {
+        titleArtwork: rememberTitleArtworkDefaultSteamLogo(currentTitleArtwork, importedImage, steamLogoAsset, { replace: true }),
+        placementRefitRequired: false,
+        status: 'remembered',
+        statusMessage: 'Kept your custom game logo. Use Restore Steam default game logo to replace it.',
+      }
+    }
     const nextTitleArtwork = setTitleArtworkImage(
       currentTitleArtwork,
       importedImage,
