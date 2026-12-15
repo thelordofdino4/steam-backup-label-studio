@@ -1,54 +1,24 @@
-name: Advisory Windows work area 374
+name: Advisory Windows text controls 374
 on:
   push:
     branches: [pilot/374-desktop-fit]
 permissions:
   contents: read
 jobs:
-  fit:
-    runs-on: windows-2022
-    timeout-minutes: 35
-    env:
-      TESTED_COMMIT: 8f4ff69a2129eb624889ff9d8d8244acf705cc7b
+  controls:
+    strategy:
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v6
         with:
-          path: harness
           sparse-checkout: .github/pilots/374
           persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          path: app
-          ref: ${{ env.TESTED_COMMIT }}
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: app/src-tauri -> target
-          shared-key: advisory-454-release
-      - name: Build exact standalone
-        working-directory: app
-        run: |
-          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
-          npm ci --no-audit --no-fund
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          npm run tauri -- build --no-bundle -- --locked
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-      - name: Setup Tauri and matching WebView2 driver
+      - name: Identify available Windows accessibility controls without changing settings
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
+        shell: powershell
         run: |
-          cargo install tauri-driver --locked
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          & ./harness/.github/pilots/374/drivers.ps1
-      - name: Verify actual size and keyboard reach at cold open and restore
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-        working-directory: app
-        run: |
-          $harness = '../harness/.github/pilots/374'
-          if(Test-Path "$harness/notes.md"){Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md}
-          & "$harness/run.ps1"
+          & ./.github/pilots/374/text.ps1
