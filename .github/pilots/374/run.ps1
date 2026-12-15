@@ -30,7 +30,9 @@ $old=Get-WorkArea
 "Original $($old.l) $($old.t) $($old.r) $($old.b)"
 if($old.r-$old.l -lt 960 -or $old.b-$old.t -lt 617){throw 'Runner desktop too small for reservations'}
 try {
- foreach($dims in @(@(960,492),@(1097,569),@(1200,672),@(($old.r-$old.l),($old.b-$old.t)))) {
+ $checks=@(@(1097,569),@(1200,672),@(($old.r-$old.l),($old.b-$old.t)))
+ if ($env:TEXT_TARGET -eq '150') { $checks=@(@(($old.r-$old.l),($old.b-$old.t)),@(960,492)) }
+ foreach($dims in $checks) {
   Read-Policy
   $limited=Get-WorkArea
   $limited.r=[Math]::Min($old.r,($old.l+$dims[0]))

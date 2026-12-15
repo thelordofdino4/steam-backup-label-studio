@@ -1,4 +1,4 @@
-param([ValidateSet(100,150)][int]$Target)
+param([ValidateSet(100,110,150)][int]$Target)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:PILOT_HOST_TYPE -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'){throw 'Hosted Windows only'}
 [void][Windows.UI.ViewManagement.UISettings,Windows.UI.ViewManagement,ContentType=WindowsRuntime]
@@ -22,6 +22,19 @@ $controls=$w.FindAll($desc,$all)
 foreach($c in $controls){
  if($c.Current.ControlType.ProgrammaticName -eq 'ControlType.ComboBox'){
   "Available display control $($c.Current.Name) id=$($c.Current.AutomationId) enabled=$($c.Current.IsEnabled)"
+ }
+}
+if($Target -eq 110) {
+ $scale=@($controls | Where-Object {$_.Current.AutomationId -eq 'SystemSettings_Accessibility_Display_Scaling_ItemSizeOverride_ComboBox'})
+ if($scale.Count -eq 1 -and $scale[0].Current.IsEnabled){
+   try {
+    $expand=$scale[0].GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $expand.Expand()
+    Start-Sleep -Milliseconds 500
+    $options=$w.FindAll($desc,$all) | Where-Object {$_.Current.ControlType.ProgrammaticName -in @('ControlType.ListItem','ControlType.Text') -and $_.Current.Name -match '^[0-9]+%'}
+    foreach($o in $options){ "Offered scale $($o.Current.Name)" }
+    $expand.Collapse()
+   } catch { "No readable display-scale list" }
  }
 }
 function Find-TextControl([string]$id){

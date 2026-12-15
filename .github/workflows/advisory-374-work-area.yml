@@ -27,7 +27,7 @@ jobs:
         working-directory: app
         shell: powershell
         run: |
-          & ../harness/.github/pilots/374/text.ps1 -Target 150
+          & ../harness/.github/pilots/374/text.ps1 -Target 110
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -58,6 +58,18 @@ jobs:
         run: |
           $harness = '../harness/.github/pilots/374'
           if(Test-Path "$harness/notes.md"){Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md}
+          $env:TEXT_TARGET = "110"
+          & "$harness/run.ps1"
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Check 150 percent text at smaller effective WebView sizes
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_TARGET: "150"
+        working-directory: app
+        run: |
+          $harness = '../harness/.github/pilots/374'
+          powershell.exe -NoProfile -File "$harness/text.ps1" -Target 150
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
           & "$harness/run.ps1"
       - name: Restore original text size on disposable runner
         if: always()
