@@ -143,7 +143,6 @@ export function useAdditionalArtwork({
   }
 
   async function handleAdditionalArtworkUpload(target: AdditionalArtworkSourceTarget, event: ChangeEvent<HTMLInputElement>) {
-    if (!event.target.files?.length) return
     const { elementId, laneId, guide } = prepareTarget(target)
     await imageImport.upload({
       ...imageTarget(elementId, laneId),

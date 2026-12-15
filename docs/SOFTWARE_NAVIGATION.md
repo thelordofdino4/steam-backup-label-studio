@@ -868,5 +868,7 @@ On `2883a63a` the two pending pickers were above the group checkbox, outside the
 
 A Windows uploader check found the rejected-file message outside the `[role=status]` element. The selected file cleared, all three guides remained, and the editor retained “Choose an image file for additional artwork.” Read the editor's actual message and saved element count before attempting another upload. Both document and picker state distinguish rejection from a successful fill.
 
+The hierarchy check at `551447dc` passed in Windows, including slot 2 first, full restart and three decoded PNG comparisons. The import diagnostics suite then found that canceling a file selection could retain its old input value. Route cancellation through the existing shared uploader so it clears the input and commits nothing. Repeat the native hierarchy and decoded-PNG comparison using a fresh isolated profile after that fix.
+
 Use separate fresh projects for this comparison. For export exclusion, compare decoded pixels of the same blank destination before and after applying an all-unmatched preset.
 
