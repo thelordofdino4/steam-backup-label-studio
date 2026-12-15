@@ -1,102 +1,23 @@
-name: Advisory Windows independent text 374
+name: Advisory Windows modes 374
 on:
   push:
     branches: [pilot/374-desktop-fit]
 permissions:
   contents: read
 jobs:
-  fit:
-    runs-on: windows-2022
-    timeout-minutes: 35
-    env:
-      TESTED_COMMIT: ce4dfcbc6ed4eb29349af447cc71c8301f89ae48
+  modes:
+    strategy:
+      matrix:
+        host: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v6
         with:
-          path: harness
-          sparse-checkout: .github/pilots/374
           persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          path: app
-          ref: ${{ env.TESTED_COMMIT }}
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: app/src-tauri -> target
-          shared-key: advisory-454-release
-      - name: Build exact standalone
-        working-directory: app
-        run: |
-          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
-          npm ci --no-audit --no-fund
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          npm run tauri -- build --no-bundle -- --locked
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-      - name: Setup Tauri and matching WebView2 driver
+      - name: Inspect offered Windows modes with transient resolution and restore
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
-        run: |
-          cargo install tauri-driver --locked
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          & ./harness/.github/pilots/374/drivers.ps1
-      - name: Verify actual size and keyboard reach at cold open and restore
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-        working-directory: app
-        run: |
-          $harness = '../harness/.github/pilots/374'
-          if(Test-Path "$harness/notes.md"){Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md}
-          $env:TEXT_TARGET = "100"
-          & "$harness/run.ps1"
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-      - name: Verify 110 percent text on short desktops
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          TEXT_TARGET: "110"
-        working-directory: app
-        run: |
-          $harness = '../harness/.github/pilots/374'
-          powershell.exe -NoProfile -File "$harness/text.ps1" -Target 110
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          & "$harness/run.ps1"
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-      - name: Check 150 percent text at smaller effective WebView sizes
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          TEXT_TARGET: "150"
-        working-directory: app
-        run: |
-          $harness = '../harness/.github/pilots/374'
-          powershell.exe -NoProfile -File "$harness/text.ps1" -Target 150
-          if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          & "$harness/run.ps1"
-      - name: Restore original text size on disposable runner
-        if: always()
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-        working-directory: app
         shell: powershell
         run: |
-          & ../harness/.github/pilots/374/text.ps1 -Target 100
-      - name: Check the supported 125 percent display on the default runner work area
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          TEXT_TARGET: "100"
-          DPI_TARGET: "120"
-        working-directory: app
-        run: |
-          $harness = '../harness/.github/pilots/374'
-          try {
-            powershell.exe -NoProfile -File "$harness/display.ps1" -Target 125
-            if ($LASTEXITCODE) { throw 'Unable to select 125%' }
-            & "$harness/run.ps1"
-            if ($LASTEXITCODE) {throw '125% check failed'}
-          } finally {
-            powershell.exe -NoProfile -File "$harness/display.ps1" -Target 100
-            if ($LASTEXITCODE) {throw 'Restore requested'}
-          }
+          & ./.github/pilots/374/modes.ps1
