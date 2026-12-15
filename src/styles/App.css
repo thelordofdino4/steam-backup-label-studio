@@ -59,3 +59,21 @@
   border-color: #b74747;
   color: #ffd9d9;
 }
+
+.preset-name-dialog {
+  margin: auto;
+  max-width: calc(100% - 2rem);
+}
+.preset-name-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+.preset-name-dialog input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+.preset-name-dialog [role="alert"] {
+  color: #ffb4ab;
+  overflow-wrap: anywhere;
+}

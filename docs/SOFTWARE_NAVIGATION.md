@@ -872,3 +872,17 @@ The hierarchy check at `551447dc` passed in Windows, including slot 2 first, ful
 
 Use separate fresh projects for this comparison. For export exclusion, compare decoded pixels of the same blank destination before and after applying an all-unmatched preset.
 
+
+### Saving a named layout and following Disc guides
+
+In Disc or Case, open **Layout Presets** and choose **Save current layout as preset**.
+Edit the selected name in the dialog or accept **Untitled preset N**. Numbering
+continues after the highest such name in this editor's library. Blank names
+disable **Save**. Cancel or Escape leaves the library unchanged. Saving selects
+the new layout without applying it.
+
+On Disc, click a dashed guide and choose **Set up**. Watch the sidebar control
+for two slow pulses or a steady highlight with reduced motion. Use **Remove
+from layout** on the canvas to omit a guide. There is no Guided progress list.
+Imported legal text depends on available eligible game metadata. If none was
+imported, use **Legal Text** to enter the destination game's own notice.

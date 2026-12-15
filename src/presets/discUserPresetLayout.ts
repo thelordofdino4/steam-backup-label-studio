@@ -101,7 +101,10 @@ export function captureDiscUserPresetLayout(owners: DiscLayoutOwners, template: 
   }
 }
 
-export type DiscUserPresetLayout = ReturnType<typeof captureDiscUserPresetLayout>
+export type DiscUserPresetLayout = ReturnType<typeof captureDiscUserPresetLayout> & {
+  // Optional preview geometry. Original v1 presets did not retain object extents.
+  guideBounds?: { id: string; x: number; y: number; width: number; height: number }[]
+}
 
 export function countDiscPresetSlots(layout: DiscUserPresetLayout) {
   const fixed = [layout.background, layout.titleArtwork, layout.rating, layout.usk, layout.media,

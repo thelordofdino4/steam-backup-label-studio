@@ -60,27 +60,13 @@ test('guided layers sit behind real owner content and selection feedback', () =>
   )
 })
 
-test('guided placeholders reuse the blue dashed pulse and glow language', () => {
-  assert.match(guidedCss, /border:\s*2px dashed rgba\(96, 165, 250, 0\.95\)/)
-  assert.match(guidedCss, /background:\s*rgba\(59, 130, 246, 0\.1\)/)
-  assert.match(guidedCss, /0 0 18px rgba\(37, 99, 235, 0\.3\)/)
-  assert.match(
-    guidedCss,
-    /animation:\s*preview-element-outline-breathe 1400ms ease-in-out infinite/,
-  )
-  assert.match(previewCss, /@keyframes preview-element-outline-breathe/)
-  assert.equal((`${guidedCss}\n${previewCss}`.match(
-    /@keyframes preview-element-outline-breathe/g,
-  ) ?? []).length, 1)
-})
-
-test('reduced motion keeps static blue guidance without animation', () => {
-  assert.match(
-    guidedCss,
-    /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.disc-guided-placeholder-shape\s*\{[\s\S]*?animation:\s*none/,
-  )
-  assert.match(guidedCss, /\.disc-guided-placeholder-shape\s*\{[\s\S]*?border:/)
-  assert.match(guidedCss, /\.disc-guided-placeholder-shape\s*\{[\s\S]*?background:/)
+test('quiet dashed guides retain hover and keyboard focus without a continuous pulse', () => {
+  assert.match(guidedCss, /stroke-width:\s*1px/)
+  assert.match(guidedCss, /stroke-dasharray:\s*4 3/)
+  assert.match(guidedCss, /vector-effect:\s*non-scaling-stroke/)
+  assert.match(guidedCss, /action:hover/)
+  assert.match(guidedCss, /action:focus-visible/)
+  assert.doesNotMatch(guidedCss, /animation:|infinite/)
 })
 
 test('superseded amber and opaque gray placeholder theme is absent', () => {

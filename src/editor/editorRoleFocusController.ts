@@ -1,3 +1,4 @@
+import { highlightGuidedTarget } from './highlightGuidedTarget.ts'
 import type { DiscRolePresetRole } from '../layout/discRolePresets.ts'
 import {
   createInitialEditorRoleFocusState,
@@ -515,6 +516,7 @@ export function createEditorRoleFocusControllerStore():
           ? 'role-summary-fallback'
           : 'unavailable'
       }
+      if (outcome === 'target-focused' && focusTarget) highlightGuidedTarget(focusTarget)
     }
 
     consumeRequest(request.requestId)

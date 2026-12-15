@@ -1,7 +1,5 @@
 const GUIDED_LABEL_SINGLE_LINE_MAX_LENGTH = 11
 
-export const DISC_GUIDED_PLACEHOLDER_LABEL_LINE_HEIGHT = 3.4
-
 export function getDiscGuidedPlaceholderLabelLines(label: string) {
   const words = label.trim().split(/\s+/)
 
@@ -30,4 +28,13 @@ export function getDiscGuidedPlaceholderLabelLines(label: string) {
     words.slice(0, bestSplitIndex).join(' '),
     words.slice(bestSplitIndex).join(' '),
   ] as const)
+}
+
+// SVG viewBox units. Reserve space for the stroke and the optional status.
+export function fitGuideLabel(lines: readonly string[], suggested: boolean, width: number, height: number) {
+  const rows = suggested ? [...lines, 'Suggested'] : lines
+  const longest = Math.max(...rows.map(line => line.length))
+  const fontSize = Math.min(2.15, width * 0.88 / (longest * 0.68), height * 0.8 / (rows.length * 1.2))
+  const lineHeight = fontSize * 1.2
+  return { fontSize, lineHeight, firstOffset: -(rows.length - 1) * lineHeight / 2 }
 }

@@ -122,7 +122,7 @@ Consequently the Legal placeholder center matches the fitted owner center, and
 filled Legal suppresses guidance. If valid Legal content is cleared before
 completion is recorded, the placeholder may return at the active resolved region
 when omission and unsupported state also permit it. Recorded completion remains
-durable until `Show guide again` or reset. Missing active resolved geometry fails
+durable until history restoration or workflow reset. Missing active resolved geometry fails
 closed instead of inventing a fallback. Lifecycle-reachable native routes have
 passed the current #289 checkpoint; registered targets hidden behind filled-slot
 lifecycle states remain covered by mounted controller tests.
@@ -133,7 +133,7 @@ or custom preset UI exists yet.
 A successful `classic-top-title` layout preset application activates the
 persisted guided workflow and a separate transient active resolved definition.
 The Disc editor now renders all eight
-projected slots with the existing blue dashed pulse/glow language. Background
+projected slots with thin dashed outlines and compact fitted labels. Background
 guidance uses a dedicated z-index `0` annulus-masked layer, while the seven
 exact foreground slots use a z-index `6` masked layer.
 The foreground layer remains below real Disc text at z-index `7`; the broad
@@ -174,8 +174,8 @@ state fills the slot and removes that placeholder, so another workflow or a
 direct controller request can still focus the normal sidebar control. The
 presence of that registration does not make the now-unmounted guide a native
 route. Lifecycle-reachable native navigation has been validated. Persistent
-completion is recorded by semantic owner events and explicit Guided Progress
-restoration. Loading persisted guided identity reconstructs the transient
+completion is recorded by semantic owner events and restored by document
+history. Loading persisted guided identity reconstructs the transient
 canonical preset reference/resolved definition without reapplying owner
 placement. Contain fitting, completion, omission, and navigation remain
 independent concerns: fitting mutates no progress arrays, and progress actions
@@ -439,7 +439,7 @@ authoritative owner state becomes filled, targeted placement puts the real
 group in the resolved preset region, and guidance disappears through normal
 lifecycle derivation. Removing or disabling all eligible marks clears the live
 owner-filled fact, but recorded completion continues to suppress guidance until
-`Show guide again` or reset. Omission remains independent: an omitted OS slot
+history restoration or workflow reset. Omission remains independent: an omitted OS slot
 stays omitted while owner state changes, and omission never suppresses owner
 rendering. Changing group membership may replace manual OS positions; unrelated
 owner edits never do.
@@ -461,7 +461,7 @@ including while its feature-owned empty/default placement placeholder is shown
 before an image is uploaded. Guided guidance must not overlap that owner visual.
 Clearing an uploaded image while the feature remains enabled keeps the slot
 claimed. Disabling the feature clears the live owner-filled fact, but recorded
-completion continues to suppress guidance until `Show guide again` or reset;
+completion continues to suppress guidance until history restoration or workflow reset;
 omission remains independently authoritative.
 
 ### Publisher Logo
@@ -481,7 +481,7 @@ including while its feature-owned empty/default placement placeholder is shown
 before an image is uploaded. Guided guidance must not overlap that owner visual.
 Clearing an uploaded image while the feature remains enabled keeps the slot
 claimed. Disabling the feature clears the live owner-filled fact, but recorded
-completion continues to suppress guidance until `Show guide again` or reset;
+completion continues to suppress guidance until history restoration or workflow reset;
 omission remains independently authoritative.
 
 ### Legal Text
@@ -609,7 +609,7 @@ higher-precedence facts applies.
 
 Clearing or disabling content clears the live owner-filled fact and can expose
 an unfilled or suggested slot when completion is absent. Recorded completion is
-durable and continues suppressing guidance until `Show guide again` or reset.
+durable and continues suppressing guidance until history restoration or workflow reset.
 Omission intent suppresses guidance without deleting the feature payload.
 Re-enabling a feature or accepting a suggestion must continue through the
 existing owner instead of mutating duplicated slot content.
@@ -626,8 +626,8 @@ the current presentation unchanged.
 | `unfilled` | suggested, filled, completed, omitted, unsupported | Placeholder visible | No | No | Definition names candidates; no owner object is created by the placeholder. |
 | `suggested` | unfilled, filled, completed, omitted, unsupported | Suggestion affordance visible | No | No | Candidate is transient and is not authoritative feature state. |
 | `filled` | unfilled, suggested, completed, omitted, unsupported | Real feature suppresses the placeholder | Existing owner capabilities | Existing owner predicate | Manual edits remain normal project state. |
-| `completed` | completed, omitted, unsupported, or unfilled/suggested/filled after explicit restore | Guidance is suppressed until `Show guide again` or reset clears completion | Existing owner capabilities | Existing owner predicate | Completion is workflow progress only; owner state remains independently editable and renderable. |
-| `omitted` | omitted, unsupported, or completed/filled/suggested/unfilled after Include again | Guidance is suppressed | No | No output merely from omission state | Existing feature payload is preserved and continues through normal rendering/export rules; completion may coexist. |
+| `completed` | completed, omitted, unsupported, or unfilled/suggested/filled after explicit restore | Guidance is suppressed until history restoration or workflow reset clears completion | Existing owner capabilities | Existing owner predicate | Completion is workflow progress only; owner state remains independently editable and renderable. |
+| `omitted` | omitted, unsupported, or completed/filled/suggested/unfilled after history restoration | Guidance is suppressed | No | No output merely from omission state | Existing feature payload is preserved and continues through normal rendering/export rules; completion may coexist. |
 | `unsupported` | unsupported, omitted, completed, filled, suggested, unfilled | Guidance is suppressed while runtime support is unavailable | Existing supported owner capabilities | Existing owner predicate | Stored omission and completion flags are preserved and project again when support returns. |
 
 Placeholder visibility in this table is implemented for Classic Top Title.
@@ -1035,7 +1035,7 @@ normalizer, or load hydrator. The eight Classic slots use these policies:
 
 Every event updates only workflow state through the focused slot-ID completion
 service. Later owner disable/clear/source/theme/value changes cannot resurrect
-the guide; only the explicit Guided Progress actions can do so.
+the guide; history can restore an earlier workflow state.
 
 ### Native Navigation Acceptance
 
@@ -1081,33 +1081,14 @@ Separate legacy-helper coverage retains safe-annulus/inner-hole behavior for
 non-preset/manual paths. Persistent completion is owned by the workflow rather
 than feature owners and is unchanged by those fits.
 
-### Guided Progress UI
+### Canvas guidance
 
-The active Disc `Layout Presets` panel presents one coherent Guided Progress
-surface. `Removed layout items` lists canonical omissions with `Include again`;
-`Completed layout items` independently lists canonical completions with
-`Show guide again`; and `Reset guided progress` clears both arrays. Rows use
-the slot catalog's semantic labels in deterministic layout order. Raw IDs,
-role labels, indexes, geometry, and duplicate manual label maps are not shown.
-Stored completion for a runtime-unsupported slot is preserved even when no
-actionable runtime row can be projected.
-
-Including one item removes only its omission flag. Showing one guide removes
-only its completion flag. If the other flag remains, the guide stays hidden.
-If both flags are clear, current owner-filled state is projected normally, so
-a filled owner remains hidden and an unfilled included owner becomes eligible.
-Reset clears both arrays while preserving active layout ID/version. None of
-these actions reapplies preset geometry, dispatches role focus, opens
-a setup menu, or changes owner enablement, assets, text, marks, values, sources,
-layout, preview selection, renderer inputs, or export behavior. Lifecycle is
-derived again from current owner state.
-
-After an item action, focus moves to the next canonical action, then the
-previous stable action, then another Guided Progress action, then the Preset
-selector. Reset returns focus predictably to the Preset selector. Pointer,
-Enter, and Space use native button semantics and do not select a preview item,
-open the contextual ribbon, or trap focus. Empty sections are omitted from the
-tab order.
+The Disc Layout Presets panel has no separate progress or restore list. Both
+built-in and named layouts offer setup and omission from the canvas. Setup
+briefly highlights the destination control, using a steady outline for reduced
+motion. Saved completion and omission remain independent of actual owner edits.
+Use document history to undo an omission. For built-in guides the following
+rules apply.
 
 Reapplying the same guided layout ID/version preserves progress. Applying a
 different layout initializes and seeds a new workflow through the pure layout
@@ -1168,7 +1149,7 @@ explicit project-spec schema/migration decision.
   independent canonical omission and completion arrays.
 - Completion is event-recorded and activation-seeded; it is never continuously
   inferred from owner state.
-- Guided Progress restore/reset actions mutate no feature owner.
+- Omitting a guide mutates no feature owner.
 - Contain-fit may update only placement-owned fields of its exact semantic
   target; it may not mutate completion, omission, navigation, or another owner.
 - No auto-fill implementation in this child issue.
@@ -1208,4 +1189,3 @@ Related issues and contracts:
 - [`ROLE_BASED_PRESET_MODEL.md`](ROLE_BASED_PRESET_MODEL.md)
 - [`SOFTWARE_DESIGN_DOCUMENT.md`](SOFTWARE_DESIGN_DOCUMENT.md)
 - [`PROJECT_FILE_SPEC.md`](PROJECT_FILE_SPEC.md)
-

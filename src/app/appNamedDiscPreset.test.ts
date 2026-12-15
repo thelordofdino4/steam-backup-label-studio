@@ -1,3 +1,4 @@
+import { createNamedGuidePlaceholders } from '../guidedPresets/discNamedGuidePreview.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
@@ -143,3 +144,28 @@ test('enabling an unfilled named text slot keeps the guide until accepted destin
   assert.equal(b.read().project.discText?.styles?.customNote?.color, '#224488')
 })
 
+
+test('named guides keep per-slot selection geometry across persistence and reject unknown or unsafe measurements', () => {
+  const a = project('A', 2, 42), b = project('B', 0, 25)
+  const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
+  const bounds = [
+    { id: 'named:additionalArtwork:additionalArtwork:0', x: 17, y: 45, width: 5, height: 8 },
+    { id: 'named:additionalArtwork:additionalArtwork:1', x: 74, y: 69, width: 26, height: 11.5 },
+  ]
+  const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8',
+    name: 'Measured', layout: { ...layout, guideBounds: bounds } }
+  assert.ok(isNamedDiscPreset(preset))
+  for (const invalid of [{ width: 0 }, { height: Infinity }, { id: 'unknown' }, { id: bounds[1].id },
+    { x: NaN }, { imageDataUrl: 'unexpected' }]) {
+    assert.ok(!isNamedDiscPreset({ ...preset, layout: { ...layout,
+      guideBounds: [{ ...bounds[0], ...invalid }, bounds[1]] } }))
+  }
+  assert.ok(applyNamedDiscPreset(b.root, b.read(), stock, preset, () => {}).ok)
+  const state = restoreSavedDiscGuidedWorkflow(JSON.parse(JSON.stringify(b.read().project.editor))).named!
+  const guides = createNamedGuidePlaceholders(state, { choose() {}, omit() {} })
+  for (const box of bounds) {
+    const guide = guides.find(item => item.slotId === box.id)!
+    assert.deepEqual(guide.visualGeometry, { kind: 'rect', centerXPercent: box.x, centerYPercent: box.y,
+      widthPercent: box.width, heightPercent: box.height })
+  }
+})

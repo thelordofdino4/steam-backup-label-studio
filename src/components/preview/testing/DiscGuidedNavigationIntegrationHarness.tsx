@@ -53,16 +53,10 @@ import {
 } from '../../../guidedPresets/discGuidedPlaceholderViewModel.ts'
 import type { DiscGuidedSlotId } from '../../../guidedPresets/discGuidedSlots.ts'
 import {
-  createDiscGuidedProgressItems,
-} from '../../../guidedPresets/discGuidedRestoreItems.ts'
-import {
   INITIAL_DISC_GUIDED_WORKFLOW_STATE,
   applyDiscGuidedLayout,
   completeDiscGuidedSlot,
   omitDiscGuidedSlot,
-  resetDiscGuidedProgress,
-  restoreCompletedDiscGuidedSlot,
-  restoreDiscGuidedSlot,
   type DiscGuidedWorkflowState,
 } from '../../../guidedPresets/discGuidedWorkflow.ts'
 import {
@@ -520,23 +514,8 @@ function GuidedNavigationHarnessContent() {
       workflow.omittedSlotIds,
     ],
   )
-  const progressItems = useMemo(
-    () => createDiscGuidedProgressItems(workflow),
-    [workflow],
-  )
   const omitSlot = useCallback((slotId: typeof placeholders[number]['slotId']) => {
     setWorkflow((current) => omitDiscGuidedSlot(current, slotId).state)
-  }, [])
-  const includeSlot = useCallback((slotId: DiscGuidedSlotId) => {
-    setWorkflow((current) => restoreDiscGuidedSlot(current, slotId).state)
-  }, [])
-  const showSlotAgain = useCallback((slotId: DiscGuidedSlotId) => {
-    setWorkflow((current) =>
-      restoreCompletedDiscGuidedSlot(current, slotId).state,
-    )
-  }, [])
-  const resetProgress = useCallback(() => {
-    setWorkflow((current) => resetDiscGuidedProgress(current).state)
   }, [])
   const applyPreset = useCallback((presetId: string) => {
     setWorkflow((current) => getNextDiscGuidedWorkflowForPresetApplication({
@@ -555,11 +534,7 @@ function GuidedNavigationHarnessContent() {
       <aside>
         <DiscLayoutPresetsPanel
           captureCurrentLayout={() => { throw new Error('This fixture exercises guided navigation only.') }}
-          guidedProgress={progressItems}
           onApplyPreset={applyPreset}
-          onIncludeGuidedSlot={includeSlot}
-          onShowGuidedSlotAgain={showSlotAgain}
-          onResetGuidedProgress={resetProgress}
         />
 
         <RolePanel label="Background Artwork" roleId="background-artwork">

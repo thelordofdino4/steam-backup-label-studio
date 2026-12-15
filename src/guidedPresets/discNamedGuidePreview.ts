@@ -1,3 +1,5 @@
+import { highlightGuidedTarget } from '../editor/highlightGuidedTarget.ts'
+import { namedGuideGeometry } from './discNamedGuideGeometry.ts'
 import type { DiscGuidedPlaceholderViewModel, NamedPlaceholderAction } from './discGuidedPlaceholderViewModel.ts'
 import { getDiscGuidedPlaceholderSetup } from './discGuidedPlaceholderSetup.ts'
 import type { DiscGuidedSetupKind } from './discGuidedLayouts.ts'
@@ -20,6 +22,7 @@ function revealControl(...ids: string[]) {
   }
   control.focus()
   control.scrollIntoView({ block: 'nearest' })
+  highlightGuidedTarget(control)
 }
 
 function fillAction(slot: NamedGuideSlot, handlers: Handlers): NamedPlaceholderAction {
@@ -28,7 +31,7 @@ function fillAction(slot: NamedGuideSlot, handlers: Handlers): NamedPlaceholderA
     omit: () => handlers.omit(slot.id),
     activate(focus) {
       handlers.choose(slot.id)
-      const route = builtInRoutes[slot.kind]
+      const route = slot.kind === 'text' && slot.role === 'copyright' ? 'legal-text' : builtInRoutes[slot.kind]
       if (route) {
         focus(getDiscGuidedPlaceholderSetup(route).actions[0].request)
         return
@@ -57,13 +60,7 @@ function fillAction(slot: NamedGuideSlot, handlers: Handlers): NamedPlaceholderA
 
 export function createNamedGuidePlaceholders(named: DiscNamedGuidance, handlers: Handlers): DiscGuidedPlaceholderViewModel[] {
   return pendingNamedSlots(named).map(slot => {
-    const { x, y, scale } = slot.center
-    const width = Math.min(80, Math.max(16, slot.width ?? 23 * scale))
-    const height = Math.min(28, Math.max(10, 15 * scale))
-    const centerXPercent = Math.max(width / 2, Math.min(100 - width / 2, x))
-    const centerYPercent = Math.max(height / 2, Math.min(100 - height / 2, y))
-    const geometry = { kind: 'rect' as const, centerXPercent, centerYPercent, widthPercent: width, heightPercent: height }
-    return { slotId: slot.id, label: slot.label, visualGeometry: geometry, actionGeometry: geometry,
+    return { slotId: slot.id, label: slot.label, ...namedGuideGeometry(slot, named.layout),
       visualLayer: slot.kind === 'background' ? 'background' : 'foreground', lifecycle: 'unfilled',
       setupKind: 'named-owner', namedAction: fillAction(slot, handlers),
       ownerContentLayering: 'guidance-behind-real-content', resolutionStatus: 'resolved' }

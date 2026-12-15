@@ -66,7 +66,7 @@ function getPopoverAnchorStyle(
     : geometry.centerYPercent + geometry.heightPercent / 2
 
   return {
-    left: `${geometry.centerXPercent}%`,
+    left: `clamp(24%, ${geometry.centerXPercent}%, 76%)`,
     top: `${edgeY}%`,
     transform: placeAbove
       ? 'translate(-50%, calc(-100% - 8px))'
