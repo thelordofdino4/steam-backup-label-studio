@@ -875,7 +875,7 @@ Use separate fresh projects for this comparison. For export exclusion, compare d
 
 ### Saving a named layout and following Disc guides
 
-In Disc or Case, open **Layout Presets** and choose **Save current layout as preset**.
+Open **Layout Presets** in Disc or **Case Layout Presets** in Case and choose **Save current layout as preset**.
 Edit the selected name in the dialog or accept **Untitled preset N**. Numbering
 continues after the highest such name in this editor's library. Blank names
 disable **Save**. Cancel or Escape leaves the library unchanged. Saving selects
@@ -892,3 +892,15 @@ foreignObject. The visible guide now uses an SVG rect with a non-scaling
 stroke. Read the shape by its class under the slot group and retain the
 same position, dimensions, rotation and Undo/Redo assertions.
 The corrected mounted check passed, including history restoration.
+
+Windows check on a4ec0abd. The Classic Rating Badge setup focused and highlighted its owner. The automation then searched visible text for “Remove Rating Badge from layout” and stopped. DiscGuidedPlaceholderActions renders “Remove from layout” with the longer slot-specific accessible name. Read the menu state before clicking and match the unique aria-label on the existing menu item. Do not reapply the preset or repeat the successful setup.
+
+The open menu confirmed both labels. The corrected check passed with seven remaining guides and no progress panel. The Windows run also confirmed the same selection bounds after Open, filled slot 2 before slot 1, and verified the setup cue on the intended sidebar controls.
+
+The isolated native import and named Apply checks on a4ec0abd passed for a title with no eligible notice and another with a 368-character notice. The new missing-notice feedback did not fit. Its single line measured 665 CSS pixels in a 215-pixel area. Enable the existing wrapped-toast option for named Apply and verify the actual visible dimensions on the corrected build. Full-page and curved objects can have overlapping selection bounds. Compare the guide button centers and their topmost hit targets on a blank Disc before adjusting any layout.
+
+Checking the private example at native 1000 × 720 confirmed that the copyright and background guide buttons shared the same center even though each label fit its own large selection. The topmost hit at the Background Image button was Copyright/legal text. The ordinary empty-background hint also crossed the smaller guides. Keep the original visual bounds, pick distinct available label targets inside oversized boxes, suppress the redundant empty prompt when a background guide is present and recheck center hits along with label containment and feedback wrapping.
+
+Case uses the heading **Case Layout Presets**. The first check arrived in a new Case and looked for the Disc-only heading. The CaseInsertLayoutPresetsPanel source confirms the Case prefix. Continue on the same Case, locate its exact summary, and exercise Save current layout as preset there.
+
+Case naming passed in the existing Case session, including default numbering, whitespace rejection, Cancel, Escape, restored focus and saving the selected layout.

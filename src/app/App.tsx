@@ -1072,7 +1072,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           const accepted = getDiscSession()
           if (changed && accepted) presetHistory.remember(accepted)
         }))
-      announceStatus(result.message)
+      announceStatus(result.message, { wrapDescription: true })
       return result.ok
     }
     const session = getDiscSession()

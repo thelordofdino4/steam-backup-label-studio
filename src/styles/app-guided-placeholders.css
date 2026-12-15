@@ -139,3 +139,8 @@
   outline: 2px solid #bfdbfe;
   outline-offset: 2px;
 }
+
+/* The guide already provides the actionable background prompt. */
+.disc-preview:has(.disc-guided-placeholder-overlay--background) .empty-background-message {
+  display: none;
+}

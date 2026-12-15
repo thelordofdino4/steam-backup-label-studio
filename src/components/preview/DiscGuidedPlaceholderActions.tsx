@@ -274,6 +274,7 @@ export function DiscGuidedPlaceholderActions({
               type="button"
               className="disc-guided-placeholder-action"
               style={getActionRegionStyle(actionViewModel.actionGeometry)}
+              title={actionViewModel.label}
               aria-label={actionViewModel.label}
               aria-describedby={
                 actionViewModel.lifecycle === 'suggested'

@@ -11,6 +11,7 @@ import { namedGuideSlots, type NamedGuideSlot } from '../presets/discNamedGuideS
 function previewId({ kind, role, ordinal, layout }: NamedGuideSlot, owners: DiscLayoutOwners) {
   const disc = (...parts: string[]) => createPreviewEditableElementId('disc', ...parts)
   switch (kind) {
+    case 'background': return disc('background')
     case 'text': return createDiscTextPreviewEditableElementId(role)
     case 'titleArtwork': return disc('title-artwork')
     case 'developerLogo': return disc('logo', 'developer')
@@ -45,7 +46,7 @@ export function measureDiscGuideBounds(preview: HTMLElement, layout: DiscUserPre
     const key = previewId(slot, owners)
     const elements = key ? findPreviewEditableElementsById(preview, key)
       : slot.kind === 'steamBanner' ? Array.from(preview.querySelectorAll('.steam-brand-banner-main, .steam-brand-banner-accent'))
-      : slot.kind === 'background' ? [preview] : []
+      : []
     // Same union as the selection outline, expressed in disc coordinates.
     const box = getPreviewElementOverlayUnionRect(surface, elements.map(el => el.getBoundingClientRect()),
       { width: 100, height: 100 })

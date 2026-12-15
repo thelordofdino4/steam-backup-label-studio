@@ -76,8 +76,8 @@ export function DiscGuidedPlaceholderVisualLayer({
           const visualBounds = getGeometryBounds(visualGeometry)
           const visualRotation = visualGeometry.rotationDegrees ?? 0
           const labelRotation = actionGeometry.rotationDegrees ?? 0
-          const labelLines = getDiscGuidedPlaceholderLabelLines(label)
-          const { fontSize, lineHeight, firstOffset } = fitGuideLabel(labelLines, lifecycle === 'suggested',
+          const { lines: labelLines, fontSize, lineHeight, firstOffset } = fitGuideLabel(
+            getDiscGuidedPlaceholderLabelLines(label), lifecycle === 'suggested',
             actionGeometry.widthPercent, actionGeometry.heightPercent)
 
           return (
@@ -90,11 +90,9 @@ export function DiscGuidedPlaceholderVisualLayer({
                 transform={`rotate(${visualRotation} ${visualGeometry.centerXPercent} ${visualGeometry.centerYPercent})`}
                 rx={layer === 'background' && visualGeometry.widthPercent === 100 ? 50 : 0.7}
                 className={[
-                    'disc-guided-placeholder-shape',
-                    lifecycle === 'suggested'
-                      ? 'disc-guided-placeholder-shape--suggested'
-                      : '',
-                  ].filter(Boolean).join(' ')}
+                  'disc-guided-placeholder-shape',
+                  lifecycle === 'suggested' ? 'disc-guided-placeholder-shape--suggested' : '',
+                ].filter(Boolean).join(' ')}
               />
               <text
                 className="disc-guided-placeholder-label"
@@ -121,7 +119,7 @@ export function DiscGuidedPlaceholderVisualLayer({
                   <tspan
                     key={line}
                     x={actionGeometry.centerXPercent}
-                    dy={String((index === 0 ? firstOffset : lineHeight) / fontSize) + 'em'}
+                    dy={String(index === 0 ? firstOffset : lineHeight) + 'em'}
                   >
                     {line}
                   </tspan>
@@ -130,7 +128,7 @@ export function DiscGuidedPlaceholderVisualLayer({
                   <tspan
                     className="disc-guided-placeholder-suggested-label"
                     x={actionGeometry.centerXPercent}
-                    dy={String(lineHeight / (fontSize * 0.85)) + 'em'}
+                    dy={String(lineHeight / 0.85) + 'em'}
                   >
                     Suggested
                   </tspan>

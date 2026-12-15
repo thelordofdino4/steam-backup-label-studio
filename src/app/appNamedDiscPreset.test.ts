@@ -169,3 +169,27 @@ test('named guides keep per-slot selection geometry across persistence and rejec
       widthPercent: box.width, heightPercent: box.height })
   }
 })
+
+test('a full Disc background and rim text keep their outlines and have separate setup targets', () => {
+  const source = project('A', 0, 42)
+  const layout = captureCurrentDiscPreset(source.root, source.read(), stock)
+  const guides = createNamedGuidePlaceholders({ id: 'test', completedSlotIds: [], omittedSlotIds: [],
+    layout: { ...layout, background: { x: 0, y: 0, scale: 1 },
+      text: [{ ...layout.text[0], role: 'copyright' }],
+      guideBounds: [
+        { id: 'named:background:background:0', x: 50, y: 50, width: 100, height: 100 },
+        { id: 'named:text:copyright:0', x: 48, y: 48, width: 96, height: 97 },
+      ] } }, { choose() {}, omit() {} })
+  const background = guides.find(item => item.visualLayer === 'background')!
+  const legal = guides.find(item => item.slotId === 'named:text:copyright:0')!
+  assert.equal(legal.visualGeometry.widthPercent, 96)
+  assert.equal(background.visualGeometry.widthPercent, 100)
+  const a = background.actionGeometry, b = legal.actionGeometry
+  assert.ok(Math.abs(a.centerXPercent - b.centerXPercent) > (a.widthPercent + b.widthPercent) / 2 ||
+    Math.abs(a.centerYPercent - b.centerYPercent) > (a.heightPercent + b.heightPercent) / 2)
+  for (const { visualGeometry: box, actionGeometry: target } of [background, legal]) {
+    assert.ok(Math.hypot(target.centerXPercent - 50, target.centerYPercent - 50) > 12)
+    assert.ok(Math.abs(target.centerXPercent - box.centerXPercent) + target.widthPercent / 2 <= box.widthPercent / 2)
+    assert.ok(Math.abs(target.centerYPercent - box.centerYPercent) + target.heightPercent / 2 <= box.heightPercent / 2)
+  }
+})

@@ -1,5 +1,5 @@
 import { highlightGuidedTarget } from '../editor/highlightGuidedTarget.ts'
-import { namedGuideGeometry } from './discNamedGuideGeometry.ts'
+import { namedGuideRegions } from './discNamedGuideGeometry.ts'
 import type { DiscGuidedPlaceholderViewModel, NamedPlaceholderAction } from './discGuidedPlaceholderViewModel.ts'
 import { getDiscGuidedPlaceholderSetup } from './discGuidedPlaceholderSetup.ts'
 import type { DiscGuidedSetupKind } from './discGuidedLayouts.ts'
@@ -59,8 +59,8 @@ function fillAction(slot: NamedGuideSlot, handlers: Handlers): NamedPlaceholderA
 }
 
 export function createNamedGuidePlaceholders(named: DiscNamedGuidance, handlers: Handlers): DiscGuidedPlaceholderViewModel[] {
-  return pendingNamedSlots(named).map(slot => {
-    return { slotId: slot.id, label: slot.label, ...namedGuideGeometry(slot, named.layout),
+  return namedGuideRegions(pendingNamedSlots(named), named.layout).map(({ slot, visualGeometry, actionGeometry }) => {
+    return { slotId: slot.id, label: slot.label, visualGeometry, actionGeometry,
       visualLayer: slot.kind === 'background' ? 'background' : 'foreground', lifecycle: 'unfilled',
       setupKind: 'named-owner', namedAction: fillAction(slot, handlers),
       ownerContentLayering: 'guidance-behind-real-content', resolutionStatus: 'resolved' }
