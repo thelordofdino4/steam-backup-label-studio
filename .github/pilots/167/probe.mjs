@@ -326,17 +326,21 @@ async function neutral(){
  await sleep(150);return p
 }
 async function drag(p,dx,dy,button=0,space=false,owner=null){
- const idx=await index(),key='\uE00D'
+ const key='\uE00D'
  if(space&&owner)await neutral()
  else await mouse([motion(p.x,p.y)])
  if(space){await hold(key,true);await sleep(95);assert((await cam()).armed,'Space did not arm')}
  if(space&&owner)await mouse([motion(p.x,p.y)])
+ const idx=await index()
  await mouse([{type:'pointerDown',button},{type:'pause',duration:85},motion(p.x+dx,p.y+dy,285),{type:'pointerUp',button}])
  if(space)await hold(key,false)
  await sleep(330)
  const log=await events(idx)
+ assert.equal(log.filter(e=>e.type==='pointerdown').length,1)
+ assert.equal(log.filter(e=>e.type==='pointerup').length,1)
  const down=log.find(e=>e.type==='pointerdown'),up=log.find(e=>e.type==='pointerup')
  console.log('DRAG',owner|| (space?'Space':'middle'),JSON.stringify({down,up,buttons:[...new Set(log.map(e=>e.buttons))]}))
+ assert.equal(down.x,p.x);assert.equal(down.y,p.y)
  assert(down&&up&&down.button===button&&up.button===button&&up.buttons===0)
  assert(log.every(e=>e.trusted)&&log.some(e=>e.type==='pointermove'&&e.buttons===(button?4:1)))
  if(owner){assert.equal(down.id,owner);assert(!log.some(e=>e.pan))}
@@ -451,8 +455,10 @@ async function test(){
  await measure(1400,720);await rail('wide',false)
  await measure(1000,720)
  if(mode==='back'){await tab('Spine');await rail('normal-spine');await tab('Back')}
+ const pristine=await png("pristine",true)
  await gesture()
  const zoomed=await png('camera')
+ assert.equal(zoomed,pristine)
  const original=await save(true)
  for(const k of targets)assert.deepEqual(saved(original,k),saved(item,k),'camera placement '+k)
  assert((await cam()).z>1)
