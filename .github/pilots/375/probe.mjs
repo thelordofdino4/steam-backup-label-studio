@@ -151,6 +151,11 @@ async function seek(name,reverse=false,max=75){
    const q=await state()
    console.log('FOCUS',name,JSON.stringify(q))
    assert(q.visible&&q.hit&&q.fit,'Control is clipped, occluded or lacks keyboard focus '+name)
+   if(name==='item'){
+    const stats=await read('const e=document.activeElement,g=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect(),a=e.querySelector(".image-candidate-picker-action").getBoundingClientRect();return {grid:[g.top,g.bottom],card:[r.top,r.bottom],action:[a.top,a.bottom],hit:e.contains(document.elementFromPoint(a.x+3,a.y+3))}')
+    console.log('CARD',JSON.stringify(stats))
+    assert(stats.hit && stats.card[0]>=stats.grid[0]-1 && stats.card[1]<=stats.grid[1]+1 && stats.action[1]<=stats.card[1]+1)
+   }
    return q
   }
   tail.push(e.id+':'+e.name.slice(0,25))
@@ -262,7 +267,9 @@ async function picker(){
  const area=()=>read('const e=[...document.querySelectorAll(".artwork-feature-card button")].find(x=>x.textContent.trim()==="Find local Steam screenshots");return e&&[e.getBoundingClientRect().width,e.closest(".artwork-feature-card").innerText.includes("Spielbeschreibung".repeat(10)),e.closest("aside").clientWidth,e.closest("aside").scrollWidth]')
  const prep=await area();console.log('LONG title',prep);assert(prep)
  if(!prep[0])await panel('Local Steam screenshots')
- const sizes=await area();assert(sizes[1]);assert(sizes[3]<=sizes[2]+1,'long game title pushed controls outside sidebar')
+ const sizes=await area();assert(sizes[1]);
+ assert(await read('return [...document.querySelectorAll(".artwork-feature-card .hint")].some(e=>e.innerText.includes("Spielbeschreibung".repeat(10))&&e.clientWidth>0&&e.scrollWidth<=e.clientWidth+1)'))
+ assert(sizes[3]<=sizes[2]+1,'long game title pushed controls outside sidebar')
  await seek(find);await key(enter)
  await wait(()=>read('return !!document.querySelector("button[aria-label^=\\"Local Steam screenshot previews.\\"]")'),'opener')
  const opener='image-candidate-picker-opener'
@@ -291,6 +298,45 @@ async function picker(){
  await key(esc);await expect(opener)
  console.log('PICKER long title, modal wrap, Escape, Close, selection, focus and UIA confirmed')
 }
+async function menu(){
+ await seek('home-new-disc')
+ const send=async value=>{
+  await inApp()
+  policy()
+  await win('POST','/session/'+winSession+'/keys',{value:[value]})
+  await sleep(380)
+ }
+ const check=async (name)=>{
+  policy()
+  const s=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',file('focus.ps1'),String(mainHwnd),String(appPid)],{encoding:'utf8',timeout:14000}).replace(/^\uFEFF/,'').trim())
+  console.log('MENU',s.name,s.role,s.owned,s.pid,s.focus)
+  assert(s.owned&&s.focus&&s.role==='ControlType.MenuItem'&&s.name.includes(name))
+ }
+ await send(f10);await check('File')
+ await send('\uE015');await check('New Disc Project')
+ await send(esc);await send(esc);await expect('home-new-disc')
+ await send(f10);await send('\uE015');await check('New Disc Project');await send(enter)
+ await wait(()=>read('return !!document.querySelector(".disc-preview")'),'New Disc from menu')
+ console.log('MENU F10 File, Escape, restore, New Disc Project')
+}
+async function speech(){
+ const log=()=>readFileSync(process.env.NVDA_SAMPLE_LOG,'utf8')
+ await sleep(2300)
+ let matches=0
+ for(const [button,needle] of [['home-load-project','Load Project'],['home-new-disc','New Disc'],['home-new-case-insert','New Case Insert']]){
+  const offset=log().length
+  await key(tab)
+  await expect(button)
+  await sleep(2600)
+  const speechLog=log().slice(offset).split(/\r?\n/).filter(s=>/speaking|speech sequence/i.test(s))
+  const named=speechLog.some(s=>s.toLowerCase().includes(needle.toLowerCase()))
+  const role=speechLog.some(s=>/\bbutton\b/i.test(s))
+  console.log('NVDA',button,'speech lines',speechLog.length,'expected name',named,'role button',role)
+  if(named&&role)matches++
+ }
+ console.log('NVDA matched focus announcements',matches,'of 3. No audio recording.')
+ assert.equal(matches,3)
+}
 console.log('START',mode)
 try{
  await wait(async()=>{try{return (await req('GET','/status')).ready}catch{return false}},'driver')
@@ -301,7 +347,7 @@ try{
  await measure('cold')
  const identity=native('identify');mainHwnd=identity.main;appPid=identity.pid
  await prepareWindowsKeys();assert(winSession)
- if(mode==='picker')await picker();else await workflow()
+ if(mode==='picker')await picker();else if(mode==='speech')await speech();else if(mode==='menu')await menu();else await workflow()
  console.log('PASS',mode)
 }catch(e){
  console.log('STOP',mode,String(e.message).slice(0,1200))
