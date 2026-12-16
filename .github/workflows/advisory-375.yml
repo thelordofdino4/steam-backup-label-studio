@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     env:
-      TESTED_COMMIT: c0d1eea9327fc067a3dfa5a1db0617bb2f5c3971
+      TESTED_COMMIT: ca9895bfb28991c6d87f39d21cb66be175e1ba6c
     steps:
       - uses: actions/checkout@v6
         with:
@@ -74,7 +74,7 @@ jobs:
           try {
             & powershell -NoProfile -File "$harness/text.ps1" -Target $env:TEXT_TARGET
             if($LASTEXITCODE){throw 'Windows text setup failed'}
-            foreach($mode in @('disc','case','picker','menu')){
+            foreach($mode in @('disc','case','picker','solo','menu')){
               node "$harness/probe.mjs" $mode
               if($LASTEXITCODE){$failed += $mode}
               Start-Sleep -Seconds 3

@@ -220,11 +220,22 @@ async function workflow(){
    if(label!=='Front')await key(right)
    const t=await expect('surface');assert.equal(t.name,label);assert.equal(t.selected,'true')
    assert.equal(await read('return document.querySelectorAll("[role=tab][aria-selected=true]").length'),1)
+   if(label==='Back'){
+    await panel('Screenshots')
+    await seek('Show screenshots');await key(' ')
+    assert(await read('return document.activeElement.checked'))
+    await seek('Add screenshot/supporting art')
+    await seek('Show screenshots',true);await key(' ')
+    await seek('surface',true)
+   }
   }
   await hit(tab)
   const mirror='case-spine-mirror-toggle',old=await expect(mirror)
   await key(' ');assert.equal((await expect(mirror)).pressed,String(old.pressed==='false'))
-  await hit(tab,shift);await key(home);assert.equal((await expect('surface')).name,'Front')
+  await panel('Vertical Game Logo or Game Title')
+  await seek('left-spine-title-artwork-upload-enabled')
+  await seek('case-settings:left:title')
+  await seek('surface',true);await key(home);assert.equal((await expect('surface')).name,'Front')
   await panel('Company Logos')
   await seek('cover-developer-logo-upload-enabled')
   await textEdit('case')
@@ -255,10 +266,11 @@ async function picker(){
  const {createBlankDiscSavedProject}=await import(pathToFileURL(resolve('src/project/blankDiscProject.ts')).href)
  const project=createBlankDiscSavedProject()
  const long='Spielbeschreibung'.repeat(10)
- project.game.selectedSteamGame={appId:2099309,title:long,developer:[],publisher:[],releaseDate:'',genres:[],categories:[],artwork:[],storeUrl:'https://store.steampowered.com/app/2099309/'}
- const fixture=resolve(process.env.RUNNER_TEMP,'Screenshots'.repeat(8)+'.json')
+ const id=mode==='solo'?2099375:2099309
+ project.game.selectedSteamGame={appId:id,title:long,developer:[],publisher:[],releaseDate:'',genres:[],categories:[],artwork:[],storeUrl:'https://store.steampowered.com/app/'+id+'/'}
+ const fixture=resolve(process.env.RUNNER_TEMP,mode+'Screenshots'.repeat(8)+'.json')
  writeFileSync(fixture,JSON.stringify(project))
- policy();execFileSync('python',[file('screenshots.py')],{stdio:'inherit'})
+ policy();execFileSync('python',[file('screenshots.py'),mode],{stdio:'inherit'})
  await seek('home-load-project');await key(enter);await pathDialog('Open',fixture)
  await wait(()=>read('return !!document.querySelector(".disc-preview")'),'loaded Disc')
  await panel('Background Image')
@@ -279,6 +291,16 @@ async function picker(){
  const initial=await bg()
  await key(enter)
  const first=await expect('item')
+ if(mode==='solo'){
+   assert.equal(await read('return document.querySelectorAll("[data-image-candidate-item-id]").length'),1)
+   await uia('Screenshot_2026',true)
+   await hit(tab);await expect('image-candidate-picker-close')
+   await hit(tab,shift);await expect('item');await key(enter)
+   await waitFor('single background',async()=>(await bg()).includes('Screenshot_2026'))
+   await expect(opener)
+   console.log('SOLO long filename, full card and usable action confirmed')
+   return
+ }
  const label=()=>read('return document.activeElement.querySelector("strong").textContent.match(/309-(?:alpha|beta)\\.png/i)[0]')
  await uia(await label(),true)
  await hit(tab);const second=await expect('item');assert.notEqual(first.item,second.item)
@@ -300,24 +322,40 @@ async function picker(){
 }
 async function menu(){
  await seek('home-new-disc')
+ await inApp()
+ const measure=()=>{
+  policy()
+  const s=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',file('menustate.ps1'),String(mainHwnd),String(appPid)],{encoding:'utf8',timeout:14000}).replace(/^\uFEFF/,'').trim())
+  console.log('MENU',JSON.stringify(s))
+  return s
+ }
  const send=async value=>{
-  await inApp()
   policy()
   await win('POST','/session/'+winSession+'/keys',{value:[value]})
-  await sleep(380)
+  await sleep(450)
+  return measure()
  }
- const check=async (name)=>{
-  policy()
-  const s=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',file('focus.ps1'),String(mainHwnd),String(appPid)],{encoding:'utf8',timeout:14000}).replace(/^\uFEFF/,'').trim())
-  console.log('MENU',s.name,s.role,s.owned,s.pid,s.focus)
-  assert(s.owned&&s.focus&&s.role==='ControlType.MenuItem'&&s.name.includes(name))
+ async function showFile(){
+  const bar=await send(f10)
+  assert(bar.active && (bar.owned || bar.top==='File'))
+  const item=bar.item ? bar : await send('\uE015')
+  assert(item.active && (bar.top==='File'||item.top==='File'||item.owned) && item.item.startsWith('New Disc Project'))
  }
- await send(f10);await check('File')
- await send('\uE015');await check('New Disc Project')
- await send(esc);await send(esc);await expect('home-new-disc')
- await send(f10);await send('\uE015');await check('New Disc Project');await send(enter)
- await wait(()=>read('return !!document.querySelector(".disc-preview")'),'New Disc from menu')
- console.log('MENU F10 File, Escape, restore, New Disc Project')
+ try{
+  assert(!measure().active)
+  await showFile()
+  const back=await send(esc)
+  if(back.active)await send(esc)
+  assert(!measure().active)
+  await expect('home-new-disc')
+  await showFile()
+  assert(!(await send(enter)).active)
+  await wait(()=>read('return !!document.querySelector(".disc-preview")'),'New Disc from menu')
+  console.log('MENU F10 File, Escape, restore, New Disc Project')
+ }finally{
+  // Leave a native menu before sending any WebView request.
+  for(let i=0;i<2&&measure().active;i++)await send(esc)
+ }
 }
 async function speech(){
  const log=()=>readFileSync(process.env.NVDA_SAMPLE_LOG,'utf8')
@@ -347,7 +385,7 @@ try{
  await measure('cold')
  const identity=native('identify');mainHwnd=identity.main;appPid=identity.pid
  await prepareWindowsKeys();assert(winSession)
- if(mode==='picker')await picker();else if(mode==='speech')await speech();else if(mode==='menu')await menu();else await workflow()
+ if(mode==='picker'||mode==='solo')await picker();else if(mode==='speech')await speech();else if(mode==='menu')await menu();else await workflow()
  console.log('PASS',mode)
 }catch(e){
  console.log('STOP',mode,String(e.message).slice(0,1200))
