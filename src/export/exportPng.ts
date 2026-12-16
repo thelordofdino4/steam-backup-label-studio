@@ -39,7 +39,7 @@ type PostClipExportLayerRenderer = Record<
   () => void | Promise<void>
 >
 
-export async function exportDiscLabelPngBytes(params: {
+export type DiscRenderInput = {
   selectedDiscTemplate: DiscTemplate
   backgroundImageUrl: string | null
   backgroundImageSize: BackgroundImageSize | null
@@ -70,7 +70,15 @@ export async function exportDiscLabelPngBytes(params: {
   discTextLayout: DiscTextLayoutSettings
   manualGameTitle: string
   exportGuides: ExportGuideSelection
-}) {
+}
+
+// A readability check needs the exact composite underneath Disc lettering.
+// Stop the same renderer before text, editor/export guides and the outline.
+export async function renderDiscArtwork(input: DiscRenderInput) {
+  return renderDiscCanvas(input, true)
+}
+
+async function renderDiscCanvas(params: DiscRenderInput, artworkOnly: boolean) {
   const exportOutlineWidth = 3
   const discContentSize = mmToPixels(params.selectedDiscTemplate.outerDiameterMm)
   const exportSize = discContentSize + exportOutlineWidth * 2
@@ -210,6 +218,7 @@ export async function exportDiscLabelPngBytes(params: {
   }
 
   for (const layerId of DISC_EDITOR_CLIPPED_EXPORT_LAYER_ORDER) {
+    if (artworkOnly && layerId === 'disc-text') break
     await clippedExportLayerRenderers[layerId]()
   }
 
@@ -238,9 +247,17 @@ export async function exportDiscLabelPngBytes(params: {
       ),
   }
 
-  for (const layerId of DISC_EDITOR_POST_CLIP_EXPORT_LAYER_ORDER) {
-    await postClipExportLayerRenderers[layerId]()
+  if (!artworkOnly) {
+    for (const layerId of DISC_EDITOR_POST_CLIP_EXPORT_LAYER_ORDER) {
+      await postClipExportLayerRenderers[layerId]()
+    }
   }
+  return { canvas, context, discContentSize, discOrigin, physicalCenterHoleRadius }
+}
+
+export async function exportDiscLabelPngBytes(params: DiscRenderInput) {
+  const { canvas } = await renderDiscCanvas(params, false)
+  const exportSize = canvas.width
 
   const bytes = await canvasToPngBytes(canvas, EXPORT_DPI)
   return { bytes, width: exportSize, height: exportSize }

@@ -64,6 +64,7 @@ export type DiscTextRangeGestures = {
 }
 
 export type DiscInlineTextEditorControlParams = {
+  fixReadability?: () => void
   rangeGestures?: DiscTextRangeGestures
   isHtmlSourceEnabled: boolean
   key: DiscTextKey
@@ -240,6 +241,7 @@ function getInlineSelectionNumberValue({
 }
 
 export function createDiscInlineTextEditorControls({
+  fixReadability,
   key,
   layout,
   style,
@@ -429,6 +431,7 @@ export function createDiscInlineTextEditorControls({
           }),
         onChange: handleInlineColorChange,
       },
+      fixReadability,
       contrast: {
         label: CONTEXTUAL_TEXT_CONTROL_LABELS.contrast,
         options: DISC_TEXT_CONTRAST_OPTIONS.map(({ label, value }) => ({

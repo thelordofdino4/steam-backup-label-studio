@@ -436,6 +436,12 @@ export function getContextualTextRibbonControlDescriptors(
     kind: 'color',
     label: controls.art.color.label,
   })
+  addDescriptor(descriptors, controls?.art?.fixReadability && {
+    group: 'art',
+    id: 'fixReadability',
+    kind: 'action',
+    label: 'Fix readability',
+  })
   addDescriptor(descriptors, controls?.art?.contrast && {
     group: 'art',
     id: 'contrast',

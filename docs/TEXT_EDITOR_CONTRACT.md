@@ -594,3 +594,27 @@ editor rendering, and final/export rendering currently diverge.
 ### Text border line thickness
 
 Line thickness in Artistic > Border is available for straight Disc and Case text, including Cover/Tray blocks and lists and both spines. The slider displays 0–100% of maximum thickness, where maximum is 25% of the resolved base text size. Thickness is independent of Background and of viewport zoom. At 0 (Auto) or when the saved override is absent, each existing renderer keeps its previous border. Disabled borders retain the value but do not paint. Case explicit borders stay inside the text backplate, and straight Disc uses the same centered stroke width for preview/export and its painted bounds.
+
+### Fix readability on straight Disc text
+
+Artistic > Text Color contains one native **Fix readability** button beside the
+color well for nonempty straight Disc blocks. Its body uses the existing
+Contrast column budget. Button activation acts on the block, including when
+a range is selected. Manual settings remain editable. Curved placement and
+HTML source editing are excluded. Case needs its own surface adapter (#547).
+
+The command captures the same input as Disc PNG export. It draws the production
+layer stack up to the text layer, using the normal base fill even when artwork
+is absent. It samples the resolved line and run rectangles in design coordinates,
+excluding the physical hole, lettering and guides. Current plate color and
+opacity participate in the estimate. A practical target is 4.5 to 1 for 90%
+of the sampled points in each span. A dark stroke can help light lettering on
+isolated highlights (up to 30% of samples). This heuristic does not certify
+print or accessibility and does not measure glyph edges or shadow softness.
+
+Keep legible styles, then try a block fill, the existing outline for small
+highlights, or a local background preserving the current ink where possible.
+Never rewrite the text, metadata source, word overrides, typography, placement
+or unrelated fields. Incompatible manual colors require manual adjustment.
+A valid change is one checked text appearance transaction. A failed sample,
+a retired request or a no-op creates no history. No sample is serialized.

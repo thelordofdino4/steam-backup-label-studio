@@ -1132,6 +1132,7 @@ export function useDiscTextState({
     handleDiscTextVisualAvoidanceChange,
     handleResetDiscTextLayout,
     handleDiscTextStyleChange,
+    applyReadableTextStyle: (key: DiscTextKey, style: DiscTextStyle) => commitTextAppearance(key, discTextLayout, style),
     handleDiscTextRichTextCommand,
     handleDiscTextRichTextKeyboardCommand,
     getDiscTextRichTextCommandState,

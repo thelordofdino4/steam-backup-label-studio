@@ -113,6 +113,8 @@ import { useDiscDocumentField } from '../hooks/useDiscDocumentField.ts'
 import { useDiscExportGuides } from '../hooks/useDiscExportGuides'
 import { useDiscPreviewSize } from '../hooks/useDiscPreviewSize'
 import { useDiscTemplate } from '../hooks/useDiscTemplate'
+import { useDiscReadability } from '../hooks/useDiscReadability'
+import type { DiscProjectSession } from '../lifecycle/projectSession'
 import { useDiscTextEditor } from '../hooks/useDiscTextEditor'
 import { useLogoAssetDiscovery } from '../hooks/useLogoAssetDiscovery'
 import { useLocalSteamScreenshots } from '../hooks/useLocalSteamScreenshots'
@@ -601,6 +603,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleDiscTextVisualAvoidanceChange,
     handleResetDiscTextLayout,
     handleDiscTextStyleChange,
+    applyReadableTextStyle,
     handleDiscTextRichTextCommand,
     handleDiscTextRichTextKeyboardCommand,
     getDiscTextRichTextCommandState,
@@ -1676,6 +1679,63 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   }
 
   const [selectExportDiscContent] = useState(createDiscTextContentSelector)
+  function captureDiscRender(session: DiscProjectSession) {
+    const template = readSavedDiscTemplate(session.project.template)
+    const game = session.project.game
+    const metadata = normalizeProjectMetadata(session.project.metadata, session.project.title, game.selectedSteamGame?.appId)
+    const content = selectExportDiscContent(session.project.discText, session.project.game.selectedSteamGame?.appId, session.project.metadata)
+    return {
+      ...createDiscPngExportInput({
+        selectedDiscTemplateId: template.selectedDiscTemplateId,
+        selectedDiscTemplate: template.selectedDiscTemplate,
+        ...captureDiscBackgroundExportInput(session.project.background),
+        ...captureDiscPngLayout(session.project, {
+          discTextSettings: content.settings,
+          discTextLayout: readCommittedDiscTextLayout(session.project.discText?.layout,
+            session.project.steamBackupLogo.placement, template.selectedDiscTemplate),
+          projectRatingBadge: readCommittedRatingBadge(session.project.ratingBadge, template.selectedDiscTemplate, metadata),
+        }),
+        selectedSteamGame: game.selectedSteamGame,
+        manualGameTitle: game.manualTitle,
+        steamLogoPlacement: session.project.steamBackupLogo.placement,
+        ...readDiscBannerAppearance(session.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL),
+        projectLogoAssets: readCommittedLogoAssets(session.project.logoAssets, template.selectedDiscTemplate),
+        projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
+        projectMetadata: metadata,
+        projectMediaMark: readCommittedMediaMark(session.project.mediaMark, template.selectedDiscTemplate),
+        projectPlatformMarks: readCommittedPlatformMarks(session.project.platformMarks, template.selectedDiscTemplate),
+        projectTechnicalMarks: readCommittedTechnicalMarks(session.project.technicalMarks, template.selectedDiscTemplate),
+        exportGuides: readDiscExportGuides(session.project.export),
+        resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, metadata, content.valueSources),
+        projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
+        projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
+        discTextValues: content.values,
+        discTextValueSources: content.valueSources,
+        discTextHtmlSources: content.htmlSources,
+        discTextStyles: content.styles,
+      }),
+      getPreviewSize: () => getBackgroundCoordinateSize(
+        session.project.background.offset,
+        getDiscPngExportPreviewWidth(
+          discPreviewRef.current,
+          getDiscTemplateExportPreviewFallbackSize(template.selectedDiscTemplate),
+        ),
+        openingDiscSize,
+      ),
+    }
+  }
+
+  const fixDiscReadability = useDiscReadability({
+    session: renderedDisc,
+    selected: selectedDiscTextKey,
+    capture: session => {
+      const { exportInput, getPreviewSize } = captureDiscRender(session)
+      return { ...exportInput, previewSize: getPreviewSize() }
+    },
+    commit: applyReadableTextStyle,
+    announce: message => announceStatus(message, { kind: 'text', toastOnly: true }),
+  })
+
   async function handleSaveProject() {
     await dispatchApplicationCommand('project.save')
   }
@@ -1802,48 +1862,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           kind: 'disc',
           physicalTarget: 'disc-label',
           captureInvocation: session => {
-            const template = readSavedDiscTemplate(session.project.template)
-            const game = session.project.game
-            const metadata = normalizeProjectMetadata(session.project.metadata, session.project.title, game.selectedSteamGame?.appId)
-            const content = selectExportDiscContent(session.project.discText, session.project.game.selectedSteamGame?.appId, session.project.metadata)
             return {
-              ...createDiscPngExportInput({
-                selectedDiscTemplateId: template.selectedDiscTemplateId,
-                selectedDiscTemplate: template.selectedDiscTemplate,
-                ...captureDiscBackgroundExportInput(session.project.background),
-                ...captureDiscPngLayout(session.project, {
-                  discTextSettings: content.settings,
-                  discTextLayout: readCommittedDiscTextLayout(session.project.discText?.layout,
-                    session.project.steamBackupLogo.placement, template.selectedDiscTemplate),
-                  projectRatingBadge: readCommittedRatingBadge(session.project.ratingBadge, template.selectedDiscTemplate, metadata),
-                }),
-                selectedSteamGame: game.selectedSteamGame,
-                manualGameTitle: game.manualTitle,
-                steamLogoPlacement: session.project.steamBackupLogo.placement,
-                ...readDiscBannerAppearance(session.project.steamBackupLogo, DEFAULT_STEAM_BANNER_LOCKUP_IMAGE_URL),
-                projectLogoAssets: readCommittedLogoAssets(session.project.logoAssets, template.selectedDiscTemplate),
-                projectTitleArtwork: normalizeProjectTitleArtwork(session.project.titleArtwork, template.selectedDiscTemplate, session.project.steamBackupLogo.placement),
-                projectMetadata: metadata,
-                projectMediaMark: readCommittedMediaMark(session.project.mediaMark, template.selectedDiscTemplate),
-                projectPlatformMarks: readCommittedPlatformMarks(session.project.platformMarks, template.selectedDiscTemplate),
-                projectTechnicalMarks: readCommittedTechnicalMarks(session.project.technicalMarks, template.selectedDiscTemplate),
-                exportGuides: readDiscExportGuides(session.project.export),
-                resolvedDiscTextTitle: resolveMetadataBoundDiscTextTitle(content.titleValue, metadata, content.valueSources),
-                projectDiscNumberArtwork: normalizeProjectDiscNumberArtwork(session.project.discNumberArtwork),
-                projectAdditionalArtwork: normalizeProjectAdditionalArtwork(session.project.additionalArtwork, template.selectedDiscTemplate),
-                discTextValues: content.values,
-                discTextValueSources: content.valueSources,
-                discTextHtmlSources: content.htmlSources,
-                discTextStyles: content.styles,
-              }),
-              getPreviewSize: () => getBackgroundCoordinateSize(
-                session.project.background.offset,
-                getDiscPngExportPreviewWidth(
-                  discPreviewRef.current,
-                  getDiscTemplateExportPreviewFallbackSize(template.selectedDiscTemplate),
-                ),
-                openingDiscSize,
-              ),
+              ...captureDiscRender(session),
               saveDialog: save,
               confirmDialog: confirm,
               writePngFileCommand: writePngFile,
@@ -2502,6 +2522,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           onUseMetadataTextValue: handleUseMetadataDiscTextValue,
           onTextEditComplete: finalizeDiscTextInlineDraft,
           onTextStyleChange: handleDiscTextStyleChange,
+          onFixReadability: fixDiscReadability,
           onTextRichTextCommand: handleDiscTextRichTextCommand,
           onTextRichTextKeyboardCommand:
             handleDiscTextRichTextKeyboardCommand,

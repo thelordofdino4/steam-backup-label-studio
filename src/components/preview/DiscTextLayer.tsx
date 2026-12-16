@@ -107,6 +107,7 @@ export type DiscTextLayerProps = {
     state: 'active' | 'inactive' | 'mixed'
     value?: number | string
   }
+  onFixReadability?: import('../../discText/readability').FixDiscReadability
   onApplyDiscTextStylePreset: (key: DiscTextKey, presetId: string) => void
   rangeGestures?: DiscTextRangeGestures
   onApplyDiscTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
@@ -176,6 +177,7 @@ export function DiscTextLayer({
   onDiscTextRichTextCommand,
   onDiscTextRichTextKeyboardCommand,
   getDiscTextRichTextCommandState,
+  onFixReadability,
   onApplyDiscTextStylePreset,
   rangeGestures,
   onApplyDiscTextLayoutPreset,
@@ -399,6 +401,7 @@ export function DiscTextLayer({
         onDiscTextRichTextCommand={onDiscTextRichTextCommand}
         onDiscTextRichTextKeyboardCommand={onDiscTextRichTextKeyboardCommand}
         getDiscTextRichTextCommandState={getDiscTextRichTextCommandState}
+        onFixReadability={onFixReadability}
         onApplyDiscTextStylePreset={onApplyDiscTextStylePreset}
         rangeGestures={rangeGestures}
         onApplyDiscTextLayoutPreset={onApplyDiscTextLayoutPreset}

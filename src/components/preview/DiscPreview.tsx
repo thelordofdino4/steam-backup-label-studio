@@ -142,6 +142,7 @@ export type DiscPreviewProps = {
       state: 'active' | 'inactive' | 'mixed'
       value?: number | string
     }
+    onFixReadability?: import('../../discText/readability').FixDiscReadability
     onApplyTextStylePreset: (key: DiscTextKey, presetId: string) => void
     rangeGestures?: DiscTextRangeGestures
     onApplyTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
@@ -480,6 +481,7 @@ export function DiscPreview({
           discText.onTextRichTextKeyboardCommand
         }
         getDiscTextRichTextCommandState={discText.getTextRichTextCommandState}
+        onFixReadability={discText.onFixReadability}
         onApplyDiscTextStylePreset={discText.onApplyTextStylePreset}
         rangeGestures={discText.rangeGestures}
         onApplyDiscTextLayoutPreset={discText.onApplyTextLayoutPreset}

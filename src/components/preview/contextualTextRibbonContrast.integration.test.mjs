@@ -33,7 +33,7 @@ function targetControls(kind) {
   if (kind.startsWith('disc')) {
     const curved = kind === 'disc-curved', key = curved ? 'copyright' : 'title'
     return (curved ? createCurvedDiscTextEditorControls : createDiscInlineTextEditorControls)({
-      ...callbacks, key, layout: { ...createDefaultDiscTextLayout('top')[key], mode: curved ? 'curved' : 'straight' },
+      ...callbacks, fixReadability: noop, key, layout: { ...createDefaultDiscTextLayout('top')[key], mode: curved ? 'curved' : 'straight' },
       style: { ...createDefaultDiscTextStyle(key), backgroundEnabled: true, borderEnabled: true },
       metadataSource, isHtmlSourceEnabled: true,
     })
@@ -422,6 +422,12 @@ for (const target of ['disc-straight', 'disc-curved', 'case-cover', 'case-tray',
       for (const tab of ['presets', 'text', 'art', 'utilities', 'html']) {
         await page.evaluate(({ target, tab, width }) => { document.activeElement.blur(); window.__contrast.setTargetKind(target); window.__contrast.setTab(tab); window.__contrast.setCurved(target === 'disc-curved'); window.__contrast.setWidth(width) }, { target, tab, width })
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        const fix = page.getByRole('button', { name: 'Fix readability' })
+        assert.equal(await fix.count(), target === 'disc-straight' && tab === 'art' ? 1 : 0)
+        if (await fix.count()) {
+          assert.equal(await fix.evaluate(node => node.scrollWidth <= node.clientWidth &&
+            node.getBoundingClientRect().height >= 24), true)
+        }
         const errors = await page.evaluate(() => [...document.querySelectorAll('[data-ribbon-group]')].flatMap(card => {
           const box = card.getBoundingClientRect()
           return [...card.querySelectorAll('input,select,button,textarea')].filter(node => {
