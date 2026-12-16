@@ -168,6 +168,11 @@ export function InlinePreviewTextEditorMenuContent({
       selection,
       'ALIGN',
     )
+    const spacingControl = renderInlinePreviewTextSelectControl(
+      controls.text?.paragraphSpacing,
+      selection,
+      'GAP',
+    )
     const bulletedListControl = renderInlinePreviewTextToggleControl(
       controls.text?.bulletedList,
       selection,
@@ -182,7 +187,7 @@ export function InlinePreviewTextEditorMenuContent({
     } as CSSProperties
     const paragraphMatchedFieldWidthCh =
       getContextualTextRibbonMatchedFieldWidthCh(
-        [controls.text?.alignment],
+        [controls.text?.alignment, controls.text?.paragraphSpacing],
         CONTEXTUAL_TEXT_RIBBON_COMPACT_FIELD_MIN_CH,
       )
     const paragraphFieldStyle = {
@@ -223,13 +228,15 @@ export function InlinePreviewTextEditorMenuContent({
           </span>
         )
         : null
-    const paragraphFieldControls = isRenderableRibbonNode(alignmentControl)
+    const paragraphFieldControls =
+      isRenderableRibbonNode(alignmentControl) || isRenderableRibbonNode(spacingControl)
       ? (
         <span
           className="contextual-text-ribbon-control-stack contextual-text-ribbon-control-stack--paragraph-fields"
           style={paragraphFieldStyle}
         >
           {alignmentControl}
+          {spacingControl}
         </span>
       )
       : null

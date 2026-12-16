@@ -378,6 +378,16 @@ to `template.type: 'caseInsert'` plus `template.variant: 'jewelCase'`. Older
 or sparse shells that used `template.type: 'jewelCase'` are routed and
 normalized as jewel case projects.
 
+Case template text blocks and lists accept optional `style.paragraphSpacingPt` (#178).
+Supported positive values are 2, 4, 6, 8 and 12 points. Zero, missing and
+unrecognized values normalize to no extra space and the field is omitted.
+Paragraphs and list items keep their existing plain or sanitized rich source.
+Soft wraps, including hanging list continuations, carry no extra characters.
+The shared Disc and Case font catalog adds the keys `tahoma`, `cambria`,
+`consolas`, `impact` and `palatino`. CSS and Canvas resolve the same local
+fallback stacks. Files contain font identifiers only and glyph metrics may
+differ with installed fonts.
+
 The jewel case state stores:
 
 - front surface background, title artwork, artwork slots, callout text, logo slots, mark slots, and text blocks

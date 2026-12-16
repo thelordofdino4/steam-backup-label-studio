@@ -442,6 +442,10 @@ export type ProjectCaseInsertTextSource = 'manual' | 'metadata' | 'steam' | 'ste
 
 export type ProjectCaseInsertTextAlign = 'left' | 'center' | 'right'
 
+export type ProjectCaseInsertTextStyle = DiscTextStyle & {
+  paragraphSpacingPt?: number
+}
+
 export type ProjectCaseInsertTextBlock = {
   id: string
   label: string
@@ -454,7 +458,7 @@ export type ProjectCaseInsertTextBlock = {
   avoidVisualElements: boolean
   align: ProjectCaseInsertTextAlign
   layout: ProjectCaseInsertLayout
-  style: DiscTextStyle
+  style: ProjectCaseInsertTextStyle
 }
 
 export type ProjectCaseInsertTextList = {
@@ -468,7 +472,7 @@ export type ProjectCaseInsertTextList = {
   source: ProjectCaseInsertTextSource
   avoidVisualElements: boolean
   layout: ProjectCaseInsertLayout
-  style: DiscTextStyle
+  style: ProjectCaseInsertTextStyle
 }
 
 export type ProjectCaseInsertSurfaceState = {

@@ -257,6 +257,7 @@ export function renderInlinePreviewTextSelectControl(
         {displayLabel}
       </span>
       <select
+        aria-label={control.ariaLabel}
         data-smoke-id={`inline-text-select-${getInlineTextSmokeToken(control.label)}`}
         data-selection-state={selectionValue?.state}
         value={value}

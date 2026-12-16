@@ -127,7 +127,7 @@ test('contextual text ribbon text tab uses compact typography controls', () => {
   )
   assert.match(
     menuSource,
-    /getContextualTextRibbonMatchedFieldWidthCh\(\s*\[controls\.text\?\.alignment\],\s*CONTEXTUAL_TEXT_RIBBON_COMPACT_FIELD_MIN_CH/,
+    /getContextualTextRibbonMatchedFieldWidthCh\(\s*\[controls\.text\?\.alignment,\s*controls\.text\?\.paragraphSpacing\],\s*CONTEXTUAL_TEXT_RIBBON_COMPACT_FIELD_MIN_CH/,
   )
   assert.match(
     menuSource,

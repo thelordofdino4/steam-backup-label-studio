@@ -86,6 +86,9 @@ test('case insert readability warns when text nearly fills its box', () => {
   })
 
   assert.equal(fit.maxLines, 5)
+  assert.equal(estimateCaseInsertTextFit('one\ntwo\nthree\nfour\nfive', {
+    ...layout, lines: [0, 30, 60, 90, 120].map(y => ({ y })),
+  }).maxLines, 4)
   assert.equal(fit.requiredLines, 5)
   assert.ok(warnings.includes(
     'Feature bullets nearly fills its text box and may look crowded in print.',

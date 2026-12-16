@@ -266,6 +266,14 @@
 
 .contextual-text-ribbon-control-row--text
   .contextual-text-ribbon-group--paragraph
+  .contextual-text-ribbon-control-stack--paragraph-fields
+  > .contextual-text-ribbon-select-control:not(:only-child)
+  :is(.contextual-text-ribbon-control-label, select) {
+  grid-row: auto;
+}
+
+.contextual-text-ribbon-control-row--text
+  .contextual-text-ribbon-group--paragraph
   .contextual-text-ribbon-select-control {
   width: 100%;
   max-width: 100%;
