@@ -30,6 +30,8 @@
 }
 
 .application-workflow-host-header h2 {
+  color: inherit;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 18px;
 }

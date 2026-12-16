@@ -78,6 +78,7 @@ summary:focus-visible,
 }
 
 .sidebar h1 {
+  color: inherit;
   margin: 0 0 8px;
   font-size: 24px;
   line-height: 1.15;
@@ -97,6 +98,7 @@ summary:focus-visible,
 }
 
 .panel h2 {
+  color: inherit;
   margin: 0 0 8px;
   font-size: 16px;
 }
@@ -145,7 +147,7 @@ select,
 textarea {
   width: 100%;
   min-height: 38px;
-  border: 1px solid #374151;
+  border: 1px solid #8495aa;
   border-radius: 10px;
   background: #0f1117;
   color: #f9fafb;
@@ -287,6 +289,7 @@ input:disabled {
 }
 
 .hint {
+  overflow-wrap: anywhere;
   margin-top: 12px !important;
   color: #9ca3af !important;
   font-size: 13px;

@@ -19,6 +19,8 @@
 }
 
 .panel-summary:focus-visible {
+  /* The containing disclosure clips outlines outside its border. */
+  outline-offset: -4px;
   position: relative;
   z-index: 1;
 }
@@ -36,6 +38,7 @@
 }
 
 .panel-summary-title {
+  overflow-wrap: anywhere;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -188,4 +191,10 @@
 .collapsible-panel[open] > .panel-summary::after {
   transform: scaleX(-1) rotate(-145deg) !important;
   opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-summary::after {
+    transition: none !important;
+  }
 }

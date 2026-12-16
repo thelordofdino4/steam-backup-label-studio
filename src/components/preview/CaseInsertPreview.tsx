@@ -334,6 +334,7 @@ export function CaseInsertPreview({
           <PreviewViewport label={`${activePaneConfig.label} preview`}>
             <div
               ref={caseInsertPreviewRef}
+              role="group"
               tabIndex={0}
               aria-haspopup={commands ? 'menu' : undefined}
               aria-keyshortcuts={commands ? 'Shift+F10' : undefined}

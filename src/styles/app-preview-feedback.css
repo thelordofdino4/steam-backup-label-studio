@@ -262,3 +262,10 @@
   outline: 2px solid #5eead4;
   outline-offset: -2px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-toast,
+  .preview-area.has-contextual-text-ribbon-active .preview-toast {
+    animation: none;
+  }
+}

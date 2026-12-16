@@ -457,6 +457,19 @@ export function InlinePreviewTextEditor({
   ) => {
     event.stopPropagation()
 
+    // The canvas input can be portalled after the entire editor. Follow the
+    // visible editing order instead of blurring out of the project on Tab.
+    if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey &&
+        !event.metaKey && !event.nativeEvent.isComposing) {
+      const first = tabsRef.current?.querySelector('button')
+      if (first) {
+        event.preventDefault()
+        retainTextareaSelectionForCommands()
+        first.focus()
+        return
+      }
+    }
+
     if (!sourceMode && onRichTextKeyboardCommand) {
       const command =
         event.key === 'Enter'
@@ -1084,9 +1097,19 @@ export function InlinePreviewTextEditor({
       selection={getInlineTextSelectionRange(boundedSelection)}
       sourceDraft={sourceDraftValue}
       tabsRef={tabsRef}
-      onDone={() => {
+      onReturnToText={() => {
+        const input = textareaRef.current
+        if (!input) return false
+        input.focus({ preventScroll: true })
+        return document.activeElement === input
+      }}
+      onDone={(keyboard) => {
+        const preview = keyboard
+          ? moveEdgeRef.current?.closest<HTMLElement>('.disc-preview, .case-insert-preview')
+          : null
         const commit = commitSourceDraft()
         onDone(commit)
+        preview?.focus({ preventScroll: true })
       }}
       onRibbonControlInteraction={handleRibbonControlInteraction}
       onRibbonKeyboardInteraction={handleRibbonKeyboardInteraction}

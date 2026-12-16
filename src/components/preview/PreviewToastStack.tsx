@@ -17,6 +17,7 @@ export function PreviewToastStack({ statusToasts }: PreviewToastStackProps) {
     <div className="preview-toast-stack" aria-live="polite" aria-atomic="false">
       {statusToasts.map((toast) => (
         <div
+          role="group"
           aria-label={`${toast.actionLabel}: ${toast.description}`}
           className={`preview-toast preview-toast-${toast.kind}`}
           key={toast.id}
