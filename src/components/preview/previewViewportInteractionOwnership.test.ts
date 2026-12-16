@@ -128,6 +128,32 @@ test('Space arms only once for a preview-owned noninteractive context', () => {
   )
 })
 
+test('a focusable preview group leaves blank canvas available without taking controls or artwork', () => {
+  const attributes = { role: 'group', tabindex: '0', 'aria-haspopup': 'menu' }
+  const surface = element({ attributes })
+  const blank = element({ parent: surface })
+  const context = { surface, targetInsideStage: true }
+  const arm = (target: PreviewInteractionElement) => shouldArmPreviewSpacePan({
+    ...context, target, code: 'Space', defaultPrevented: false, repeat: false, pointerInsideStage: true,
+  })
+  const start = (target: PreviewInteractionElement) => getPreviewPanStartMode({
+    ...context, target, button: 0, spacePanArmed: true,
+  })
+
+  assert.equal(arm(surface), true)
+  assert.equal(start(blank), 'space-primary')
+  for (const target of [
+    element({ parent: surface, tagName: 'button' }),
+    element({ parent: surface, attributes: { role: 'slider' } }),
+    element({ parent: surface, attributes: { contenteditable: 'true' } }),
+    element({ parent: surface, attributes }),
+    element({ parent: surface, attributes: { 'data-preview-editable-id': 'disc:title-artwork' } }),
+  ]) {
+    assert.equal(arm(target), false)
+    assert.equal(start(element({ parent: target })), null)
+  }
+})
+
 test('pointer origin is rechecked for Space pan while middle mouse remains available', () => {
   const stage = element()
   assert.equal(getPreviewPanStartMode({

@@ -330,6 +330,7 @@ export function PreviewViewport({
         button: event.button,
         spacePanArmed: spacePanArmedRef.current,
         target: event.target,
+        surface: stageRef.current?.firstElementChild,
         targetInsideStage,
       })
 
@@ -438,6 +439,7 @@ export function PreviewViewport({
         defaultPrevented: event.defaultPrevented,
         repeat: event.repeat,
         target: event.target,
+        surface: stageRef.current?.firstElementChild,
         targetInsideStage,
         pointerInsideStage: pointerInsideStageRef.current,
       })) {

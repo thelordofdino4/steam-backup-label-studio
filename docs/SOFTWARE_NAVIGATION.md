@@ -14,6 +14,12 @@ Use Home > New Disc or New Case Insert. Keep focus on the tested control while m
 
 On main at 98409e63 the 900x650 Case native check in run 49183775852 reproduced an active text-edge conflict. An ordinary primary drag moved the selected Cover title. After Space was armed on the stage, the same visible editor edge started camera pan. The pointer target was a span inside the active inline editor. The shared predicate did not recognize the existing inline-text host marker, so viewport capture intercepted the press. Check both gesture owners on the corrected build. The earlier embedded-driver middle gesture changed from buttons 4 to buttons 2 with no middle pointerup. For this case use a verified, window-scoped native Windows mouse session and observe the trusted down, motion and matching release.
 
+## Zoomed preview and Space (#167)
+
+Check both a blank spot **on the sheet** and an exposed stage gutter. Start a disposable Disc or Case project, focus the blank sheet, then Ctrl+wheel until the sheet fills the visible stage with room to pan. Hold Space and drag with the primary button. Check camera movement and release. Separately, arm Space on blank canvas and press on an editable object. Check that the object keeps its gesture. Test the rail and a text control separately for normal Space behavior.
+
+On b0feb62b, Windows run 49707444013 stopped at a case-sensitive Fit check. The button renders as FIT. Run 49708355306 confirmed that label, accessible zoom, rail movement and Fit. At 2.369× on Disc, Cover and Tray, middle drag moved the camera but Space on the blank sheet did not arm. The preview group's keyboard tab stop was being counted as an interactive ancestor of the entire sheet. Check both keydown and pointer origin against the actual surface group, retaining ownership for nested controls, text edges and editable objects. A gutter-only pass misses this failure.
+
 ## Required procedure
 
 1. Read this document from the tested checkout before each planned action or deterministic action batch. Inspect fresh native state and identify the authorized app.exe/window and control. Never reuse stale indices or coordinates.

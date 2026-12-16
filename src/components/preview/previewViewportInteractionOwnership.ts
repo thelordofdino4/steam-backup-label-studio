@@ -1,4 +1,7 @@
-import { INLINE_PREVIEW_TEXT_TARGET_ATTRIBUTE } from '../../editor/previewEditableRegistry.ts'
+import {
+  INLINE_PREVIEW_TEXT_TARGET_ATTRIBUTE,
+  PREVIEW_EDITABLE_ID_ATTRIBUTE,
+} from '../../editor/previewEditableRegistry.ts'
 
 export type PreviewInteractionElement = Readonly<{
   tagName: string
@@ -86,10 +89,14 @@ function isExplicitlyContentEditable(element: PreviewInteractionElement) {
   return Boolean(element.isContentEditable)
 }
 
-function isElementInteractive(element: PreviewInteractionElement) {
+function isElementInteractive(
+  element: PreviewInteractionElement,
+  surface?: PreviewInteractionElement | null,
+) {
   const tagName = element.tagName.toUpperCase()
   if (NATIVE_INTERACTIVE_TAGS.has(tagName)) return true
   if (element.hasAttribute(INLINE_PREVIEW_TEXT_TARGET_ATTRIBUTE)) return true
+  if (element.hasAttribute(PREVIEW_EDITABLE_ID_ATTRIBUTE)) return true
   if (
     (tagName === 'A' || tagName === 'AREA') &&
     element.hasAttribute('href')
@@ -107,7 +114,9 @@ function isElementInteractive(element: PreviewInteractionElement) {
   if (role && INTERACTIVE_ROLES.has(role)) return true
 
   const tabIndexValue = element.getAttribute('tabindex')
-  if (tabIndexValue !== null) {
+  // The stage's own group takes focus for keyboard commands, but has no
+  // Space action. Keep every other tab stop, including nested groups, protected.
+  if (tabIndexValue !== null && !(element === surface && role === 'group')) {
     const tabIndex = Number.parseInt(tabIndexValue, 10)
     if (Number.isFinite(tabIndex) && tabIndex >= 0) return true
   }
@@ -123,6 +132,7 @@ function isElementInteractive(element: PreviewInteractionElement) {
  */
 export function isPreviewInteractiveTarget(
   target: EventTarget | PreviewInteractionElement | null,
+  surface?: PreviewInteractionElement | null,
 ) {
   const element = asInteractionElement(target)
   if (!element) return false
@@ -130,7 +140,7 @@ export function isPreviewInteractiveTarget(
 
   let current: PreviewInteractionElement | null = element
   while (current) {
-    if (isElementInteractive(current)) return true
+    if (isElementInteractive(current, surface)) return true
     current = current.parentElement
   }
 
@@ -156,6 +166,7 @@ export type PreviewSpaceKeyOwnershipInput = Readonly<{
   repeat: boolean
   target: EventTarget | PreviewInteractionElement | null
   targetInsideStage: boolean
+  surface?: PreviewInteractionElement | null
   pointerInsideStage: boolean
 }>
 
@@ -164,6 +175,7 @@ export function shouldArmPreviewSpacePan({
   defaultPrevented,
   repeat,
   target,
+  surface,
   targetInsideStage,
   pointerInsideStage,
 }: PreviewSpaceKeyOwnershipInput) {
@@ -171,7 +183,7 @@ export function shouldArmPreviewSpacePan({
     !defaultPrevented &&
     !repeat &&
     (targetInsideStage || pointerInsideStage) &&
-    !isPreviewInteractiveTarget(target)
+    !isPreviewInteractiveTarget(target, surface)
 }
 
 export type PreviewPanStartMode = 'middle' | 'space-primary'
@@ -180,12 +192,14 @@ export function getPreviewPanStartMode({
   button,
   spacePanArmed,
   target,
+  surface,
   targetInsideStage,
 }: Readonly<{
   button: number
   spacePanArmed: boolean
   target: EventTarget | PreviewInteractionElement | null
   targetInsideStage: boolean
+  surface?: PreviewInteractionElement | null
 }>): PreviewPanStartMode | null {
   if (isPreviewViewportControlTarget(target)) return null
   if (button === 1) return 'middle'
@@ -193,7 +207,7 @@ export function getPreviewPanStartMode({
     button === 0 &&
     spacePanArmed &&
     targetInsideStage &&
-    !isPreviewInteractiveTarget(target)
+    !isPreviewInteractiveTarget(target, surface)
   ) {
     return 'space-primary'
   }
