@@ -9,11 +9,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        text: [150]
+        include:
+          - { editor: disc, text: 100 }
+          - { editor: disc, text: 150 }
+          - { editor: back, text: 150 }
     runs-on: windows-2022
     timeout-minutes: 35
     env:
-      TESTED_COMMIT: ba5309a1d80d4785a7ca9fffc0baceb7a02a71fd
+      TESTED_COMMIT: 357faae2db61759b59cfd094295532a21c2be272
     steps:
       - uses: actions/checkout@v6
         with:
@@ -64,7 +67,7 @@ jobs:
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           TEXT_FACTOR: ${{ matrix.text }}
-          SCENARIO: back
+          SCENARIO: ${{ matrix.editor }}
         working-directory: app
         shell: powershell
         run: |
@@ -74,6 +77,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: back-${{ matrix.text }}
+          name: picker-${{ matrix.editor }}-${{ matrix.text }}
           path: ${{ runner.temp }}/evidence/
           retention-days: 7

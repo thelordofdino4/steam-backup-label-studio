@@ -136,8 +136,9 @@ async function seek(name,reverse=false,max=75){
    console.log('FOCUS',name,JSON.stringify({...q,item:!!q.item}))
    assert(q.visible&&q.hit&&q.fit,'Control is clipped, occluded or lacks keyboard focus '+name)
    if(name==='item'){
-    const stats=await read('const e=document.activeElement,g=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect(),a=e.querySelector(".image-candidate-picker-action").getBoundingClientRect();return {grid:[g.top,g.bottom],card:[r.top,r.bottom],action:[a.top,a.bottom],hit:e.contains(document.elementFromPoint(a.x+3,a.y+3))}')
+    const stats=await read('const e=document.activeElement,p=e.querySelector(".image-candidate-picker-preview").getBoundingClientRect(),g=e.parentElement.getBoundingClientRect(),r=e.getBoundingClientRect(),a=e.querySelector(".image-candidate-picker-action").getBoundingClientRect();return {preview:[p.width,p.height],grid:[g.top,g.bottom],card:[r.top,r.bottom],action:[a.top,a.bottom],hit:e.contains(document.elementFromPoint(a.x+3,a.y+3))}')
     console.log('CARD',JSON.stringify(stats))
+    assert(Math.abs(stats.preview[0]*9/16-stats.preview[1])<1,'preview ratio')
     assert(stats.hit && stats.card[0]>=stats.grid[0]-1 && stats.card[1]<=stats.grid[1]+1 && stats.action[1]<=stats.card[1]+1)
    }
    return q
@@ -160,10 +161,77 @@ async function capture(label){
  assert(PNG.sync.read(png).width>500)
  writeFileSync(resolve(folder,label+'.png'),png)
 }
-async function test(){
+async function discTest(){
  await measure()
  if(process.env.TEXT_FACTOR==='100')await measure(900,650)
 
+ const {createBlankDiscSavedProject}=await import(pathToFileURL(resolve('src/project/blankDiscProject.ts')).href)
+ const project=createBlankDiscSavedProject()
+ const long='Spielbeschreibung'.repeat(3)
+ const id=2099169
+ project.game.selectedSteamGame={appId:id,title:long,developer:[],publisher:[],releaseDate:'',genres:[],categories:[],artwork:[],storeUrl:'https://store.steampowered.com/app/'+id+'/'}
+ const fixture=resolve(process.env.RUNNER_TEMP,mode+'Screenshots'+'.json')
+ writeFileSync(fixture,JSON.stringify(project))
+ policy();execFileSync('python',[file('screenshots.py'),mode],{stdio:'inherit'})
+ await seek('home-load-project');await key(enter);await pathDialog('Open',fixture)
+ await wait(()=>read('return !!document.querySelector(".disc-preview")'),'loaded Disc')
+ await panel('Background Image')
+ const find='Find local Steam screenshots'
+ const area=()=>read('const e=[...document.querySelectorAll(".artwork-feature-card button")].find(x=>x.textContent.trim()==="Find local Steam screenshots");return e&&[e.getBoundingClientRect().width,e.closest(".artwork-feature-card").innerText.includes("Spielbeschreibung".repeat(3)),e.closest("aside").clientWidth,e.closest("aside").scrollWidth]')
+ const prep=await area();console.log('LONG title',prep);assert(prep)
+ if(!prep[0])await panel('Local Steam screenshots')
+ const sizes=await area();assert(sizes[1]);
+ assert(await read('return [...document.querySelectorAll(".artwork-feature-card .hint")].some(e=>e.innerText.includes("Spielbeschreibung".repeat(3))&&e.clientWidth>0&&e.scrollWidth<=e.clientWidth+1)'))
+ assert(sizes[3]<=sizes[2]+1,'long game title pushed controls outside sidebar')
+ await seek(find);await key(enter)
+ await wait(()=>read('return !!document.querySelector("button[aria-label^=\\"Local Steam screenshot previews.\\"]")'),'opener')
+ const opener='image-candidate-picker-opener'
+ const start=await seek(opener)
+ assert(start.name.startsWith('Local Steam screenshot previews.'))
+ const bg=()=>read('return document.querySelector("#disc-background-status").textContent')
+ const initial=await bg()
+ await key(enter)
+
+ const cards=()=>read('return [...document.querySelectorAll("[data-image-candidate-item]")].map(e=>e.innerText)')
+ await wait(async()=>{const c=await cards();return c.length===2&&c.every(t=>t.includes('Measured dimensions'))},'both full-size screenshots')
+ const overview=await cards()
+ console.log('EVIDENCE',JSON.stringify(overview))
+ for(const t of overview){
+   assert.match(t,/Background/)
+   if(t.includes('169-wide.png')){
+     assert.match(t,/1920 x 1080px/);assert.match(t,/1\.78:1/);assert.match(t,/Good for background/)
+   }else{
+     assert.match(t,/169-tall.png/);assert.match(t,/360 x 800px/);assert.match(t,/Low resolution for print/);assert.match(t,/heavy crop possible if filled to 3:2/)
+   }
+ }
+ await capture('first')
+ const first=await expect('item')
+ await hit(tab);const second=await expect('item');assert.notEqual(first.item,second.item)
+ const chosen=await read('return document.activeElement.querySelector("strong").innerText.match(/169-(?:wide|tall)[.]png/)[0]')
+ await capture('second')
+ await hit(tab);await expect('image-candidate-picker-close')
+ await hit(tab,shift);assert.equal((await expect('item')).item,second.item)
+ await key(esc);await expect(opener)
+ assert.equal(await bg(),initial)
+ await key(enter);await hit(tab,shift);await key(enter);await expect(opener)
+ assert.equal(await bg(),initial)
+ await key(enter);await hit(tab);assert.equal((await expect('item')).item,second.item);await key(enter)
+ await waitFor('chosen local background',async()=>(await bg()).includes(chosen))
+ console.log('IMPORTED',chosen,await bg())
+ await expect(opener);await key(enter)
+ const picked=await expect('item')
+ assert.equal(picked.item,second.item);assert.equal(picked.current,'true')
+ await key(esc);await expect(opener)
+ await capture('local')
+ await seek('Choose local image');await key(enter)
+ await pathDialog('Choose Disc background image',resolve(process.env.RUNNER_TEMP,'169-custom.png'))
+ await waitFor('custom background',async()=>(await bg()).includes('169-custom.png'))
+ console.log('CUSTOM',await bg())
+ await capture('custom')
+ console.log('PASS guidance, cards and actions, wrap, Escape, Close, selected ID, focus and custom import')
+}
+async function backTest(){
+ await measure()
  const {createBlankJewelCaseSavedProject}=await import(pathToFileURL(resolve('src/project/caseInsertProjectAdapters.ts')).href)
  const {createDefaultCaseInsertImageSlot}=await import(pathToFileURL(resolve('src/caseInsert/defaults.ts')).href)
  const project=createBlankJewelCaseSavedProject('Image source test')
@@ -242,7 +310,7 @@ try{
  const identity=native('identify');mainHwnd=identity.main;appPid=identity.pid
  assert.equal(Number(appPid),Number(process.env.EXPECTED_PID))
  await prepareWindowsKeys()
- await test()
+ if(mode==='back')await backTest();else await discTest()
  console.log('PASS',mode)
 }catch(e){
  console.log('STOP',mode,String(e.message).slice(0,650))
