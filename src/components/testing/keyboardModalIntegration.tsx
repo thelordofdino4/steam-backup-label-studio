@@ -95,6 +95,9 @@ export function KeyboardModalIntegrationHarness() {
         <PreviewViewport label="integration preview">
           <div
             data-smoke-id="integration-preview-content"
+            role="group"
+            tabIndex={0}
+            aria-haspopup="menu"
             style={{
               position: 'relative',
               width: 420,
