@@ -59,6 +59,7 @@ test('explicit CI lanes partition the complete suite without skipping a sandboxe
     'src/components/preview/contextualTextRibbonContrast.integration.test.mjs',
     'src/components/preview/inlinePreviewTextEditorRibbon.integration.test.mjs',
     'src/components/testing/applicationHelpIntegration.test.mjs',
+    'src/components/testing/desktopAccessibility.integration.test.mjs',
     'src/export/discBackgroundLifetime.integration.test.mjs',
     'src/hooks/useSteamImport.integration.test.mjs',
     'src/image/backgroundLayout.integration.test.mjs',

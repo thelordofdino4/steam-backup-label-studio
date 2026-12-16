@@ -26,7 +26,13 @@
   cursor: pointer;
 }
 
+.contextual-text-ribbon-tab:focus-visible {
+  outline-offset: -3px;
+}
+
 .contextual-text-ribbon-tab.is-active {
+  text-decoration: underline;
+  text-underline-offset: 2px;
   border-color: rgba(96, 165, 250, 0.95);
   background: #1d4ed8;
   color: #ffffff;

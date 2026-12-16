@@ -95,6 +95,7 @@
 }
 
 .home-menu-card-copy {
+  overflow-wrap: anywhere;
   min-width: 0;
   display: grid;
   gap: 8px;
@@ -128,6 +129,7 @@
 }
 
 .home-status {
+  overflow-wrap: anywhere;
   margin: 18px 0 0;
   color: #d1d5db;
   font-size: 14px;

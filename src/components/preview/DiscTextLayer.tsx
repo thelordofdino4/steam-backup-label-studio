@@ -323,7 +323,7 @@ export function DiscTextLayer({
   }, [onSelectedDiscTextKeyChange])
 
   return (
-    <div className="disc-text-layer" aria-label="Disc text elements">
+    <div className="disc-text-layer" role="group" aria-label="Disc text elements">
       {discNumberBadgeRenderModel ? (
         <div
           className="disc-number-badge-layer"

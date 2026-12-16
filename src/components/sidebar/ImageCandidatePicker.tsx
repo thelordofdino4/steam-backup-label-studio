@@ -219,6 +219,7 @@ function ImageCandidatePickerDialog({
                 type="button"
                 disabled={Boolean(selectingItemId)}
                 data-image-candidate-item="true"
+                aria-current={item.isSelected ? 'true' : undefined}
                 data-image-candidate-selected={item.isSelected ? 'true' : 'false'}
                 data-image-candidate-item-id={item.id}
                 onClick={() => handleSelect(item.id)}

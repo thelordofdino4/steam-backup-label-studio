@@ -34,7 +34,8 @@ type InlinePreviewTextEditorRibbonProps = {
   selection: InlinePreviewTextEditorSelectionRange
   sourceDraft: string
   tabsRef: Ref<HTMLDivElement>
-  onDone: () => void
+  onReturnToText?: () => boolean
+  onDone: (keyboard: boolean) => void
   onRibbonControlInteraction: (event: SyntheticEvent<Element>) => void
   onRibbonKeyboardInteraction: () => void
   onRibbonMenuRef: (element: HTMLDivElement | null) => void
@@ -54,6 +55,7 @@ export function InlinePreviewTextEditorRibbon({
   sourceDraft,
   tabsRef,
   onDone,
+  onReturnToText,
   onRibbonControlInteraction,
   onRibbonKeyboardInteraction,
   onRibbonMenuRef,
@@ -79,6 +81,13 @@ export function InlinePreviewTextEditorRibbon({
         data-smoke-id="inline-text-tabs"
         role="group"
         aria-label="Text formatting categories"
+        onKeyDown={event => {
+          if (event.key === 'Tab' && event.shiftKey && !event.altKey && !event.ctrlKey &&
+              !event.metaKey && event.target === event.currentTarget.firstElementChild &&
+              onReturnToText?.()) {
+            event.preventDefault()
+          }
+        }}
         onClick={stopInlineTextEditorClick}
         onPointerDownCapture={onRetainTextareaSelectionForCommands}
         onPointerDown={keepInlineTextEditorFocus}
@@ -149,7 +158,7 @@ export function InlinePreviewTextEditorRibbon({
             data-smoke-id="inline-text-done"
             onClick={(event) => {
               event.stopPropagation()
-              onDone()
+              onDone(event.detail === 0)
             }}
             onPointerDown={keepInlineTextEditorFocus}
           >

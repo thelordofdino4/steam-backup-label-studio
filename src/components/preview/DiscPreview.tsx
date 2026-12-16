@@ -529,7 +529,8 @@ export function DiscPreview({
               ref={discPreviewRef}
               className="disc-preview"
               data-smoke-id="disc-preview"
-              aria-label="Blank standard printable disc preview"
+              role="group"
+              aria-label="Disc live preview"
               tabIndex={0}
               aria-haspopup={commands ? 'menu' : undefined}
               aria-keyshortcuts={commands ? 'Shift+F10' : undefined}

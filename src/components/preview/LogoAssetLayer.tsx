@@ -99,7 +99,7 @@ export function LogoAssetLayer({
   )
 
   return (
-    <div className="disc-logo-asset-layer" aria-label="Developer and publisher logo layer">
+    <div className="disc-logo-asset-layer" role="group" aria-label="Developer and publisher logo layer">
       {logoAssetRenderItems.map((logoAsset) => (
         <LogoAssetPreview
           key={logoAsset.additionalLogoId ?? logoAsset.logoKey}
