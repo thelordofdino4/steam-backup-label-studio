@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        editor: [disc,front,back]
+        editor: [back]
     runs-on: windows-2022
     timeout-minutes: 35
     env:

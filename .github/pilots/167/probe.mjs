@@ -167,7 +167,7 @@ const saved=(p,k)=>(k==='disc'?p.titleArtwork:k==='front'?p.caseInsert.templates
 function ratio(k){
  if(k==='disc')return [1,1]
  const lay=createCaseInsertGuideLayout(createJewelCasePreviewLayout(b.templateType,mode),b)
- const region=['front','back'].includes(k)?lay.regions.find(r=>r.regionId===(k==='front'?'frontSafe':'backPanel')).bounds:getJewelCaseSpineSafeBounds(k,lay)
+ const region=['front','back'].includes(k)?lay.regions.find(r=>r.regionId===(k==='front'?'frontSafe':'backPanelSafe')).bounds:getJewelCaseSpineSafeBounds(k,lay)
  return [region.width/lay.width,region.height/lay.height]
 }
 const path=(suffix)=>resolve(process.env.RUNNER_TEMP,mode+suffix)
