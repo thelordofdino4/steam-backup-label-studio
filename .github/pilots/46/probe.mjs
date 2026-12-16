@@ -40,7 +40,9 @@ async function measure(w=0,h=0){
  const n=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-File',file('measure.ps1'),String(w),String(h)],{encoding:'utf8'}))
  const web=await read('return [innerWidth,innerHeight,devicePixelRatio,location.origin]')
  console.log('CLIENT',JSON.stringify({native:n.client,dpi:n.dpi,web}))
- assert.deepEqual(web,[...n.client,1,'http://localhost:5173']);assert.equal(n.dpi,96)
+ assert.equal(web[3],'http://localhost:5173');assert.equal(n.dpi,96)
+ assert.equal(web[2],Number(process.env.TEXT_FACTOR)/100)
+ for(const i of [0,1])assert(Math.abs(web[i]-n.client[i]/web[2])<1.01)
  if(w)assert.deepEqual(n.client,[w,h])
 }
 const mode=process.argv[2]
@@ -90,7 +92,9 @@ async function capture(label){
  return results`)
  const image=PNG.sync.read(Buffer.from(await req('GET','/session/'+session+'/screenshot'),'base64'))
  const size=await read('return [innerWidth,innerHeight]')
- assert.deepEqual([image.width,image.height],size)
+ const scale=Number(process.env.TEXT_FACTOR)/100
+ console.log('CAPTURE',label,image.width,image.height,'CSS',size)
+ assert([1,scale].some(d=>Math.abs(image.width-size[0]*d)<=2&&Math.abs(image.height-size[1]*d)<=2))
  writeFileSync(resolve(folder,label+'.png'),PNG.sync.write(image))
  metrics[label]=r
  writeFileSync(resolve(folder,'styles.json'),JSON.stringify(metrics,null,2))
@@ -98,13 +102,14 @@ async function capture(label){
  if(r['.sidebar'].length){
   const s=r['.sidebar'][0]
   maxScroll=Math.max(maxScroll,s.scroll[1])
-  assert.equal(s.box[2],320)
-  assert(s.scroll[2]<=320)
+  if(size[0]>=621){assert.equal(s.box[2],320);assert(s.scroll[2]<=320)}
+  else {assert.equal(r['.preview-area'][0].box[1]<s.box[1],true);assert(s.box[2]>320);console.log('Stacked',s.box)}
  }
 }
 async function pair(label){
  await measure(1000,720);await capture(label+'-normal')
  await measure(900,650);await capture(label+'-narrow')
+ if(process.env.TEXT_FACTOR==='150')await measure(1000,720)
 }
 async function test(){
  console.log('style order',JSON.stringify(await read("return [...document.styleSheets].map(s=>s.ownerNode?.getAttribute('data-vite-dev-id')?.split('/').pop())")))
