@@ -1,0 +1,4 @@
+
+### #46 isolated Windows CSS comparisons
+
+Read this file before each planned action. Use disposable hosted Windows and a new profile, launch npm run tauri dev and verify its native debug binary by exact path and PID. Measure the client at 1000×720 and 900×650, with independent accessibility text size recorded separately from display DPI. Start from New Disc or New Case Insert. Tab to the appropriate Layout Presets disclosure, expand it and press Save current layout as preset. Check focus, the default name, both actions, blank name and Escape return. For Case check Front, Back, Screenshots and Spine. From the preview use Shift+F10 and Add text, type sample text and use ribbon categories then Done. From Project File choose a different project, check the replacement prompt and cancel. Keep only synthetic WebView captures. Stop on unexpected state and diagnose before further input.

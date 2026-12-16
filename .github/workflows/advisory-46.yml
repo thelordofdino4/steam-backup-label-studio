@@ -1,0 +1,74 @@
+name: Advisory Windows CSS 46
+on:
+  push:
+    branches: [pilot/46-styles]
+permissions:
+  contents: read
+jobs:
+  styles:
+    strategy:
+      fail-fast: false
+      matrix:
+        editor: [disc, case]
+        text: [100, 150]
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      TESTED_COMMIT: 79bd4f7272ae6f5ba566687d213c93ae8519e3ab
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: .github/pilots/46
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: app
+          ref: ${{ env.TESTED_COMMIT }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: prior
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-167-dev
+          cache-on-failure: true
+      - name: Prepare exact dev checkout
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
+          Get-Content -Raw AGENTS.md,docs/SOFTWARE_NAVIGATION.md | Out-Null
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          npm run build
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Setup matching WebView2 driver
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          & ./prior/.github/pilots/360/prepare.ps1
+      - name: Verify native npm run tauri dev styles
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_FACTOR: ${{ matrix.text }}
+          SCENARIO: ${{ matrix.editor }}
+        working-directory: app
+        shell: powershell
+        run: |
+          $harness = '../harness/.github/pilots/46'
+          Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md
+          & "$harness/run.ps1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: style-${{ matrix.editor }}-${{ matrix.text }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 7
