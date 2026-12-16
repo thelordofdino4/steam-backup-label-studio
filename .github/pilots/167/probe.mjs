@@ -327,8 +327,10 @@ async function neutral(){
 }
 async function drag(p,dx,dy,button=0,space=false,owner=null){
  const idx=await index(),key='\uE00D'
- await mouse([motion(p.x,p.y)])
+ if(space&&owner)await neutral()
+ else await mouse([motion(p.x,p.y)])
  if(space){await hold(key,true);await sleep(95);assert((await cam()).armed,'Space did not arm')}
+ if(space&&owner)await mouse([motion(p.x,p.y)])
  await mouse([{type:'pointerDown',button},{type:'pause',duration:85},motion(p.x+dx,p.y+dy,285),{type:'pointerUp',button}])
  if(space)await hold(key,false)
  await sleep(330)
@@ -387,7 +389,7 @@ async function object(k){
  assert(p,'hit test '+k)
  const dx=side?0:19,dy=k==='right'?-17:17
  const scale=[a.c.w*fx,a.c.h*fy]
- const z=await drag(p,dx,dy,0,false,id(k))
+ const z=await drag(p,dx,dy,0,!side,id(k))
  const after=await rect(k)
  assert.deepEqual(info(z),info(a))
  const expected=[dx*100/scale[0],dy*100/scale[1]]

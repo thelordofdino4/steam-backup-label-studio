@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     env:
-      TESTED_COMMIT: b0feb62b784c610e4a8acab28c3146ffed0ae31a
+      TESTED_COMMIT: b4ecde60449220354a80dde1da72d5b5eca6bc47
     steps:
       - uses: actions/checkout@v6
         with:
