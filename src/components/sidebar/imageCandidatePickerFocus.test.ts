@@ -45,6 +45,9 @@ function target({
     focus() {
       this.focused += 1
     },
+    scrollIntoView(options: ScrollIntoViewOptions) {
+      assert.equal(options.block, 'nearest')
+    },
     removeAttribute(name: string) {
       attributes.delete(name)
     },

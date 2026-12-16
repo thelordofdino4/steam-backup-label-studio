@@ -393,3 +393,35 @@ test('destination badges preserve source identity, keyboard flow and local uploa
   })
   assert.equal(await page.locator('output').textContent(), 'user.png')
 })
+
+test('restoration reveals a displaced picker opener without recentering a visible one', async () => {
+  await openHarness()
+  const host = page.locator('[data-smoke-id="picker-host"]')
+  const opener = host.locator('[data-smoke-id="image-candidate-picker-opener"]')
+  await page.addStyleTag({ content: `
+    [data-smoke-id="picker-host"] {
+      position: fixed; inset: 0 auto auto 0; width: 250px; height: 250px;
+      overflow: auto; overflow-anchor: none;
+    }
+    [data-smoke-id="picker-host"]::after { content: ''; display: block; height: 200px; }
+    [data-smoke-id="picker-fallback"] { display: block; height: 52px; }
+  ` })
+  await opener.press('Enter')
+  const initial = await host.evaluate(e => e.scrollTop)
+  await page.keyboard.press('Escape')
+  await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
+  assert.equal(await host.evaluate(e => e.scrollTop), initial)
+  await opener.press('Enter')
+  // Model the new status lines above the control during a successful import.
+  await host.locator('[data-smoke-id="picker-fallback"]').evaluate(e => { e.style.height = '96px' })
+  const visible = () => opener.evaluate(e => {
+    const r = e.getBoundingClientRect()
+    const box = e.parentElement.getBoundingClientRect()
+    return r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+  })
+  assert.equal(await visible(), false)
+  await page.keyboard.press('Enter')
+  await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
+  assert.equal(await activeSmokeId(), 'image-candidate-picker-opener')
+  assert.equal(await visible(), true)
+})
