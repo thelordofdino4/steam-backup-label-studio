@@ -181,7 +181,7 @@ async function click(expr){
  await sleep(235)
 }
 const q=s=>'document.querySelector('+JSON.stringify(s)+')'
-const named=(s,n)=>'[...document.querySelectorAll('+JSON.stringify(s)+')].find(el=>el.innerText.trim()==='+JSON.stringify(n)+')'
+const named=(s,n)=>'[...document.querySelectorAll('+JSON.stringify(s)+')].find(el=>el.textContent.trim()==='+JSON.stringify(n)+')'
 const project=async name=>{
  const s=named('summary .panel-summary-title','Project File')+'.closest("details")'
  if(!(await read('return '+s+'.open')))await click(s+'.querySelector("summary")')
@@ -291,7 +291,7 @@ async function rail(name,full=true){
  near(t.p.w,t.b*2,'rail width',.08);near(t.s.w,t.v.w-56,'minimum reservation')
  assert(gap>=3.3&&t.p.y>=t.v.y&&t.p.B<=t.v.B,'rail bounds/gap')
  assert(t.chrome.every(([x,y,a,b])=>!['auto','scroll'].includes(x)&&!['auto','scroll'].includes(y)&&a===0&&b===0))
- assert.equal(t.visible,'Fit');assert.equal(t.aria.length,8)
+ assert.equal(t.visible,'FIT');assert.equal(t.aria.length,8)
  assert(t.aria.every(n=>n.includes('100 percent'))&&t.tips.every(n=>n.includes('100%')))
  if(!full)return
  await panels();await reveal()
@@ -440,6 +440,7 @@ async function test(){
  writeFileSync(fixture,JSON.stringify(item))
  await measure();await open(fixture)
  await passive()
+ await rail('launch')
  await measure(1000,720)
  await rail('normal')
  await measure(900,650)
