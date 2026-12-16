@@ -9,6 +9,7 @@ import {
 import {
   CASE_INSERT_ARTWORK_SOURCE_PANEL_LABELS,
   getCaseInsertArtworkPanelSectionLabels,
+  getCaseInsertImageCandidateTarget,
 } from './artworkPanelSections.ts'
 import {
   CASE_INSERT_MARK_BRANDING_SECTIONS,
@@ -128,5 +129,16 @@ test('case insert mark branding panels do not expose artwork slot controls', () 
     assert.equal('addLabel' in section, false)
     assert.equal('emptyHint' in section, false)
     assert.equal('sourceSectionIds' in section, false)
+  }
+})
+
+test('candidate guidance follows the surface and slot even for user-named artwork', () => {
+  for (const surface of ['cover', 'tray', 'spine'] as const) {
+    assert.equal(getCaseInsertImageCandidateTarget(surface, 'background'), 'background')
+    assert.equal(getCaseInsertImageCandidateTarget(surface, 'artworkSlots'),
+      surface === 'tray' ? 'screenshot' : 'supportingArtwork')
+    for (const slot of ['logoSlots', 'markSlots', 'titleArtwork'] as const) {
+      assert.equal(getCaseInsertImageCandidateTarget(surface, slot), 'logo')
+    }
   }
 })

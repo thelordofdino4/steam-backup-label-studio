@@ -11,7 +11,7 @@ test('image candidate ranking labels strong background art', () => {
     width: 1920,
   })
 
-  assert.equal(ranking.qualityLabel, 'Best for background')
+  assert.equal(ranking.qualityLabel, 'Good for background')
   assert.equal(ranking.qualityTone, 'good')
   assert.ok(ranking.details.includes('Measured dimensions: 1920 x 1080px'))
   assert.ok(ranking.details.includes('Print quality estimate: medium'))
@@ -33,9 +33,9 @@ test('image candidate ranking warns for heavy crop and tiny print assets', () =>
     width: 320,
   })
 
-  assert.equal(cropped.qualityLabel, 'Crops heavily')
+  assert.equal(cropped.qualityLabel, 'Possible heavy crop')
   assert.equal(cropped.qualityTone, 'warning')
-  assert.equal(tiny.qualityLabel, 'Too small for print')
+  assert.equal(tiny.qualityLabel, 'Low resolution for print')
   assert.equal(tiny.qualityTone, 'warning')
 })
 
@@ -53,7 +53,7 @@ test('image candidate ranking labels vector logo candidates', () => {
 
 for (const target of ['background', 'logo', 'supportingArtwork'] as const) {
   test(`${target}: unknown raster resolution is neutral even when content hints are promising`, () => {
-    const ranking = getImageCandidateRanking({ target, kind: 'logo', contentKind: 'logo', transparencyHint: true })
+    const ranking = getImageCandidateRanking({ target, kind: 'logo', contentKind: 'logo' })
     assert.equal(ranking.qualityLabel, 'Resolution unknown')
     assert.equal(ranking.qualityTone, 'neutral')
     assert.ok(ranking.details.includes('Dimensions unknown'))
@@ -153,4 +153,21 @@ test('estimated vector metadata does not become measured aspect or print evidenc
   assert.equal(result.qualityTone, 'neutral')
   assert.ok(result.details.includes('Estimated aspect ratio: 2.00:1'))
   assert.ok(result.details.includes('Print quality: unverified (estimated dimensions)'))
+})
+
+test('screenshot guidance distinguishes a wide source, a risky fill and unknown size', () => {
+  const wide = getImageCandidateRanking({
+    target: 'screenshot', width: 1920, height: 1080, dimensionEvidence: 'measured',
+  })
+  const tall = getImageCandidateRanking({
+    target: 'screenshot', width: 1080, height: 1920, dimensionEvidence: 'measured',
+  })
+  assert.ok(wide.score > tall.score)
+  assert.equal(wide.qualityLabel, 'Wide screenshot')
+  assert.match(tall.details.join(' '), /heavy crop possible if filled to 16:9/)
+  const uncertain = getImageCandidateRanking({ target: 'screenshot', width: 160, height: 320 })
+  assert.equal(uncertain.qualityTone, 'neutral')
+  assert.match(uncertain.details.join(' '), /may be low resolution/)
+  const unknown = getImageCandidateRanking({ target: 'screenshot', width: 1400 })
+  assert.doesNotMatch(unknown.details.join(' '), /heavy crop|low resolution|Wide screenshot/)
 })

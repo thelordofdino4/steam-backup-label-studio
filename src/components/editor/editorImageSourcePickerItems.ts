@@ -130,17 +130,27 @@ export function createEditorLocalSteamScreenshotPickerItems(
 ): ImageCandidatePickerItem[] {
   return sortRankedPickerItems(assets.map((asset, originalIndex) => {
     const modifiedDate = formatEditorModifiedDate(asset.modifiedUnixSeconds)
-    const ranking = getImageCandidateRanking({
-      kind: 'screenshot',
-      target,
-    })
+    const extraDetails = modifiedDate ? [`Modified: ${modifiedDate}`] : []
+    const ranking = getImageCandidateRanking({ kind: 'screenshot', target })
 
     return {
       item: withRanking({
         id: asset.id,
         title: asset.label,
         subtitle: 'Source: Local Steam screenshots · Type: Local screenshot',
-        details: modifiedDate ? [`Modified: ${modifiedDate}`] : undefined,
+        details: extraDetails,
+        // The local loader supplies the full file. Use the card's existing decode
+        // for guidance only, so focus and ordering stay put as images arrive.
+        describeLoadedSource: (width, height) => {
+          const measured = getImageCandidateRanking({
+            target, kind: 'screenshot', width, height, dimensionEvidence: 'measured',
+          })
+          return {
+            qualityLabel: measured.qualityLabel,
+            qualityTone: measured.qualityTone,
+            details: [...measured.details, ...extraDetails],
+          }
+        },
         imageUrl: thumbnails[asset.id] ?? null,
         imageFit: 'cover',
         placeholderLabel: 'Local',
@@ -198,7 +208,6 @@ export function createEditorWebArtworkPickerItems(
         height: candidate.height,
         isVector: candidate.fileType === 'svg',
         target,
-        transparencyHint: candidate.transparencyHint,
         width: candidate.width,
       })
 
@@ -207,9 +216,17 @@ export function createEditorWebArtworkPickerItems(
           id: candidate.id,
           title: candidate.label,
           subtitle: `Source: ${formatEditorWebArtworkSourceKind(candidate.sourceKind)}${formatWebArtworkCandidateDimensions(candidate)}`,
-          details: candidate.reasons.slice(0, 3),
+          details: [
+            ...(target === 'logo' ? [
+              candidate.transparencyHint
+                ? `${candidate.fileType.toUpperCase()} · transparency unverified`
+                : candidate.fileType.toUpperCase(),
+              ...(candidate.selector ? [`Selector: ${candidate.selector}`] : []),
+            ] : []),
+            ...candidate.reasons.slice(0, 3),
+          ],
           imageUrl: candidate.previewUrl ?? candidate.url,
-          imageFit: candidate.contentKind === 'logo' ? 'contain' : 'cover',
+          imageFit: target === 'logo' || candidate.contentKind === 'logo' ? 'contain' : 'cover',
           isSelected: selectedArtworkId === candidate.id,
         }, ranking),
         originalIndex,

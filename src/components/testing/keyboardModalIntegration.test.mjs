@@ -348,3 +348,34 @@ test('invalid picker openers restore to a deterministic surviving fallback', asy
   await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
   assert.equal(await activeSmokeId(), 'picker-fallback')
 })
+
+test('destination badges preserve source identity, keyboard flow and local upload', async () => {
+  await page.setViewportSize({ width: 667, height: 438 })
+  await page.goto(harnessUrl + '?sources')
+  for (const [panel, name, id, hint, result] of [
+    ['Imported Steam artwork', /imported Steam artwork previews/, 'large', 'Screenshot · 16:9', 'Steam'],
+    ['Web artwork', /web artwork candidate previews/, 'scene', 'Estimated dimensions: 1920 x 1080px', 'Web'],
+    ['Local Steam screenshots', /local Steam screenshot previews/, 'local', 'Measured dimensions: 1600 x 900px', 'Local'],
+    [null, /Developer logo candidate previews/, 'studio', 'transparency unverified', 'Developer'],
+  ]) {
+    if (panel) await page.getByText(panel, { exact: true }).first().click()
+    const opener = page.getByRole('button', { name })
+    await opener.press('Enter')
+    const first = page.locator('[data-image-candidate-item]').first()
+    await first.getByText(hint, { exact: false }).waitFor({ timeout: 3000 })
+    assert.equal(await first.getAttribute('data-image-candidate-item-id'), id)
+    assert.ok(await first.evaluate(element => document.activeElement === element))
+    if (result === 'Developer') {
+      assert.equal(await page.getByText('PNG · transparency unverified').count(), 2)
+    }
+    await page.keyboard.press('Enter')
+    await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
+    assert.equal(await page.locator('output').textContent(), result)
+    assert.ok(await opener.evaluate(element => document.activeElement === element))
+  }
+  await page.getByText('Local file', { exact: true }).first().click()
+  await page.locator('#custom').setInputFiles({
+    name: 'user.png', mimeType: 'image/png', buffer: await page.screenshot(),
+  })
+  assert.equal(await page.locator('output').textContent(), 'user.png')
+})

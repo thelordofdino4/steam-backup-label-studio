@@ -1,3 +1,4 @@
+import { getCaseInsertImageCandidateTarget } from '../../caseInsert/artworkPanelSections'
 import { caseSettingsId } from './caseSettingsId'
 import { caseArtworkUploadId } from './caseArtworkUploadId'
 import type {
@@ -196,6 +197,7 @@ export function PrimaryImageSlotControls({
       {shouldShowSources ? (
         <CaseInsertImageSourceControls
           {...imageSources}
+          imageCandidateTarget={getCaseInsertImageCandidateTarget(paneId, slotKey)}
           uploadId={uploadId}
           title={title}
           hasImage={Boolean(slot.imageDataUrl)}
@@ -337,6 +339,7 @@ function GroupedImageSlotControls({
     >
       <CaseInsertImageSourceControls
         {...imageSources}
+        imageCandidateTarget={getCaseInsertImageCandidateTarget(paneId, slotKey)}
         uploadId={uploadId}
         title={slotTitle}
         hasImage={Boolean(slot.imageDataUrl)}

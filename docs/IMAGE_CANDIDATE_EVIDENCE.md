@@ -19,18 +19,32 @@ physical print quality or successful image decoding.
   integer dimensions. A measured/estimated claim cannot promote invalid values.
   Raster candidates remain neutral with `Resolution unknown`.
 
-Steam and web discovery currently supply estimates, not measured pixel evidence.
-Local screenshots currently supply no dimension evidence. No adapter decodes or
-fetches extra images to manufacture measurements. Vector candidates without pixel
-metadata retain the existing format-based logo suitability behavior; that is not
-measured raster resolution or an import-format acceptance guarantee.
+## Destination guidance
 
-The existing target profiles, numerical ranking weights, stable tie ordering,
-selected candidate IDs, preview URLs, source switching and import owners remain
-unchanged. This evidence is ephemeral picker data; it adds no project schema field.
+Steam and web discovery supply estimates. The shared web adapter also handles
+company logo discovery, including the original candidate ID, selector, reasons,
+preview and import URL. A PNG, WebP or SVG hint describes format capability.
+It neither proves transparent pixels nor turns a scene into logo content.
 
-Tests call the production ranking owner, Steam/local/web adapters and HTML discovery
-pipeline. They cover all three evidence states, invalid inputs, metadata provenance,
-unchanged score fixtures, stable ordering and import identity. Native picker display,
-source switching and import acceptance still require native verification. Broader
-physical-destination/DPI assessment remains part of #169, outside this label repair.
+For local Steam screenshots the existing local reader supplies the complete
+file as the preview. A loaded card uses that image's natural dimensions.
+While absent or unreadable the evidence stays unknown. No extra request,
+decode or pixel scan is scheduled. Cards stay in their original order during
+loading and the selected ID and keyboard focus stay put. Remote previews never
+promote source estimates to measurements. Vector logo guidance refers to
+format suitability only.
+
+The editor supplies the destination from the slot, independently of editable
+labels. Background, supporting art and Back screenshots compare against 3:2,
+approximately 4:3 and 16:9 respectively. These are reference shapes. Crop
+warnings describe what could happen **if filled** to that shape. Logo guidance
+has no assumed frame. Print estimates use the existing long/short pixel
+thresholds (1400/900 for backgrounds, 900/600 for supporting art and screenshots,
+512/256 for logos). They do not measure final placed DPI or predict the crop in
+a specific preset, frame or fit mode. A warning never prevents selection.
+
+Candidates use descending destination score with ties in original order.
+Source discovery, application by ID and file upload remain with their existing
+owners. Game title controls that seed a Steam default and offer upload/restore,
+and marks that only offer built-ins or upload, gain no new picker. Guidance
+adds no project field and never changes preview or export geometry.

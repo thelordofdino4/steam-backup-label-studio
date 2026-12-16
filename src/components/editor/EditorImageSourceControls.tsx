@@ -60,7 +60,7 @@ export type EditorImageSourceControlsProps = EditorImageSourceCatalog & {
   localFilePanelOpen?: boolean
   localFileUploadControlRef?: Ref<HTMLInputElement>
   onLocalFilePanelOpenChange?: (open: boolean) => void
-  imageCandidateTarget?: ImageCandidateTarget
+  imageCandidateTarget: ImageCandidateTarget
   onUpload: (event: ChangeEvent<HTMLInputElement>) => void | Promise<void>
   onUseSteamArtwork: (asset: SteamArtworkAsset) => void | Promise<void>
   onUseLocalSteamScreenshot: (
@@ -96,20 +96,6 @@ function getLocalFileActionLabel(title: string, hasImage: boolean) {
   return hasImage ? `Replace ${target}` : `Choose ${target}`
 }
 
-function getDefaultImageCandidateTarget(title: string): ImageCandidateTarget {
-  const normalizedTitle = title.toLocaleLowerCase()
-
-  if (normalizedTitle.includes('logo') || normalizedTitle.includes('title')) {
-    return 'logo'
-  }
-
-  if (normalizedTitle.includes('background')) {
-    return 'background'
-  }
-
-  return 'supportingArtwork'
-}
-
 export function EditorImageSourceControls({
   uploadId,
   title,
@@ -118,7 +104,7 @@ export function EditorImageSourceControls({
   allowSteamArtwork = true,
   allowWebArtwork = true,
   allowLocalSteamScreenshots = true,
-  imageCandidateTarget,
+  imageCandidateTarget: rankingTarget,
   localFileActionLabel,
   localFileHint = 'Choose an image from this computer when Steam, web, or screenshot sources do not have the artwork you want.',
   localFilePanelOpen,
@@ -141,8 +127,6 @@ export function EditorImageSourceControls({
 }: EditorImageSourceControlsProps) {
   const target = title.trim() || 'artwork'
   const targetLabel = target.toLocaleLowerCase()
-  const rankingTarget =
-    imageCandidateTarget ?? getDefaultImageCandidateTarget(target)
   const steamArtwork = allowSteamArtwork
     ? selectedSteamGame?.artwork ?? EMPTY_STEAM_ARTWORK
     : EMPTY_STEAM_ARTWORK

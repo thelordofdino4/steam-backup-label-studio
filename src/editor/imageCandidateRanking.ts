@@ -1,6 +1,7 @@
 export type ImageCandidateTarget =
   | 'background'
   | 'logo'
+  | 'screenshot'
   | 'supportingArtwork'
 
 export type ImageCandidateQualityTone = 'good' | 'neutral' | 'warning'
@@ -16,7 +17,6 @@ export type ImageCandidateRankingInput = {
   isVector?: boolean
   kind?: string
   target: ImageCandidateTarget
-  transparencyHint?: boolean
   width?: number | null
 }
 
@@ -29,6 +29,8 @@ export type ImageCandidateRanking = {
 }
 
 type TargetPrintProfile = {
+  label: string
+  aspectLabel?: string
   idealAspect?: number
   minLongEdge: number
   minShortEdge: number
@@ -36,15 +38,27 @@ type TargetPrintProfile = {
 
 const TARGET_PRINT_PROFILES: Record<ImageCandidateTarget, TargetPrintProfile> = {
   background: {
+    label: 'Background',
+    aspectLabel: '3:2',
     idealAspect: 1.5,
     minLongEdge: 1400,
     minShortEdge: 900,
   },
   logo: {
+    label: 'Logo',
     minLongEdge: 512,
     minShortEdge: 256,
   },
+  screenshot: {
+    label: 'Screenshot',
+    aspectLabel: '16:9',
+    idealAspect: 16 / 9,
+    minLongEdge: 900,
+    minShortEdge: 600,
+  },
   supportingArtwork: {
+    label: 'Supporting art',
+    aspectLabel: '4:3',
     idealAspect: 1.33,
     minLongEdge: 900,
     minShortEdge: 600,
@@ -92,6 +106,7 @@ export function getImageCandidateRanking(
   return {
     dimensionEvidence,
     details: [
+      describeTarget(profile, dimensions, cropsHeavily, isTooSmall, dimensionEvidence),
       formatDimensions(dimensions, dimensionEvidence),
       formatAspect(dimensions, dimensionEvidence),
       `${dimensionEvidence === 'measured' && !input.isVector ? 'Print quality estimate' : 'Print quality'}: ${printQuality}`,
@@ -122,9 +137,32 @@ function isCandidateLogoLike(input: ImageCandidateRankingInput) {
   return (
     input.contentKind === 'logo' ||
     kind.includes('logo') ||
-    input.transparencyHint ||
     input.isVector === true
   )
+}
+
+// These are comparison profiles, never a claim about the user's frame, fit or DPI.
+function describeTarget(
+  profile: TargetPrintProfile,
+  dimensions: { width: number; height: number } | null,
+  cropsHeavily: boolean,
+  isTooSmall: boolean,
+  evidence: ImageCandidateDimensionEvidence,
+) {
+  if (!dimensions) return `${profile.label} · size unknown`
+
+  const hints = [profile.label]
+  if (isTooSmall) {
+    hints.push(evidence === 'estimated' ? 'may be low resolution' : 'low resolution')
+  }
+  if (profile.aspectLabel) {
+    if (cropsHeavily) {
+      hints.push(`heavy crop possible if filled to ${profile.aspectLabel}`)
+    } else {
+      hints.push(`${profile.aspectLabel} reference`)
+    }
+  }
+  return hints.join(' · ')
 }
 
 function hasHeavyCropRisk(
@@ -160,21 +198,23 @@ function getQualityLabel({
 }) {
   if (!dimensions && !input.isVector) return 'Resolution unknown'
   if (dimensionEvidence === 'estimated') return 'Resolution estimated'
-  if (isTooSmall) return 'Too small for print'
+  if (isTooSmall) return 'Low resolution for print'
   if (input.target === 'logo' && isLogoLike) return 'Good for logo'
-  if (input.target === 'background' && cropsHeavily) return 'Crops heavily'
-  if (input.target === 'background') return 'Best for background'
-  if (cropsHeavily) return 'Crops heavily'
+  if (cropsHeavily) return 'Possible heavy crop'
+  if (input.target === 'background') return 'Good for background'
+  if (input.target === 'screenshot' && dimensions && dimensions.width / dimensions.height >= 1.5) {
+    return 'Wide screenshot'
+  }
 
   return 'Good for artwork'
 }
 
 function getQualityTone(label: string): ImageCandidateQualityTone {
-  if (label === 'Too small for print' || label === 'Crops heavily') {
+  if (label === 'Low resolution for print' || label === 'Possible heavy crop') {
     return 'warning'
   }
 
-  if (label.startsWith('Best') || label.startsWith('Good')) {
+  if (label === 'Wide screenshot' || label.startsWith('Good')) {
     return 'good'
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ImageCandidateSources } from './imageCandidateSources'
 import { PreviewViewport } from '../preview/PreviewViewport'
 import {
   ImageCandidatePreviewPicker,
@@ -211,5 +212,5 @@ window.addEventListener('unhandledrejection', (event) => {
 })
 
 createRoot(document.getElementById('root')!).render(
-  <KeyboardModalIntegrationHarness />,
+  location.search === '?sources' ? <ImageCandidateSources /> : <KeyboardModalIntegrationHarness />,
 )

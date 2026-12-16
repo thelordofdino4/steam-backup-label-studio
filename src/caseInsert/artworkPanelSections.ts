@@ -1,8 +1,19 @@
+import type { ImageCandidateTarget } from '../editor/imageCandidateRanking.ts'
 import type {
+  CaseInsertImageSlotGroupKey,
   CaseInsertTemplatePaneId,
 } from './templateSurfaces.ts'
 
 export type CaseInsertArtworkSurfaceId = CaseInsertTemplatePaneId | 'spine'
+
+export function getCaseInsertImageCandidateTarget(
+  surface: CaseInsertArtworkSurfaceId,
+  slot: 'background' | 'titleArtwork' | CaseInsertImageSlotGroupKey,
+): ImageCandidateTarget {
+  if (slot === 'background') return 'background'
+  if (slot === 'artworkSlots') return surface === 'tray' ? 'screenshot' : 'supportingArtwork'
+  return 'logo'
+}
 
 export const CASE_INSERT_ARTWORK_SECTION_LABELS = {
   background: 'Background',
