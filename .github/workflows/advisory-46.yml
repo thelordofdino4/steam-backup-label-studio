@@ -10,11 +10,11 @@ jobs:
       fail-fast: false
       matrix:
         editor: [disc, case]
-        text: [150]
+        text: [100, 150]
     runs-on: windows-2022
     timeout-minutes: 35
     env:
-      TESTED_COMMIT: 79bd4f7272ae6f5ba566687d213c93ae8519e3ab
+      TESTED_COMMIT: 01db25acc98680182cd0c15f30d4cc5ed0ed903a
     steps:
       - uses: actions/checkout@v6
         with:
