@@ -30,6 +30,12 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  z-index: 9;
+  padding: 0 18%;
+  text-align: center;
+  font-size: clamp(9px, 3.2cqw, 20px);
+  line-height: 1.15;
+  pointer-events: none;
 }
 
 .printable-zone,

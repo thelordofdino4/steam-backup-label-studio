@@ -1,8 +1,6 @@
 /*
- * App stylesheet order is intentional. These imports preserve the previous
- * App.css cascade while grouping selectors by UI ownership. Keep layoutFix.css
- * imported after this file in App.tsx until its high-priority viewport
- * overrides are intentionally retired.
+ * Keep this manifest in cascade order. The separate viewport overrides
+ * and both layoutFix.css imports are documented in docs/CSS_STYLE_OWNERSHIP.md.
  */
 @import './app-base.css';
 @import './app-home.css';
@@ -23,100 +21,4 @@
 @import './app-case-layout-presets.css';
 @import './app-metadata-controls.css';
 @import './app-disc-visual-layers.css';
-.project-replacement-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 1.5rem;
-  background: rgb(0 0 0 / 65%);
-}
-
-.project-replacement-dialog {
-  max-height: calc(100dvh - 3rem);
-  overflow-y: auto;
-  width: min(30rem, 100%);
-  padding: 1.5rem;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 0.75rem;
-  background: #17212b;
-  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 45%);
-  color: #f4f7fa;
-}
-
-.project-replacement-dialog h2 {
-  color: inherit;
-  overflow-wrap: anywhere;
-  margin-top: 0;
-}
-
-.project-replacement-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: flex-end;
-  margin-top: 1.25rem;
-}
-
-.project-replacement-discard {
-  background: #ad3341;
-  border-color: #e98690;
-  color: #fff;
-}
-
-.preset-name-dialog {
-  width: min(22rem, 100% - 2rem);
-  margin: auto;
-  padding: 1rem;
-}
-
-.preset-name-dialog::backdrop {
-  background: rgb(0 0 0 / 65%);
-}
-
-.preset-name-dialog .field-label {
-  margin-bottom: 0.375rem;
-}
-
-.preset-name-dialog input {
-  display: block;
-  padding: 0.5rem 0.625rem;
-  border-radius: 0.5rem;
-}
-
-.preset-name-dialog [role="alert"] {
-  margin-top: 0.5rem;
-  color: #ffb4ab;
-  overflow-wrap: anywhere;
-}
-
-.preset-name-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-.preset-name-actions button {
-  min-height: 2.25rem;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 0.5rem;
-  background: #374151;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.preset-name-actions [type="button"] {
-  background: #ad3341;
-}
-
-.preset-name-actions button:hover:enabled {
-  filter: brightness(1.1);
-}
-
-.preset-name-actions button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
+@import './app-project-dialogs.css';

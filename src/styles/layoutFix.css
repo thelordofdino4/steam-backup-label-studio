@@ -16,15 +16,6 @@
   container-type: inline-size;
 }
 
-.empty-background-message {
-  z-index: 9 !important;
-  padding: 0 18% !important;
-  text-align: center !important;
-  font-size: clamp(9px, 3.2cqw, 20px) !important;
-  line-height: 1.15 !important;
-  pointer-events: none !important;
-}
-
 @media (min-width: 621px) {
   html,
   body,
