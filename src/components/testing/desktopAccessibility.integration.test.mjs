@@ -244,11 +244,7 @@ test('compact picker reveals the focused item, its label and its action', async 
     }
   })
   await key('Shift+Tab')
-  for (const item of ['first', 'selected', 'first']) {
-    const target = '[data-image-candidate-item-id="' + item + '"]'
-    await reach(page, target, 1)
-    const current = page.locator(target)
-    assert.equal(await current.getAttribute('aria-current'), item === 'selected' ? 'true' : null)
+  async function checkCard(current) {
     assert(await current.evaluate(e => {
       const grid = e.parentElement.getBoundingClientRect()
       const rect = e.getBoundingClientRect()
@@ -256,7 +252,23 @@ test('compact picker reveals the focused item, its label and its action', async 
       return rect.top >= grid.top - 1 && rect.bottom <= grid.bottom + 1 &&
         action.bottom <= rect.bottom && e.contains(document.elementFromPoint(action.x + 2, action.y + 2))
     }))
+  }
+  for (const item of ['first', 'selected', 'first']) {
+    const target = '[data-image-candidate-item-id="' + item + '"]'
+    await reach(page, target, 1)
+    const current = page.locator(target)
+    assert.equal(await current.getAttribute('aria-current'), item === 'selected' ? 'true' : null)
+    await checkCard(current)
     await key(item === 'selected' ? 'Shift+Tab' : 'Tab')
+  }
+  // One visible item used to grow its 16:9 preview across the full grid.
+  await items.first().evaluate(e => { e.style.display = 'none' })
+  for (const height of [669, 720]) {
+    await page.setViewportSize({ width: 1000, height })
+    await key('Tab')
+    await key('Shift+Tab')
+    await reach(page, '[data-image-candidate-item-id="selected"]', 1)
+    await checkCard(items.last())
   }
   await key('Escape')
   assert(await opener.evaluate(e => document.activeElement === e))

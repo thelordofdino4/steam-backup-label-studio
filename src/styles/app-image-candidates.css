@@ -84,6 +84,10 @@
 .image-candidate-picker-preview {
   display: grid;
   place-items: center;
+  /* A single result spans the grid. Reserve room for its caption and action. */
+  justify-self: center;
+  width: 100%;
+  max-width: 48vh;
   aspect-ratio: 16 / 9;
   min-width: 0;
   background:
@@ -305,9 +309,5 @@
     grid-template-columns: min(25%, 144px) minmax(0, 1fr);
     grid-template-rows: auto;
     align-items: center;
-  }
-
-  .image-candidate-picker-preview {
-    width: 100%;
   }
 }

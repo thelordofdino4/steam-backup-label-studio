@@ -1040,3 +1040,7 @@ On `a42e2284` the [100% run](https://github.com/thelordofdino4/steam-backup-labe
 ### #375 Mounted test isolation
 
 The first Home heading timed out when the keyboard and existing modal suites started their two Vite servers concurrently. Later pages and the picker checks passed. The servers shared the default optimizer cache despite different Vite configurations. Isolate this suite in a fresh Vite cache, prebundle React following the Disc mounted fixture and check both suites together before using their results. All 12 checks passed together with the separate cache. This failure occurred in a mounted test, outside the Tauri window.
+
+### #375 One visible candidate at normal text size
+
+A separate mounted stress case left one visible card in the same grid. At 1000 × 669 its 16:9 preview filled the row. The action ended at y=709 below the grid bottom at y=621. At 1000 × 720 the same action was also clipped. The earlier two-card check could not expose this width effect. Bound the thumbnail by viewport height, keep the image fit and metadata, and check one and two results at both heights plus the short Windows layout. In native verification use one local file for the single-result control.
