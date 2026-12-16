@@ -1006,3 +1006,25 @@ After opening Additional metadata the text test reached Move, but focus remained
 
 
 The mounted preview now passed for a Disc game logo, Disc title text and Case Front game logo. Select a logo by clicking it. For straight Disc text, click the text and then Move. Arrows adjust by 0.1 percentage point and Shift plus an arrow by 1 point. Each step uses the existing editor history. Snap under Live Preview starts off. While dragging, it attracts a moving axis within one percentage point of center or a placement limit. Disc title text and a game logo can also align with each other. Leave Snap off for unrestricted placement inside the normal limits. Slider edits and keyboard nudges always allow fine adjustment.
+
+## Short Windows desktops and Disc placement (#374)
+
+On a disposable Standard Disc keep the Steam banner visible. Open Background Image, choose an 80 × 28 local PNG and adjust Scale, then use **Fit between Steam banner and disc edge** under Local file > Placement. Check the numeric input separately from the range. Its exact value can be 0.8468595624558928 while the native range reports 0.85 on its 0.01 step. After resizing and tabbing away, verify the exact saved scale. Check Scale and both offset tracks at their centers, then save, reopen and compare decoded PNGs.
+
+The Windows baseline at 200% (1000 × 701 WebView) gave Scale a 24-pixel track. Its number input began 9.09 pixels from the track start and received the center click. Y overlapped too. Reserve a separate track row in compact fields. A 900 × 430 diagnostic also exposed a Home panel taller than its clipped parent. Verify Home from its heading with Tab through the last button. Use the scrollable Home viewport and ensure the full focus ring is visible.
+
+For the mounted history diagnostic open Project File before Save Project and use the existing before/applied/undo/redo checkpoints. For Case, check Game Title on Front, Screenshots on Back and **Vertical Game Logo or Game Title** on Spine. The [desktop scaling matrix](DESKTOP_SCALING_ACCEPTANCE.md) separates display settings from client size.
+
+Use a patterned PNG. A flat fill hid an offset drift that changed the export
+when the preview went from 498 to 447 px. Compare the decoded output before
+and after resizing and after reopening at another size. For the zoom rail,
+wait for the Fit animation to finish before comparing bounds. On Case,
+Template is read-only. Tab proceeds to Case Layout Presets. In the text
+ribbon, start traversal from the Contrast selector after opening Artistic.
+The ribbon host can remain mounted with no controls after leaving the editor.
+
+Measure the OS work area, frame, client, DPI, independent text factor and
+WebView dimensions separately. The latter can shrink when only text grows.
+At 150% text on a 96 DPI runner, a 944 x 420 client gave a 630 x 280
+WebView. The old minimum sheet widths exceeded the 77 px available to Fit.
+Check the actual sheet and stage rectangles, including after restore.

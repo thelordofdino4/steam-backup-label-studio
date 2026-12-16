@@ -33,6 +33,13 @@ extents, with the existing 0.1-step rounding and final-edge travel preserved.
 Background artwork intentionally is not safe-zone-clamped like a logo: its
 image can travel until its last edge touches the opposite disc edge.
 
+The background owner resolves authored local offsets against the optional
+[coordinate size](PROJECT_FILE_SPEC.md#disc-background-coordinates). Both
+preview and output project that layout to their own size. The drag adapter
+converts pointer displacement from the displayed width into authored units
+before using the same limits as the sliders. Neither moving a window nor
+changing the zoom writes a document edit.
+
 The preview hook derives the artifact; `BackgroundLayer` only maps its numeric
 fields to CSS. The parent Disc surface clips the preview layer stack once;
 the PNG adapter likewise preserves the existing stack clip without applying

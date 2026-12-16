@@ -6,12 +6,23 @@ import {
   DEFAULT_BACKGROUND_SCALE,
   clampBackgroundOffsetToImageBounds,
   getBackgroundOffsetSliderRanges,
+  getBackgroundCoordinateSize,
+  withBackgroundCoordinateSize,
   updateBackgroundOffsetField,
   updateBackgroundScale,
   resolveBackgroundImageLayout,
   projectBackgroundImageLayout,
 } from './backgroundImage.ts'
 import { getDiscPreviewCoordinateSize } from '../interaction/discPreviewCoordinates.ts'
+
+test('legacy local offsets keep their opening appearance until an edit records the units', () => {
+  const old = { x: 12, y: -8 }
+  assert.equal(getBackgroundCoordinateSize(old, 447, 498), 498)
+  assert.equal(getBackgroundCoordinateSize({ x: 0, y: 0 }, 447, 498), 447)
+  const edited = withBackgroundCoordinateSize(old, 498)
+  assert.equal(getBackgroundCoordinateSize(edited, 600, 640), 498)
+  assert.deepEqual(old, { x: 12, y: -8 })
+})
 
 test('resolved background uses one active-content rectangle and a full-disc interaction region', () => {
   const layout = resolveBackgroundImageLayout({

@@ -1,3 +1,4 @@
+import { getBackgroundCoordinateSize } from '../image/backgroundImage.ts'
 import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
 import { readCommittedPlatformMarks } from '../project/projectPlatformMarks.ts'
@@ -316,7 +317,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   const caseEditorHeadingRef = useRef<HTMLHeadingElement | null>(null)
   const workspaceFocusRequestRef =
     useRef<ApplicationWorkspaceDestination | null>(null)
-  const discPreviewSize = useDiscPreviewSize({
+  const { live: discPreviewSize, opening: openingDiscSize } = useDiscPreviewSize({
+    sessionId: renderedDisc?.id,
     activeWorkspace,
     discPreviewRef,
   })
@@ -428,6 +430,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     backgroundImageSize,
     backgroundScale,
     backgroundOffset,
+    backgroundCoordinateSize,
     beginBackgroundDrag,
     updateBackgroundDragOffset,
     finishBackgroundDrag,
@@ -455,6 +458,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     getDiscSession,
   } = useBackgroundImage({
     discPreviewSize,
+    openingDiscSize,
     steamLogoPlacement,
     announceStatus,
     applyActivePresetPlacement: applyActiveBackgroundPresetPlacement,
@@ -897,6 +901,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       imageSize: backgroundImageSize,
       scale: backgroundScale,
       offset: backgroundOffset,
+      coordinateSize: backgroundCoordinateSize,
       begin: beginBackgroundDrag,
       updateOffset: updateBackgroundDragOffset,
       finish: finishBackgroundDrag,
@@ -1831,9 +1836,13 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
                 discTextHtmlSources: content.htmlSources,
                 discTextStyles: content.styles,
               }),
-              getPreviewSize: () => getDiscPngExportPreviewWidth(
-                discPreviewRef.current,
-                getDiscTemplateExportPreviewFallbackSize(template.selectedDiscTemplate),
+              getPreviewSize: () => getBackgroundCoordinateSize(
+                session.project.background.offset,
+                getDiscPngExportPreviewWidth(
+                  discPreviewRef.current,
+                  getDiscTemplateExportPreviewFallbackSize(template.selectedDiscTemplate),
+                ),
+                openingDiscSize,
               ),
               saveDialog: save,
               confirmDialog: confirm,

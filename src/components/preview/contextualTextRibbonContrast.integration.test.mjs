@@ -626,7 +626,7 @@ test('remaining catalog labels and action boundaries fit across the logical-widt
   const issues = []
   let optionCount = 0
   const targets = ['disc-straight', 'disc-curved', 'case-cover', 'case-tray', 'case-cover-list', 'case-tray-list', 'case-left-spine', 'case-right-spine']
-  for (const width of [420, 519, 680, 1200, 1600]) {
+  for (const width of [319, 420, 519, 680, 1200, 1600]) {
     for (const target of targets) {
       for (const tab of ['presets', 'text', 'art', 'utilities', 'html']) {
         await page.evaluate(({ target, tab, width }) => {

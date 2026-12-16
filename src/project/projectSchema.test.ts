@@ -66,6 +66,21 @@ test('case insert snapshots use the shared current project schema version', () =
   }
 })
 
+test('Disc offset units round trip without rewriting old projects or accepting invalid sizes', () => {
+  const { background } = createDiscProjectFixture()
+  for (const offset of [{ x: 0, y: 38.1319689484827 }, { x: 0, y: 38.1319689484827, coordinateSize: 498 }]) {
+    const project = createDiscProjectFixture({ background: { ...background, offset } })
+    const parsed = parseSavedProjectContents(JSON.stringify(project))
+    assert.ok(parsed.projectType === 'disc')
+    assert.deepEqual(parsed.background.offset, offset)
+  }
+  for (const coordinateSize of [0, -1, 8.5, null, '498', Number.MAX_VALUE]) {
+    const offset = { ...background.offset, coordinateSize }
+    const project = createDiscProjectFixture({ background: { ...background, offset } })
+    assert.throws(() => parseSavedProjectContents(JSON.stringify(project)), /coordinateSize/)
+  }
+})
+
 test('project parse adapters preserve saved project payload compatibility', () => {
   const contents = JSON.stringify(createDiscProjectFixture())
 

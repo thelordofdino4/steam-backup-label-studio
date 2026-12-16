@@ -1,5 +1,7 @@
 mod application_menu;
 mod commands;
+#[cfg(any(windows, test))]
+mod desktop_fit;
 mod legacy_project_identity;
 mod native_termination;
 mod platform;
@@ -44,6 +46,8 @@ fn application_invoke_handler(
 }
 
 fn configure_native_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(windows)]
+    desktop_fit::install(app);
     if cfg!(debug_assertions) {
         app.handle().plugin(
             tauri_plugin_log::Builder::default()

@@ -1,19 +1,24 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 import type { EditorWorkspace } from '../editor/editorTypes'
 import { getDiscPreviewCoordinateSize } from '../interaction/discPreviewCoordinates'
 
 const DEFAULT_DISC_PREVIEW_SIZE = 640
 
 export function useDiscPreviewSize({
+  sessionId,
   activeWorkspace,
   discPreviewRef,
 }: {
+  sessionId?: string
   activeWorkspace: EditorWorkspace
   discPreviewRef: RefObject<HTMLDivElement | null>
 }) {
-  const [discPreviewSize, setDiscPreviewSize] = useState(DEFAULT_DISC_PREVIEW_SIZE)
+  const [sizes, setSizes] = useState({
+    live: DEFAULT_DISC_PREVIEW_SIZE,
+    opening: DEFAULT_DISC_PREVIEW_SIZE,
+  })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (activeWorkspace !== 'disc') {
       return
     }
@@ -24,12 +29,15 @@ export function useDiscPreviewSize({
       return
     }
 
+    let opening = 0
     const updatePreviewSize = () => {
       // CSS transforms belong to PreviewViewport, not the saved offset basis.
       const nextSize = getDiscPreviewCoordinateSize(previewElement, 0)
 
       if (Number.isFinite(nextSize) && nextSize > 0) {
-        setDiscPreviewSize(nextSize)
+        opening ||= nextSize
+        setSizes(previous => previous.live === nextSize && previous.opening === opening
+          ? previous : { live: nextSize, opening })
       }
     }
 
@@ -43,7 +51,7 @@ export function useDiscPreviewSize({
     resizeObserver.observe(previewElement)
 
     return () => resizeObserver.disconnect()
-  }, [activeWorkspace, discPreviewRef, setDiscPreviewSize])
+  }, [activeWorkspace, discPreviewRef, sessionId])
 
-  return discPreviewSize
+  return sizes
 }

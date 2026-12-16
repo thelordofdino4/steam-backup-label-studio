@@ -223,11 +223,11 @@ test('contextual text ribbon text tab uses compact typography controls', () => {
   )
   assert.match(
     ribbonCss,
-    /@container \(max-width: 319px\)[\s\S]*\.contextual-text-ribbon-control-row--text[\s\S]*\.contextual-text-ribbon-group--font[\s\S]*\.contextual-text-ribbon-group-body\s*\{[\s\S]*grid-template-columns:\s*max-content max-content[\s\S]*\.contextual-text-ribbon-select-control select[\s\S]*width:\s*34px[\s\S]*color:\s*transparent/,
+    /@container \(max-width: 319px\)[\s\S]*\.contextual-text-ribbon-group--font[\s\S]*\.contextual-text-ribbon-group-body\s*\{[^}]*grid-template-columns:\s*max-content max-content/,
   )
-  assert.match(
+  assert.doesNotMatch(
     ribbonCss,
-    /@container \(max-width: 239px\)[\s\S]*\.contextual-text-ribbon-control-row--text[\s\S]*\.contextual-text-ribbon-group--paragraph[\s\S]*\.contextual-text-ribbon-select-control select[\s\S]*width:\s*34px[\s\S]*color:\s*transparent/,
+    /\.contextual-text-ribbon-group--(?:font|paragraph)\s+\.contextual-text-ribbon-select-control select\s*\{[^}]*color:\s*transparent/,
   )
   assert.match(
     ribbonCss,

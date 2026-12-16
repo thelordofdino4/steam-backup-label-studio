@@ -1,5 +1,6 @@
 .home-shell {
-  min-height: 100vh;
+  height: 100vh;
+  align-content: safe center;
   display: grid;
   place-items: center;
   padding: clamp(20px, 5vw, 56px);
@@ -7,6 +8,10 @@
   background:
     radial-gradient(circle at top left, rgba(49, 130, 206, 0.16), transparent 34%),
     linear-gradient(135deg, #101218 0%, #1b1f29 58%, #141720 100%);
+}
+
+.home-shell button {
+  scroll-margin-block: 6px;
 }
 
 .home-panel {

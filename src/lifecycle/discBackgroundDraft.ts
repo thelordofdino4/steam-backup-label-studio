@@ -1,3 +1,4 @@
+import { captureBackgroundOffset, isBackgroundCoordinateSize } from '../project/backgroundOffset.ts'
 import type { BackgroundOffset } from '../project/projectTypes.ts'
 import type { ProjectSessionId } from './projectSession.ts'
 
@@ -28,13 +29,14 @@ function sameTransform(a: DiscBackgroundDraftValue, b: DiscBackgroundDraftValue)
 
 function isValidTransform(value: DiscBackgroundDraftValue) {
   return Number.isFinite(value.scale) && value.scale > 0 &&
-    Number.isFinite(value.offset.x) && Number.isFinite(value.offset.y)
+    Number.isFinite(value.offset.x) && Number.isFinite(value.offset.y) &&
+    (value.offset.coordinateSize === undefined || isBackgroundCoordinateSize(value.offset.coordinateSize))
 }
 
 function copyTransform(value: DiscBackgroundDraftValue): DiscBackgroundDraftValue {
   return Object.freeze({
     scale: value.scale,
-    offset: Object.freeze({ x: value.offset.x, y: value.offset.y }),
+    offset: captureBackgroundOffset(value.offset),
   })
 }
 

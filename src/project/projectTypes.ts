@@ -57,6 +57,8 @@ export type SelectedDiscTemplateId = DiscTemplateId | 'custom'
 export type BackgroundOffset = {
   x: number
   y: number
+  /** Local Disc width in which x and y were authored. Absent in older projects. */
+  coordinateSize?: number
 }
 
 export type ImageContentBounds = {
