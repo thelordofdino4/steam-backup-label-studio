@@ -9,6 +9,9 @@
 }
 
 .image-candidate-picker-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
   width: min(920px, 100%);
   max-height: min(760px, 86vh);
   overflow: hidden;
@@ -44,7 +47,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
-  max-height: calc(min(760px, 86vh) - 70px);
+  min-height: 0;
+  grid-auto-rows: max-content;
+  scroll-padding-block: 6px;
   overflow: auto;
   padding: 16px;
 }
@@ -287,4 +292,22 @@
 .image-candidate-picker-action {
   color: #bfdbfe !important;
   font-weight: 700;
+}
+
+/* Keep each action with its thumbnail when Windows text enlargement
+   reduces the available WebView height. The header stays outside the scrollport. */
+@media (max-height: 650px) {
+  .image-candidate-picker-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .image-candidate-picker-item {
+    grid-template-columns: min(25%, 144px) minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: center;
+  }
+
+  .image-candidate-picker-preview {
+    width: 100%;
+  }
 }

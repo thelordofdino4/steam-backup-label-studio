@@ -513,6 +513,11 @@
   padding: 0 12px 12px;
 }
 
+.preview-guide-legend-body:focus-visible {
+  outline: 2px solid var(--editor-focus-outline);
+  outline-offset: -2px;
+}
+
 .preview-design-check {
   display: grid;
   gap: 10px;

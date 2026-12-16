@@ -1,13 +1,18 @@
 // Keyboard and computed-style regression checks against the real mounted editor.
 // This cannot verify Windows dialogs, desktop text scaling, or speech output.
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-let server, browser
+let server, browser, cacheDir
 before(async () => {
+  cacheDir = await mkdtemp(join(tmpdir(), 'sbls-desktop-accessibility-'))
   server = await createServer({
+    cacheDir, optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client'] },
     configFile: false, logLevel: 'error', esbuild: { jsx: 'automatic' },
     server: { port: 0, host: '127.0.0.1', hmr: false },
   })
@@ -17,13 +22,14 @@ before(async () => {
 after(async () => {
   await browser?.close()
   await server?.close()
+  if (cacheDir) await rm(cacheDir, { recursive: true, force: true })
 })
 
 async function home(t, width = 900, height = 650, colorScheme = 'light') {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme, reducedMotion: 'reduce' })
   t.after(() => page.close())
   await page.goto(server.resolvedUrls.local[0])
-  await page.locator('#home-title').waitFor()
+  await page.locator('#home-title').waitFor({ timeout: 60000 })
   return page
 }
 
@@ -43,11 +49,11 @@ async function reach(page, selector, maximum = 48) {
   assert.fail('Keyboard could not reach ' + selector)
 }
 
-async function contrast(locator, background) {
-  const colors = await locator.evaluate((e, bg) => {
+async function contrast(locator, background, property = 'color', minimum = 4.5) {
+  const colors = await locator.evaluate((e, [bg, field]) => {
     const s = getComputedStyle(e)
-    return [s.color, bg ? getComputedStyle(e.closest(bg)).backgroundColor : s.backgroundColor]
-  }, background)
+    return [s[field], bg ? getComputedStyle(e.closest(bg)).backgroundColor : s.backgroundColor]
+  }, [background, property])
   const luminance = rgb => {
     assert.match(rgb, /^rgb\(/)
     const [r, g, b] = rgb.match(/\d+/g).map(n => n / 255)
@@ -55,7 +61,7 @@ async function contrast(locator, background) {
     return .2126 * r + .7152 * g + .0722 * b
   }
   const [light, dark] = colors.map(luminance).sort((a, b) => b - a)
-  assert.ok((light + .05) / (dark + .05) >= 4.5, colors.join(' over '))
+  assert.ok((light + .05) / (dark + .05) >= minimum, colors.join(' over '))
 }
 
 const smoke = id => '[data-smoke-id="' + id + '"]'
@@ -78,6 +84,7 @@ for (const kind of ['disc', 'case-insert']) {
     assert.equal(await page.locator(preview).getAttribute('role'), 'group')
     await key('Shift+F10')
     await reach(page, '[role=menuitem]', 2)
+    await contrast(page.locator('[role=menuitem]:focus'))
     await key('End')
     await key('Escape')
     await reach(page, preview, 1)
@@ -103,6 +110,9 @@ for (const kind of ['disc', 'case-insert']) {
     assert.equal(await active.count(), 1)
     assert.equal(await active.innerText(), 'Artistic')
     await contrast(active)
+    await contrast(active, null, 'outlineColor', 3)
+    const tab = await active.boundingBox()
+    assert(tab.width >= 24 && tab.height >= 24)
     assert.equal(await active.evaluate(e => getComputedStyle(e).textDecorationLine), 'underline')
     await reach(page, smoke('inline-text-done'), 72)
     await key('Enter')
@@ -155,6 +165,7 @@ test('dirty replacement and naming dialogs keep visible keyboard focus and reada
   await key('Space')
   await reach(page, '#disc-preset-name', 1)
   await contrast(page.locator('#disc-preset-name-heading'), 'dialog')
+  await contrast(page.locator('#disc-preset-name'), 'dialog', 'borderTopColor', 3)
   await key('Escape')
   await reach(page, save, 1)
   await reach(page, 'input[type=checkbox]:not([disabled])')
@@ -174,4 +185,79 @@ test('dirty replacement and naming dialogs keep visible keyboard focus and reada
   await key('Escape')
   await reach(page, 'button:text-is("New Case Insert")', 1)
   assert.equal(await page.locator('.panel-summary').first().evaluate(e => getComputedStyle(e,'::after').transitionDuration), '0s')
+})
+
+test('long labels and game names fit inside their own Disc panels', async t => {
+  const page = await home(t, 787, 437)
+  await start(page, 'disc')
+  const key = keyboard(page)
+  await reach(page, title('Background Image'))
+  await key('Enter')
+  for (const selector of ['.artwork-feature-card .hint', 'summary .panel-summary-title']) {
+    const text = page.locator(selector).first()
+    await text.evaluate(e => { e.textContent = 'Spielbeschreibung'.repeat(10) })
+    assert(await text.evaluate(e => e.scrollWidth <= e.clientWidth + 1))
+  }
+  await reach(page, '.artwork-feature-card input[type=checkbox]')
+  await key('Shift+Tab')
+  assert(await page.locator('summary:focus').count())
+})
+
+test('keyboard users can read Design Check warnings and scroll the checklist', async t => {
+  const page = await home(t, 900, 650)
+  const key = keyboard(page)
+  await start(page, 'disc')
+  await reach(page, '.preview-design-check-toggle')
+  const toggle = page.locator('.preview-design-check-toggle')
+  assert.match(await toggle.getAttribute('aria-description'), /warnings? found/)
+  await key('Enter')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
+  const list = page.locator('.preview-design-check-items')
+  assert.match(await list.ariaSnapshot(), /review/i)
+  await contrast(list.locator('.preview-design-check-item-status').first())
+  const body = '.preview-design-check-panel .preview-guide-legend-body'
+  await reach(page, body, 2)
+  await key('End')
+  await page.waitForFunction(selector => document.querySelector(selector).scrollTop > 0, body)
+  await key('Shift+Tab')
+  await reach(page, '.preview-design-check-toggle', 1)
+  await key('Space')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+})
+
+test('compact picker reveals the focused item, its label and its action', async t => {
+  const page = await home(t, 667, 438)
+  await page.goto(server.resolvedUrls.local[0] + 'src/components/testing/keyboard-modal-integration.html')
+  await page.addStyleTag({ url: '/src/styles/app-base.css?direct' })
+  const key = keyboard(page)
+  const opener = page.locator(smoke('image-candidate-picker-opener'))
+  await opener.focus()
+  await key('Space')
+  const items = page.locator('[data-image-candidate-item]')
+  await items.first().waitFor()
+  assert.equal(await items.count(), 2)
+  // Keep both real item buttons and their focus owner. Stress long metadata.
+  await items.evaluateAll(buttons => {
+    for (const button of buttons) {
+      button.querySelector('strong').prepend('Bildschirmaufnahme'.repeat(7))
+      button.querySelector('.image-candidate-picker-copy span').textContent = 'Dokumentation'.repeat(12)
+    }
+  })
+  await key('Shift+Tab')
+  for (const item of ['first', 'selected', 'first']) {
+    const target = '[data-image-candidate-item-id="' + item + '"]'
+    await reach(page, target, 1)
+    const current = page.locator(target)
+    assert.equal(await current.getAttribute('aria-current'), item === 'selected' ? 'true' : null)
+    assert(await current.evaluate(e => {
+      const grid = e.parentElement.getBoundingClientRect()
+      const rect = e.getBoundingClientRect()
+      const action = e.querySelector('.image-candidate-picker-action').getBoundingClientRect()
+      return rect.top >= grid.top - 1 && rect.bottom <= grid.bottom + 1 &&
+        action.bottom <= rect.bottom && e.contains(document.elementFromPoint(action.x + 2, action.y + 2))
+    }))
+    await key(item === 'selected' ? 'Shift+Tab' : 'Tab')
+  }
+  await key('Escape')
+  assert(await opener.evaluate(e => document.activeElement === e))
 })

@@ -71,6 +71,7 @@ export function PreviewDesignCheckPanel({
           aria-controls={contentId}
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Collapse design check' : 'Expand design check'}
+          aria-description={isOpen ? undefined : getDesignCheckStatusText(summary)}
           title={isOpen ? 'Collapse design check' : 'Design Check'}
           onClick={() => onOpenChange(!isOpen)}
         >
@@ -88,7 +89,7 @@ export function PreviewDesignCheckPanel({
         className="preview-guide-legend-body"
         hidden={!isOpen}
       >
-        <div className="preview-design-check" aria-label={label}>
+        <div className="preview-design-check">
           <p
             className={[
               'preview-design-check-status',
@@ -107,10 +108,7 @@ export function PreviewDesignCheckPanel({
                   ].join(' ')}
                   key={item.id}
                 >
-                  <span
-                    className="preview-design-check-item-status"
-                    aria-hidden="true"
-                  >
+                  <span className="preview-design-check-item-status">
                     {getDesignCheckItemStatusText(item.status)}
                   </span>
                   <span className="preview-design-check-item-copy">

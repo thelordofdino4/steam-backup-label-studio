@@ -72,6 +72,11 @@ export function getImageCandidatePickerTabTarget(
 
 export function focusImageCandidatePickerTarget(element: HTMLElement) {
   element.focus({ preventScroll: true })
+  // The modal owns Tab traversal. Reveal its current item without scrolling
+  // the sidebar when focus returns to the opener.
+  if (element.getAttribute('data-image-candidate-item') === 'true') {
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  }
 }
 
 export function captureImageCandidatePickerFocusPath(opener: HTMLElement) {
