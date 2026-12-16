@@ -1,0 +1,2 @@
+## Hosted #171 check
+Read the app workflow before launching the exact source. Open the synthetic legacy Disc through Home. Select Additional Text and Edit in preview. Check Artistic, use Tab then Enter on Fix readability, and confirm Space leaves the applied style alone. Use Save Project, Export PNG and Main Menu to reopen the new package. Stop on failed interaction. Only the disposable hosted runner is used.

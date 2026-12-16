@@ -1,0 +1,78 @@
+name: Advisory Windows readability 171
+on:
+  push:
+    branches: [pilot/171-readability]
+permissions:
+  contents: read
+jobs:
+  readability:
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [light, mixed]
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      TESTED_COMMIT: 737c523554dec325aa7b7370cd1b30891e5c0dbb
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: .github/pilots/171
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: app
+          ref: ${{ env.TESTED_COMMIT }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: prior
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-167-dev
+          cache-on-failure: true
+      - name: Prepare exact dev checkout
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
+          Get-Content -Raw AGENTS.md,docs/SOFTWARE_NAVIGATION.md | Out-Null
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          npm run build
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Setup matching WebView2 driver
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          $probe = './prior/.github/pilots/360/WindowProbe.cs'
+          $code=[IO.File]::ReadAllText((Resolve-Path $probe))
+          $old='if (modal && title == "Save As")'
+          if(!$code.Contains($old)){throw 'Check observation helper'}
+          [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old,'if (modal && (title == "Save As" || title == "Open" || title == "Choose Disc background image"))'))
+          & ./prior/.github/pilots/360/prepare.ps1
+      - name: Verify native npm run tauri dev readability
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          TEXT_FACTOR: '100'
+          SCENARIO: ${{ matrix.scene }}
+        working-directory: app
+        shell: powershell
+        run: |
+          $harness = '../harness/.github/pilots/171'
+          Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md
+          & "$harness/run.ps1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readability-${{ matrix.scene }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 7
