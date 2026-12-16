@@ -355,7 +355,7 @@ test('destination badges preserve source identity, keyboard flow and local uploa
   for (const [panel, name, id, hint, result] of [
     ['Imported Steam artwork', /imported Steam artwork previews/, 'large', 'Screenshot · 16:9', 'Steam'],
     ['Web artwork', /web artwork candidate previews/, 'scene', 'Estimated dimensions: 1920 x 1080px', 'Web'],
-    ['Local Steam screenshots', /local Steam screenshot previews/, 'local', 'Measured dimensions: 1600 x 900px', 'Local'],
+    ['Local Steam screenshots', /local Steam screenshot previews/, 'local', 'Measured dimensions: 360 x 800px', 'Local'],
     [null, /Developer logo candidate previews/, 'studio', 'transparency unverified', 'Developer'],
   ]) {
     if (panel) await page.getByText(panel, { exact: true }).first().click()
@@ -365,6 +365,20 @@ test('destination badges preserve source identity, keyboard flow and local uploa
     await first.getByText(hint, { exact: false }).waitFor({ timeout: 3000 })
     assert.equal(await first.getAttribute('data-image-candidate-item-id'), id)
     assert.ok(await first.evaluate(element => document.activeElement === element))
+    const bounds = await first.evaluate(element => {
+      const grid = element.parentElement.getBoundingClientRect()
+      const card = element.getBoundingClientRect()
+      const preview = element.querySelector('.image-candidate-picker-preview').getBoundingClientRect()
+      const action = element.querySelector('.image-candidate-picker-action').getBoundingClientRect()
+      return {
+        card: [card.top, card.bottom], grid: [grid.top, grid.bottom],
+        preview: [preview.width, preview.height],
+        actionVisible: element.contains(document.elementFromPoint(action.left + 2, action.top + 2)),
+      }
+    })
+    assert.ok(bounds.card[0] >= bounds.grid[0] - 1 && bounds.card[1] <= bounds.grid[1] + 1 &&
+      bounds.actionVisible, JSON.stringify(bounds))
+    assert.ok(Math.abs(bounds.preview[0] * 9 / 16 - bounds.preview[1]) < 1, JSON.stringify(bounds))
     if (result === 'Developer') {
       assert.equal(await page.getByText('PNG · transparency unverified').count(), 2)
     }

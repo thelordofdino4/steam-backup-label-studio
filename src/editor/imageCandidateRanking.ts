@@ -152,9 +152,7 @@ function describeTarget(
   if (!dimensions) return `${profile.label} · size unknown`
 
   const hints = [profile.label]
-  if (isTooSmall) {
-    hints.push(evidence === 'estimated' ? 'may be low resolution' : 'low resolution')
-  }
+  if (isTooSmall && evidence === 'estimated') hints.push('may be low resolution')
   if (profile.aspectLabel) {
     if (cropsHeavily) {
       hints.push(`heavy crop possible if filled to ${profile.aspectLabel}`)

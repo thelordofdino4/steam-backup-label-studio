@@ -3,11 +3,11 @@ import type { SteamArtworkAsset } from '../../steam/steamApi'
 import { EditorLogoCandidateControls } from '../editor/EditorLogoCandidateControls'
 import { CaseInsertImageSourceControls } from '../caseInsert/CaseInsertImageSourceControls'
 
-function png(opaque: boolean) {
+function png(opaque: boolean, width = 1600, height = 900) {
   const canvas = document.createElement('canvas')
-  canvas.width = 1600
-  canvas.height = 900
-  canvas.getContext('2d')!.fillRect(0, 0, opaque ? 1600 : 600, 900)
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d')!.fillRect(0, 0, opaque ? width : width / 2, height)
   return canvas.toDataURL()
 }
 
@@ -40,7 +40,7 @@ export function ImageCandidateSources() {
         selectedSteamGame={{ appId: 1, title: 'Demo', developer: [], publisher: [], genres: [], categories: [], storeUrl: '', artwork }}
         title="Logo on the wall" imageCandidateTarget="screenshot"
         uploadId="custom" hasImage={false} imageSource={null}
-        localSteamScreenshots={[local]} localSteamScreenshotThumbnails={{ local: url }}
+        localSteamScreenshots={[local]} localSteamScreenshotThumbnails={{ local: png(true, 360, 800) }}
         hasCheckedLocalSteamScreenshots isLocalSteamScreenshotsLoading={false}
         onFindLocalSteamScreenshots={noop} onOpenLocalSteamScreenshotFolder={noop}
         webArtworkDiscovery={{ ...discovery, hasSearched: true }} onFindWebArtworkCandidates={noop}
