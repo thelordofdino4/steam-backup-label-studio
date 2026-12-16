@@ -1,0 +1,70 @@
+name: Advisory Windows viewport 167
+on:
+  push:
+    branches: [pilot/167-viewport]
+permissions:
+  contents: read
+jobs:
+  viewport:
+    strategy:
+      fail-fast: false
+      matrix:
+        editor: [disc,front,back]
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      TESTED_COMMIT: b0feb62b784c610e4a8acab28c3146ffed0ae31a
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: .github/pilots/167
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: app
+          ref: ${{ env.TESTED_COMMIT }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: prior
+          ref: 846f50209f1c81b93caf638cee153afaab9d80bb
+          sparse-checkout: .github/pilots/360
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+          shared-key: advisory-167-dev
+          cache-on-failure: true
+      - name: Prepare exact dev checkout
+        working-directory: app
+        run: |
+          if ((git rev-parse HEAD) -ne $env:TESTED_COMMIT) { throw 'Wrong source' }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          npm run build
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Setup matching WebView2 driver
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+        run: |
+          $probe = './prior/.github/pilots/360/WindowProbe.cs'
+          $code=[IO.File]::ReadAllText((Resolve-Path $probe))
+          $old='if (modal && title == "Save As")'
+          if(!$code.Contains($old)){throw 'Check observation helper'}
+          [IO.File]::WriteAllText((Resolve-Path $probe), $code.Replace($old,'if (modal && (title == "Save As" || title == "Open"))'))
+          & ./prior/.github/pilots/360/prepare.ps1
+      - name: Verify native npm run tauri dev viewport
+        env:
+          PILOT_HOST_TYPE: ${{ runner.environment }}
+          SCENARIO: ${{ matrix.editor }}
+        working-directory: app
+        shell: powershell
+        run: |
+          $harness = '../harness/.github/pilots/167'
+          Get-Content "$harness/notes.md" |Add-Content docs/SOFTWARE_NAVIGATION.md
+          & "$harness/run.ps1"
