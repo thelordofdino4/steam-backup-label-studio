@@ -270,12 +270,16 @@ async function compare(label,visible){
  const screen=await screenshot(label)
  const {p,digest}=await png(label)
  const rect=[3,3,p.width-6,p.height-6]
- const dark=(r,g,b)=>Math.max(r,g,b)<90,light=(r,g,b)=>Math.min(r,g,b)>190
+ const dark=(r,g,b)=>variant==='mixed'?[r,g,b].every(c=>Math.abs(c-102)<=1):Math.max(r,g,b)<90
+ const light=(r,g,b)=>Math.min(r,g,b)>190
  for(const [name,mask] of [['dark',dark],['light',light]]){
   const preview=density(screen,visible.box,mask),exported=density(p,rect,mask)
   console.log('INK',label,name,JSON.stringify({preview,exported}))
   assert(preview.every((v,i)=>Math.abs(v-exported[i])<.19),'preview differs from raster')
-  if(name==='dark')assert(preview[1]>.045&&exported[1]>.045,'expected dark ink or plate on white')
+  if(name==='dark'){
+   const min=variant==='mixed'?.35:.045
+   assert(preview[1]>min&&exported[1]>min,'expected actual plate or dark lettering on white')
+  }
   if(name==='light'&&variant==='mixed')assert(preview[0]>.04&&exported[0]>.04,'expected light ink over dark')
  }
  return digest
