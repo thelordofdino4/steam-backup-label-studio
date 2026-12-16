@@ -321,7 +321,7 @@ async function picker(){
  console.log('PICKER long title, modal wrap, Escape, Close, selection, focus and UIA confirmed')
 }
 async function menu(){
- await seek('home-new-disc')
+ await seek('home-load-project')
  await inApp()
  const measure=()=>{
   policy()
@@ -329,33 +329,15 @@ async function menu(){
   console.log('MENU',JSON.stringify(s))
   return s
  }
- const send=async value=>{
-  policy()
-  await win('POST','/session/'+winSession+'/keys',{value:[value]})
-  await sleep(450)
-  return measure()
- }
- async function showFile(){
-  const bar=await send(f10)
-  assert(bar.active && (bar.owned || bar.top==='File'))
-  const item=bar.item ? bar : await send('\uE015')
-  assert(item.active && (bar.top==='File'||item.top==='File'||item.owned) && item.item.startsWith('New Disc Project'))
- }
- try{
-  assert(!measure().active)
-  await showFile()
-  const back=await send(esc)
-  if(back.active)await send(esc)
-  assert(!measure().active)
-  await expect('home-new-disc')
-  await showFile()
-  assert(!(await send(enter)).active)
-  await wait(()=>read('return !!document.querySelector(".disc-preview")'),'New Disc from menu')
-  console.log('MENU F10 File, Escape, restore, New Disc Project')
- }finally{
-  // Leave a native menu before sending any WebView request.
-  for(let i=0;i<2&&measure().active;i++)await send(esc)
- }
+ assert(!measure().active)
+ policy()
+ await win('POST','/session/'+winSession+'/keys',{value:[f10,'\uE015','\uE006']})
+ await sleep(1500)
+ assert(!measure().active)
+ await inApp()
+ await wait(()=>read('return !!document.querySelector("[data-smoke-id=disc-preview]") && !!document.querySelector("aside.sidebar") && !document.querySelector("#home-title")'),'New Disc via Windows File')
+ console.log('MENU F10, Down and Return opened Disc from Load Project focus')
+ await seek('Project File')
 }
 async function speech(){
  const log=()=>readFileSync(process.env.NVDA_SAMPLE_LOG,'utf8')

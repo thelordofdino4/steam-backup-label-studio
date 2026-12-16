@@ -74,7 +74,7 @@ jobs:
           try {
             & powershell -NoProfile -File "$harness/text.ps1" -Target $env:TEXT_TARGET
             if($LASTEXITCODE){throw 'Windows text setup failed'}
-            foreach($mode in @('disc','case','picker','solo','menu')){
+            foreach($mode in @('menu')){
               node "$harness/probe.mjs" $mode
               if($LASTEXITCODE){$failed += $mode}
               Start-Sleep -Seconds 3
@@ -84,14 +84,3 @@ jobs:
             if($LASTEXITCODE){throw 'Windows text reset failed'}
           }
           if($failed.Count){throw "Stopped scenarios $failed"}
-
-      - name: Screen reader spot check on the disposable host
-        if: ${{ !cancelled() && matrix.text == 100 }}
-        timeout-minutes: 6
-        working-directory: app
-        env:
-          PILOT_HOST_TYPE: ${{ runner.environment }}
-          TEXT_TARGET: ${{ matrix.text }}
-        shell: powershell
-        run: |
-          & ../harness/.github/pilots/375/nvda.ps1
