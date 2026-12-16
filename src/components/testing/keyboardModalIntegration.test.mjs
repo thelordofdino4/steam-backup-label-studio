@@ -348,3 +348,80 @@ test('invalid picker openers restore to a deterministic surviving fallback', asy
   await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
   assert.equal(await activeSmokeId(), 'picker-fallback')
 })
+
+test('destination badges preserve source identity, keyboard flow and local upload', async () => {
+  await page.setViewportSize({ width: 667, height: 438 })
+  await page.goto(harnessUrl + '?sources')
+  for (const [panel, name, id, hint, result] of [
+    ['Imported Steam artwork', /imported Steam artwork previews/, 'large', 'Screenshot · 16:9', 'Steam'],
+    ['Web artwork', /web artwork candidate previews/, 'scene', 'Estimated dimensions: 1920 x 1080px', 'Web'],
+    ['Local Steam screenshots', /local Steam screenshot previews/, 'local', 'Measured dimensions: 360 x 800px', 'Local'],
+    [null, /Developer logo candidate previews/, 'studio', 'transparency unverified', 'Developer'],
+  ]) {
+    if (panel) await page.getByText(panel, { exact: true }).first().click()
+    const opener = page.getByRole('button', { name })
+    await opener.press('Enter')
+    const first = page.locator('[data-image-candidate-item]').first()
+    await first.getByText(hint, { exact: false }).waitFor({ timeout: 3000 })
+    assert.equal(await first.getAttribute('data-image-candidate-item-id'), id)
+    assert.ok(await first.evaluate(element => document.activeElement === element))
+    const bounds = await first.evaluate(element => {
+      const grid = element.parentElement.getBoundingClientRect()
+      const card = element.getBoundingClientRect()
+      const preview = element.querySelector('.image-candidate-picker-preview').getBoundingClientRect()
+      const action = element.querySelector('.image-candidate-picker-action').getBoundingClientRect()
+      return {
+        card: [card.top, card.bottom], grid: [grid.top, grid.bottom],
+        preview: [preview.width, preview.height],
+        actionVisible: element.contains(document.elementFromPoint(action.left + 2, action.top + 2)),
+      }
+    })
+    assert.ok(bounds.card[0] >= bounds.grid[0] - 1 && bounds.card[1] <= bounds.grid[1] + 1 &&
+      bounds.actionVisible, JSON.stringify(bounds))
+    assert.ok(Math.abs(bounds.preview[0] * 9 / 16 - bounds.preview[1]) < 1, JSON.stringify(bounds))
+    if (result === 'Developer') {
+      assert.equal(await page.getByText('PNG · transparency unverified').count(), 2)
+    }
+    await page.keyboard.press('Enter')
+    await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
+    assert.equal(await page.locator('output').textContent(), result)
+    assert.ok(await opener.evaluate(element => document.activeElement === element))
+  }
+  await page.getByText('Local file', { exact: true }).first().click()
+  await page.locator('#custom').setInputFiles({
+    name: 'user.png', mimeType: 'image/png', buffer: await page.screenshot(),
+  })
+  assert.equal(await page.locator('output').textContent(), 'user.png')
+})
+
+test('restoration reveals a displaced picker opener without recentering a visible one', async () => {
+  await openHarness()
+  const host = page.locator('[data-smoke-id="picker-host"]')
+  const opener = host.locator('[data-smoke-id="image-candidate-picker-opener"]')
+  await page.addStyleTag({ content: `
+    [data-smoke-id="picker-host"] {
+      position: fixed; inset: 0 auto auto 0; width: 250px; height: 250px;
+      overflow: auto; overflow-anchor: none;
+    }
+    [data-smoke-id="picker-host"]::after { content: ''; display: block; height: 200px; }
+    [data-smoke-id="picker-fallback"] { display: block; height: 52px; }
+  ` })
+  await opener.press('Enter')
+  const initial = await host.evaluate(e => e.scrollTop)
+  await page.keyboard.press('Escape')
+  await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
+  assert.equal(await host.evaluate(e => e.scrollTop), initial)
+  await opener.press('Enter')
+  // Model the new status lines above the control during a successful import.
+  await host.locator('[data-smoke-id="picker-fallback"]').evaluate(e => { e.style.height = '96px' })
+  const visible = () => opener.evaluate(e => {
+    const r = e.getBoundingClientRect()
+    const box = e.parentElement.getBoundingClientRect()
+    return r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+  })
+  assert.equal(await visible(), false)
+  await page.keyboard.press('Enter')
+  await page.locator('[role="dialog"]').waitFor({ state: 'detached' })
+  assert.equal(await activeSmokeId(), 'image-candidate-picker-opener')
+  assert.equal(await visible(), true)
+})

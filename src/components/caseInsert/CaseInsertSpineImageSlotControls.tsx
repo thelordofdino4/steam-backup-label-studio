@@ -7,6 +7,7 @@ import type {
 } from '../../caseInsert/jewelCaseTransitions'
 import {
   CASE_INSERT_ARTWORK_SECTION_LABELS,
+  getCaseInsertImageCandidateTarget,
 } from '../../caseInsert/artworkPanelSections'
 import type { JewelCaseSpineSide } from '../../caseInsert/types'
 import {
@@ -141,6 +142,7 @@ export function SpineImageSlotControls({
       {shouldShowSources ? (
         <CaseInsertImageSourceControls
           {...imageSources}
+          imageCandidateTarget={getCaseInsertImageCandidateTarget('spine', slotKey)}
           uploadId={uploadId}
           title={title}
           hasImage={Boolean(slot.imageDataUrl)}
@@ -285,6 +287,7 @@ export function SpineGroupedImageSlotControls({
     >
       <CaseInsertImageSourceControls
         {...imageSources}
+        imageCandidateTarget={getCaseInsertImageCandidateTarget('spine', slotKey)}
         uploadId={uploadId}
         title={slotTitle}
         hasImage={Boolean(slot.imageDataUrl)}

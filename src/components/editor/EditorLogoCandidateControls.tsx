@@ -2,53 +2,8 @@ import { useCallback, useMemo } from 'react'
 import type { LogoCandidateDiscoverySlot } from '../../hooks/useLogoAssetDiscovery'
 import type { LogoAssetKind } from '../../editor/logoAsset'
 import type { RemoteLogoCandidate } from '../../steam/steamLogoCandidates'
-import {
-  ImageCandidatePreviewPicker,
-  type ImageCandidatePickerItem,
-} from '../sidebar/ImageCandidatePicker'
-
-function formatSourceKind(sourceKind: RemoteLogoCandidate['sourceKind']) {
-  switch (sourceKind) {
-    case 'steam-avatar':
-      return 'Steam avatar'
-    case 'steam-meta-image':
-      return 'Steam metadata'
-    case 'steam-img':
-      return 'Steam image'
-    case 'official-img':
-      return 'Official image'
-    case 'official-srcset':
-      return 'Official srcset'
-    case 'official-css-background':
-      return 'Official CSS'
-    case 'official-meta-image':
-      return 'Official metadata'
-    case 'favicon':
-      return 'Favicon'
-  }
-}
-
-function formatCandidateDimensions(candidate: RemoteLogoCandidate) {
-  return candidate.width && candidate.height
-    ? ` · ${candidate.width}x${candidate.height}`
-    : ''
-}
-
-function createLogoCandidatePickerItems(
-  candidates: RemoteLogoCandidate[],
-): ImageCandidatePickerItem[] {
-  return candidates.map((candidate) => ({
-    id: candidate.id,
-    title: candidate.label,
-    subtitle: `${formatSourceKind(candidate.sourceKind)} · ${candidate.fileType.toUpperCase()} · score ${candidate.score}${formatCandidateDimensions(candidate)}`,
-    details: [
-      ...(candidate.selector ? [`Selector: ${candidate.selector}`] : []),
-      ...candidate.reasons.slice(0, 3),
-    ],
-    imageUrl: candidate.previewUrl ?? candidate.url,
-    imageFit: 'contain',
-  }))
-}
+import { ImageCandidatePreviewPicker } from '../sidebar/ImageCandidatePicker'
+import { createEditorWebArtworkPickerItems } from './editorImageSourcePickerItems'
 
 function formatCandidateSourceStatus(
   discovery: LogoCandidateDiscoverySlot,
@@ -95,7 +50,7 @@ export function EditorLogoCandidateControls({
   ) => void | Promise<void>
 }) {
   const pickerItems = useMemo(
-    () => createLogoCandidatePickerItems(discovery.candidates),
+    () => createEditorWebArtworkPickerItems(discovery.candidates, null, 'logo'),
     [discovery.candidates],
   )
   const selectLogoCandidate = useCallback((itemId: string) => {

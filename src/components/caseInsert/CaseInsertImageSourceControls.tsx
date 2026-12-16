@@ -12,6 +12,7 @@ import type { RemoteLogoCandidate } from '../../steam/steamLogoCandidates'
 import {
   EditorImageSourceControls,
   type EditorImageSourceCatalog,
+  type EditorImageSourceControlsProps,
   type EditorImageSourceControlSource,
 } from '../editor/EditorImageSourceControls'
 
@@ -32,6 +33,7 @@ export type CaseInsertImageSourceControlsProps = {
   onFindWebArtworkCandidates: () => void | Promise<void>
   uploadId: string
   title: string
+  imageCandidateTarget: EditorImageSourceControlsProps['imageCandidateTarget']
   hasImage: boolean
   imageSource: ProjectCaseInsertImageSlot['imageSource']
   allowSteamArtwork?: boolean

@@ -16,16 +16,20 @@ import {
   restoreImageCandidatePickerFocus,
 } from './imageCandidatePickerFocus'
 
-export type ImageCandidatePickerItem = {
+type CandidateDescription = {
+  details?: string[]
+  qualityLabel?: string
+  qualityTone?: 'good' | 'neutral' | 'warning'
+}
+
+export type ImageCandidatePickerItem = CandidateDescription & {
   id: string
   title: string
   subtitle: string
-  details?: string[]
+  describeLoadedSource?: (width: number, height: number) => CandidateDescription
   imageUrl?: string | null
   imageFit?: 'cover' | 'contain'
   placeholderLabel?: string
-  qualityLabel?: string
-  qualityTone?: 'good' | 'neutral' | 'warning'
   isSelected?: boolean
 }
 
@@ -58,6 +62,64 @@ function getLoopingPreviewItems(items: ImageCandidatePickerItem[]) {
   }
 
   return items.length > 4 ? [...previewItems, ...previewItems] : previewItems
+}
+
+function ImageCandidateCardContents({ item, isSelecting, selectLabel }: {
+  item: ImageCandidatePickerItem
+  isSelecting: boolean
+  selectLabel: string
+}) {
+  const [loaded, setLoaded] = useState<{
+    url: ImageCandidatePickerItem['imageUrl']
+    width: number
+    height: number
+  } | null>(null)
+  const description = loaded && loaded.url === item.imageUrl && item.describeLoadedSource
+    ? item.describeLoadedSource(loaded.width, loaded.height)
+    : item
+
+  return (
+    <>
+      <span className="image-candidate-picker-preview">
+        {item.imageUrl ? (
+          <img
+            className={getImageFitClass(item)}
+            src={item.imageUrl}
+            onLoad={item.describeLoadedSource ? event => {
+              const { naturalWidth, naturalHeight } = event.currentTarget
+              setLoaded({ url: item.imageUrl, width: naturalWidth, height: naturalHeight })
+            } : undefined}
+            onError={item.describeLoadedSource ? () => setLoaded(null) : undefined}
+            alt=""
+            loading="lazy"
+            draggable={false}
+          />
+        ) : (
+          <span>{item.placeholderLabel ?? 'Image'}</span>
+        )}
+      </span>
+      <span className="image-candidate-picker-copy">
+        <strong>
+          {item.title}
+          {item.isSelected ? ' · selected' : ''}
+        </strong>
+        {description.qualityLabel ? (
+          <span
+            className={`image-candidate-picker-quality image-candidate-picker-quality-${description.qualityTone ?? 'neutral'}`}
+          >
+            {description.qualityLabel}
+          </span>
+        ) : null}
+        <span>{item.subtitle}</span>
+        {description.details?.map((detail) => (
+          <span key={detail}>{detail}</span>
+        ))}
+        <span className="image-candidate-picker-action">
+          {isSelecting ? 'Applying...' : selectLabel}
+        </span>
+      </span>
+    </>
+  )
 }
 
 function ImageCandidatePickerDialog({
@@ -224,39 +286,7 @@ function ImageCandidatePickerDialog({
                 data-image-candidate-item-id={item.id}
                 onClick={() => handleSelect(item.id)}
               >
-                <span className="image-candidate-picker-preview">
-                  {item.imageUrl ? (
-                    <img
-                      className={getImageFitClass(item)}
-                      src={item.imageUrl}
-                      alt=""
-                      loading="lazy"
-                      draggable={false}
-                    />
-                  ) : (
-                    <span>{item.placeholderLabel ?? 'Image'}</span>
-                  )}
-                </span>
-                <span className="image-candidate-picker-copy">
-                  <strong>
-                    {item.title}
-                    {item.isSelected ? ' · selected' : ''}
-                  </strong>
-                  {item.qualityLabel ? (
-                    <span
-                      className={`image-candidate-picker-quality image-candidate-picker-quality-${item.qualityTone ?? 'neutral'}`}
-                    >
-                      {item.qualityLabel}
-                    </span>
-                  ) : null}
-                  <span>{item.subtitle}</span>
-                  {item.details?.map((detail) => (
-                    <span key={detail}>{detail}</span>
-                  ))}
-                  <span className="image-candidate-picker-action">
-                    {isSelecting ? 'Applying...' : selectLabel}
-                  </span>
-                </span>
+                <ImageCandidateCardContents item={item} isSelecting={isSelecting} selectLabel={selectLabel} />
               </button>
             )
           })}

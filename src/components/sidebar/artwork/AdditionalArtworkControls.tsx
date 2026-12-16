@@ -124,6 +124,7 @@ export function AdditionalArtworkSources({
     <>
       <span className="field-label spacing-top">Image source</span>
       <ArtworkImageSourceControls
+        imageCandidateTarget="supportingArtwork"
         selectedSteamGame={selectedSteamGame}
         localSteamScreenshots={localSteamScreenshots}
         localSteamScreenshotThumbnails={localSteamScreenshotThumbnails}

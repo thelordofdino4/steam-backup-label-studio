@@ -1050,3 +1050,19 @@ The first Home heading timed out when the keyboard and existing modal suites sta
 ### #375 One visible candidate at normal text size
 
 A separate mounted stress case left one visible card in the same grid. At 1000 × 669 its 16:9 preview filled the row. The action ended at y=709 below the grid bottom at y=621. At 1000 × 720 the same action was also clipped. The earlier two-card check could not expose this width effect. Bound the thumbnail by viewport height, keep the image fit and metadata, and check one and two results at both heights plus the short Windows layout. In native verification use one local file for the single-result control.
+
+### #169 image choices in a short window
+
+In [the first isolated Windows run](https://github.com/thelordofdino4/steam-backup-label-studio/actions/runs/49762089464) on `ba5309a1`, Home → Load Project → Disc → Background Image → Find local Steam screenshots showed both measured sizes. At 100% the second image applied and reopened as selected. Tab then passed **Choose local image** while the test waited for a **Local file** disclosure. The role's source groups are inline headings. Go directly to the button and use the owned **Choose Disc background image** file dialog.
+
+At 150% Windows text (667 × 438 CSS pixels) the 360 × 800 portrait extended the first focused card to y=431.48 while the grid ended at y=406.67. The action was visible. The screenshot shows the tall thumbnail filling the card instead of respecting its 16:9 preview box. Check the image's intrinsic sizing in the grid with a real portrait, constrain the preview independently of the source, then verify both edges and the action with each keyboard focus change. Use an actual wide image as the second control.
+
+The mounted 667 × 438 control reproduced a 144 × 320 preview on that portrait (card bottom 422.66, grid bottom 407.33). This matches the source ratio exactly. Keep the image out of intrinsic grid sizing and let the preview's 16:9 box size it. Check for a 144 × 81 preview at that width and retain Cover/Contain.
+
+The mounted portrait check then passed along with the keyboard choices and upload routes. Check the same geometry with the Windows controls.
+
+The [Back screenshot run](https://github.com/thelordofdino4/steam-backup-label-studio/actions/runs/49762448498) on the same revision had the same 431.48 vs 406.67 portrait overflow after switching from Steam to local screenshots. The slot named Logo on the wall correctly used screenshot guidance. Recheck its focused edges with the same shared thumbnail constraint, then apply the wide local file and inspect the selected item and slot status.
+
+In [the corrected Windows run](https://github.com/thelordofdino4/steam-backup-label-studio/actions/runs/49763795352) on `357faae2`, Disc at 900 × 650 and Back at 150% text passed. At 150% text the Disc portrait preview was 142.33 × 80.06 CSS pixels and both cards and actions were inside the grid. Escape and Close returned to the same visible opener. After applying the wide screenshot, the new background status appeared and the focused opener moved from y=274 to y=292 at height 165, past the 438-pixel viewport. Its center still hit. The return path used preventScroll without revealing a displaced opener. Reproduce a shift in a scrollable host. Reveal a returned opener only as far as needed, retaining the exact focus and avoiding a jump on ordinary dismissal. Recheck the whole button after import before switching to Choose local image.
+
+In the mounted scrollport the original opener regained focus after a 44-pixel status expansion but its bottom stayed outside the host. Use the existing nearest-edge reveal operation when restoring a valid opener. Retain the fallback path for disabled or removed buttons.

@@ -175,3 +175,38 @@ test('actual HTML discovery metadata reaches the picker as an estimate and retai
   assert.deepEqual(candidate, before)
   assert.deepEqual(createLogoCandidateAssetProvenance(candidate), provenance)
 })
+
+test('only full local files gain measured guidance on load, without moving or selecting a card', () => {
+  const files = ['one', 'two'].map(id => ({ id, path: id, label: id, folderPath: '.', modifiedUnixSeconds: 12 }))
+  const items = createEditorLocalSteamScreenshotPickerItems(files, { two: 'data:image/png;base64,AA==' }, 'one', 'screenshot')
+  const loaded = items[1].describeLoadedSource!(1920, 1080)
+  assert.equal(loaded.qualityLabel, 'Wide screenshot')
+  assert.ok(loaded.details?.includes('Measured dimensions: 1920 x 1080px'))
+  assert.ok(loaded.details?.includes('Aspect ratio: 1.78:1'))
+  assert.ok(loaded.details?.some(detail => detail.startsWith('Modified: ')))
+  assert.equal(items[1].describeLoadedSource!(0, 100).qualityLabel, 'Resolution unknown')
+  assert.deepEqual(items.map(item => [item.id, item.isSelected]), [['one', true], ['two', false]])
+  assert.equal(createEditorSteamArtworkPickerItems([createSteamArtworkAsset({})])[0].describeLoadedSource, undefined)
+})
+
+test('logo picker ranks by destination and keeps discovery identity without treating format as transparency', () => {
+  const artwork = createRemoteCandidate({ id: 'wide', width: 1920, height: 1080, transparencyHint: true })
+  const logo = createRemoteCandidate({
+    id: 'brand', contentKind: 'logo', width: 850, height: 320, transparencyHint: true,
+    selector: '.brand', previewUrl: 'https://example.test/thumb.png',
+  })
+  const opaque = createRemoteCandidate({ ...artwork, id: 'jpg', fileType: 'jpg', transparencyHint: false })
+  const candidates = [opaque, artwork, logo]
+  const items = createEditorWebArtworkPickerItems(candidates, 'wide', 'logo')
+  assert.deepEqual(items.map(item => item.id), ['brand', 'jpg', 'wide'])
+  assert.ok(items.every(item => item.imageFit === 'contain' && !item.describeLoadedSource))
+  assert.equal(items[0].imageUrl, logo.previewUrl)
+  assert.ok(items[0].details?.includes('Selector: .brand'))
+  assert.ok(items[0].details?.includes('PNG · transparency unverified'))
+  assert.ok(items[0].details?.includes('Estimated aspect ratio: 2.66:1'))
+  assert.ok(items[2].isSelected)
+  assert.doesNotMatch(items[1].details!.join(' '), /transparen/i)
+  assert.deepEqual(createEditorWebArtworkPickerItems(candidates, null, 'screenshot').map(item => item.id),
+    ['jpg', 'wide', 'brand'])
+  assert.deepEqual(candidates.map(item => item.id), ['jpg', 'wide', 'brand'])
+})

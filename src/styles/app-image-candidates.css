@@ -82,6 +82,7 @@
 }
 
 .image-candidate-picker-preview {
+  position: relative;
   display: grid;
   place-items: center;
   /* A single result spans the grid. Reserve room for its caption and action. */
@@ -109,6 +110,9 @@
 }
 
 .image-candidate-picker-preview img {
+  /* Keep intrinsic portrait dimensions out of the card's grid sizing. */
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
