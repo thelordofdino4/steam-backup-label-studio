@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        text: [100, 150]
+        text: [150]
     runs-on: windows-2022
     timeout-minutes: 35
     env:
@@ -64,7 +64,7 @@ jobs:
         env:
           PILOT_HOST_TYPE: ${{ runner.environment }}
           TEXT_FACTOR: ${{ matrix.text }}
-          SCENARIO: disc
+          SCENARIO: back
         working-directory: app
         shell: powershell
         run: |
@@ -74,6 +74,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: picker-${{ matrix.text }}
+          name: back-${{ matrix.text }}
           path: ${{ runner.temp }}/evidence/
           retention-days: 7
