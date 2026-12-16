@@ -295,10 +295,22 @@ export function InlinePreviewTextEditorMenuContent({
             id: 'text-color',
             label: 'Text Color',
             className: 'contextual-text-ribbon-group--paint',
-            children: renderInlinePreviewTextColorControl(
-              controls.art?.color,
-              selection,
-              getCommandSelection,
+            // Use the space already reserved by the Contrast card below.
+            size: controls.art?.fixReadability ? CONTEXTUAL_TEXT_RIBBON_GROUP_WIDTHS.contrast : undefined,
+            children: (
+              <>
+                {renderInlinePreviewTextColorControl(controls.art?.color, selection, getCommandSelection)}
+                {controls.art?.fixReadability && (
+                  <button
+                    className="contextual-text-ribbon-command-button contextual-text-ribbon-readability"
+                    type="button"
+                    title="Check the artwork and adjust text color or background for this block"
+                    onClick={controls.art.fixReadability}
+                  >
+                    Fix readability
+                  </button>
+                )}
+              </>
             ),
           })}
           {renderContextualTextRibbonGroup({

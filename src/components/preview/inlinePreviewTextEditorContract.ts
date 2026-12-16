@@ -218,6 +218,7 @@ export type InlinePreviewTextEditorControls = {
     borderThickness?: InlinePreviewTextEditorRangeControl
     color?: InlinePreviewTextEditorColorControl
     contrast?: InlinePreviewTextEditorSelectControl
+    fixReadability?: () => void
   }
   utilities?: {
     arcDegrees?: InlinePreviewTextEditorRangeControl

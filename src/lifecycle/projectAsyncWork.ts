@@ -3,6 +3,7 @@ import type { ProjectSessionId } from './projectSession.ts'
 
 /** A lane names the semantic destination, not the transport or UI control. */
 export type ProjectAsyncLane =
+  | 'disc-text-readability'
   | 'steam-game'
   | 'steam-metadata'
   | 'background-artwork'

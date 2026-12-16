@@ -1066,3 +1066,11 @@ The [Back screenshot run](https://github.com/thelordofdino4/steam-backup-label-s
 In [the corrected Windows run](https://github.com/thelordofdino4/steam-backup-label-studio/actions/runs/49763795352) on `357faae2`, Disc at 900 × 650 and Back at 150% text passed. At 150% text the Disc portrait preview was 142.33 × 80.06 CSS pixels and both cards and actions were inside the grid. Escape and Close returned to the same visible opener. After applying the wide screenshot, the new background status appeared and the focused opener moved from y=274 to y=292 at height 165, past the 438-pixel viewport. Its center still hit. The return path used preventScroll without revealing a displaced opener. Reproduce a shift in a scrollable host. Reveal a returned opener only as far as needed, retaining the exact focus and avoiding a jump on ordinary dismissal. Recheck the whole button after import before switching to Choose local image.
 
 In the mounted scrollport the original opener regained focus after a 44-pixel status expansion but its bottom stayed outside the host. Use the existing nearest-edge reveal operation when restoring a valid opener. Retain the fallback path for disabled or removed buttons.
+
+## #171 straight Disc text readability
+
+Select a nonempty straight text object, then Artistic > Text Color > Fix readability. The action checks the block, including any explicitly colored words. Manual Color, Contrast and Background remain available. Curved text and the HTML source view do not offer the action.
+
+The first mounted diagnostic at 519 ribbon pixels placed the new command outside the Text Color card. Its color wrapper took 100% of the body with no flex shrink. The revised layout reserves the existing 34px well beside the command only on targets that have the action. Recheck card bounds and focus before native acceptance.
+
+The corrected mounted checks passed for the straight Disc, curved Disc and Case targets. The separate mounted project check verified Enter, Space, selection changes, manual edits, failed samples, Undo/Redo and decoded PNG history. These checks are diagnostics. For native confirmation use an isolated test build and distinguish it from the separate primary checkout gate.

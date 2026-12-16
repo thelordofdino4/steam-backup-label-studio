@@ -6,7 +6,8 @@ export function getStraightDiscTextBorderWidth(fontSize: number, value: unknown)
   const ratio = getExplicitTextBorderThicknessRatio(value)
   return ratio === undefined ? DISC_TEXT_BOX_BORDER_WIDTH : fontSize * ratio
 }
-export const DISC_TEXT_STRAIGHT_STROKE_COLOR = 'rgba(0, 0, 0, 0.58)'
+export const DISC_TEXT_STRAIGHT_STROKE_OPACITY = 0.58
+export const DISC_TEXT_STRAIGHT_STROKE_COLOR = `rgba(0, 0, 0, ${DISC_TEXT_STRAIGHT_STROKE_OPACITY})`
 export const DISC_TEXT_STRAIGHT_STROKE_WIDTH = 0.28
 
 export const DISC_TEXT_STRAIGHT_SHADOW_STRONG = Object.freeze({

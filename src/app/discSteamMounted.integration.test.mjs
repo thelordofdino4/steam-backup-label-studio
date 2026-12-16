@@ -199,6 +199,7 @@ test.before(async () => {
         })
       },
       resolveId(id, importer) {
+        if (id === '../export/exportPng.ts' && importer?.endsWith('/discText/readability.ts')) return '\0readability-probe'
         if (id === entryURL) return entryModule
         const caller = importer?.replaceAll('\\', '/')
         if (id === '@tauri-apps/api/core' && (caller?.endsWith('/src/tauri/projectPackageWrite.ts') ||
@@ -218,6 +219,13 @@ test.before(async () => {
       load(id) {
         if (id === fixtureOutputCoreModule) return fixtureOutputCore
         if (id === fixtureOutputDialogModule) return fixtureOutputDialog
+        if (id === '\0readability-probe') return `
+          import { renderDiscArtwork as render } from '/src/export/exportPng.ts'
+          export async function renderDiscArtwork(input) {
+            if (window.observeReadabilityInput) window.observeReadabilityInput(input)
+            await window.delayArtworkSample?.()
+            return render(input)
+          }`
         if (id === entryModule) return entry
         if (id === steamModule) return syntheticTransport
         if (id === imageValidationModule) return imageValidationProbe
@@ -5330,3 +5338,143 @@ for (const project of ['disc', 'case-insert']) {
     } finally { await page.close() }
   })
 }
+
+test('Fix readability uses the straight Disc ribbon, one history entry and the existing PNG renderer', { timeout: 120_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Additional Text')
+    const row = page.locator('[data-smoke-id="disc-sidebar-text-customNote"]')
+    await row.getByRole('checkbox').check()
+    const edit = row.getByRole('button', { name: 'Edit in preview' })
+    await edit.click()
+    await page.locator('[data-smoke-id="inline-text-input"]').fill('My archive')
+    const done = page.locator('[data-smoke-id="inline-text-done"]')
+    await done.click()
+    await reveal(page, 'Project File')
+    const before = await captureProjectAndPng(page, 'before')
+    await edit.click()
+    const artistic = page.locator('[data-smoke-id="inline-text-tab-art"]')
+    await artistic.click()
+    const fix = page.getByRole('button', { name: 'Fix readability' })
+    const history = () => page.evaluate(() => window.readDiscHistoryDiagnostic())
+    const start = await history()
+    await fix.focus()
+    await fix.press('Enter')
+    await page.waitForFunction(rev => window.readDiscHistoryDiagnostic().revision > rev, start.revision)
+    assert.equal((await history()).past, start.past + 1)
+    assert.equal(await fix.evaluate(node => document.activeElement === node), true)
+    assert.equal(await artistic.getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('[data-ribbon-group="text-color"] input').inputValue(), '#000000')
+    await fix.press('Space')
+    await page.getByText('Text already has good contrast.', { exact: true }).first().waitFor()
+    assert.equal((await history()).revision, start.revision + 1)
+    await done.click()
+    const changed = await captureProjectAndPng(page, 'applied')
+    const original = before.project.project.discText
+    const applied = changed.project.project.discText
+    assert.equal(applied.styles.customNote.color, '#000000')
+    assert.deepEqual(applied.values, original.values)
+    assert.deepEqual(applied.layout, original.layout)
+    assert.notEqual(changed.png.pixels, before.png.pixels)
+    for (const [direction, expected] of [['undo', before], ['redo', changed]]) {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readDiscHistoryDiagnostic().pending)
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})
+
+test('Fix readability drops stale selection and style completions and reports a current failed sample without writing', { timeout: 60_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Additional Text')
+    const row = page.locator('[data-smoke-id="disc-sidebar-text-customNote"]')
+    await row.getByRole('checkbox').check()
+    const edit = row.getByRole('button', { name: 'Edit in preview' })
+    await edit.click()
+    await page.locator('[data-smoke-id="inline-text-input"]').fill('Do not overwrite')
+    const history = () => page.evaluate(() => window.readDiscHistoryDiagnostic())
+    const initial = await history()
+    const fix = page.getByRole('button', { name: 'Fix readability' })
+    const pause = async () => {
+      await page.locator('[data-smoke-id="inline-text-tab-art"]').click()
+      await page.evaluate(() => {
+        window.releaseSample = null
+        window.delayArtworkSample = () => new Promise(resolve => { window.releaseSample = resolve })
+      })
+      await fix.click()
+      await page.waitForFunction(() => !!window.releaseSample)
+    }
+    const release = async expected => {
+      await page.evaluate(() => window.releaseSample())
+      await drain(page)
+      assert.deepEqual(await history(), expected)
+      assert.equal(await page.getByText('Updated text color for contrast.').count(), 0)
+    }
+    await pause()
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    await edit.click()
+    await release(initial)
+    await pause()
+    await page.locator('[data-ribbon-group="contrast"] select').selectOption('none')
+    const manual = await history()
+    assert.equal(manual.revision, initial.revision + 1)
+    await release(manual)
+    await page.evaluate(() => { window.delayArtworkSample = () => { throw Error('image unavailable') } })
+    await fix.click()
+    await page.getByText(/Could not check the artwork/).first().waitFor()
+    assert.deepEqual(await history(), manual)
+  } finally { await page.close() }
+})
+
+test('Disc sampling follows the rendered footprint through a crop and excludes lettering, guides and the hub', { timeout: 60_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Additional Text')
+    const row = page.locator('[data-smoke-id="disc-sidebar-text-customNote"]')
+    await row.getByRole('checkbox').check()
+    await row.getByRole('button', { name: 'Edit in preview' }).click()
+    await page.locator('[data-smoke-id="inline-text-input"]').fill('Bright label')
+    await page.locator('[data-smoke-id="inline-text-tab-art"]').click()
+    await page.evaluate(() => { window.observeReadabilityInput = input => { window.sampleInput = input } })
+    await page.getByRole('button', { name: 'Fix readability' }).click()
+    await page.waitForFunction(() => !!window.sampleInput)
+    const results = await page.evaluate(async () => {
+      const { planDiscReadability } = await import('/src/discText/readability.ts')
+      const canvas = document.createElement('canvas')
+      canvas.width = 400
+      canvas.height = 200
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#000'
+      ctx.fillRect(0, 0, 400, 200)
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(200, 0, 200, 200)
+      const input = { ...window.sampleInput, backgroundImageUrl: canvas.toDataURL(),
+        backgroundImageSize: { width: 400, height: 200 }, backgroundScale: 1,
+        backgroundOffset: { x: 0, y: 0 }, previewSize: 500 }
+      const assess = (x, y, width, overrides = {}) => planDiscReadability(
+        { ...input, ...overrides }, 'customNote',
+        { lineHeight: 2, textAnchor: 'middle', lines: [{ x, y, width, text: 'Bright label' }] },
+      )
+      const left = await assess(32, 75, 8)
+      const right = await assess(68, 75, 8)
+      const mixed = await assess(50, 78, 22)
+      const resized = await assess(50, 78, 22, { previewSize: 970 })
+      const hub = await assess(50, 50, 3)
+      return [left, right, mixed, resized, hub]
+    })
+    assert.equal(results[0].kind, 'unchanged')
+    assert.deepEqual(results[1], { kind: 'fill', color: '#000000' })
+    assert.equal(results[2].kind, 'plate')
+    assert.deepEqual(results[3], results[2])
+    assert.equal(results[4].kind, 'unavailable')
+  } finally { await page.close() }
+})

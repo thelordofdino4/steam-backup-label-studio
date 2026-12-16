@@ -96,3 +96,13 @@
   max-width: 100%;
 }
 
+.contextual-text-ribbon-group--text-color:has(.contextual-text-ribbon-readability)
+  .contextual-text-ribbon-control {
+  flex-basis: 34px;
+}
+
+.contextual-text-ribbon-group--text-color .contextual-text-ribbon-readability {
+  flex: none;
+  padding-inline: 5px;
+  height: 24px;
+}

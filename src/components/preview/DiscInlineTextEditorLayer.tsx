@@ -140,6 +140,7 @@ export type DiscInlineTextEditorLayerProps = {
     state: 'active' | 'inactive' | 'mixed'
     value?: number | string
   }
+  onFixReadability?: import('../../discText/readability').FixDiscReadability
   onApplyDiscTextStylePreset: (key: DiscTextKey, presetId: string) => void
   rangeGestures?: DiscTextRangeGestures
   onApplyDiscTextLayoutPreset: (key: DiscTextKey, presetId: string) => void
@@ -313,6 +314,7 @@ export function DiscInlineTextEditorLayer({
   onDiscTextRichTextCommand,
   onDiscTextRichTextKeyboardCommand,
   getDiscTextRichTextCommandState,
+  onFixReadability,
   onApplyDiscTextStylePreset,
   rangeGestures,
   onApplyDiscTextLayoutPreset,
@@ -598,6 +600,9 @@ export function DiscInlineTextEditorLayer({
         const isEmptyText = renderedText.trim().length === 0
         const targetKey = createDiscInlineTextTargetKey(key)
         const controls = createDiscInlineTextEditorControls({
+          fixReadability: onFixReadability && !isEmptyText && !isHtmlSourceEditing
+            ? () => onFixReadability(key, renderLayout)
+            : undefined,
           key,
           layout,
           style: discTextStyles[key],
