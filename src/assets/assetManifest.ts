@@ -1,3 +1,4 @@
+import { MEDIA_MARK_OPTIONS } from '../project/mediaMarkCatalog.ts'
 import type {
   DiscNumberBadgeSet,
   GameRatingSystem,
@@ -293,6 +294,42 @@ const RATING_BADGE_PLACEHOLDER_IMAGE_SIZES: Record<
 }
 
 const MEDIA_MARK_PLACEHOLDER_IMAGE_URLS: Record<MediaMarkValue, MediaMarkPlaceholderImageUrls> = {
+  compactDisc: {
+    light: new URL('./media-format/compact-disc/media-mark-compact-disc-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/compact-disc/media-mark-compact-disc-dark.svg', import.meta.url).href,
+  },
+  cdDa: {
+    light: new URL('./media-format/cd-da/media-mark-cd-da-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/cd-da/media-mark-cd-da-dark.svg', import.meta.url).href,
+  },
+  cdText: {
+    light: new URL('./media-format/cd-text/media-mark-cd-text-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/cd-text/media-mark-cd-text-dark.svg', import.meta.url).href,
+  },
+  cdG: {
+    light: new URL('./media-format/cd-g/media-mark-cd-g-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/cd-g/media-mark-cd-g-dark.svg', import.meta.url).href,
+  },
+  cdMidi: {
+    light: new URL('./media-format/cd-midi/media-mark-cd-midi-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/cd-midi/media-mark-cd-midi-dark.svg', import.meta.url).href,
+  },
+  cdExtra: {
+    light: new URL('./media-format/cd-extra/media-mark-cd-extra-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/cd-extra/media-mark-cd-extra-dark.svg', import.meta.url).href,
+  },
+  dvdVideo: {
+    light: new URL('./media-format/dvd-video/media-mark-dvd-video-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/dvd-video/media-mark-dvd-video-dark.svg', import.meta.url).href,
+  },
+  bdRom: {
+    light: new URL('./media-format/bd-rom/media-mark-bd-rom-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/bd-rom/media-mark-bd-rom-dark.svg', import.meta.url).href,
+  },
+  bluRayPlain: {
+    light: new URL('./media-format/blu-ray-plain/media-mark-blu-ray-plain-light.svg', import.meta.url).href,
+    dark: new URL('./media-format/blu-ray-plain/media-mark-blu-ray-plain-dark.svg', import.meta.url).href,
+  },
   bluRay: new URL(
     './media-format/blu-ray/media-mark-blu-ray.svg',
     import.meta.url,
@@ -463,6 +500,42 @@ const WINDOWS_11_PLATFORM_MARK_IMAGE_SIZE: BackgroundImageSize = {
 }
 
 const MEDIA_MARK_PLACEHOLDER_IMAGE_SIZES: Record<MediaMarkValue, ThemedPlaceholderImageSizes<MediaMarkTheme>> = {
+  compactDisc: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  cdDa: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  cdText: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  cdG: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  cdMidi: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  cdExtra: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  dvdVideo: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  bdRom: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
+  bluRayPlain: {
+    light: createImageSize(300, 120),
+    dark: createImageSize(300, 120),
+  },
   bluRay: createImageSize(284, 150),
   cdRom: {
     light: createImageSize(300, 145),
@@ -705,7 +778,7 @@ export function getRegisteredCaseMarkAsset(source: ProjectImageAssetProvenance |
   const parts = source.sourceId.split(':')
   if (parts[0] === 'case-media') {
     const [, media, theme] = parts
-    if (parts.length !== 3 || !Object.hasOwn(MEDIA_MARK_PLACEHOLDER_IMAGE_URLS, media) ||
+    if (parts.length !== 3 || !MEDIA_MARK_OPTIONS.some(({ value }) => value === media) ||
         (theme !== 'light' && theme !== 'dark')) return null
     return {
       id: media === 'bluRay' ? 'media:bluRay' : `media:${media}:${theme}`,

@@ -407,6 +407,14 @@ texture now have package-v1 compatibility identities. Qualification depends on
 the closed owner plus exact persisted semantic discriminator; no filename, URL,
 or source label alone qualifies an omission.
 
+**Disc marks (#125).** The [Disc catalog](PROJECT_FILE_SPEC.md#disc-mark-catalog-125)
+adds 18 file-backed identities to the media owner only. Keep every old
+mapping and digest. A Disc media or primary/repeated technical mark with
+Custom selected, no image and no image size uses its registered generic
+fallback. Retain the Custom selection in the project. An accepted upload
+still requires its own bytes, even while hidden. A recorded custom size
+with missing bytes cannot qualify for the empty-slot exception.
+
 ### Built-in compatibility registry
 
 **CURRENT FACT / TARGET REQUIREMENT.** The checked-in, versioned normative

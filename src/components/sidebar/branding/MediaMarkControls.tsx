@@ -1,3 +1,4 @@
+import { DISC_MEDIA_MARK_GROUPS } from '../../../project/mediaMarkCatalog'
 import type { ReactNode, Ref } from 'react'
 import { getDiscPresetScaleControlRange } from '../../../editor/discPresetScaleControlRange'
 import { getMediaMarkLayoutSliderRanges } from '../../../layout/discElementSafeZone'
@@ -24,6 +25,7 @@ type MediaMarkSetupControlsProps = Pick<
   | 'handleMediaMarkLayoutChange'
   | 'handleClearMediaMarkImage'
 > & {
+  discFormats?: boolean
   children?: ReactNode
   enableControlRef?: Ref<HTMLInputElement>
   formatControlRef?: Ref<HTMLSelectElement>
@@ -38,6 +40,7 @@ export function MediaMarkSetupControls({
   handleMediaMarkThemeChange,
   handleMediaMarkLayoutChange,
   handleClearMediaMarkImage,
+  discFormats,
   children,
   enableControlRef,
   formatControlRef,
@@ -60,7 +63,11 @@ export function MediaMarkSetupControls({
     >
       <label className="field-label spacing-top" htmlFor={fieldId('media-mark-value')}>Format</label>
       <select ref={formatControlRef} id={fieldId('media-mark-value')} value={projectMediaMark.value} onChange={(event) => handleMediaMarkValueChange(event.target.value as MediaMarkValue)}>
-        {MEDIA_MARK_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {discFormats ? DISC_MEDIA_MARK_GROUPS.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </optgroup>
+        )) : MEDIA_MARK_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <EditorMarkImageSourceControls
         idPrefix={idPrefix}
@@ -136,6 +143,7 @@ export function MediaMarkControls({
   return (
     <MediaMarkSetupControls
       {...props}
+      discFormats
       projectMediaMark={projectMediaMark}
       handleMediaMarkLayoutChange={handleMediaMarkLayoutChange}
     >

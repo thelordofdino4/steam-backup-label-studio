@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120" viewBox="0 0 300 120">
+  <title>Compact Disc</title>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+    <circle cx="41" cy="60" r="34" stroke-width="6"/>
+    <circle cx="41" cy="60" r="9" stroke-width="5"/>
+    <path d="M19 60A22 22 0 0 1 41 38M63 60A22 22 0 0 1 41 82" stroke-width="4"/>
+    <g transform="translate(91.53 19.36) scale(3.029)">
+      <path transform="translate(0 0)" d="M7 1.4C5 -1 0 -0.6 0 3.8V6.2C0 10.6 5 11 7 8.6"/>
+      <path transform="translate(10 0)" d="M0 3.5A3.5 3.5 0 0 1 7 3.5V6.5A3.5 3.5 0 0 1 0 6.5Z"/>
+      <path transform="translate(20 0)" d="M0 10V0L3.5 6 7 0V10"/>
+      <path transform="translate(30 0)" d="M0 10V0H4A3 3 0 0 1 4 6H0"/>
+      <path transform="translate(40 0)" d="M0 10L3.5 0 7 10M1.4 6H5.6"/>
+      <path transform="translate(50 0)" d="M7 1.4C5 -1 0 -0.6 0 3.8V6.2C0 10.6 5 11 7 8.6"/>
+      <path transform="translate(60 0)" d="M0 0H7M3.5 0V10"/>
+    </g>
+    <g transform="translate(136.96 70.36) scale(3.029)">
+      <path transform="translate(0 0)" d="M0 0H3Q7 0 7 4V6Q7 10 3 10H0Z"/>
+      <path transform="translate(10 0)" d="M1 0H6M3.5 0V10M1 10H6"/>
+      <path transform="translate(20 0)" d="M6.6 1Q5.3 0 3.5 0C-1 0 -1 4.3 3.4 5S8 10 3.5 10Q1.4 10 0 8.7"/>
+      <path transform="translate(30 0)" d="M7 1.4C5 -1 0 -0.6 0 3.8V6.2C0 10.6 5 11 7 8.6"/>
+    </g>
+  </g>
+</svg>

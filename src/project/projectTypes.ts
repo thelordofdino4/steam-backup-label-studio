@@ -251,6 +251,15 @@ export type MediaMarkValue =
   | 'cdRom'
   | 'dataDisc'
   | 'installDisc'
+  | 'compactDisc'
+  | 'cdDa'
+  | 'cdText'
+  | 'cdG'
+  | 'cdMidi'
+  | 'cdExtra'
+  | 'dvdVideo'
+  | 'bdRom'
+  | 'bluRayPlain'
 
 export type MediaMarkSource = 'placeholder' | 'custom'
 

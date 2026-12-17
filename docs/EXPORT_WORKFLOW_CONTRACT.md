@@ -772,3 +772,11 @@ severity, result, guide, feedback, focus, busy, dirty, or safety invariants:
 7. Final Case left/right-spine presentation and pane migration, while both keep
    mapping to the current complete Tray Card physical output.
 8. Exact feedback retention/presentation and the safe focus fallback hierarchy.
+
+### Disc mark diagnostics (#125)
+
+Preflight follows visible render models. A missing Custom upload identifies
+the format or the technical category, card number and any distinct card label.
+The advisory explains which generic design will print. Hidden cards are
+excluded and intentionally selected generic marks need no missing-image warning.
+Use the existing aggregated confirmation before selecting a destination.

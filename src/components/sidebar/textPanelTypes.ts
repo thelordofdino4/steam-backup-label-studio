@@ -2,6 +2,7 @@ import type {
   DiscTextAlignment,
   DiscTextArcSide,
   DiscTextKey,
+  DiscTextHtmlSources,
   DiscTextLayoutNumericField,
   DiscTextLayoutSettings,
   DiscTextMode,
@@ -39,6 +40,8 @@ export type TextPanelProps = {
   selectedDiscTextKey: DiscTextKey | null
   handleDiscTextToggle: (key: DiscTextKey, checked: boolean) => void
   handleDiscTextPreviewEditStart: (key: DiscTextKey) => void
+  noticeBasis: string
+  noticeHtmlSources: DiscTextHtmlSources
   handleDiscTextContentChange: (key: DiscTextKey, value: string) => void
   handleUseMetadataDiscTextValue: (key: MetadataBoundDiscTextKey) => void
   handleDiscTextLayoutChange: (

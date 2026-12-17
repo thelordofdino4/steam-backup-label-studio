@@ -1,3 +1,4 @@
+import { DISC_MEDIA_MARK_OPTIONS } from '../project/mediaMarkCatalog.ts'
 import { getRegisteredCaseMarkAsset } from '../assets/assetManifest.ts'
 import type {
   MediaMarkValue,
@@ -85,9 +86,7 @@ const UNSUPPORTED = Object.freeze({
   kind: 'unsupported-nonportable-asset',
 } as const)
 
-const MEDIA_VALUES = new Set<MediaMarkValue>([
-  'bluRay', 'dvd', 'dvdRom', 'cdRom', 'dataDisc', 'installDisc',
-])
+const MEDIA_VALUES = new Set<MediaMarkValue>(DISC_MEDIA_MARK_OPTIONS.map(({ value }) => value))
 
 const PLATFORM_THEMES: Readonly<Record<PlatformMarkValue, ReadonlySet<PlatformMarkTheme>>> =
   Object.freeze({
@@ -430,7 +429,8 @@ function pushDiscPlan(
         `disc.technical.${technical}.additional.${index}`,
         classifyLeaf(
           additional.customImageDataUrl,
-          additional.source === 'placeholder'
+          additional.source === 'placeholder' ||
+            (additional.source === 'custom' && !additional.customImageSize && !additional.customImageDataUrl)
             ? technicalBuiltInId(technical)
             : null,
           hasAcceptedEvidence(additional, additional.customImageSize),

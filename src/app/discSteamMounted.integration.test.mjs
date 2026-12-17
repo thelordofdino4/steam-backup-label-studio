@@ -5631,3 +5631,142 @@ test('Disc style profile survives reload, reviews changes and commits as one rev
     assert.equal(await guide.isChecked(), true)
   } finally { await page.close() }
 })
+
+test('Disc catalog prints each themed SVG inside its measured preview box', { timeout: 150_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    const outputs = new Set()
+    for (const value of ['compactDisc', 'cdDa', 'cdText', 'cdG', 'cdMidi', 'cdExtra', 'dvdVideo', 'bdRom', 'bluRayPlain']) {
+      // Each document owns one before/applied pair of output checkpoints.
+      await page.goto('about:blank')
+      await page.goto(origin + route + '#extendedDiscHistory')
+      await page.locator('[data-smoke-id="home-new-disc"]').click()
+      await revealInspectorRole(page, 'Game Info Logos')
+      await requireInspectorSection(page, 'Media format mark')
+      await reveal(page, 'Project File')
+      await page.getByLabel('Show media format mark', { exact: true }).check()
+      await page.locator('#media-mark-value').selectOption(value)
+      for (const theme of ['light', 'dark']) {
+        await page.locator('#media-mark-theme').selectOption(theme)
+        const image = page.locator('[aria-label="Media mark layer"] img')
+        const samples = await image.evaluate(async img => {
+          await img.decode()
+          const box = img.getBoundingClientRect()
+          const disc = document.querySelector('[data-smoke-id="disc-preview"]').getBoundingClientRect()
+          const canvas = document.createElement('canvas')
+          canvas.width = 300
+          canvas.height = 120
+          const ctx = canvas.getContext('2d')
+          ctx.drawImage(img, 0, 0)
+          const pixels = ctx.getImageData(0, 0, 300, 120).data
+          const result = []
+          for (let y = 2; y < 118; y += 2) for (let x = 2; x < 298; x += 2) {
+            const i = (y * 300 + x) * 4
+            if ([0, -4, 4, -1200, 1200].every(offset => pixels[i + offset + 3] === 255)) {
+              result.push([(box.x - disc.x + box.width * (x + 0.5) / 300) / disc.width,
+                (box.y - disc.y + box.height * (y + 0.5) / 120) / disc.height, pixels[i]])
+            }
+          }
+          return result
+        })
+        const output = await captureProjectAndPng(page, theme === 'light' ? 'before' : 'applied', true)
+        const mark = output.project.project.mediaMark
+        assert.equal(mark.value, value)
+        assert.equal(mark.theme, theme)
+        outputs.add(output.png.pixels)
+        const { width, height, data } = decodePngRgba(Buffer.from(output.pngBase64, 'base64'))
+        assert.ok(samples.length > 100)
+        const matches = samples.filter(([x, y, red]) => {
+          // The PNG reserves a three-pixel outline outside the design surface.
+          const px = 3 + Math.floor(x * (width - 6))
+          const py = 3 + Math.floor(y * (height - 6))
+          const i = (py * width + px) * 4
+          return data[i + 3] > 200 && Math.abs(data[i] - red) < 35
+        })
+        assert.ok(matches.length / samples.length > 0.8, JSON.stringify({ value, theme, matches: matches.length, total: samples.length }))
+      }
+    }
+    assert.equal(outputs.size, 18)
+  } finally { await page.close() }
+})
+
+test('Disc catalog labels preserve uploaded art, repeat identity and independent platform choices', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route + '#extendedDiscHistory')
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await openDiscArtworkGestureTarget(page, 'technical')
+    await reveal(page, 'Project File')
+    const before = await captureProjectAndPng(page, 'before')
+    const state = () => page.evaluate(() => window.readDiscHistoryProject())
+    await page.getByLabel('Label suggestions for Audio technical mark', { exact: true }).selectOption('Dolby Digital')
+    const after = await captureProjectAndPng(page, 'applied')
+    assert.equal(after.png.pixels, before.png.pixels)
+    assert.equal((await state()).technicalMarks.assets.audio.customImageDataUrl, newer.dataUrl)
+    const history = async direction => {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      await drain(page)
+    }
+    await history('undo')
+    assert.equal((await state()).technicalMarks.assets.audio.label, 'audio')
+    await history('redo')
+    assert.equal((await state()).technicalMarks.assets.audio.label, 'Dolby Digital')
+    await page.locator('#disc-technical-add-audio').click()
+    await page.getByLabel('Label suggestions for Audio technical mark 2').selectOption('DTS')
+    await page.getByLabel('Show audio technical mark 2').uncheck()
+    await page.locator('#disc-technical-add-audio').click()
+    const marks = (await state()).technicalMarks
+    assert.equal(marks.additionalAssets.audio.length, 2)
+    assert.equal(marks.additionalAssets.audio[0].label, 'DTS')
+    assert.equal(marks.additionalAssets.audio[0].layout.enabled, false)
+    assert.equal(await page.locator('.disc-technical-mark-layer').count(), 2)
+    await page.locator('#disc-technical-enable-technology').check()
+    await page.getByLabel('Label suggestions for Technology technical mark').selectOption('Games for Windows')
+    assert.equal((await state()).technicalMarks.assets.technology.label, 'Games for Windows')
+    assert.deepEqual((await state()).platformMarks, before.project.project.platformMarks)
+    assert.equal((await state()).technicalMarks.assets.audio.customImageDataUrl, newer.dataUrl)
+  } finally { await page.close() }
+})
+
+test('Disc catalog starters require a decision, preserve metadata and undo rich text replacement', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route + '#extendedDiscHistory')
+    await page.locator('[data-smoke-id="home-new-disc"]').click()
+    await revealInspectorRole(page, 'Additional Text')
+    await reveal(page, 'Project File')
+    const state = () => page.evaluate(() => window.readDiscHistoryProject())
+    const note = page.locator('[data-smoke-id="disc-sidebar-text-customNote"]')
+    const install = page.locator('[data-smoke-id="disc-sidebar-text-installNotes"]')
+    assert.equal(await page.locator('select[aria-label^="Steam notice"]').count(), 0)
+    await install.getByRole('checkbox').check()
+    const before = await state()
+    await install.getByRole('combobox').selectOption('Steam activation')
+    assert.deepEqual(await state(), before)
+    await install.getByRole('button', { name: 'Use starter text' }).click()
+    assert.equal((await state()).discText.values.installNotes, 'Requires activation on Steam.')
+    assert.deepEqual((await state()).metadata, before.metadata)
+    await note.getByRole('checkbox').check()
+    await note.getByRole('button', { name: 'Edit in preview' }).click()
+    await page.locator('[data-smoke-id="inline-text-tab-html"]').click()
+    await page.locator('[data-smoke-id="inline-text-html-source"]').fill('<b>My</b> copy')
+    await page.locator('[data-smoke-id="inline-text-done"]').click()
+    const original = await captureProjectAndPng(page, 'before')
+    await note.getByRole('combobox').selectOption('Attribution')
+    await note.getByRole('button', { name: 'Cancel' }).click()
+    assert.equal((await state()).discText.values.customNote, 'My copy')
+    await note.getByRole('combobox').selectOption('Early Access')
+    await note.getByRole('button', { name: 'Confirm replacement of Custom note' }).click()
+    const updated = await captureProjectAndPng(page, 'applied')
+    assert.match(updated.project.project.discText.values.customNote, /Steam Early Access/)
+    assert.equal(updated.project.project.discText.htmlSources?.customNote, undefined)
+    assert.notEqual(updated.png.pixels, original.png.pixels)
+    assert.deepEqual(updated.project.project.metadata, before.metadata)
+    for (const [direction, expected] of [['undo', original], ['redo', updated]]) {
+      assert.equal(await page.evaluate(d => window.stepDiscHistoryDiagnostic(d), direction), 'committed')
+      const output = await captureProjectAndPng(page, direction)
+      assert.deepEqual(output.project, expected.project)
+      assert.equal(output.png.pixels, expected.png.pixels)
+    }
+  } finally { await page.close() }
+})

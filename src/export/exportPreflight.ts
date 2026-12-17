@@ -23,6 +23,7 @@ import type {
   SelectedDiscTemplateId,
 } from '../project/projectTypes.ts'
 import type { SteamImportedGame } from '../steam/steamApi.ts'
+import { getTechnicalMarkLabel } from '../project/projectTechnicalMarks.ts'
 import { createTechnicalMarkRenderModels } from '../render/technicalMarkRenderModel.ts'
 import {
   normalizeSteamBannerFallbackText,
@@ -255,7 +256,7 @@ function getMediaMarkWarnings(mediaMark: ProjectMediaMark) {
 
   if (sourceStatus.isCustomSource && !sourceStatus.hasCustomImage) {
     return [
-      createCustomMarkMissingImageWarning(model.label, 'mediaMark'),
+      `No custom image for the ${model.label} media mark. The generic ${model.label} mark will print.`,
     ]
   }
 
@@ -284,9 +285,11 @@ function getTechnicalMarkWarnings(technicalMarks: ProjectTechnicalMarks) {
     const sourceStatus = getMarkImageSourceStatus(model.asset)
 
     if (sourceStatus.isCustomSource && !sourceStatus.hasCustomImage) {
-      return [
-        createCustomMarkMissingImageWarning(model.label, 'technicalMark'),
-      ]
+      const category = getTechnicalMarkLabel(model.value)
+      const number = model.index + 1
+      const label = model.asset.label.trim()
+      const card = `${category} technical mark ${number}${label && label !== model.value ? ` (${label})` : ''}`
+      return [`No custom image for ${card}. The generic ${category} mark will print.`]
     }
 
     return []

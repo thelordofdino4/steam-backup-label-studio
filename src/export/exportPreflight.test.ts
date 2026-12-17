@@ -7,7 +7,10 @@ import { createDefaultProjectMediaMark, updateMediaMarkLayoutField, updateMediaM
 import { createDefaultProjectMetadata } from '../project/projectMetadata.ts'
 import { createDefaultProjectPlatformMarks, updatePlatformMarkSource, updatePlatformMarkToggle } from '../project/projectPlatformMarks.ts'
 import { createDefaultProjectRatingBadge } from '../project/projectRatingBadge.ts'
-import { createDefaultProjectTechnicalMarks, updateTechnicalMarkSource, updateTechnicalMarkToggle } from '../project/projectTechnicalMarks.ts'
+import {
+  addTechnicalMarkAsset, createDefaultProjectTechnicalMarks, updateTechnicalMarkLabel,
+  updateTechnicalMarkLayoutField, updateTechnicalMarkSource, updateTechnicalMarkToggle,
+} from '../project/projectTechnicalMarks.ts'
 import { createDefaultProjectTitleArtwork } from '../project/projectTitleArtwork.ts'
 import { discTemplates } from '../templates/discTemplates.ts'
 import { buildExportPreflightSummary } from './exportPreflight.ts'
@@ -183,14 +186,27 @@ test('preflight warns about enabled visual elements that will be missing', () =>
     'Custom rating badge is selected, but no custom image is uploaded.',
   ))
   assert.ok(summary.warnings.includes(
-    'Custom Data Disc media mark is selected, but no custom image is uploaded.',
+    'No custom image for the Data Disc media mark. The generic Data Disc mark will print.',
   ))
   assert.ok(summary.warnings.includes(
     'Custom PC operating system mark is selected, but no custom image is uploaded.',
   ))
   assert.ok(summary.warnings.includes(
-    'Custom audio technical mark is selected, but no custom image is uploaded.',
+    'No custom image for Audio technical mark 1. The generic Audio mark will print.',
   ))
   assert.ok(!summary.warnings.some((warning) =>
     /bundled|generic artwork|built-in .*artwork/i.test(warning)))
+})
+
+test('generic fallback warning identifies the exact labeled card even with a hidden predecessor', () => {
+  const params = createDefaultPreflightParams()
+  let marks = addTechnicalMarkAsset(updateTechnicalMarkToggle(params.projectTechnicalMarks, 'audio', true), 'audio')
+  const id = marks.additionalAssets.audio![0].id
+  marks = updateTechnicalMarkLayoutField(marks, 'audio', 'enabled', false)
+  marks = updateTechnicalMarkLabel(marks, 'audio', 'DTS', id)
+  marks = updateTechnicalMarkSource(marks, 'audio', 'custom', id)
+  const warnings = () => buildExportPreflightSummary({ ...params, projectTechnicalMarks: marks }).warnings
+  assert.ok(warnings().includes('No custom image for Audio technical mark 2 (DTS). The generic Audio mark will print.'))
+  marks = updateTechnicalMarkLayoutField(marks, 'audio', 'enabled', false, id)
+  assert.ok(!warnings().some(warning => warning.includes('DTS')))
 })

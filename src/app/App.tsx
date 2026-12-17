@@ -593,6 +593,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     planDiscMetadataTextLayouts,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
+    noticeBasis,
     handleDiscTextContentChange,
     handleDiscTextContentModeChange,
     handleDiscTextInlineDraftChange,
@@ -2221,6 +2222,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     handleRemoveTechnicalMarkAsset,
   }
   const textPanelProps: TextPanelProps = {
+    noticeBasis,
+    noticeHtmlSources: discTextHtmlSources,
     discTextSettings,
     discTextLayout,
     discTextStyles,

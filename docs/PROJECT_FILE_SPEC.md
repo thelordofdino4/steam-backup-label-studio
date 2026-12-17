@@ -359,6 +359,24 @@ type SavedDiscProject = {
 }
 ```
 
+### Disc mark catalog (#125)
+
+The existing `mediaMark.value` in schema `0.4.0` also accepts `compactDisc`,
+`cdDa`, `cdText`, `cdG`, `cdMidi`, `cdExtra`, `dvdVideo`, `bdRom` and
+`bluRayPlain`. Each uses the existing light/dark theme, defaulting to light
+when absent. The original `bluRay` retains its single historical identity.
+All earlier values remain valid. Case keeps its original format list.
+Older readers may default or reject an unfamiliar value. Use a reader
+with the expanded registry to reopen these files.
+
+Historical [card suggestions](EDITOR_INSPECTOR_STRUCTURE.md#disc-mark-catalog-125)
+only set the existing technical asset label. The category, additional
+asset ID, source, image, enabled state and placement remain independent.
+The generic artwork remains category-specific. A label never selects a
+logo or infers platform support. No new technical fields or migration.
+Named layouts match roles and order, carrying placement and the media
+theme while keeping destination format, labels, identity and artwork.
+
 ### Disc technical mark visibility
 
 The optional boolean `technicalMarks.groupEnabled` controls the entire Disc group. When true, the choices remain available even if `values` is empty. Showing an empty group neither selects a type nor supplies an asset. When false, render and preset capture exclude the group. Keep the selected types, assets, order, individual layout visibility and placements intact. Removing a type is a separate action.

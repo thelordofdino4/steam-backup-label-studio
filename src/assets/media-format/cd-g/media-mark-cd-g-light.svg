@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120" viewBox="0 0 300 120">
+  <title>CD-G</title>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+    <circle cx="41" cy="60" r="34" stroke-width="6"/>
+    <circle cx="41" cy="60" r="9" stroke-width="5"/>
+    <path d="M19 60A22 22 0 0 1 41 38M63 60A22 22 0 0 1 41 82" stroke-width="4"/>
+    <g transform="translate(120.85 40.50) scale(3.900)">
+      <path transform="translate(0 0)" d="M7 1.4C5 -1 0 -0.6 0 3.8V6.2C0 10.6 5 11 7 8.6"/>
+      <path transform="translate(10 0)" d="M0 0H3Q7 0 7 4V6Q7 10 3 10H0Z"/>
+      <path transform="translate(20 0)" d="M1 5H6"/>
+      <path transform="translate(30 0)" d="M7 1.4C5 -1 0 -0.6 0 3.8V6Q0 10 4 10Q6 10 7 9V5.6H4"/>
+    </g>
+  </g>
+</svg>

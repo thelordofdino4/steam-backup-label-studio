@@ -5,6 +5,7 @@ import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { restoreSavedProjectState } from '../project/restoreProjectState.ts'
 import { createDefaultProjectTechnicalMarkAsset } from '../project/projectTechnicalMarks.ts'
 import { createDefaultProjectPlatformMarkAsset } from '../project/projectPlatformMarks.ts'
+import { planDiscUserPreset } from '../app/appDiscUserPresetPlan.ts'
 import { captureDiscUserPresetLayout } from './discUserPresetLayout.ts'
 
 async function disc(source: string, imageWidth: number) {
@@ -82,4 +83,31 @@ test('excluded marks and disabled repeated items produce no preset slots', async
   assert.doesNotMatch(JSON.stringify(layout), /project-a-|third|first/)
   project.projectTechnicalMarks.groupEnabled = false
   assert.deepEqual(captureDiscUserPresetLayout(project, template).technicalMarks, [])
+})
+
+test('Disc layouts transfer placements without replacing destination media or named technical uploads', async () => {
+  const source = await disc('A', 400)
+  const dest = await disc('B', 500)
+  const template = source.template.selectedDiscTemplate
+  for (const [project, name, x] of [[source, 'Dolby Digital', 25], [dest, 'DTS', 70]] as const) {
+    const audio = createDefaultProjectTechnicalMarkAsset('audio', template)
+    const image = { source: 'custom' as const, customImageDataUrl: 'data:image/png;base64,' + project.manualGameTitle,
+      customImageSize: { width: 50, height: 10 } }
+    const layout = { enabled: true, x, y: 25, scale: 1 }
+    project.projectMediaMark = { ...project.projectMediaMark, ...image, layout,
+      value: project === dest ? 'bdRom' : 'cdText' }
+    project.projectTechnicalMarks = {
+      values: ['audio'], assets: { audio: { ...audio, ...image, label: name, layout } },
+      additionalAssets: { audio: [{ ...audio, ...image, label: name, id: name, layout: { ...layout, y: 75 } }] },
+    }
+  }
+  const layout = captureDiscUserPresetLayout(source, template)
+  assert.doesNotMatch(JSON.stringify(layout), /Dolby|cdText|data:image/)
+  const plan = planDiscUserPreset(layout, dest, template, undefined)
+  assert.ok(plan.ok)
+  assert.deepEqual(plan.fields.mediaMark, { ...dest.projectMediaMark, layout: source.projectMediaMark.layout })
+  const expected = structuredClone(dest.projectTechnicalMarks)
+  expected.assets.audio!.layout.x = 25
+  expected.additionalAssets.audio![0].layout.x = 25
+  assert.deepEqual(plan.fields.technicalMarks, expected)
 })
