@@ -68,9 +68,6 @@ function PresetNameDialog({ id, initialName, onSave, onSaveProfile, dismiss }: {
       onCancel={event => { event.preventDefault(); if (!saving) dismiss() }}>
       <form onSubmit={submit}>
         <h2 id={id + '-heading'}>Save current layout as preset</h2>
-        <label className="field-label" htmlFor={id}>Preset name</label>
-        <input type="text" id={id} ref={input} maxLength={100} value={name} readOnly={saving}
-          onChange={event => { setName(event.target.value); setError('') }} />
         {onSaveProfile && <label className="checkbox-row">
           <input type="checkbox" checked={profile} disabled={saving} onChange={event => {
             setProfile(event.target.checked)
@@ -79,6 +76,9 @@ function PresetNameDialog({ id, initialName, onSave, onSaveProfile, dismiss }: {
           <span>Save as a Disc style profile instead</span>
         </label>}
         {profile && <p className="hint">Save stock, banner placement and colors, enabled text styles, mark visibility and PNG guides. Keep each project’s artwork and words.</p>}
+        <label className="field-label" htmlFor={id}>Preset name</label>
+        <input type="text" id={id} ref={input} maxLength={100} value={name} readOnly={saving}
+          onChange={event => { setName(event.target.value); setError('') }} />
         {error && <p role="alert">{error}</p>}
         <div className="preset-name-actions">
           <button type="submit" disabled={saving || !name.trim()}>Save</button>

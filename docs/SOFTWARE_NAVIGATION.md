@@ -1129,7 +1129,10 @@ again. Compare decoded colors and visible geometry with the first export.
 
 In **Layout Presets**, choose **Save current layout as preset**. Enter a
 unique name, check **Save as a Disc style profile instead** and choose
-**Save**. Leaving it unchecked saves an ordinary layout with placement
+**Save**. The first mounted test placed the checkbox after the name,
+interrupting Tab from the name to Save. The option now sits above the name.
+Use Shift+Tab from the name and Space to toggle the option. Tab from the
+name still reaches Save and then Cancel. Leaving it unchecked saves an ordinary layout with placement
 slots. Restart using the same disposable WebView profile and open a
 different Disc. Choose the entry under **Your Disc style profiles**.
 Check the proposed stock before **Apply profile**. Review any settings
