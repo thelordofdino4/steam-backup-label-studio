@@ -1,4 +1,4 @@
-import { isNamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
+import { isNamedDiscPreset } from '../presets/discUserPresetValidation.ts'
 import { namedGuideSlots, type NamedGuideId } from '../presets/discNamedGuideSlots.ts'
 import type { DiscUserPresetLayout } from '../presets/discUserPresetLayout.ts'
 import type { SavedDiscGuidedLayoutState } from '../project/projectTypes.ts'

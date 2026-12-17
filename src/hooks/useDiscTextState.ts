@@ -284,8 +284,8 @@ export function useDiscTextState({
     }, {} as DiscTextLayoutSettings)
   }
 
-  function planDiscTextLayoutClamp(currentLayout: DiscTextLayoutSettings, template: DiscTemplate) {
-    const nextLayout = clampDiscTextLayoutSettingsForCurrentContent(currentLayout, template)
+  function planDiscTextLayoutClamp(currentLayout: DiscTextLayoutSettings, template: DiscTemplate, styles?: DiscTextStyleSettings) {
+    const nextLayout = clampDiscTextLayoutSettingsForCurrentContent(currentLayout, template, styles)
     const didChange = DISC_TEXT_KEYS.some((key) =>
       nextLayout[key].x !== currentLayout[key].x || nextLayout[key].y !== currentLayout[key].y)
     return didChange ? nextLayout : currentLayout

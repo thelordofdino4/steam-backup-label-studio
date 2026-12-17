@@ -10,7 +10,9 @@ import { pendingNamedSlots } from '../guidedPresets/discNamedGuidance.ts'
 import { addAdditionalArtworkElement } from '../project/projectAdditionalArtwork.ts'
 import { DEFAULT_ADDITIONAL_ARTWORK_FRAME } from '../project/additionalArtworkFrame.ts'
 import { discTemplates } from '../templates/discTemplateStateModel.ts'
-import { isNamedDiscPreset, type NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
+import { captureDiscStyleProfile } from '../presets/discStyleProfile.ts'
+import { planDiscStyleProfile, type ProfileGeometry } from '../lifecycle/discStyleProfilePlan.ts'
+import { isDiscLibraryEntry, isNamedDiscPreset, type NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { captureCurrentDiscPreset, applyNamedDiscPreset } from './appNamedDiscPreset.ts'
 
 const stock = discTemplates.standardPrintableDisc
@@ -192,4 +194,68 @@ test('a full Disc background and rim text keep their outlines and have separate 
     assert.ok(Math.abs(target.centerXPercent - box.centerXPercent) + target.widthPercent / 2 <= box.widthPercent / 2)
     assert.ok(Math.abs(target.centerYPercent - box.centerYPercent) + target.heightPercent / 2 <= box.heightPercent / 2)
   }
+})
+
+test('Disc style profiles carry local settings only, protect destination content and reject stale or malformed plans', () => {
+  const a = project('A', 2, 42), b = project('B', 1, 25)
+  const source = a.read(), before = b.read()
+  const profile = captureDiscStyleProfile(source.project, readDiscUserPresetOwners(source.project, stock))
+  const entry = { version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8', name: 'Shelf', profile }
+  assert.deepEqual(profile.text.map(row => row.role), ['title'])
+  assert.doesNotMatch(JSON.stringify(profile), /base64|imageDataUrl|metadata|htmlSources|<b>/)
+  assert.equal(a.read(), source)
+  assert.ok(isDiscLibraryEntry(entry))
+  for (const invalid of [{ ...profile, metadata: {} }, { ...profile, variant: 'custom' },
+    { ...profile, text: [...profile.text, ...profile.text] }, { ...profile, colors: { ...profile.colors, accent: 'red' } }]) {
+    assert.equal(isDiscLibraryEntry({ ...entry, profile: invalid }), false)
+  }
+  profile.placement = 'bottom'
+  profile.colors.accent = '#138e52'
+  profile.text[0].fontSizePt = 15
+  profile.marks = { media: true, platforms: true, technical: true }
+  profile.guides.safeZone = true
+  const geometry: ProfileGeometry = {
+    clampText: items => items,
+    get guard(): never { throw Error('Unchanged stock must not need a custom geometry check') },
+  }
+  const plan = planDiscStyleProfile(before, profile, geometry)
+  assert.ok(plan.needsReview)
+  assert.match(plan.notice, /operating systems/)
+  assert.equal(b.read(), before)
+  const commit = (candidate: typeof plan) => b.root.commitDiscEditorDocumentEdit({
+    sessionId: before.id, expectedGeneration: b.root.getStateSnapshot().generation, kind: 'style-profile', plan: candidate,
+  })
+  assert.equal(commit({ ...plan, target: source.project }), 'stale')
+  assert.equal(commit(plan), 'committed')
+  const after = b.read()
+  assert.equal(after.revision, before.revision + 1)
+  assert.deepEqual(after.project.metadata, before.project.metadata)
+  assert.deepEqual(after.project.additionalArtwork, before.project.additionalArtwork)
+  assert.equal(after.project.background, before.project.background)
+  assert.deepEqual(after.project.discText?.htmlSources, before.project.discText?.htmlSources)
+  assert.deepEqual(after.project.discText?.settings, before.project.discText?.settings)
+  const owners = readDiscUserPresetOwners(after.project, stock)
+  const result = captureDiscStyleProfile(after.project, owners)
+  assert.deepEqual(result, { ...profile, marks: { ...profile.marks, platforms: false } })
+  assert.deepEqual(owners.projectTechnicalMarks.values, [])
+  const { background, ...projection } = after.project
+  assert.ok(background)
+  assert.equal(b.root.acknowledgeDiscHistoryProjection({ sessionId: after.id,
+    expectedGeneration: b.root.getStateSnapshot().generation, projection }), 'committed')
+  assert.equal(commit(plan), 'stale')
+  const repeat = planDiscStyleProfile(after, profile, geometry)
+  assert.equal(repeat.needsReview, false)
+  assert.equal(commit(repeat), 'no-op')
+  assert.equal(b.read(), after)
+})
+
+test('named layout can switch a visible Steam banner from top to bottom', () => {
+  const a = project('A', 0, 42), b = project('B', 0, 25)
+  const layout = captureCurrentDiscPreset(a.root, a.read(), stock)
+  assert.ok(layout.steamBanner)
+  layout.steamBanner.placement = 'bottom'
+  assert.ok(applyNamedDiscPreset(b.root, b.read(), stock, {
+    version: 1, id: 'user:disc-preset:7a8078cd-0982-4a93-9492-38572c4c36c8', name: 'Bottom', layout,
+  }, () => {}).ok)
+  assert.equal(b.read().project.steamBackupLogo.placement, 'bottom')
 })

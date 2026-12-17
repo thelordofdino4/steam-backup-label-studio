@@ -10,6 +10,7 @@ import { normalizeProjectAdditionalArtwork } from '../project/projectAdditionalA
 import { getDiscTextKeysForProjectMetadataField, resolveMetadataBoundDiscTextTitle } from '../project/metadataDiscText.ts'
 import { usePresetHistory } from '../hooks/usePresetHistory.ts'
 import { isNamedArtworkGuideId } from '../presets/discNamedGuideSlots.ts'
+import { discProfileActions } from './appDiscStyleProfile.ts'
 import { applyNamedDiscPreset, captureCurrentDiscPreset } from './appNamedDiscPreset.ts'
 import type { NamedDiscPreset } from '../presets/discUserPresetLibrary.ts'
 import { readDiscBannerAppearance } from '../branding/discBannerAppearance.ts'
@@ -2423,6 +2424,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         <WorkflowPresentationOutlet workflowId="workflow.disc-layout-presets">
           <DiscLayoutPresetsPanel
             onApplyPreset={handleApplyDiscRolePreset}
+            profiles={discProfileActions({
+              root: applicationLifecycleRoot, rendered: renderedDisc,
+              draftPending: !!geometryReview || (isCustomDiscTemplate && customDimensionFields.some(field => field.messages.length)),
+              geometry: () => ({ guard: getGeometryGuardrailState(), clampText: planDiscTextLayoutClamp }),
+              batch: unstable_batchedUpdates, restoreTemplate: restoreDiscTemplateState,
+              restoreAttachment: activeDiscPreset.restoreActivePresetState, remember: presetHistory.remember,
+              announce: announceStatus,
+            })}
             historyDirection={presetHistory.direction}
             onStepHistory={() => {
               if (finishBackgroundDrag().status !== 'success') return

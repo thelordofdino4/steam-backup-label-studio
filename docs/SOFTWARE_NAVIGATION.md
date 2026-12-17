@@ -1124,3 +1124,20 @@ manual edit when sampling fails. With no source the palette is absent and
 manual colors stay available. For persistence, save the project, load a
 different one, reopen the saved package and export without choosing art
 again. Compare decoded colors and visible geometry with the first export.
+
+### Disc style profiles (#180)
+
+In **Layout Presets**, choose **Save current layout as preset**. Enter a
+unique name, check **Save as a Disc style profile instead** and choose
+**Save**. The first mounted test placed the checkbox after the name,
+interrupting Tab from the name to Save. The option now sits above the name.
+Use Shift+Tab from the name and Space to toggle the option. Tab from the
+name still reaches Save and then Cancel. Leaving it unchecked saves an ordinary layout with placement
+slots. Restart using the same disposable WebView profile and open a
+different Disc. Choose the entry under **Your Disc style profiles**.
+Check the proposed stock before **Apply profile**. Review any settings
+and placements listed. Test **Cancel** before **Confirm changes**, then
+**Undo preset** and **Redo preset**. A stock change alone with no
+placement changes needs no second click. Save and reopen the destination,
+check its own words and artwork and compare decoded PNG pixels, including
+the selected export guides.

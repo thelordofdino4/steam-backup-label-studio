@@ -605,10 +605,13 @@ committed owner after-state remains preview/export truth.
 **TARGET REQUIREMENT —** A future Guided Start flow from issue
 [#17](https://github.com/thelordofdino4/steam-backup-label-studio/issues/17)
 may ask for a Disc template, but it must call this workflow before applying
-Guided/preset steps. A future user style/profile from issue
+Guided/preset steps. A Disc style profile from issue
 [#180](https://github.com/thelordofdino4/steam-backup-label-studio/issues/180)
-may contain a template preference, but applying it must present and authorize a
-geometry plan rather than write template fields directly.
+identifies the proposed stock before Apply. Stock changes use the same
+geometry plan as Template. A stock-only change commits immediately when
+nothing moves. Review lists any affected placements, including hidden ones.
+Changes to style, marks or exported guides can independently need confirmation.
+Cancel preserves the project and history. Undo preset restores the entire edit.
 
 **TARGET REQUIREMENT —** This contract is Disc-only. It does not rename the
 current Case “Template” navigation selector, change `cover`/`tray` compatibility,
@@ -743,7 +746,7 @@ existing owners or add focused modules. It must not expand
 | **CURRENT FACT** | [#168](https://github.com/thelordofdino4/steam-backup-label-studio/issues/168) | Owns role-based preset application; presets remain explicit consumers of committed template geometry. |
 | **CURRENT FACT** | [#281](https://github.com/thelordofdino4/steam-backup-label-studio/issues/281) | Owns Guided slot identity/resolution; geometry changes preserve progress and re-resolve transient definitions without reapplying placements. |
 | **CURRENT FACT** | [#17](https://github.com/thelordofdino4/steam-backup-label-studio/issues/17) | Future Guided Start may invoke, but does not own, template selection/application. |
-| **CURRENT FACT** | [#180](https://github.com/thelordofdino4/steam-backup-label-studio/issues/180) | Future user profiles may propose templates but must not bypass geometry planning/apply. |
+| **CURRENT FACT** | [#180](https://github.com/thelordofdino4/steam-backup-label-studio/issues/180) | Disc profiles use the checked stock and placement plan. |
 | **CURRENT FACT** | [#302](https://github.com/thelordofdino4/steam-backup-label-studio/issues/302) | Export ordering remains separate and consumes committed geometry. |
 | **CURRENT FACT** | [#305](https://github.com/thelordofdino4/steam-backup-label-studio/issues/305) | Exact uncropped image bounds remain an image-owner concern used by geometry adapters, not a reason to duplicate bounds logic here. |
 | **CURRENT FACT** | [#312](https://github.com/thelordofdino4/steam-backup-label-studio/issues/312) | Atomic project-file save is separate from atomic in-memory geometry application. |
