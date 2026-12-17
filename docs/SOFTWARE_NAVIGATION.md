@@ -8,6 +8,25 @@ From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine
 
 The first hosted #306 release check at 900x650 showed all tabs reachable after 640 px of sidebar scroll, with 24 px of older panel text visible above them. The sticky row started at the sidebar content inset. Align the row with the visible top edge and check its bounds after scroll. Starting the next size from Home also revealed the retained disposable project's unsaved-changes dialog. When intentionally replacing that fixture, use its Discard Changes button, then observe the fresh editor before proceeding.
 
+## Case Archive Code (#177)
+
+Open Game Info Logos on Front, Back or Spine. Choose Archive code style.
+QR Code uses Game > Additional metadata > Steam App ID. For Scanner Code
+choose Steam App ID or Archive ID under Code 128 source. Place on Back
+from Front or Spine takes focus to Archive X. Back provides both axes and
+Reset archive position. Move the code clear of other text and artwork.
+Spine shows the same Tray Card. The Cover Sheet has no symbol.
+
+Use Project File to save, load another disposable document, then reopen
+the package. Export the Tray Card with guides off. Compare the saved and
+reopened pixels and decode both symbols independently. Print proof needs
+separate permission and an actual-size scan.
+
+The mounted history fixture caps the stack at four. A fifth edit still
+shows four entries. Compare revisions across a complete slider gesture
+and verify Undo and Redo separately. Both code styles decoded in this
+diagnostic. This does not establish native or paper acceptance.
+
 ## Preview Space and pointer ownership (#298)
 
 Use Home > New Disc or New Case Insert. Keep focus on the tested control while moving the pointer to a noninteractive preview region. Check the viewport while Space is held and again after keyup. In Case, select Spine and Tab to Mirror. In both editors, Label title is under Game > Additional metadata. Test camera movement at a zoom with measured pan room. Verify the actual button state throughout a middle drag and its release. An owned Save As dialog can establish real WebView blur while Space is held on a disposable project.

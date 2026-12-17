@@ -396,6 +396,21 @@ to `template.type: 'caseInsert'` plus `template.variant: 'jewelCase'`. Older
 or sparse shells that used `template.type: 'jewelCase'` are routed and
 normalized as jewel case projects.
 
+The optional Case Archive Code (#177) belongs to
+`caseInsert.templates.tray.archiveCode`. Older projects omit it and open Off.
+The object stores `mode` (off, qr, scanner), the Scanner Code `source` (steam
+or archive), the exact `archiveId` string and numeric `x` and `y` percentages
+of travel inside the Back Panel safe area. Both axes range from 0 to 100.
+Off retains the source, identifier and position. Position reset changes only
+the two percentages. The generated pixels and store URL are derived.
+
+The Steam source reads `metadata.steamAppId` as a positive decimal uint32
+without leading zeroes. A missing key may inherit the imported game's ID
+during legacy normalization. An explicit blank or malformed ID suppresses
+Steam output. A different valid saved ID takes precedence. Archive IDs use
+1 to 24 printable ASCII characters excluding spaces. Invalid input stays
+editable and preflight explains why the symbol is absent.
+
 Case template text blocks and lists accept optional `style.paragraphSpacingPt` (#178).
 Supported positive values are 2, 4, 6, 8 and 12 points. Zero, missing and
 unrecognized values normalize to no extra space and the field is omitted.

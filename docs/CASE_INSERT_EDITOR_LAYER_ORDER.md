@@ -24,6 +24,7 @@ Preview layers currently render in this order:
 10. Case technical marks.
 11. Case text.
 12. Spine content.
-13. Case editor guide overlay.
+13. Back Panel Archive Code, including its opaque white margin, when enabled and valid.
+14. Case editor guide overlay.
 
 The export path should use the same content ordering, then draw optional case export guides after normal content. Guide geometry should continue to come from the rectangular template model and focused case layout helpers, not duplicated CSS.

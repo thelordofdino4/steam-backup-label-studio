@@ -93,6 +93,7 @@ export const CASE_INSERT_EDITOR_LAYER_ORDER = [
   'case-technical-marks',
   'case-text',
   'case-spine-content',
+  'case-archive-code',
   'case-editor-guide-overlay',
   'case-export-guides',
 ] as const
@@ -114,6 +115,7 @@ export const CASE_INSERT_EDITOR_PREVIEW_LAYER_ORDER = [
   'case-technical-marks',
   'case-text',
   'case-spine-content',
+  'case-archive-code',
   'case-editor-guide-overlay',
 ] as const satisfies readonly CaseInsertEditorLayerId[]
 
@@ -134,6 +136,7 @@ export const CASE_INSERT_EDITOR_EXPORT_LAYER_ORDER = [
   'case-technical-marks',
   'case-text',
   'case-spine-content',
+  'case-archive-code',
   'case-export-guides',
 ] as const satisfies readonly CaseInsertEditorLayerId[]
 
@@ -157,6 +160,7 @@ export const CASE_INSERT_EDITOR_LAYER_LABELS: Record<
   'case-technical-marks': 'Case technical marks',
   'case-text': 'Case text',
   'case-spine-content': 'Spine content',
+  'case-archive-code': 'Back Panel archive code',
   'case-editor-guide-overlay': 'Case editor guide overlay',
   'case-export-guides': 'Optional case export guides',
 }

@@ -6,7 +6,7 @@ import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces.ts
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import { updateCaseInsertSteamBannerLockupLayoutField, type CaseInsertSteamBannerLayoutField } from '../caseInsert/steamBanner.ts'
 import type { CaseBannerEdit, CaseMarkChanges } from '../lifecycle/canonicalProject.ts'
-import type { ProjectCaseInsertImageSlot, ProjectCaseInsertSteamBanner } from '../project/projectTypes.ts'
+import type { CaseArchiveCode, ProjectCaseInsertImageSlot, ProjectCaseInsertSteamBanner } from '../project/projectTypes.ts'
 
 import { getJewelCaseSpineEditSides, getJewelCaseSpineSideScopedId } from '../caseInsert/jewelCaseTransitions.ts'
 import type { JewelCaseSpineSide } from '../caseInsert/types.ts'
@@ -62,6 +62,7 @@ export function caseBannerPlacement(state: NormalizedCaseInsertProject['caseInse
 }
 
 type Draft = { key: string; sessionId: string; revision: number } & (
+  { archiveCode: CaseArchiveCode; axis: 'x' | 'y' } |
   { text: TextDraft } | { titlePlacements: Partial<Record<JewelCaseSpineSide, SpineTitlePlacement>>; side: JewelCaseSpineSide } | { banner: BannerDraft } | { pane: Pane; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slot: Slot } | { side: JewelCaseSpineSide; primary?: Primary; collection: 'artworkSlots' | 'logoSlots' | 'markSlots'; slots: SpineSlots }
 )
 
@@ -109,7 +110,9 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot, retir
     }
     const basis = { sessionId: session.id, expectedRevision: edit.revision }
     let result
-    if ('text' in edit) {
+    if ('archiveCode' in edit) {
+      result = root.commitCaseArchiveCode({ ...basis, code: edit.archiveCode })
+    } else if ('text' in edit) {
       result = commitTextOffsets(root, session.id, edit.revision, session.project.caseInsert, edit.text)
     } else if ('titlePlacements' in edit) {
       result = root.commitCaseSpineText({ ...basis, change: { kind: 'title-placement', side: edit.side, sides: edit.titlePlacements } })
@@ -187,6 +190,19 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot, retir
       draft = { ...active, titlePlacements }
       notify()
     },
+    beginArchive(key: string, axis: 'x' | 'y') {
+      const session = current()
+      const archiveCode = session?.project.caseInsert.templates.tray.archiveCode
+      if (!session || live() || !archiveCode || archiveCode.mode === 'off') return false
+      draft = { key, sessionId: session.id, revision: session.revision, archiveCode, axis }
+      return true
+    },
+    updateArchive(key: string, value: number) {
+      const active = live()
+      if (!active || !('archiveCode' in active) || active.key !== key || active.archiveCode[active.axis] === value) return
+      draft = { ...active, archiveCode: { ...active.archiveCode, [active.axis]: value } }
+      notify()
+    },
     beginBanner(key: string, target: CaseBannerLocation, field: CaseInsertSteamBannerLayoutField) {
       const session = current()
       if (!session || live()) return false
@@ -232,7 +248,7 @@ function createCaseArtworkDraft(root: ApplicationLifecycleCompositionRoot, retir
     },
     update(key: string, update: (slot: Slot) => Slot) {
       const active = live()
-      if (!active || 'text' in active || 'banner' in active || 'titlePlacements' in active || active.key !== key) return
+      if (!active || 'archiveCode' in active || 'text' in active || 'banner' in active || 'titlePlacements' in active || active.key !== key) return
       if ('slots' in active) {
         const next = { ...active.slots }
         for (const side of ['left', 'right'] as const) {

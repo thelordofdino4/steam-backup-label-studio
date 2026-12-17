@@ -484,7 +484,17 @@ export type ProjectCaseInsertTextList = {
   style: ProjectCaseInsertTextStyle
 }
 
+export type CaseArchiveCode = {
+  mode: 'off' | 'qr' | 'scanner'
+  source: 'steam' | 'archive'
+  archiveId: string
+  x: number
+  y: number
+}
+
 export type ProjectCaseInsertSurfaceState = {
+  /** Tray only. Absent in older projects and on the Cover. */
+  archiveCode?: CaseArchiveCode
   steamBanner: ProjectCaseInsertSteamBanner
   background: ProjectCaseInsertImageSlot
   titleArtwork: ProjectCaseInsertImageSlot

@@ -1,3 +1,4 @@
+import { resolveArchiveCode } from '../layout/caseArchiveCode.ts'
 import {
   type CaseInsertBrandingSourceCatalog,
 } from '../caseInsert/brandingSlotSources'
@@ -468,6 +469,17 @@ export function createTemplateExportLayerRenderers({
         layout,
         brandingSources,
       ),
+    'case-archive-code': () => {
+      const archive = resolveArchiveCode(activeTemplateState.archiveCode, brandingSources.projectMetadata.steamAppId, layout)
+      if (!archive || !('symbol' in archive)) return
+      const { paper, ink } = archive.symbol
+      context.save()
+      context.fillStyle = '#fff'
+      context.fillRect(paper.x, paper.y, paper.width, paper.height)
+      context.fillStyle = '#000'
+      for (const rect of ink) context.fillRect(rect.x, rect.y, rect.width, rect.height)
+      context.restore()
+    },
     'case-export-guides': () =>
       drawCaseInsertExportGuides(
         context,

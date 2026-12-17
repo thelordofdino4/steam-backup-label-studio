@@ -85,6 +85,15 @@
   background: transparent;
 }
 
+.case-insert-archive-code {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
 .case-insert-guide-layer {
   z-index: 12;
 }

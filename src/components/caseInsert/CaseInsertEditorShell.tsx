@@ -1,3 +1,4 @@
+import { CaseArchiveCodeControls } from './CaseArchiveCodeControls'
 import { ArtworkColorSources, caseColorSources } from '../editor/artworkColorSources'
 import type { MouseEvent, RefObject } from 'react'
 import {
@@ -823,6 +824,16 @@ export function CaseInsertEditorShell({
                   onSelectedTextTargetChange={onSelectedTextTargetChange}
                 />
               ) : null}
+              {section.id === 'game-info-logos' && (
+                <CaseArchiveCodeControls
+                  key={sessionId}
+                  code={caseInsert.templates.tray.archiveCode}
+                  steamAppId={brandingSources.projectMetadata.steamAppId}
+                  surface={activeNavigationSurface}
+                  actions={editor}
+                  onPlace={() => onNavigationSurfaceChange('back')}
+                />
+              )}
             </EditorNavigationRolePanel>
           ))}
         </div>

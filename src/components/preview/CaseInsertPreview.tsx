@@ -1,3 +1,4 @@
+import { resolveArchiveCode } from '../../layout/caseArchiveCode.ts'
 import { useCasePreviewCommands, type CaseMenuOwners } from './useCasePreviewCommands'
 import {
   Fragment,
@@ -182,6 +183,9 @@ export function CaseInsertPreview({
     ),
     [activePaneConfig.surfaceId, caseInsert],
   )
+  const archive = useMemo(() => resolveArchiveCode(
+    activeTemplateState.archiveCode, brandingSources.projectMetadata.steamAppId, layout,
+  ), [activeTemplateState.archiveCode, brandingSources.projectMetadata.steamAppId, layout])
   const commands = useCasePreviewCommands(
     caseInsert, activeTemplatePane, layout, onSelectedTextTargetChange,
     previewTextControlHandlers.onEnabledChange, selectedTextTarget ? undefined : menuOwners,
@@ -306,6 +310,18 @@ export function CaseInsertPreview({
         previewTextControlHandlers={previewTextControlHandlers}
       />
     ),
+    'case-archive-code': archive && 'symbol' in archive ? (
+      <svg
+        className="case-insert-archive-code" role="img"
+        aria-label={'Archive Code: ' + archive.symbol.payload}
+        viewBox={[0, 0, layout.width, layout.height].join(' ')}
+        shapeRendering="crispEdges"
+      >
+        <rect {...archive.symbol.paper} fill="#fff" />
+        <path fill="#000" d={archive.symbol.ink.map(({ x, y, width, height }) =>
+          'M' + x + ' ' + y + 'h' + width + 'v' + height + 'h-' + width + 'Z').join('')} />
+      </svg>
+    ) : null,
     'case-editor-guide-overlay': <CaseInsertGuideOverlay layout={layout} />,
   }
 

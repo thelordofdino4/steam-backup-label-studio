@@ -1,3 +1,4 @@
+import { resolveArchiveCode } from '../layout/caseArchiveCode.ts'
 import { getRenderableLogoSlot } from '../caseInsert/brandingLogoSlots.ts'
 import {
   createCaseInsertPngExportLayout,
@@ -134,7 +135,9 @@ export function buildCaseInsertExportPreflightSummary(params: {
     enabledGuideNames,
   })
 
+  const archive = resolveArchiveCode(templateState.archiveCode, params.brandingSources.projectMetadata.steamAppId, layout)
   const summaryLines = [
+    ...(archive && 'symbol' in archive ? ['Back Panel archive code: ' + archive.symbol.payload] : []),
     `Template: ${paneConfig.label}`,
     `Physical size: ${surface
       ? `${formatMillimeters(surface.widthMm)} x ${formatMillimeters(surface.heightMm)} mm`
@@ -148,6 +151,7 @@ export function buildCaseInsertExportPreflightSummary(params: {
       paneConfig.hasSpine ? params.caseInsert.spine : null,
       params.brandingSources,
       { owner: params.activeTemplatePane, layout },
+      Boolean(archive && 'symbol' in archive),
     )}`,
   ]
 
@@ -229,7 +233,11 @@ function getTemplateSurfaceWarnings(
     )
   }
 
-  if (!surfaceHasVisibleContent(
+  const archive = resolveArchiveCode(templateState.archiveCode, brandingSources.projectMetadata.steamAppId, layout)
+  if (archive && 'warning' in archive) {
+    warnings.push('Archive Code will not print. ' + archive.warning)
+  }
+  if (!(archive && 'symbol' in archive) && !surfaceHasVisibleContent(
     templateState,
     brandingSources,
     { owner: paneId, layout },

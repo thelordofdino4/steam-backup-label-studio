@@ -486,3 +486,21 @@ test('case preflight routes Tray and Spine artwork through shared viewport sampl
   assert.ok(!summary.warnings.some((warning) =>
     warning.startsWith(`${trayArtwork.label} is 100 x 100px`)))
 })
+
+test('Archive Code warnings and printable payload belong only to the Back Panel', () => {
+  const caseInsert = createDefaultProjectJewelCaseState()
+  const brandingSources = createDefaultBrandingSources()
+  const tray = caseInsert.templates.tray
+  tray.archiveCode = { mode: 'scanner', source: 'archive', archiveId: '', x: 100, y: 100 }
+  const summary = (activeTemplatePane: 'cover' | 'tray') =>
+    buildCaseInsertExportPreflightSummary({ caseInsert, activeTemplatePane, brandingSources })
+  assert.match(summary('tray').message, /Archive Code will not print.*archive ID/)
+  assert.doesNotMatch(summary('cover').message, /archive code/i)
+  tray.archiveCode.archiveId = 'ARC-1'
+  assert.match(summary('tray').message, /Back Panel archive code: ARC-1/)
+  assert.doesNotMatch(summary('tray').message, /Tray Card has no visible/)
+  tray.archiveCode.mode = 'qr'
+  assert.match(summary('tray').message, /Archive Code will not print.*Steam App ID/)
+  tray.archiveCode.mode = 'off'
+  assert.doesNotMatch(summary('tray').message, /archive code/i)
+})

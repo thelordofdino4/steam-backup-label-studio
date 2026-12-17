@@ -1,3 +1,5 @@
+import { DEFAULT_ARCHIVE_CODE } from '../caseInsert/archiveCode.ts'
+import type { CaseArchiveCode } from '../project/projectTypes.ts'
 import { createCaseBannerRangeGesture } from './useCaseArtworkDraft.ts'
 import { useCaseArtworkUpload, type LoadCaseArtworkSource } from './useCaseArtworkUpload.ts'
 import { useProjectAsyncWork } from './useProjectAsyncWork.ts'
@@ -885,6 +887,15 @@ export function useCaseInsertTemplateEditor({
   }
 
   return {
+    changeArchiveCode: (fields: Partial<CaseArchiveCode>) => editTemplateArtwork('tray', state => {
+      const { templates } = state
+      const archiveCode = { ...(templates.tray.archiveCode ?? DEFAULT_ARCHIVE_CODE), ...fields }
+      return { ...state, templates: { ...templates, tray: { ...templates.tray, archiveCode } } }
+    }, 'archiveCode'),
+    archiveRangeGesture: (axis: 'x' | 'y') => ({
+      begin: (key: string) => artworkDraft.beginArchive(key, axis),
+      update: artworkDraft.updateArchive, finish: artworkDraft.finish, cancel: artworkDraft.cancel,
+    }),
     handleImageSlotUpload,
     handleUseImageSlotSteamArtwork,
     handleUseImageSlotLocalSteamScreenshot,

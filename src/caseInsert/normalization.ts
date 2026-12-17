@@ -1,3 +1,4 @@
+import { readArchiveCode } from './archiveCode.ts'
 import { getRegisteredCaseMarkAsset } from '../assets/assetManifest.ts'
 import {
   DEFAULT_CASE_INSERT_TEMPLATE_TYPE,
@@ -608,6 +609,7 @@ function normalizeCaseInsertSurfaceState(
   if (!record) {
     return defaults
   }
+  const archiveCode = reservedArtworkViewportOwner === 'tray' ? readArchiveCode(record.archiveCode) : undefined
   const rawArtworkSlots = record.artworkSlots ?? record.artwork
   const artworkSlots = normalizeCaseInsertImageSlotArray(
     rawArtworkSlots,
@@ -618,6 +620,7 @@ function normalizeCaseInsertSurfaceState(
   )
 
   return {
+    ...(archiveCode && { archiveCode }),
     steamBanner: normalizeCaseInsertSteamBanner(
       record.steamBanner,
       'cover',
