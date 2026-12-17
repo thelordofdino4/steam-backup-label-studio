@@ -941,12 +941,18 @@ fn disc_rating_compatibility<'a>(
     }
 }
 
+// A custom choice can precede an upload. Only an empty slot may use
+// the generic fallback identity, never an accepted or incomplete image.
+fn custom_mark_has_image(container: Option<&JsonValue>) -> bool {
+    container.is_some_and(|mark| {
+        mark.get("source").and_then(JsonValue::as_str) == Some("custom")
+            && (member_is_non_null(mark, "customImageDataUrl")
+                || member_is_non_null(mark, "customImageSize"))
+    })
+}
+
 fn disc_media_compatibility(container: Option<&JsonValue>) -> Option<&'static str> {
-    if container
-        .and_then(|value| value.get("source"))
-        .and_then(JsonValue::as_str)
-        == Some("custom")
-    {
+    if custom_mark_has_image(container) {
         return None;
     }
     let value = container.and_then(|value| value.get("value"))?.as_str()?;
@@ -966,6 +972,24 @@ fn disc_media_compatibility(container: Option<&JsonValue>) -> Option<&'static st
         ("dataDisc", "dark") => Some("media:dataDisc:dark"),
         ("installDisc", "light") => Some("media:installDisc:light"),
         ("installDisc", "dark") => Some("media:installDisc:dark"),
+        ("compactDisc", "light") => Some("media:compactDisc:light"),
+        ("compactDisc", "dark") => Some("media:compactDisc:dark"),
+        ("cdDa", "light") => Some("media:cdDa:light"),
+        ("cdDa", "dark") => Some("media:cdDa:dark"),
+        ("cdText", "light") => Some("media:cdText:light"),
+        ("cdText", "dark") => Some("media:cdText:dark"),
+        ("cdG", "light") => Some("media:cdG:light"),
+        ("cdG", "dark") => Some("media:cdG:dark"),
+        ("cdMidi", "light") => Some("media:cdMidi:light"),
+        ("cdMidi", "dark") => Some("media:cdMidi:dark"),
+        ("cdExtra", "light") => Some("media:cdExtra:light"),
+        ("cdExtra", "dark") => Some("media:cdExtra:dark"),
+        ("dvdVideo", "light") => Some("media:dvdVideo:light"),
+        ("dvdVideo", "dark") => Some("media:dvdVideo:dark"),
+        ("bdRom", "light") => Some("media:bdRom:light"),
+        ("bdRom", "dark") => Some("media:bdRom:dark"),
+        ("bluRayPlain", "light") => Some("media:bluRayPlain:light"),
+        ("bluRayPlain", "dark") => Some("media:bluRayPlain:dark"),
         _ => None,
     }
 }
@@ -1019,11 +1043,7 @@ fn technical_compatibility(
     container: Option<&JsonValue>,
     technical: TechnicalKind,
 ) -> Option<&'static str> {
-    if container
-        .and_then(|value| value.get("source"))
-        .and_then(JsonValue::as_str)
-        == Some("custom")
-    {
+    if custom_mark_has_image(container) {
         return None;
     }
     Some(match technical {
@@ -2087,6 +2107,73 @@ mod tests {
             classify_unbound_owner(&retained, AssetOwner::DiscRatingCustom),
             Missing
         );
+    }
+
+    #[test]
+    fn disc_only_media_matches_exact_theme_without_extending_case() {
+        for value in [
+            "compactDisc",
+            "cdDa",
+            "cdText",
+            "cdG",
+            "cdMidi",
+            "cdExtra",
+            "dvdVideo",
+            "bdRom",
+            "bluRayPlain",
+        ] {
+            for theme in ["light", "dark"] {
+                let project = parse_project(&format!(
+                    r#"{{"mediaMark":{{"value":"{value}","theme":"{theme}","source":"placeholder"}}}}"#
+                ));
+                let id = format!("media:{value}:{theme}");
+                assert!(qualified_builtin_matches(
+                    &project,
+                    AssetOwner::DiscMediaCustom,
+                    &id
+                ));
+                assert!(!is_known_mark_compatibility(&id));
+                assert!(!qualified_builtin_matches(
+                    &project,
+                    AssetOwner::DiscMediaCustom,
+                    "media:bluRay"
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn only_empty_custom_disc_marks_can_qualify_as_generic() {
+        for (image, size, eligible) in [
+            ("null", "null", true),
+            ("null", r#"{"width":12,"height":12}"#, false),
+            (r#""data:image/png;base64,AA==""#, "null", false),
+        ] {
+            let card = format!(
+                r#"{{"source":"custom","value":"cdG","customImageSize":{size},"customImageDataUrl":{image}}}"#
+            );
+            let project = parse_project(&format!(
+                r#"{{"mediaMark":{card},"technicalMarks":{{"assets":{{"audio":{card}}},"additionalAssets":{{"audio":[{card}]}}}}}}"#
+            ));
+            assert_eq!(
+                qualified_builtin_matches(&project, AssetOwner::DiscMediaCustom, "media:cdG:light"),
+                eligible
+            );
+            for owner in [
+                AssetOwner::DiscTechnicalPrimary {
+                    technical: TechnicalKind::Audio,
+                },
+                AssetOwner::DiscTechnicalAdditional {
+                    technical: TechnicalKind::Audio,
+                    index: 0,
+                },
+            ] {
+                assert_eq!(
+                    qualified_builtin_matches(&project, owner, "technical:audio"),
+                    eligible
+                );
+            }
+        }
     }
 
     #[test]

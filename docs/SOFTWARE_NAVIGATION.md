@@ -1141,3 +1141,31 @@ and placements listed. Test **Cancel** before **Confirm changes**, then
 placement changes needs no second click. Save and reopen the destination,
 check its own words and artwork and compare decoded PNG pixels, including
 the selected export guides.
+
+### Historical Disc marks and notices (#125)
+
+On a disposable Disc, open **Game Info Logos → Media format mark**. Enable
+the mark, choose a format and theme, then try **Custom image** before
+uploading. In **Technical marks**, select a type, set a label, add a second
+card of that type, hide it and use **Add another** below the cards. Check
+the label, printed artwork and card number separately. Verify **Technology
+→ PC ecosystem** leaves operating system marks alone. In **Additional Text**
+enable Install notes or Custom note. Choose a Steam starter, cancel over
+existing copy, then confirm and test Undo and Redo.
+
+At d4a029dd the package probe saved a blank control but rejected empty
+Custom media and primary technical slots with BuiltInCaptureRequired and
+a repeat with AssetCaptureFailed. The capture and codec now agree on the
+registered fallback when both bytes and size are absent. All three
+reopened retaining Custom. Group Hide restored the two Audio cards and
+their upload. Removing the type and normalizing did not retain the primary
+upload. Use Hide for persistence and test removal separately.
+
+For mounted diagnostics the output fixture rejected ad hoc checkpoint names.
+Use its before/applied pair. Navigate away between formats because another
+visit to the same hash kept the editor open and Home was unavailable.
+Sampling the full PNG missed dark strokes (349 of 712 Compact Disc samples).
+Map preview points into the inner disc excluding the three-pixel outline on
+each edge. All 18 new treatments passed that comparison. For native checks
+save under a fresh name, open a different document, reopen the package,
+check the cards and compare decoded exports before and after Open.

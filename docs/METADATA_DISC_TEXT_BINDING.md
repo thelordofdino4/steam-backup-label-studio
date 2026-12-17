@@ -61,3 +61,16 @@ The contextual ribbon Utilities `Source` card exposes a "Use Game metadata value
 Both live preview and PNG export resolve through `src/project/metadataDiscText.ts`, so metadata-bound text should match between what the user sees and the exported PNG.
 
 If future text elements bind to metadata, add the mapping in `src/project/metadataDiscText.ts`, update save/load normalization if needed, and update this document.
+
+### Disc notice starters (#125)
+
+Enable **Install notes** or **Custom note** in **Additional Text**. Choose a
+starter for activation, a Steam account and internet, Early Access, or
+attribution. Check its wording against the game. Selection previews wording
+only. Confirm replacement or cancel if the role has authored, HTML or
+metadata-supplied copy. Changing project or revision drops the pending choice.
+Applying writes plain text to that role in one checked content edit. Edit
+normally in preview. Undo restores prior copy and formatting. Install notes
+becomes a manual override, leaving the Game metadata intact. Custom note
+remains independent. No import, branding choice or technical label adds a
+notice automatically.

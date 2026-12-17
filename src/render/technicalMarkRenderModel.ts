@@ -32,6 +32,7 @@ export type TechnicalMarkRenderModel = PercentPositionedImageRenderArtifact<
   {
   key: string
   value: TechnicalMarkValue
+  index: number
   assetId: string | null
   asset: ProjectTechnicalMarkAsset
   }
@@ -64,6 +65,7 @@ export function createTechnicalMarkRenderModels(
 
     const model = createPercentPositionedImageRenderArtifact({
       key: assetId ?? value,
+      index: entry.index,
       value,
       assetId,
       asset,

@@ -2,6 +2,9 @@ import { getMediaMarkPlaceholderImageUrl, getRatingBadgePlaceholderImageUrl } fr
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { DISC_MEDIA_MARK_OPTIONS, MEDIA_MARK_OPTIONS } from '../project/mediaMarkCatalog.ts'
+import { normalizeProjectMediaMark } from '../project/projectMediaMark.ts'
+import { addTechnicalMarkAsset, updateTechnicalMarkToggle } from '../project/projectTechnicalMarks.ts'
 import { restoreCaseInsertProjectState } from '../project/projectCaseInsert.ts'
 import { createBlankDiscSavedProject } from '../project/blankDiscProject.ts'
 import { createProjectSnapshot } from '../project/createProjectSnapshot.ts'
@@ -493,4 +496,39 @@ test('real blank Disc no-rating state does not invent an unsupported accepted im
   assert.deepEqual(ratingDecision(), { kind: 'unsupported-nonportable-asset' })
   project.ratingBadge!.customImageDataUrl = DATA_URL
   assert.deepEqual(ratingDecision(), { kind: 'project-owned-data-url' })
+})
+
+test('Disc catalog resolves exact built-in identities after restoration while Case stays unchanged', () => {
+  assert.deepEqual(MEDIA_MARK_OPTIONS.map(({ value }) => value),
+    ['bluRay', 'dvd', 'dvdRom', 'cdRom', 'dataDisc', 'installDisc'])
+  assert.equal(new Set(DISC_MEDIA_MARK_OPTIONS.map(({ value }) => value)).size, 15)
+  const project = createBlankDiscSavedProject()
+  for (const { value } of DISC_MEDIA_MARK_OPTIONS) {
+    for (const theme of ['light', 'dark'] as const) {
+      project.mediaMark = normalizeProjectMediaMark({ value, theme })
+      const plan = createProjectPackageCapturePlan(project)
+      assert.deepEqual(byOwner(plan.captures, 'disc.media.custom')?.decision, {
+        kind: 'qualified-built-in',
+        compatibilityId: value === 'bluRay' ? 'media:bluRay' : `media:${value}:${theme}`,
+      })
+    }
+  }
+})
+
+test('empty Custom preserves the fallback, while incomplete and accepted repeated assets remain protected', () => {
+  const project = createBlankDiscSavedProject()
+  const marks = addTechnicalMarkAsset(updateTechnicalMarkToggle(project.technicalMarks!, 'audio', true), 'audio')
+  project.technicalMarks = marks
+  const primary = marks.assets.audio!
+  const repeat = marks.additionalAssets.audio![0]
+  primary.source = repeat.source = project.mediaMark!.source = 'custom'
+  const capture = () => createProjectPackageCapturePlan(project).captures
+  for (const owner of ['disc.media.custom', 'disc.technical.audio', 'disc.technical.audio.additional.0'] as const) {
+    assert.equal(byOwner(capture(), owner)?.decision.kind, 'qualified-built-in')
+  }
+  repeat.customImageSize = { width: 12, height: 12 }
+  const repeated = () => byOwner(capture(), 'disc.technical.audio.additional.0')?.decision.kind
+  assert.equal(repeated(), 'unsupported-nonportable-asset')
+  repeat.customImageDataUrl = DATA_URL
+  assert.equal(repeated(), 'project-owned-data-url')
 })

@@ -1,3 +1,4 @@
+import { DiscMarkSuggestions } from './DiscMarkSuggestions'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { getTechnicalMarkLayoutSliderRanges } from '../../../layout/discElementSafeZone'
@@ -121,6 +122,9 @@ export function TechnicalMarkSetupControls({
             </div>
           </div>
           <p className="hint">Current technical marks: {currentLabel}. Each selected technical mark has its own image and layout.</p>
+          {discGuideTargets && (
+            <p className="hint">Unchecking a type removes its cards. To keep them, hide the group or individual cards.</p>
+          )}
           {projectTechnicalMarks.values.flatMap((value) => {
             const label = getTechnicalMarkLabel(value)
             const entries = getProjectTechnicalMarkAssetEntries(
@@ -128,7 +132,7 @@ export function TechnicalMarkSetupControls({
               value,
             )
 
-            return entries.map((entry, entryIndex) => {
+            const cards = entries.map((entry, entryIndex) => {
             const { asset, assetId } = entry
             const elementId = assetId ?? value
             const isCustomTechnicalMarkSource = asset.source === 'custom'
@@ -167,6 +171,15 @@ export function TechnicalMarkSetupControls({
                   handleRemoveTechnicalMarkAsset(value, assetId)
                 }}
               >
+                {discGuideTargets && (
+                  <DiscMarkSuggestions
+                    value={value}
+                    title={title}
+                    category={label}
+                    custom={isCustomTechnicalMarkSource && !!asset.customImageDataUrl}
+                    onLabelChange={(name) => handleTechnicalMarkLabelChange(value, name, assetId)}
+                  />
+                )}
                 <EditorMarkImageSourceControls
                   idPrefix={idPrefix}
                   source={asset.source}
@@ -194,9 +207,8 @@ export function TechnicalMarkSetupControls({
                     handleClearTechnicalMarkImage(value, assetId)}
                 >
                   {renderLayoutControls?.(value, label, asset, assetId)}
-                  {entryIndex === entries.length - 1 ? (
+                  {!discGuideTargets && entryIndex === entries.length - 1 ? (
                     <AddTechnicalMarkAssetButton
-                      id={discGuideTargets ? 'disc-technical-add-' + value : undefined}
                       label={label}
                       onClick={() => handleAddTechnicalMarkAsset(value)}
                     />
@@ -205,6 +217,17 @@ export function TechnicalMarkSetupControls({
               </RepeatedVisualElementCard>
             )
             })
+            if (discGuideTargets) {
+              cards.push(
+                <AddTechnicalMarkAssetButton
+                  key={'add-' + value}
+                  id={'disc-technical-add-' + value}
+                  label={label}
+                  onClick={() => handleAddTechnicalMarkAsset(value)}
+                />,
+              )
+            }
+            return cards
           })}
         </>
       )}

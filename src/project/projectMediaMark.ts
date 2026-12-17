@@ -1,3 +1,4 @@
+import { DISC_MEDIA_MARK_OPTIONS } from './mediaMarkCatalog.ts'
 import { getDefaultMediaMarkLayoutForTemplate } from '../layout/discTemplateLayoutDefaults.ts'
 import { setOptionalLayoutFeatureEnabled } from '../editor/optionalVisualFeature.ts'
 import type { DiscTemplate } from '../types/template'
@@ -24,14 +25,7 @@ type MarkLayoutPoint = {
   y: number
 }
 
-export const MEDIA_MARK_OPTIONS: Array<{ value: MediaMarkValue; label: string }> = [
-  { value: 'bluRay', label: 'Blu-ray' },
-  { value: 'dvd', label: 'DVD' },
-  { value: 'dvdRom', label: 'DVD-ROM' },
-  { value: 'cdRom', label: 'CD-ROM' },
-  { value: 'dataDisc', label: 'Data Disc' },
-  { value: 'installDisc', label: 'Install Disc' },
-]
+export { MEDIA_MARK_OPTIONS } from './mediaMarkCatalog.ts'
 
 export const MEDIA_MARK_THEME_OPTIONS: Array<{ value: MediaMarkTheme; label: string }> = [
   { value: 'light', label: 'Light' },
@@ -48,17 +42,11 @@ export const DEFAULT_MEDIA_MARK_LAYOUT: MediaMarkLayout = {
 }
 
 export function getMediaMarkLabel(value: MediaMarkValue) {
-  return MEDIA_MARK_OPTIONS.find((option) => option.value === value)?.label ?? 'Data Disc'
+  return DISC_MEDIA_MARK_OPTIONS.find((option) => option.value === value)?.label ?? 'Data Disc'
 }
 
 export function mediaMarkSupportsTheme(value: MediaMarkValue) {
-  return (
-    value === 'cdRom' ||
-    value === 'dataDisc' ||
-    value === 'dvd' ||
-    value === 'dvdRom' ||
-    value === 'installDisc'
-  )
+  return value !== 'bluRay'
 }
 
 export function createDefaultProjectMediaMark(
@@ -181,7 +169,7 @@ export function resetProjectMediaMarkLayout(
 }
 
 function isMediaMarkValue(value: unknown): value is MediaMarkValue {
-  return MEDIA_MARK_OPTIONS.some((option) => option.value === value)
+  return DISC_MEDIA_MARK_OPTIONS.some((option) => option.value === value)
 }
 
 function isMediaMarkTheme(value: unknown): value is MediaMarkTheme {

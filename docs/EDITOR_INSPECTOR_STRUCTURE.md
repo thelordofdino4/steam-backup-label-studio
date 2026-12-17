@@ -6,6 +6,37 @@
 > Authority: SDD and feature contracts retain domain/renderer authority; this document describes presentation structure.
 > Baseline: integrated main `923f7b7fcbfa6569439e26ba049c265816a1db65`, with #301's role cleanup.
 
+## Disc mark catalog (#125)
+
+In **Game Info Logos**, use **Media format mark** for a generic medium.
+The CD group offers Compact Disc, CD-DA, CD-ROM, CD TEXT, CD-G, CD-MIDI
+and CD EXTRA. DVD offers DVD, DVD-ROM and DVD Video. Blu-ray has the
+original mark, Blu-ray (plain) and BD-ROM. Other contains Data Disc and
+Install Disc. Use Light or Dark except on the original Blu-ray. New
+artwork is original lettering and disc geometry stored under
+`src/assets/media-format`. See the [asset registry](PROJECT_PACKAGE_BUILT_IN_REGISTRY_V1.json).
+
+Use **Technical marks** for independently editable cards. Choose a category,
+then a label suggestion or type your own. **Add another** stays at category
+level, reachable even with the last card hidden. Unchecking a type removes
+it from the selected set. Hide the group or card to keep it across Open.
+
+| Card | Disc label suggestions | More typical on packaging, in manuals or in credits |
+| --- | --- | --- |
+| Audio | Dolby Digital, Dolby Digital 5.1, DTS, DTS 2.0 + Digital Out | |
+| Surround | Dolby Surround, Dolby Pro Logic, Dolby Pro Logic II, DTS Digital Surround | |
+| Codec | | Bink Video, DivX, DivX Certified |
+| Middleware | | Miles Sound System, Granny Animation, FMOD Studio, CRIWARE, Havok, Havok Physics, Havok Navigation, Havok Cloth, Wwise |
+| Technology | DirectX, DirectX Technology, THX, THX Certified Game | PhysX by NVIDIA, Unreal Engine, Unreal Technology, Unity |
+| Technology → PC ecosystem | Games for Windows, Games for Windows - LIVE | |
+
+A suggestion names the card only. The five generic technical designs are
+unchanged. To print specific artwork choose **Custom image** and upload an
+image you have permission to use. No official logo pack is supplied. PC
+ecosystem labels never change operating system marks. Steam retail branding
+remains in Steam Branding. Use [Additional Text](METADATA_DISC_TEXT_BINDING.md#disc-notice-starters-125)
+for editable notices. The catalog does not change the ribbon or Case.
+
 ## Hierarchy audit
 
 An expansion step means a native `details` disclosure, not an arbitrary React component or DOM ancestor. Top-level Project File, Export Options, Game, Template, and Guide Legend workflow owners are outside the role inspector. Case surface tabs remain owned by `EditorNavigationShell`; #306 retains its native layout review gate.

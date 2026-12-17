@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120" viewBox="0 0 300 120">
+  <title>Blu-ray (plain)</title>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
+    <circle cx="41" cy="60" r="34" stroke-width="6"/>
+    <circle cx="41" cy="60" r="9" stroke-width="5"/>
+    <path d="M19 60A22 22 0 0 1 41 38M63 60A22 22 0 0 1 41 82" stroke-width="4"/>
+    <g transform="translate(91.53 44.86) scale(3.029)">
+      <path transform="translate(0 0)" d="M0 0V10H4.4C8 10 8 5 4.4 5H0M0 0H4C7.4 0 7.4 5 4 5"/>
+      <path transform="translate(10 0)" d="M0 0V10H7"/>
+      <path transform="translate(20 0)" d="M0 0V6.5A3.5 3.5 0 0 0 7 6.5V0"/>
+      <path transform="translate(30 0)" d="M1 5H6"/>
+      <path transform="translate(40 0)" d="M0 10V0H4A2.8 2.8 0 0 1 4 5.6H0M3.5 5.6L7 10"/>
+      <path transform="translate(50 0)" d="M0 10L3.5 0 7 10M1.4 6H5.6"/>
+      <path transform="translate(60 0)" d="M0 0L3.5 5.6 7 0M3.5 5.6V10"/>
+    </g>
+  </g>
+</svg>

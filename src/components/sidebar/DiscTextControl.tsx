@@ -1,3 +1,4 @@
+import { DiscNoticeStarter } from './text/DiscNoticeStarter'
 import type { Ref } from 'react'
 import {
   getDiscTextLabel,
@@ -24,6 +25,11 @@ type DiscTextControlProps = TextPanelProps & {
 export function DiscTextControl({
   enableControlRef,
   textKey: key,
+  discTextValues,
+  metadataBoundDiscTextValues,
+  noticeBasis,
+  noticeHtmlSources,
+  handleDiscTextContentChange,
   discTextSettings,
   discTextLayout,
   projectDiscNumberArtwork,
@@ -129,6 +135,14 @@ export function DiscTextControl({
             </div>
           ) : null}
 
+          {(key === 'installNotes' || key === 'customNote') && (
+            <DiscNoticeStarter
+              key={noticeBasis}
+              role={controlLabel}
+              hasCopy={!!(discTextValues[key] || metadataBoundDiscTextValues[key] || noticeHtmlSources[key])}
+              onApply={(value) => handleDiscTextContentChange(key, value)}
+            />
+          )}
           {sidebarTarget.supportsContextualEditor ? (
             <div
               className="editor-control-group"

@@ -528,6 +528,9 @@ export function useDiscTextState({
       key,
       nextInputUpdate,
       getDiscTextInputUpdateRenderedContent(key, nextInputUpdate),
+      key === 'installNotes' || key === 'customNote'
+        ? { htmlSources: setDiscTextHtmlEnabled(discTextHtmlSources, key, false, value) }
+        : undefined,
     )
   }
 
@@ -1120,6 +1123,7 @@ export function useDiscTextState({
     planDiscMetadataTextLayouts,
     handleDiscTextToggle,
     handleDiscTextPreviewEditStart,
+    noticeBasis: `${renderedSession?.id}:${renderedSession?.revision}`,
     handleDiscTextContentChange,
     handleDiscTextContentModeChange,
     handleDiscTextInlineDraftChange,
