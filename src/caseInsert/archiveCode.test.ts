@@ -5,6 +5,7 @@ import { createLoadedProjectSession } from '../lifecycle/projectSession.ts'
 import { resolveArchiveCode } from '../layout/caseArchiveCode.ts'
 import { createBlankJewelCaseSavedProject, normalizeSavedCaseInsertProject } from '../project/caseInsertProjectAdapters.ts'
 import { archivePayload, DEFAULT_ARCHIVE_CODE } from './archiveCode.ts'
+import { getCaseInsertGuideLineWidth } from './guideStyles.ts'
 import { createCaseInsertPngExportLayout } from './exportLayout.ts'
 import { validateCapturedCasePresetAggregate } from './presetAggregateIdentity.ts'
 
@@ -46,8 +47,10 @@ test('archive quiet zones, extremes and deterministic sizing stay inside the saf
         assert.ok(result && 'symbol' in result)
         assert.deepEqual(resolveArchiveCode(code, '4294967295', layout), result)
         const { ink, paper } = result.symbol
-        assert.ok(paper.x >= safe.x && paper.y >= safe.y)
-        assert.ok(paper.x + paper.width <= safe.x + safe.width && paper.y + paper.height <= safe.y + safe.height)
+        const stroke = getCaseInsertGuideLineWidth(layout)
+        assert.ok(paper.x >= safe.x + stroke && paper.y >= safe.y + stroke)
+        assert.ok(paper.x + paper.width <= safe.x + safe.width - stroke)
+        assert.ok(paper.y + paper.height <= safe.y + safe.height - stroke)
         const pitch = Math.min(...ink.map(rect => rect.width))
         const padding = pitch * (code.mode === 'qr' ? 4 : 10)
         assert.ok(pitch >= 3)

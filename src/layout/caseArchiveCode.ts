@@ -1,4 +1,5 @@
 import JsBarcode from 'jsbarcode'
+import { getCaseInsertGuideLineWidth } from '../caseInsert/guideStyles.ts'
 import qrCode from 'qrcode-generator'
 import { archivePayload } from '../caseInsert/archiveCode.ts'
 import type { CaseArchiveCode } from '../project/projectTypes.ts'
@@ -61,12 +62,14 @@ export function resolveArchiveCode(
   const { pitch, rowHeight, rows, columns, padX, padY, dark } = grid
   const width = columns * pitch + 2 * padX
   const height = rows * rowHeight + 2 * padY
-  // Position measures available travel so neither extreme can clip the symbol.
-  const dx = safe.width - width - 2
-  const dy = safe.height - height - 2
+  // The guide stroke is inside the safe rect. Reserve it even when the
+  // guides are hidden so enabling them never moves or marks the quiet zone.
+  const inset = getCaseInsertGuideLineWidth(layout)
+  const dx = safe.width - width - 2 * inset
+  const dy = safe.height - height - 2 * inset
   if (dx < 0 || dy < 0) return { warning: 'The code and its white margin do not fit the Back Panel.' }
-  const x = Math.round(safe.x + 1 + dx * code.x / 100)
-  const y = Math.round(safe.y + 1 + dy * code.y / 100)
+  const x = Math.round(safe.x + inset + dx * code.x / 100)
+  const y = Math.round(safe.y + inset + dy * code.y / 100)
   const ink: JewelCasePixelRect[] = []
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < columns;) {

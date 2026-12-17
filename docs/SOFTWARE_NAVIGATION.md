@@ -15,6 +15,9 @@ QR Code uses Game > Additional metadata > Steam App ID. For Scanner Code
 choose Steam App ID or Archive ID under Code 128 source. Place on Back
 from Front or Spine takes focus to Archive X. Back provides both axes and
 Reset archive position. Move the code clear of other text and artwork.
+At the position limits, inspect the white margin next to the safe guide.
+The initial 1 px inset allowed the guide to intrude by 3 px at 300 DPI.
+Reserve its full stroke even when guides are off, then check both extremes.
 Spine shows the same Tray Card. The Cover Sheet has no symbol.
 
 Use Project File to save, load another disposable document, then reopen
