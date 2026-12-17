@@ -18,6 +18,7 @@ import {
   getCaseInsertTextLayoutWidth,
 } from '../caseInsert/textLayout.ts'
 import {
+  caseInsertParagraphSpacingPx,
   getCaseInsertLayoutFontSizePx,
   type CaseInsertTextSizeRole,
 } from '../caseInsert/textSizing.ts'
@@ -358,6 +359,7 @@ export function getJewelCaseFrontTextBlockPreviewLayout(
       maxLines: CASE_INSERT_TEXT_BLOCK_MAX_LINES,
       paddingRatio: getCaseInsertTextLayoutPaddingRatio(textBlock.style),
       paintSlackPx: getCaseInsertTextPaintSlackPx(textBlock.style, fontSizePx),
+      paragraphSpacingPx: caseInsertParagraphSpacingPx(textBlock.style.paragraphSpacingPt),
       richText: isHtmlTextEnabled(textBlock)
         ? getRenderableRichTextDocument(textBlock, textBlock.value)
         : undefined,

@@ -6,6 +6,7 @@ import {
 import {
   CASE_INSERT_TEXT_CONTRAST_OPTIONS,
   CASE_INSERT_TEXT_FONT_OPTIONS,
+  CASE_PARAGRAPH_SPACING_PT,
   CASE_INSERT_TEXT_STYLE_PRESETS,
   type CaseInsertTextContrastMode,
   type CaseInsertTextFontFamily,
@@ -374,6 +375,15 @@ export function createCaseInsertInlineTextEditorControls({
         },
         onChange: handleInlineSizeChange,
       },
+      paragraphSpacing: target.scope === 'templateTextBlock' || target.scope === 'templateTextList'
+        ? {
+            label: CONTEXTUAL_TEXT_CONTROL_LABELS.paragraphSpacing,
+            ariaLabel: 'Gap between paragraphs (pt)',
+            options: CASE_PARAGRAPH_SPACING_PT.map(pt => ({ label: String(pt) + ' pt', value: String(pt) })),
+            value: String(style.paragraphSpacingPt ?? 0),
+            onChange: (value) => handlers.onStyleChange(target, 'paragraphSpacingPt', Number(value)),
+          }
+        : undefined,
       alignment: align
         ? {
             label: CONTEXTUAL_TEXT_CONTROL_LABELS.alignment,

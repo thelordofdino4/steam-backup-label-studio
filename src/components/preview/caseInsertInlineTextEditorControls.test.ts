@@ -153,6 +153,8 @@ test('case insert contextual controls expose migrated text block properties', ()
   assert.equal(controls.deleteAction?.label, 'Delete')
   assert.equal(controls.deleteAction?.ariaLabel, 'Delete Title')
 
+  assert.equal(controls.text?.paragraphSpacing?.value, '0')
+  controls.text?.paragraphSpacing?.onChange('6')
   controls.text?.alignment?.onChange('right')
   controls.text?.bold?.onChange(false)
   controls.text?.italic?.onChange(true)
@@ -168,6 +170,7 @@ test('case insert contextual controls expose migrated text block properties', ()
     'reset-style',
     'style-preset:metallic',
     'layout-preset:cover-top-center',
+    'style:paragraphSpacingPt:6',
     'align:right',
     'style:bold:false',
     'style:italic:true',

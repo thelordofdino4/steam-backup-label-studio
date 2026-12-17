@@ -13,7 +13,7 @@ import { act, createElement as h, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ContextualTextRibbonHost } from '/src/components/preview/ContextualTextRibbon.tsx'
 import { InlinePreviewTextEditorRibbon } from '/src/components/preview/inlinePreviewTextEditorRibbon.tsx'
-import { DISC_TEXT_CONTRAST_OPTIONS } from '/src/discText/styles.ts'
+import { DISC_TEXT_CONTRAST_OPTIONS, DISC_TEXT_FONT_OPTIONS } from '/src/discText/styles.ts'
 import { CASE_INSERT_TEXT_CONTRAST_OPTIONS } from '/src/caseInsert/textStyles.ts'
 import { createDefaultDiscTextLayout } from '/src/discText/index.ts'
 import { createDefaultDiscTextStyle } from '/src/discText/styles.ts'
@@ -70,7 +70,7 @@ function Fixture() {
   const [sourceDraft, setSourceDraft] = useState('<p>Example text</p>')
   window.__contrast = {
     setTargetKind, setMeasurementsOnly, setSpacing, setWidth, setMixed, setExpanded, setEnabled, setOpacity, setTab, setCurved, options: DISC_TEXT_CONTRAST_OPTIONS,
-    caseOptions: CASE_INSERT_TEXT_CONTRAST_OPTIONS, value: () => value,
+    fonts: DISC_TEXT_FONT_OPTIONS, caseOptions: CASE_INSERT_TEXT_CONTRAST_OPTIONS, value: () => value,
     calls: window.__calls ??= [],
   }
   const selectControl = (label, values) => ({ label, value: values[0], options: values.map(value => ({ value, label: value })), onChange: noop })
@@ -703,5 +703,53 @@ test('point preset popup trigger commits through the visible number field', asyn
     await page.getByRole('button', { name: 'Done', exact: true }).focus()
     assert.equal(await readout.inputValue(), value)
     assert.equal(await readout.evaluate(node => getComputedStyle(node).color === 'rgba(0, 0, 0, 0)'), false)
+  }
+})
+
+test('Case paragraph selects stay separate and reachable inside the existing card', async () => {
+  for (const width of [519, 1200, 1600]) {
+    await page.evaluate(size => {
+      window.__contrast.setTargetKind('case-tray')
+      window.__contrast.setWidth(size)
+      window.__contrast.setTab('text')
+    }, width)
+    const alignment = page.getByRole('combobox', { name: /^align$/i })
+    const gap = page.getByRole('combobox', { name: 'Gap between paragraphs (pt)' })
+    await alignment.focus({ timeout: 4000 })
+    await page.keyboard.press('Tab')
+    assert.ok(await gap.evaluate(el => document.activeElement === el))
+    const first = await alignment.boundingBox(), second = await gap.boundingBox()
+    assert.ok(first.y + first.height <= second.y)
+    assert.equal(first.width, second.width)
+    assert.ok(await gap.evaluate(el => {
+      const group = el.closest('[data-ribbon-group]').getBoundingClientRect()
+      const rect = el.getBoundingClientRect()
+      return rect.bottom <= group.bottom + 1 && rect.right <= group.right + 1
+    }))
+  }
+})
+
+test('CSS and Canvas use matching advances with missing primary families', async () => {
+  const results = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    const span = document.createElement('span')
+    span.style.cssText = 'position:absolute;white-space:pre;font:32px serif;letter-spacing:normal'
+    span.textContent = 'Field Notes 037'
+    document.body.appendChild(span)
+    const rows = window.__contrast.fonts.map(({ cssFamily, canvasFamily, label }) => {
+      const missing = '"SBLS unavailable test face", '
+      span.style.fontFamily = missing + cssFamily
+      ctx.font = '32px ' + missing + canvasFamily
+      const fallback = ctx.measureText(span.textContent).width
+      ctx.font = '32px ' + canvasFamily
+      return { label, fallback, canvas: ctx.measureText(span.textContent).width, css: span.getBoundingClientRect().width }
+    })
+    span.remove()
+    return rows
+  })
+  assert.ok(results.length >= 11)
+  for (const row of results) {
+    assert.equal(row.fallback, row.canvas, row.label)
+    assert.ok(Math.abs(row.css - row.canvas) < 1, JSON.stringify(row))
   }
 })

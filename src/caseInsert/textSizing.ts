@@ -108,6 +108,10 @@ export function normalizeCaseInsertFontSizePt(
     : normalizedFallback
 }
 
+export function caseInsertParagraphSpacingPx(spacingPt = 0) {
+  return spacingPt * DEFAULT_TEMPLATE_EXPORT_DPI / 72
+}
+
 export function caseInsertFontSizePtToExportPx(
   fontSizePt: number,
   exportDpi = DEFAULT_TEMPLATE_EXPORT_DPI,

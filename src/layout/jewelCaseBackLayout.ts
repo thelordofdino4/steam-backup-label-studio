@@ -19,6 +19,7 @@ import {
   getCaseInsertTextLayoutWidth,
 } from '../caseInsert/textLayout.ts'
 import {
+  caseInsertParagraphSpacingPx,
   getCaseInsertLayoutFontSizePx,
   type CaseInsertTextSizeRole,
 } from '../caseInsert/textSizing.ts'
@@ -260,6 +261,7 @@ function getTextLayoutFromConfig(
       maxLines: CASE_INSERT_TEXT_BLOCK_MAX_LINES,
       paddingRatio: getCaseInsertTextLayoutPaddingRatio(textBlock.style),
       paintSlackPx: getCaseInsertTextPaintSlackPx(textBlock.style, fontSizePx),
+      paragraphSpacingPx: caseInsertParagraphSpacingPx(textBlock.style.paragraphSpacingPt),
       richText: isHtmlTextEnabled(textBlock)
         ? getRenderableRichTextDocument(textBlock, textBlock.value)
         : undefined,
@@ -532,6 +534,8 @@ export function getJewelCaseBackTextListPreviewLayout(
       maxLines: CASE_INSERT_TEXT_LIST_MAX_LINES,
       paddingRatio: getCaseInsertTextLayoutPaddingRatio(textList.style),
       paintSlackPx: getCaseInsertTextPaintSlackPx(textList.style, fontSizePx),
+      plainFeatureList: !htmlDocument,
+      paragraphSpacingPx: caseInsertParagraphSpacingPx(textList.style.paragraphSpacingPt),
       richText: htmlDocument ?? undefined,
       text: htmlDocument?.plainText ?? items.map((item) => `• ${item}`).join('\n'),
       verticalAlign: 'center',

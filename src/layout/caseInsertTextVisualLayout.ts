@@ -28,6 +28,7 @@ import {
   rectsOverlap,
 } from './caseInsertTextSegments.ts'
 import {
+  type CaseInsertWrapOptions,
   wrapRichTextDocumentLines,
   wrapRichTextDocumentLinesBySegments,
 } from './caseInsertTextRichWrapping.ts'
@@ -120,6 +121,8 @@ export type CaseInsertTextVisualLayoutOptions = {
   measureTextInk?: CaseInsertTextInkMeasureFunction
   paddingRatio?: number
   paintSlackPx?: number
+  paragraphSpacingPx?: number
+  plainFeatureList?: boolean
   richText?: RichTextDocument
   text: string
   uppercase?: boolean
@@ -373,13 +376,7 @@ function wrapRichTextDocumentWithAvoidance({
   verticalAlign?: 'center' | 'top'
   maxLines: number
   avoidanceRegions: CaseInsertTextAvoidanceRegion[]
-  options: {
-    baseFontStyle: 'normal' | 'italic'
-    baseFontWeight: number
-    fontFamily: string
-    fontSizePx: number
-    measureText: CaseInsertTextMeasureFunction
-  }
+  options: CaseInsertWrapOptions
 }) {
   let lines = wrapRichTextDocumentLines(
     document,
@@ -393,6 +390,7 @@ function wrapRichTextDocumentWithAvoidance({
     padding,
     innerHeight,
     lineCount: Math.max(1, lines.length),
+    paragraphOffsets: lines.map(line => line.paragraphOffsetPx),
     lineHeightPx,
     align,
     verticalAlign,
@@ -404,7 +402,7 @@ function wrapRichTextDocumentWithAvoidance({
     const anchorX = segment
       ? getLineSegmentAnchorX(segment, align)
       : getTextAlignX(reservedBounds, align, padding)
-    const horizontalBounds = getLineHorizontalBounds(anchorX, align, line.width)
+    const horizontalBounds = getLineHorizontalBounds(anchorX + line.indentPx, align, line.width)
 
     return {
       x: horizontalBounds.left,
@@ -437,6 +435,7 @@ function wrapRichTextDocumentWithAvoidance({
       padding,
       innerHeight,
       lineCount: Math.max(1, lines.length),
+      paragraphOffsets: lines.map(line => line.paragraphOffsetPx),
       lineHeightPx,
       align,
       verticalAlign,
@@ -473,6 +472,7 @@ function wrapRichTextDocumentWithAvoidance({
       padding,
       innerHeight,
       lineCount: Math.max(1, lines.length),
+      paragraphOffsets: lines.map(line => line.paragraphOffsetPx),
       lineHeightPx,
       align,
       verticalAlign,
@@ -535,7 +535,11 @@ export function getCaseInsertTextVisualLayout(
       ? options.maxAvoidanceExtraLines ?? DEFAULT_AVOIDANCE_EXTRA_LINES
       : 0
   )
+  const useStructuredLines = Boolean(options.richText || options.plainFeatureList || options.paragraphSpacingPx)
   const richOptions = {
+    hangingLists: options.align === 'left',
+    plainFeatureList: options.plainFeatureList,
+    paragraphSpacingPx: options.paragraphSpacingPx,
     baseFontStyle: fontStyle,
     baseFontWeight: fontWeight,
     baseFontSizePt: caseInsertExportPxToFontSizePt(options.fontSizePx),
@@ -543,7 +547,7 @@ export function getCaseInsertTextVisualLayout(
     fontSizePx: options.fontSizePx,
     measureText,
   }
-  const richAvoidanceResult = options.richText && avoidanceRegions.length > 0
+  const richAvoidanceResult = useStructuredLines && avoidanceRegions.length > 0
     ? wrapRichTextDocumentWithAvoidance({
         document: renderedDocument,
         reservedBounds,
@@ -557,7 +561,7 @@ export function getCaseInsertTextVisualLayout(
         options: richOptions,
       })
     : null
-  const avoidanceResult = !options.richText && avoidanceRegions.length > 0
+  const avoidanceResult = !useStructuredLines && avoidanceRegions.length > 0
     ? wrapCaseInsertTextLinesWithAvoidance({
         text: renderedText,
         reservedBounds,
@@ -573,7 +577,7 @@ export function getCaseInsertTextVisualLayout(
       })
     : null
   const richLines = richAvoidanceResult?.lines ??
-    (options.richText
+    (useStructuredLines
       ? wrapRichTextDocumentLines(
           renderedDocument,
           innerWidth,
@@ -590,12 +594,15 @@ export function getCaseInsertTextVisualLayout(
       measureText,
     )
   const visibleLines = lines.slice(0, maxLineCount)
-  const contentHeight = visibleLines.length * options.lineHeightPx
+  const paragraphOffsets = richLines?.map(line => line.paragraphOffsetPx)
+  const contentHeight = visibleLines.length * options.lineHeightPx +
+    (paragraphOffsets?.[visibleLines.length - 1] ?? 0)
   const startY = getTextLayoutStartY({
     reservedBounds,
     padding,
     innerHeight,
     lineCount: visibleLines.length,
+    paragraphOffsets,
     lineHeightPx: options.lineHeightPx,
     verticalAlign: options.verticalAlign,
   })
@@ -613,10 +620,10 @@ export function getCaseInsertTextVisualLayout(
     const lineSegment =
       richAvoidanceResult?.lineSegments[index] ??
       avoidanceResult?.lineSegments[index]
-    const lineX = lineSegment
+    const lineX = (lineSegment
       ? getLineSegmentAnchorX(lineSegment, options.align)
-      : anchorX
-    const lineY = lineSegment?.y ?? startY + index * options.lineHeightPx
+      : anchorX) + (richLine?.indentPx ?? 0)
+    const lineY = lineSegment?.y ?? startY + index * options.lineHeightPx + (richLine?.paragraphOffsetPx ?? 0)
     const horizontalBounds = getLineHorizontalBounds(
       lineX,
       options.align,

@@ -22,6 +22,7 @@ export type CaseInsertTextLayout = {
   reservedBounds?: JewelCasePixelRect
   fontSizePx: number
   lineHeightPx: number
+  lines?: readonly { y: number }[]
 }
 
 export type CaseInsertTextFitEstimate = {
@@ -110,7 +111,11 @@ export function estimateCaseInsertTextFit(
   const padding = Math.max(2, Math.round(layout.fontSizePx * 0.55))
   const innerWidth = Math.max(1, layout.bounds.width - padding * 2)
   const innerHeight = Math.max(1, layout.bounds.height - padding * 2)
-  const maxLines = Math.max(1, Math.floor(innerHeight / layout.lineHeightPx))
+  const lines = layout.lines
+  const gaps = lines?.length
+    ? Math.max(0, lines[lines.length - 1].y - lines[0].y - (lines.length - 1) * layout.lineHeightPx)
+    : 0
+  const maxLines = Math.max(1, Math.floor((innerHeight - gaps) / layout.lineHeightPx))
   const averageCharacterWidth = Math.max(1, layout.fontSizePx * 0.56)
   const maxCharactersPerLine = Math.max(
     1,

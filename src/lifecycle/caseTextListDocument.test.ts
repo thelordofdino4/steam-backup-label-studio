@@ -300,3 +300,38 @@ test('Case list layout edits freeze the complete placement and preserve old cont
     content: { ...oldContent, items: ['Updated bullet'] } }), 'committed')
   assert.equal(read().project.caseInsert.templates.tray.textLists[0].layout, committed)
 })
+
+test('Case paragraph spacing is a checked list style with one reversible history entry', () => {
+  const project = createBlankJewelCaseSavedProject()
+  const root = createApplicationLifecycleCompositionRoot({ initialState: createLoadedProjectSession({
+    sessionId: 'case-spacing', currentPath: 'list.sbls', persistenceFormat: 'sbls-package-v1', project,
+  }), caseHistoryLimit: 4 })
+  const read = () => {
+    const session = root.getLifecycleState().activeSession
+    assert.ok(session?.kind === 'caseInsert')
+    return session
+  }
+  const before = read()
+  const list = before.project.caseInsert.templates.tray.textLists[0]
+  const edit = (paragraphSpacingPt: number) => root.commitCaseTextListContent({
+    sessionId: before.id, expectedRevision: before.revision, pane: 'tray', id: list.id,
+    content: { ...caseTextListContent(list), style: { ...list.style, paragraphSpacingPt } },
+  })
+  assert.equal(edit(99), 'invalid')
+  assert.equal(read(), before)
+  assert.equal(edit(6), 'committed')
+  assert.equal(read().project.caseInsert.templates.tray.textLists[0].style.paragraphSpacingPt, 6)
+  assert.equal(edit(4), 'stale')
+  assert.equal(root.getStateSnapshot().caseHistory?.past.length, 1)
+  const step = (direction: 'undo' | 'redo') => root.stepCaseDocumentHistory({
+    sessionId: before.id, expectedGeneration: root.getStateSnapshot().generation, direction,
+  })
+  assert.equal(step('undo'), 'committed')
+  assert.deepEqual(read().project.caseInsert.templates.tray.textLists[0], list)
+  const snapshot = root.getStateSnapshot()
+  if (snapshot.caseSteamProjectionPending) root.acknowledgeCaseSteamProjection({
+    sessionId: before.id, expectedGeneration: snapshot.generation, document: read().project,
+  })
+  assert.equal(step('redo'), 'committed')
+  assert.equal(read().project.caseInsert.templates.tray.textLists[0].style.paragraphSpacingPt, 6)
+})

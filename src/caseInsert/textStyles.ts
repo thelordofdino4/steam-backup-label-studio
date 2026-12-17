@@ -12,19 +12,20 @@ import {
   normalizeDiscTextStyle,
   type DiscTextContrastMode,
   type DiscTextFontFamily,
-  type DiscTextStyle,
   type DiscTextStyleField,
   type DiscTextStyleValue,
 } from '../discText/styles.ts'
 import type {
   ProjectCaseInsertTextSource,
+  ProjectCaseInsertTextStyle,
 } from '../project/projectTypes.ts'
 import {
   getCaseInsertTextBlockDiscKey,
 } from './textContent.ts'
 
-export type CaseInsertTextStyle = DiscTextStyle
-export type CaseInsertTextStyleField = DiscTextStyleField
+export const CASE_PARAGRAPH_SPACING_PT = [0, 2, 4, 6, 8, 12] as const
+export type CaseInsertTextStyle = ProjectCaseInsertTextStyle
+export type CaseInsertTextStyleField = DiscTextStyleField | 'paragraphSpacingPt'
 export type CaseInsertTextStyleValue = DiscTextStyleValue
 export type CaseInsertTextFontFamily = DiscTextFontFamily
 export type CaseInsertTextContrastMode = DiscTextContrastMode
@@ -220,10 +221,14 @@ export function normalizeCaseInsertTextStyle(
   role: CaseInsertTextStyleRole,
   style?: Partial<CaseInsertTextStyle>,
 ): CaseInsertTextStyle {
-  return normalizeDiscTextStyle(ROLE_TO_DISC_TEXT_KEY[role], {
+  const normalized = normalizeDiscTextStyle(ROLE_TO_DISC_TEXT_KEY[role], {
     ...createDefaultCaseInsertTextStyle(role),
     ...(style ?? {}),
   })
+  const paragraphSpacingPt = CASE_PARAGRAPH_SPACING_PT.find(pt => pt === style?.paragraphSpacingPt)
+  return paragraphSpacingPt && role !== 'spine'
+    ? { ...normalized, paragraphSpacingPt }
+    : normalized
 }
 
 export function updateCaseInsertTextStyleField(

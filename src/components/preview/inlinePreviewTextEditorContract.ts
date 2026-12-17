@@ -96,6 +96,7 @@ export type InlinePreviewTextEditorOption<T extends string = string> = {
 }
 
 export type InlinePreviewTextEditorSelectControl<T extends string = string> = {
+  ariaLabel?: string
   label: string
   options: readonly InlinePreviewTextEditorOption<T>[]
   value: T
@@ -198,6 +199,7 @@ export type InlinePreviewTextEditorControls = {
   }
   text?: {
     alignment?: InlinePreviewTextEditorSelectControl
+    paragraphSpacing?: InlinePreviewTextEditorSelectControl
     bold?: InlinePreviewTextEditorToggleControl
     bulletedList?: InlinePreviewTextEditorToggleControl
     fontFamily?: InlinePreviewTextEditorSelectControl

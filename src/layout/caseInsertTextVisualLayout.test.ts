@@ -357,3 +357,54 @@ test('case insert editable height grows after the second wrapped line', () => {
     'alpha beta gamma delta epsilon zeta',
   )
 })
+
+test('Case paragraph gaps separate source lines, hanging wraps keep normal leading', () => {
+  const richText = parseHtmlText('<b>Heading</b><br>Body<ul><li>abc def ghi jkl</li><li>End</li></ul>')
+  const layout = getCaseInsertTextVisualLayout({ ...reservedBounds, width: 9 }, {
+    align: 'left', fontSizePx: 10, lineHeightPx: 12, paddingRatio: 0,
+    text: richText.plainText, richText, paragraphSpacingPx: 5,
+    measureText: measureTextAsCharacters, verticalAlign: 'top',
+  })
+  assert.deepEqual(layout.lines.map(line => [line.text, line.left, line.y]), [
+    ['Heading', 10, 20], ['Body', 10, 37], ['• abc def', 10, 54],
+    ['ghi jkl', 12, 66], ['• End', 10, 83],
+  ])
+  assert.equal(layout.lines[3].runs?.[0].left, 12)
+  assert.equal(layout.contentBounds.height, 75)
+})
+
+test('plain Feature Bullets use the marker advance without injecting whitespace', () => {
+  const options = {
+    align: 'left' as const, fontSizePx: 10, lineHeightPx: 12, paddingRatio: 0,
+    text: '• one two three four\n• end', plainFeatureList: true, paragraphSpacingPx: 8,
+    measureText: measureTextAsCharacters,
+  }
+  const { lines } = getCaseInsertTextVisualLayout({ ...reservedBounds, width: 10 }, options)
+  assert.deepEqual(lines.map(line => [line.text, line.x, line.y]), [
+    ['• one two', 10, 72], ['three', 12, 84], ['four', 12, 96], ['• end', 10, 116],
+  ])
+  assert.ok(lines.every(line => line.right <= 20))
+})
+
+test('Case avoidance uses spaced line positions, including a list break within one item', () => {
+  const richText = parseHtmlText('<ul><li>One<br>More</li><li>Two</li></ul>')
+  const { lines } = getCaseInsertTextVisualLayout(reservedBounds, {
+    align: 'left', fontSizePx: 10, lineHeightPx: 12, paddingRatio: 0,
+    text: richText.plainText, richText, paragraphSpacingPx: 24,
+    measureText: measureTextAsCharacters, verticalAlign: 'top',
+    avoidanceRegions: [{ id: 'obstacle', label: 'art', bounds: { x: 10, y: 69, width: 20, height: 10 } }],
+  })
+  assert.deepEqual(lines.map(line => line.y), [20, 32, 68])
+  assert.equal(lines[1].left, 12)
+  assert.ok(lines[2].left >= 30)
+})
+
+test('long words in a hanging list also fit the narrower continuation width', () => {
+  const richText = parseHtmlText('<ul><li>One abcdefghi</li></ul>')
+  const { lines } = getCaseInsertTextVisualLayout({ ...reservedBounds, width: 10 }, {
+    align: 'left', fontSizePx: 10, lineHeightPx: 12, paddingRatio: 0,
+    text: richText.plainText, richText, measureText: measureTextAsCharacters,
+  })
+  assert.deepEqual(lines.map(line => line.text), ['• One', 'abcdefgh', 'i'])
+  assert.ok(lines.every(line => line.right <= 20))
+})

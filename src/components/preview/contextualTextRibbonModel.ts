@@ -430,6 +430,13 @@ export function getContextualTextRibbonControlDescriptors(
     label: controls.text.alignment.label,
   })
 
+  addDescriptor(descriptors, controls?.text?.paragraphSpacing && {
+    group: 'text',
+    id: 'paragraphSpacing',
+    kind: 'select',
+    label: controls.text.paragraphSpacing.label,
+  })
+
   addDescriptor(descriptors, controls?.art?.color && {
     group: 'art',
     id: 'color',

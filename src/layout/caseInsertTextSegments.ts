@@ -100,6 +100,7 @@ export function getTextLayoutStartY({
   padding,
   innerHeight,
   lineCount,
+  paragraphOffsets,
   lineHeightPx,
   verticalAlign,
 }: {
@@ -107,10 +108,11 @@ export function getTextLayoutStartY({
   padding: number
   innerHeight: number
   lineCount: number
+  paragraphOffsets?: readonly number[]
   lineHeightPx: number
   verticalAlign?: 'center' | 'top'
 }) {
-  const contentHeight = Math.max(1, lineCount) * lineHeightPx
+  const contentHeight = Math.max(1, lineCount) * lineHeightPx + (paragraphOffsets?.[lineCount - 1] ?? 0)
 
   if (verticalAlign === 'top') {
     return reservedBounds.y + padding
@@ -137,6 +139,7 @@ export function getAvoidanceLineSegments({
   padding,
   innerHeight,
   lineCount,
+  paragraphOffsets,
   lineHeightPx,
   align,
   verticalAlign,
@@ -146,6 +149,7 @@ export function getAvoidanceLineSegments({
   padding: number
   innerHeight: number
   lineCount: number
+  paragraphOffsets?: readonly number[]
   lineHeightPx: number
   align: ProjectCaseInsertTextAlign
   verticalAlign?: 'center' | 'top'
@@ -163,12 +167,13 @@ export function getAvoidanceLineSegments({
     padding,
     innerHeight,
     lineCount,
+    paragraphOffsets,
     lineHeightPx,
     verticalAlign,
   })
 
   return Array.from({ length: Math.max(1, lineCount) }, (_, index) => {
-    const y = startY + index * lineHeightPx
+    const y = startY + index * lineHeightPx + (paragraphOffsets?.[index] ?? 0)
     const overlappingRegions = blockers.filter((region) =>
       doVerticalRangesOverlap(y, y + lineHeightPx, region))
     const availableSegments = overlappingRegions.reduce(

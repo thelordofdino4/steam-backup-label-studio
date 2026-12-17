@@ -1074,3 +1074,24 @@ Select a nonempty straight text object, then Artistic > Text Color > Fix readabi
 The first mounted diagnostic at 519 ribbon pixels placed the new command outside the Text Color card. Its color wrapper took 100% of the body with no flex shrink. The revised layout reserves the existing 34px well beside the command only on targets that have the action. Recheck card bounds and focus before native acceptance.
 
 The corrected mounted checks passed for the straight Disc, curved Disc and Case targets. The separate mounted project check verified Enter, Space, selection changes, manual edits, failed samples, Undo/Redo and decoded PNG history. These checks are diagnostics. For native confirmation use an isolated test build and distinguish it from the separate primary checkout gate.
+
+## #178 Case typography
+
+In an isolated disposable Case, choose Back and click Game Description in
+the preview. Select Text. Font holds the family, point size and emphasis.
+Paragraph holds Align, Gap and List. Tab from Align to Gap and use the
+native select keys. In Feature Bullets look for Gap without Align. Compare a
+wrapped item to the next item. Gap adds space between paragraphs, including
+list items, while a soft wrap keeps ordinary leading. Check the saved project
+after reopening and compare the decoded Tray PNG with a second export.
+
+On main 15bf0426 the rich description and plain Feature Bullets both wrapped
+under the marker, about 13 preview pixels left of the first word. Paragraphs
+and wraps had the same 25-pixel step. The ribbon had alignment and list only.
+
+In the Windows Open dialog, Return left the verified fixture filename visible
+with no submission. AX reported Search Box despite a visible filename caret.
+The main-window AX split button hit the owned window and input was rejected.
+A fresh screenshot showed the separate Open region. Clicking the Open face
+in that region after verifying the filename loaded the intended Back fixture.
+Use current regions and confirm project content after the dialog closes.

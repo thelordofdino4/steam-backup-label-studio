@@ -11,6 +11,7 @@ export type ContextualTextControlId =
   | 'fontFamily'
   | 'size'
   | 'alignment'
+  | 'paragraphSpacing'
   | 'bold'
   | 'bulletedList'
   | 'italic'
@@ -105,6 +106,7 @@ export const CONTEXTUAL_TEXT_CONTROL_GROUPS = [
 
 export const CONTEXTUAL_TEXT_CONTROL_LABELS = {
   alignment: 'Align',
+  paragraphSpacing: 'Paragraph spacing (pt)',
   arcDegrees: 'Arc',
   arcSide: 'Arc side',
   backgroundColor: 'Fill',
@@ -174,6 +176,12 @@ export const CONTEXTUAL_TEXT_CONTROL_CAPABILITIES = {
     hasContextualEquivalent: true,
     id: 'alignment',
     label: CONTEXTUAL_TEXT_CONTROL_LABELS.alignment,
+  },
+  paragraphSpacing: {
+    group: 'text',
+    hasContextualEquivalent: true,
+    id: 'paragraphSpacing',
+    label: CONTEXTUAL_TEXT_CONTROL_LABELS.paragraphSpacing,
   },
   arcDegrees: {
     group: 'utilities',
@@ -362,11 +370,11 @@ export const CONTEXTUAL_TEXT_CONTROL_CAPABILITIES = {
 
 export const CONTEXTUAL_TEXT_TARGET_CAPABILITIES = {
   caseInsertRectangularText: {
-    contextualControlIds: COMMON_CONTEXTUAL_CONTROL_IDS,
+    contextualControlIds: [...COMMON_CONTEXTUAL_CONTROL_IDS, 'paragraphSpacing'],
     id: 'caseInsertRectangularText',
     label: 'Case insert rectangular text',
     supportsContextualEditor: true,
-    targetSpecificControlIds: ['x', 'y', 'width', 'size'],
+    targetSpecificControlIds: ['x', 'y', 'width', 'size', 'paragraphSpacing'],
     unsupportedControlIds: ['mode', 'arcSide', 'arcDegrees'],
   },
   straightDiscText: {

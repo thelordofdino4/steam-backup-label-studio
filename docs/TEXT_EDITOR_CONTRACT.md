@@ -155,7 +155,11 @@ tested, and the remaining divergences are recorded.
   across the available card width. `FORMAT` explains that the buttons are one
   command cluster, not three separate value fields.
 - Text > Paragraph uses `ALIGN` as the visible label beside the alignment
-  dropdown. Its list command section uses `LIST` above the bulleted-list
+  dropdown. For Case template blocks and feature lists, show the whole-box
+  paragraph spacing as GAP in the same bounded field stack. Use the alignment
+  width for both rows when both are present. A list without alignment shows
+  GAP alone. Keep the native select keyboard behavior and point units.
+  Its list command section uses `LIST` above the bulleted-list
   button, and the `LIST` label/button stack is centered in the available area
   between the command divider and the right edge of the Paragraph box. This
   centering must come from the command column's available space, not from a

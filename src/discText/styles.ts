@@ -20,6 +20,11 @@ export type DiscTextFontFamily =
   | 'verdana'
   | 'georgia'
   | 'courier'
+  | 'tahoma'
+  | 'cambria'
+  | 'consolas'
+  | 'impact'
+  | 'palatino'
 
 export type DiscTextContrastMode =
   | 'none'
@@ -120,6 +125,36 @@ export const DISC_TEXT_FONT_OPTIONS: readonly DiscTextFontOption[] = [
     label: 'Courier New',
     cssFamily: '"Courier New", Consolas, monospace',
     canvasFamily: '"Courier New", Consolas, monospace',
+  },
+  {
+    value: 'tahoma',
+    label: 'Tahoma',
+    cssFamily: 'Tahoma, Verdana, sans-serif',
+    canvasFamily: 'Tahoma, Verdana, sans-serif',
+  },
+  {
+    value: 'cambria',
+    label: 'Cambria',
+    cssFamily: 'Cambria, Georgia, serif',
+    canvasFamily: 'Cambria, Georgia, serif',
+  },
+  {
+    value: 'consolas',
+    label: 'Consolas',
+    cssFamily: 'Consolas, "Courier New", monospace',
+    canvasFamily: 'Consolas, "Courier New", monospace',
+  },
+  {
+    value: 'impact',
+    label: 'Impact',
+    cssFamily: 'Impact, "Arial Black", sans-serif',
+    canvasFamily: 'Impact, "Arial Black", sans-serif',
+  },
+  {
+    value: 'palatino',
+    label: 'Palatino',
+    cssFamily: '"Palatino Linotype", Palatino, Georgia, serif',
+    canvasFamily: '"Palatino Linotype", Palatino, Georgia, serif',
   },
 ]
 
