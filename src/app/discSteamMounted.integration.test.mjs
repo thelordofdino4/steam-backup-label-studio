@@ -5492,6 +5492,19 @@ test('Artwork palette applies only the requested Disc field with one Undo per cl
     const banner = page.locator('.sidebar .artwork-palette')
     const prior = await project()
     const start = await history()
+    // Native Windows clipped "Gradient start" when both selects shared a row.
+    for (const [width, height] of [[900, 650], [1000, 720]]) {
+      await page.setViewportSize({ width, height })
+      const fits = await banner.evaluate(root => {
+        const [source, target] = root.querySelectorAll('select')
+        const ctx = document.createElement('canvas').getContext('2d')
+        ctx.font = getComputedStyle(target).font
+        const longest = Math.max(...Array.from(target.options, o => ctx.measureText(o.text).width))
+        return target.getBoundingClientRect().top >= source.getBoundingClientRect().bottom
+          && target.clientWidth >= longest + 32 && root.scrollWidth <= root.clientWidth
+      })
+      assert.ok(fits, 'Show the full banner destination at ' + width)
+    }
     await banner.getByLabel('Sample colors from artwork').selectOption('Title art')
     await banner.getByLabel('Apply swatch to').selectOption('Accent strip')
     const accent = banner.getByRole('button', { name: 'Apply Vivid #2999cb to Accent strip' })

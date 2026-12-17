@@ -1104,7 +1104,20 @@ and title images. On the Tray Card, spine sources include the side. Choose a
 destination beside the arrow, then activate a named color to apply it. Text
 uses the same selection as the manual color well. Backplate and Border need
 the corresponding feature enabled. In Steam Branding, open the enabled banner
-controls and choose a gradient end or the accent strip.
+controls. Choose art above the banner destination, then choose a gradient
+endpoint or the accent strip and activate a swatch.
+
+On Windows at 1000×720, two side-by-side banner selectors clipped Gradient
+start and Accent strip. Check the full selected value in the stacked sidebar
+fields and the separate side-by-side layout in the ribbon. The compact ribbon
+can scroll horizontally. Tab from the source to bring the destination into view.
+If a screenshot immediately after a selector closes reports no monitor, check
+the exact window and settled selection before sending any more input.
+
+The native Open dialog can show an empty filename after Alt+N and typing.
+Click the field inside the owned Open region and paste the full disposable
+path. Verify File name itself before clicking Open, even if AX focus reports
+Search Box. This loaded the intended Disc fixture.
 
 Changing either select alone should leave the project untouched. Test a
 manual edit when sampling fails. With no source the palette is absent and

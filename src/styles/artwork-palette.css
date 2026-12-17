@@ -76,3 +76,16 @@
 .sidebar .artwork-palette {
   margin-top: 8px;
 }
+
+.sidebar .artwork-palette-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sidebar .artwork-palette-fields [aria-hidden] {
+  display: none;
+}
+
+.sidebar .artwork-palette-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
