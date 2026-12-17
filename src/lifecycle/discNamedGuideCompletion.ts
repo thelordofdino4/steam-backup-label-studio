@@ -5,7 +5,7 @@ import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
 import { discPresetGeometry } from '../presets/discUserPresetLayout.ts'
 import { restoreSavedDiscGuidedWorkflow } from '../project/projectGuidedWorkflow.ts'
 import { readSavedDiscTemplate } from '../templates/discTemplateStateModel.ts'
-import { captureDiscRemainderWithOwnedBackground, normalizedProjectValueMatches, replaceCapturedDiscBackground,
+import { captureDiscRemainderWithOwnedBackground, flipCapturedDiscBanner, normalizedProjectValueMatches, replaceCapturedDiscBackground,
   replaceCapturedDiscSetting, type CommittedDiscProject } from './canonicalProject.ts'
 import type { DiscPresetSiblingFields } from './discPresetSiblingFields.ts'
 
@@ -15,7 +15,12 @@ export function applyDiscPresetSettings(project: CommittedDiscProject, fields: D
   let next = project
   const banner = fields.steamBackupLogo
   if (banner) {
-    next = replaceCapturedDiscSetting(next, { kind: 'banner-visibility', placement: banner.placement })
+    // Preset and profile plans supply their companion placements in the same
+    // transaction. A visible side switch is not a visibility toggle.
+    const previous = project.steamBackupLogo.placement
+    next = previous !== 'none' && banner.placement !== 'none' && previous !== banner.placement
+      ? flipCapturedDiscBanner(next, banner.placement)
+      : replaceCapturedDiscSetting(next, { kind: 'banner-visibility', placement: banner.placement })
     for (const field of ['gradientStart', 'gradientEnd', 'accent'] as const) {
       if (banner.bannerColors) next = replaceCapturedDiscSetting(next, { kind: 'banner-color', field, value: banner.bannerColors[field] })
     }

@@ -4,6 +4,7 @@ type Props = {
   editor: 'disc' | 'case'
   presets: readonly { name: string }[]
   disabled: boolean
+  onSaveProfile?(name: string): Promise<void>
   onSave(name: string): Promise<void>
 }
 
@@ -17,25 +18,27 @@ function nextName(presets: Props['presets']) {
   return next.length <= 100 ? next : ''
 }
 
-export function SaveLayoutPresetButton({ editor, presets, disabled, onSave }: Props) {
+export function SaveLayoutPresetButton({ editor, presets, disabled, onSave, onSaveProfile }: Props) {
   const [open, setOpen] = useState(false)
   return <>
     <button className="secondary-button" type="button" disabled={disabled}
       aria-haspopup="dialog" onClick={() => setOpen(true)}>Save current layout as preset</button>
     {open && <PresetNameDialog id={editor + '-preset-name'} initialName={nextName(presets)}
-      onSave={onSave} dismiss={() => setOpen(false)} />}
+      onSave={onSave} onSaveProfile={onSaveProfile} dismiss={() => setOpen(false)} />}
   </>
 }
 
-function PresetNameDialog({ id, initialName, onSave, dismiss }: {
+function PresetNameDialog({ id, initialName, onSave, onSaveProfile, dismiss }: {
   id: string
   initialName: string
   onSave: Props['onSave']
+  onSaveProfile?: Props['onSaveProfile']
   dismiss(): void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(initialName)
+  const [profile, setProfile] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   useLayoutEffect(() => {
@@ -50,7 +53,7 @@ function PresetNameDialog({ id, initialName, onSave, dismiss }: {
     if (!name.trim() || saving) return
     setSaving(true)
     try {
-      await onSave(name.trim())
+      await (profile && onSaveProfile ? onSaveProfile : onSave)(name.trim())
       dismiss()
     } catch (cause) {
       setSaving(false)
@@ -68,6 +71,14 @@ function PresetNameDialog({ id, initialName, onSave, dismiss }: {
         <label className="field-label" htmlFor={id}>Preset name</label>
         <input type="text" id={id} ref={input} maxLength={100} value={name} readOnly={saving}
           onChange={event => { setName(event.target.value); setError('') }} />
+        {onSaveProfile && <label className="checkbox-row">
+          <input type="checkbox" checked={profile} disabled={saving} onChange={event => {
+            setProfile(event.target.checked)
+            setError('')
+          }} />
+          <span>Save as a Disc style profile instead</span>
+        </label>}
+        {profile && <p className="hint">Save stock, banner placement and colors, enabled text styles, mark visibility and PNG guides. Keep each project’s artwork and words.</p>}
         {error && <p role="alert">{error}</p>}
         <div className="preset-name-actions">
           <button type="submit" disabled={saving || !name.trim()}>Save</button>

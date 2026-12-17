@@ -332,6 +332,28 @@ payloads stay in the project. Character-range formatting lives in that HTML.
 Whole-role styles transfer. Word-level formatting remains attached to the destination text. Missing repeated slots are skipped. Apply requires matching physical Disc dimensions and uses the existing checked document transaction. Undo preset restores the entire previous layout in one step. Redo preset reapplies it. These controls belong to the current project and expire after an intervening edit.
 Marketplace, sharing and independent layer creation are outside #516.
 
+### Disc style profiles (#180)
+
+The Disc naming dialog offers a settings-only entry in the same local catalog.
+It shares name uniqueness and storage with named layouts. A profile has no
+automatic effect on New or Open. Case keeps its existing named layouts.
+Case-specific style defaults are a follow-up.
+
+| Captured setting | Effect on the destination |
+| --- | --- |
+| Disc stock, including five custom dimensions | Plan through the Template owners and check any position changes. Resolve pending named layout guides before changing stock. |
+| Steam side or hidden, gradient endpoints and accent | Keep the destination lockup, image, offsets and fallback copy. |
+| Enabled text roles | Reuse whole-row style and point size. Preserve visibility, words, bindings, inline formatting, alignment and placement subject to normal fit. |
+| Media, operating system and technical mark group visibility | Keep the destination mark choices and assets. Show selected operating systems only when available. An empty technical group can be enabled without adding Audio. |
+| Center hole, outer edge, printable area and safe zone export guides | Set the four PNG output options independently of preview guides. |
+
+Apply presents the stock, reviews movement and changed appearance or output
+settings, then records one checked document edit. A stock-only change without
+movement stays immediate. Cancel, a stale review and a matching profile leave
+history alone. Undo preset and Redo preset operate on this edit. Project files
+carry the resulting settings without a catalog reference, name or dependency.
+The profile stores no source game fields, images, identifiers or HTML.
+
 Current role/navigation definitions live in:
 
 - `src/editor/editorNavigationShell.ts`

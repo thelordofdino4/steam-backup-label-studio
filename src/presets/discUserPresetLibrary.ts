@@ -1,78 +1,64 @@
-import { namedGuideSlots } from './discNamedGuideSlots.ts'
+import { DISC_TEXT_POINT_SIZE_MAX, DISC_TEXT_POINT_SIZE_MIN } from '../discText/pointSize.ts'
+import { DISC_GEOMETRY_FIELDS } from '../templates/discGeometryDraft.ts'
+import { discTemplates } from '../templates/discTemplates.ts'
+import { profileTemplate, type DiscStyleProfile } from './discStyleProfile.ts'
 import { listLayoutPresets, storeLayoutPreset } from './namedLayoutCatalog.ts'
 import { DISC_TEXT_KEYS } from '../discText/constants.ts'
 import { normalizeDiscTextStyle } from '../discText/styles.ts'
-import { normalizeAdditionalArtworkFrame } from '../project/additionalArtworkFrame.ts'
-import { PLATFORM_MARK_OPTIONS, PLATFORM_MARK_THEME_OPTIONS } from '../project/projectPlatformMarks.ts'
-import { TECHNICAL_MARK_OPTIONS } from '../project/projectTechnicalMarks.ts'
 import { isUserDiscPresetId } from './discPresetDefinition.ts'
 import { countDiscPresetSlots, type DiscUserPresetLayout } from './discUserPresetLayout.ts'
+import { isNamedDiscPreset, type NamedDiscPreset, number, oneOf, color, nullable, list, shape, canonicalFields, type Check } from './discUserPresetValidation.ts'
 
-export type NamedDiscPreset = { version: 1; id: string; name: string; layout: DiscUserPresetLayout }
+export { isNamedDiscPreset, type NamedDiscPreset }
+export type NamedDiscProfile = Omit<NamedDiscPreset, 'layout'> & { profile: DiscStyleProfile }
+export type DiscLibraryEntry = NamedDiscPreset | NamedDiscProfile
+const database = 'sbls-user-layout-presets'
 const storeName = 'discLayouts'
-type Check = (value: unknown) => boolean
-const number: Check = value => typeof value === 'number' && Number.isFinite(value)
-const positive: Check = value => number(value) && Number(value) > 0
-const color: Check = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
-const oneOf = (items: readonly string[]): Check => value => typeof value === 'string' && items.includes(value)
-const nullable = (check: Check): Check => value => value === null || check(value)
-const list = (check: Check): Check => value => Array.isArray(value) && value.every(check)
-function shape(fields: Record<string, Check>): Check {
-  return value => !!value && typeof value === 'object' && !Array.isArray(value) &&
-    Object.keys(value).length === Object.keys(fields).length &&
-    Object.entries(fields).every(([key, check]) => Object.hasOwn(value, key) && check(Reflect.get(value, key)))
-}
-function canonicalFields(value: unknown, normalized: object) {
-  return !!value && typeof value === 'object' && Object.keys(value).length === Object.keys(normalized).length &&
-    Object.entries(normalized).every(([k,v]) => Object.hasOwn(value,k) && Reflect.get(value,k) === v)
-}
-const point = shape({ x: number, y: number, scale: positive })
-const textLayout = shape({ x: number, y: number, width: positive, scale: positive, fontSizePt: positive,
-  align: oneOf(['left','right','center']), mode: oneOf(['straight','curved']), arcDegrees: number,
-  arcSide: oneOf(['top','bottom']), avoidVisualElements: value => typeof value === 'boolean' })
-const textSlot: Check = value => {
-  const slot = value as DiscUserPresetLayout['text'][number] | null
-  return !!slot && DISC_TEXT_KEYS.includes(slot.role) && shape({
-    role: oneOf(DISC_TEXT_KEYS), layout: textLayout, style: style => canonicalFields(style, normalizeDiscTextStyle(slot.role, slot.style)),
-  })(value)
-}
-const layoutFields = shape({
-  geometry: shape({ outerDiameterMm: positive, printableDiameterMm: positive, safeDiameterMm: positive, innerHoleDiameterMm: number,
-    physicalCenterHoleDiameterMm: number, bleedDiameterMm: positive }),
-  background: nullable(point), titleArtwork: nullable(point), rating: nullable(point), usk: nullable(point),
-  developerLogo: nullable(point), publisherLogo: nullable(point),
-  media: nullable(shape({ layout: point, theme: oneOf(['light','dark']) })),
-  additionalDeveloperLogos: list(point), additionalPublisherLogos: list(point),
-  platformMarks: list(shape({ role: oneOf(PLATFORM_MARK_OPTIONS.map(o=>o.value)), layout: point, theme: oneOf(PLATFORM_MARK_THEME_OPTIONS.map(o=>o.value)) })),
-  technicalMarks: list(shape({ role: oneOf(TECHNICAL_MARK_OPTIONS.map(o=>o.value)), primary: nullable(point), additional: list(point) })),
-  additionalArtwork: list(shape({ layout: point, frame: value => canonicalFields(value, normalizeAdditionalArtworkFrame(value)) })),
-  text: list(textSlot), discNumber: nullable(shape({ mode: oneOf(['text','badge']), badgeSet: oneOf(['starterRing']) })),
-  steamBanner: nullable(shape({ placement: oneOf(['top','bottom']), colors: shape({ gradientStart: color, gradientEnd: color, accent: color }),
-    lockup: shape({ scale: positive, offsetX: number, offsetY: number }) })),
+const flag: Check = value => typeof value === 'boolean'
+const dimensions = shape(Object.fromEntries(DISC_GEOMETRY_FIELDS.map(key => [
+  key, (v: unknown) => typeof v === 'string' && v.length <= 32,
+])))
+const profileFields = shape({
+  variant: oneOf([...Object.keys(discTemplates), 'custom']),
+  dimensions: nullable(dimensions),
+  placement: oneOf(['top', 'bottom', 'none']),
+  colors: shape({ gradientStart: color, gradientEnd: color, accent: color }),
+  text: list(value => {
+    const item = value as DiscStyleProfile['text'][number]
+    return !!item && DISC_TEXT_KEYS.includes(item.role) && shape({
+      role: oneOf(DISC_TEXT_KEYS),
+      fontSizePt: v => number(v) && Number(v) >= DISC_TEXT_POINT_SIZE_MIN && Number(v) <= DISC_TEXT_POINT_SIZE_MAX,
+      style: v => !!v && canonicalFields(v, normalizeDiscTextStyle(item.role, item.style)),
+    })(item)
+  }),
+  marks: shape({ media: flag, platforms: flag, technical: flag }),
+  guides: shape({ centerHole: flag, outerEdge: flag, printableArea: flag, safeZone: flag }),
 })
-export function isNamedDiscPreset(value: unknown): value is NamedDiscPreset {
-  const p = value as NamedDiscPreset | null
-  if (!p || p.version !== 1 || !isUserDiscPresetId(p.id) || typeof p.name !== 'string' ||
-    !p.name.trim() || p.name.length > 100 || !p.layout || typeof p.layout !== 'object') return false
-  const { guideBounds, ...layout } = p.layout
-  if (!layoutFields(layout)) return false
-  if (guideBounds !== undefined) {
-    const valid = new Set<string>(namedGuideSlots(layout).map(slot => slot.id))
-    const coordinate: Check = v => number(v) && Math.abs(Number(v)) <= 500
-    const size: Check = v => positive(v) && Number(v) <= 500
-    const bounds = shape({ id: v => typeof v === 'string' && valid.delete(v),
-      x: coordinate, y: coordinate, width: size, height: size })
-    if (!list(bounds)(guideBounds)) return false
-  }
-  const unique = (rows: { role: string }[]) => new Set(rows.map(row=>row.role)).size === rows.length
-  return unique(p.layout.text) && unique(p.layout.platformMarks) && unique(p.layout.technicalMarks)
+
+export function isDiscStyleProfile(value: unknown): value is DiscStyleProfile {
+  const p = value as DiscStyleProfile
+  return profileFields(p) && (p.variant === 'custom') === !!p.dimensions && !!profileTemplate(p) &&
+    new Set(p.text.map(t => t.role)).size === p.text.length
 }
 
-export const listNamedDiscPresets = () => listLayoutPresets('sbls-user-layout-presets', storeName, isNamedDiscPreset)
+export function isDiscLibraryEntry(value: unknown): value is DiscLibraryEntry {
+  if (isNamedDiscPreset(value)) return true
+  const p = value as NamedDiscProfile
+  return !!p && typeof p === 'object' && !('layout' in p) && p.version === 1 && isUserDiscPresetId(p.id) &&
+    typeof p.name === 'string' && !!p.name.trim() && p.name.length <= 100 && isDiscStyleProfile(p.profile)
+}
+
+export const listNamedDiscPresets = () => listLayoutPresets(database, storeName, isDiscLibraryEntry)
+
+export async function saveNamedDiscProfile(name: string, profile: DiscStyleProfile) {
+  const entry: NamedDiscProfile = { version: 1, id: 'user:disc-preset:' + crypto.randomUUID(), name: name.trim(), profile }
+  if (!isDiscLibraryEntry(entry)) throw new Error('Check the profile name and Disc settings.')
+  return storeLayoutPreset(database, storeName, entry)
+}
 
 export async function saveNamedDiscPreset(name: string, layout: DiscUserPresetLayout): Promise<NamedDiscPreset> {
   const preset: NamedDiscPreset = { version: 1, id: 'user:disc-preset:' + crypto.randomUUID(), name: name.trim(), layout }
   if (!countDiscPresetSlots(layout)) throw new Error('Include at least one item in the Disc layout first.')
   if (!isNamedDiscPreset(preset)) throw new Error('Choose a name of 1–100 characters and a valid Disc layout.')
-  return storeLayoutPreset('sbls-user-layout-presets', storeName, preset)
+  return storeLayoutPreset(database, storeName, preset)
 }
