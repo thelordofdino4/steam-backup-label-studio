@@ -42,6 +42,7 @@ import {
 import { unstable_batchedUpdates } from 'react-dom'
 import type { CaseInsertTemplatePaneId } from '../caseInsert/templateSurfaces'
 import { clampProjectRatingBadgeToSafeZone } from '../layout/discElementSafeZone'
+import { ArtworkColorSources, discColorSources } from '../components/editor/artworkColorSources'
 import '../styles/App.css'
 import '../styles/layoutFix.css'
 import { CaseInsertEditorShell } from '../components/caseInsert/CaseInsertEditorShell'
@@ -2366,6 +2367,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   return (
     <>
+      <ArtworkColorSources.Provider value={discColorSources(
+        renderedSessionId, selectedDiscTextKey, effectiveBackgroundImageUrl, visibleTitleArtwork,
+      )}>
       <EditorRoleFocusProvider>
       <ApplicationWorkflowHostBoundary
         controller={workflowNavigationRouter.controller}
@@ -2553,6 +2557,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       </main>
       </ApplicationWorkflowHostBoundary>
       </EditorRoleFocusProvider>
+      </ArtworkColorSources.Provider>
       {applicationHelp.surface}
       <ProjectReplacementDialog
         onDecision={replacementPrompt.decide}

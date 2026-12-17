@@ -1,3 +1,4 @@
+import { ArtworkPaletteControls } from './ArtworkPaletteControls'
 import { useState } from 'react'
 import { normalizeSteamBannerFallbackText } from '../../branding/steamBannerDefaults.ts'
 import { IMPORTED_IMAGE_ACCEPT } from '../../image/importedImagePolicy'
@@ -128,6 +129,12 @@ export function EditorSteamBannerControls({
     >
       <>
         {placementControls}
+
+        <ArtworkPaletteControls targets={[
+          { label: 'Gradient start', apply: hex => onColorChange('gradientStart', hex) },
+          { label: 'Gradient end', apply: hex => onColorChange('gradientEnd', hex) },
+          { label: 'Accent strip', apply: hex => onColorChange('accent', hex) },
+        ]} />
 
         <label
           className="field-label spacing-top"

@@ -11,6 +11,7 @@ const route = '/__ribbon-contrast'
 const html = `<!doctype html><div id="root"></div><script type="module">
 import { act, createElement as h, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ArtworkColorSources } from '/src/components/editor/artworkColorSources.ts'
 import { ContextualTextRibbonHost } from '/src/components/preview/ContextualTextRibbon.tsx'
 import { InlinePreviewTextEditorRibbon } from '/src/components/preview/inlinePreviewTextEditorRibbon.tsx'
 import { DISC_TEXT_CONTRAST_OPTIONS, DISC_TEXT_FONT_OPTIONS } from '/src/discText/styles.ts'
@@ -54,6 +55,7 @@ function targetControls(kind) {
   })
 }
 function Fixture() {
+  const [artwork, setArtwork] = useState({scope: 'none', images: []})
   const [targetKind, setTargetKind] = useState('synthetic')
   const [value, setValue] = useState('strokeShadow')
   const [mixed, setMixed] = useState(false)
@@ -69,7 +71,7 @@ function Fixture() {
   const [spacing, setSpacing] = useState(1.25)
   const [sourceDraft, setSourceDraft] = useState('<p>Example text</p>')
   window.__contrast = {
-    setTargetKind, setMeasurementsOnly, setSpacing, setWidth, setMixed, setExpanded, setEnabled, setOpacity, setTab, setCurved, options: DISC_TEXT_CONTRAST_OPTIONS,
+    setArtwork, setTargetKind, setMeasurementsOnly, setSpacing, setWidth, setMixed, setExpanded, setEnabled, setOpacity, setTab, setCurved, options: DISC_TEXT_CONTRAST_OPTIONS,
     fonts: DISC_TEXT_FONT_OPTIONS, caseOptions: CASE_INSERT_TEXT_CONTRAST_OPTIONS, value: () => value,
     calls: window.__calls ??= [],
   }
@@ -91,11 +93,11 @@ function Fixture() {
     art: {
     ...(expanded ? {
       backgroundEnabled: { label: 'Background', checked: enabled, onChange: setEnabled },
-      backgroundColor: { label: 'Background color', value: '#ffffff', onChange: noop, disabled: !enabled },
+      backgroundColor: { label: 'Background color', value: '#ffffff', onChange: hex => window.__calls.push({fill: hex}), disabled: !enabled },
       backgroundPadding: { label: 'Padding', value: 4, min: 0, max: 100, step: 0.1, onChange: noop },
       backgroundOpacity: { label: 'Opacity', value: opacity, min: 0, max: 1, step: 0.01, onChange: setOpacity, disabled: !enabled },
       borderEnabled: { label: 'Border', checked: enabled, onChange: setEnabled },
-      borderColor: { label: 'Border color', value: '#ffffff', onChange: noop, disabled: !enabled },
+      borderColor: { label: 'Border color', value: '#ffffff', onChange: hex => window.__calls.push({border: hex}), disabled: !enabled },
       borderRadius: { label: 'Radius', value: 5, min: 0, max: 100, step: 1, unit: 'px', onChange: noop, disabled: !enabled },
     } : {}),
     color: { label: 'Text color', value: textColor, onChange: setTextColor },
@@ -106,13 +108,13 @@ function Fixture() {
   return h('div', { className: 'preview-area', style: { display: 'block', width: width + 110, padding: 0 } },
     h('div', { className: 'preview-header', style: { gridTemplateColumns: '110px minmax(0, 1fr)' } },
       h('div', { className: 'preview-pane-label', style: { width: 110 } }, 'Live Preview'),
-      h(ContextualTextRibbonHost, { active: true }, h(InlinePreviewTextEditorRibbon, {
+      h(ArtworkColorSources.Provider, { value: artwork }, h(ContextualTextRibbonHost, { active: true }, h(InlinePreviewTextEditorRibbon, {
         activeTab: tab, controls: targetKind === 'synthetic' ? controls : targetControls(targetKind), selection, getCommandSelection: () => selection,
         isCurvedText: curved, sourceDraft, tabsRef: null, onDone: noop,
         onRibbonControlInteraction: noop, onRibbonKeyboardInteraction: noop, onRibbonMenuRef: noop,
         onRibbonPointerDown: noop, onRetainTextareaSelectionForCommands: noop, onSelectionChange: noop,
         onSourceDraftChange: setSourceDraft, onTabChange: setTab,
-      }))), h('div', { id: 'preview-sentinel' }, 'Preview'))
+      })))), h('div', { id: 'preview-sentinel' }, 'Preview'))
 }
 await act(() => createRoot(document.getElementById('root')).render(h(Fixture)))
 </script>`
@@ -752,4 +754,92 @@ test('CSS and Canvas use matching advances with missing primary families', async
     assert.equal(row.fallback, row.canvas, row.label)
     assert.ok(Math.abs(row.css - row.canvas) < 1, JSON.stringify(row))
   }
+})
+
+test('Artwork palette stays in its card, drops stale work and leaves manual colors usable', async () => {
+  const fixture = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 4
+    canvas.height = 1
+    const ctx = canvas.getContext('2d')
+    for (const [x, color] of ['#102030', '#ababab', '#ee4911', '#faf0ef'].entries()) {
+      ctx.fillStyle = color
+      ctx.fillRect(x, 0, 1, 1)
+    }
+    const value = { scope: 'A', images: [
+      { label: 'Background', url: canvas.toDataURL() },
+      { label: 'Title art', url: 'https://example.invalid/blocked.png' },
+    ] }
+    const api = window.__contrast
+    api.setTab('art')
+    api.setExpanded(true)
+    api.setEnabled(true)
+    api.setTargetKind('synthetic')
+    api.setArtwork(value)
+    api.calls.length = 0
+    return value
+  })
+  const group = page.locator('[data-ribbon-group="artwork-colors"]')
+  const source = group.getByLabel('Sample colors from artwork')
+  const target = group.getByLabel('Apply swatch to')
+  await source.selectOption('Background')
+  await group.getByRole('button', { name: 'Apply Vivid #ee4911 to Text' }).waitFor()
+  assert.equal(await group.getByRole('button').count(), 4)
+  for (const width of [519, 1200, 1600]) {
+    await page.evaluate(w => window.__contrast.setWidth(w), width)
+    await page.waitForFunction(w => Math.abs(document.querySelector('.contextual-text-ribbon-host').getBoundingClientRect().width - w) < 2, width)
+    await source.focus()
+    await source.press('Tab')
+    assert.ok(await target.evaluate(node => document.activeElement === node))
+    await group.scrollIntoViewIfNeeded()
+    assert.deepEqual(await group.evaluate(root => {
+      const card = root.getBoundingClientRect()
+      return Array.from(root.querySelectorAll('select, button')).filter(el => {
+        const box = el.getBoundingClientRect()
+        return box.top < card.top || box.left < card.left || box.bottom > card.bottom ||
+          box.right > card.right || box.height < 24 || el.scrollWidth > el.clientWidth + 1
+      }).map(el => el.getAttribute('aria-label'))
+    }), [])
+  }
+  await target.selectOption('Backplate')
+  await group.getByRole('button', { name: /Apply Dark .* to Backplate/ }).click()
+  await target.selectOption('Border')
+  await group.getByRole('button', { name: /Apply Light .* to Border/ }).click()
+  assert.deepEqual(await page.evaluate(() => window.__calls), [{ fill: '#102030' }, { border: '#faf0ef' }])
+  await page.evaluate(() => window.__contrast.setEnabled(false))
+  await target.locator('option').filter({ hasText: 'Border' }).waitFor({ state: 'detached' })
+  assert.ok(await group.getByRole('button').first().isDisabled())
+  await source.selectOption('Title art')
+  await group.getByText(/No colors available/).waitFor()
+  assert.equal(await group.getByRole('button').count(), 0)
+  const manual = page.locator('[data-ribbon-group="text-color"] input[type="color"]')
+  await manual.fill('#445566')
+  await page.waitForFunction(() => document.querySelector('[data-ribbon-group="text-color"] input').value === '#445566')
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.getImageData
+    window.restorePixels = () => { CanvasRenderingContext2D.prototype.getImageData = original }
+    CanvasRenderingContext2D.prototype.getImageData = () => { throw new DOMException('Tainted canvas', 'SecurityError') }
+  })
+  await source.selectOption('Background')
+  await group.getByText(/No colors available/).waitFor()
+  await page.evaluate(() => {
+    window.restorePixels()
+    const NativeImage = window.Image
+    window.Image = class extends NativeImage {
+      set src(url) {
+        window.releasePalette = () => { super.src = url }
+      }
+    }
+    window.restoreImage = () => { window.Image = NativeImage }
+  })
+  await source.selectOption('')
+  await source.selectOption('Background')
+  await page.waitForFunction(() => !!window.releasePalette)
+  await page.evaluate(value => window.__contrast.setArtwork({ ...value, scope: 'B' }), fixture)
+  await group.getByText('Choose artwork to see colors').waitFor()
+  await page.evaluate(() => { window.restoreImage(); window.releasePalette() })
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await source.inputValue(), '')
+  assert.equal(await group.getByRole('button').count(), 0)
+  assert.deepEqual(await page.evaluate(() => window.__calls), [{ fill: '#102030' }, { border: '#faf0ef' }])
 })

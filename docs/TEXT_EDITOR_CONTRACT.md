@@ -622,3 +622,15 @@ Never rewrite the text, metadata source, word overrides, typography, placement
 or unrelated fields. Incompatible manual colors require manual adjustment.
 A valid change is one checked text appearance transaction. A failed sample,
 a retired request or a no-op creates no history. No sample is serialized.
+
+### Artwork palette
+
+Artistic offers an optional two-row Palette card for visible background and
+title art on the current Disc or Case sheet. Sampling reads a bounded
+thumbnail of the source raster, independent of preview zoom, text and guides.
+The suggestions are local to the current editor selection. Choosing a source
+or destination makes no document edit. Explicit swatch activation calls the
+same color handler as the corresponding manual field, including selected
+text runs. It never enables a hidden feature. The existing project fields
+and renderers own the result. No swatches, image references or generation
+steps are added to the file format. Fix readability remains independent.
