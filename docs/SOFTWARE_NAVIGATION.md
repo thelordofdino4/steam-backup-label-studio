@@ -1095,3 +1095,19 @@ The main-window AX split button hit the owned window and input was rejected.
 A fresh screenshot showed the separate Open region. Clicking the Open face
 in that region after verifying the filename loaded the intended Back fixture.
 Use current regions and confirm project content after the dialog closes.
+
+## #179 Artwork colors
+
+Select a text object in the preview. In Artistic, scroll horizontally past
+Contrast to Palette or Tab into it. Choose art lists the available background
+and title images. On the Tray Card, spine sources include the side. Choose a
+destination beside the arrow, then activate a named color to apply it. Text
+uses the same selection as the manual color well. Backplate and Border need
+the corresponding feature enabled. In Steam Branding, open the enabled banner
+controls and choose a gradient end or the accent strip.
+
+Changing either select alone should leave the project untouched. Test a
+manual edit when sampling fails. With no source the palette is absent and
+manual colors stay available. For persistence, save the project, load a
+different one, reopen the saved package and export without choosing art
+again. Compare decoded colors and visible geometry with the first export.

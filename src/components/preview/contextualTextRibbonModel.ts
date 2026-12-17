@@ -81,6 +81,7 @@ export const CONTEXTUAL_TEXT_RIBBON_GROUP_WIDTHS: Record<
   'layout-preset': { min: 282, preferred: 302, max: 332, fit: 'content' },
   'font': { min: 342, preferred: 360, max: 408, fit: 'content' },
   'paragraph': { min: 176, preferred: 214, max: 280, fit: 'content' },
+  'artwork-colors': { min: 314, preferred: 314, max: 314, rowSpan: 2 },
   'text-color': { min: 108, preferred: 108, max: 108 },
   // Reserve the title/divider, longest option (Stroke + shadow), and select chrome.
   'contrast': { min: 220, preferred: 220, max: 220 },

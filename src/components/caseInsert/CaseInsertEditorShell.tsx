@@ -1,3 +1,4 @@
+import { ArtworkColorSources, caseColorSources } from '../editor/artworkColorSources'
 import type { MouseEvent, RefObject } from 'react'
 import {
   getCaseInsertTemplatePaneConfig,
@@ -543,6 +544,9 @@ export function CaseInsertEditorShell({
   }
 
   return (
+    <ArtworkColorSources.Provider value={caseColorSources(
+      sessionId, selectedTextTarget, caseInsert, activeTemplatePane,
+    )}>
     <main
       className="app-shell case-insert-app-shell"
       data-smoke-id="case-insert-editor"
@@ -847,5 +851,6 @@ export function CaseInsertEditorShell({
         previewTextControlHandlers={previewTextControlHandlers}
       />
     </main>
+    </ArtworkColorSources.Provider>
   )
 }

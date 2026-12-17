@@ -1,6 +1,9 @@
 import {
+  useContext,
   type CSSProperties,
 } from 'react'
+import { ArtworkColorSources } from '../editor/artworkColorSources'
+import { ArtworkPaletteControls } from '../editor/ArtworkPaletteControls'
 import {
   CONTEXTUAL_TEXT_RIBBON_GROUP_WIDTHS,
 } from './contextualTextRibbonModel'
@@ -88,6 +91,7 @@ export function InlinePreviewTextEditorMenuContent({
   onSourceDraftChange: (value: string) => void
   onSelectionChange: (selection: InlinePreviewTextEditorSelectionRange) => void
 }) {
+  const artwork = useContext(ArtworkColorSources)
   if (!controls) {
     return (
       <div className="contextual-text-ribbon-control-row">
@@ -292,6 +296,20 @@ export function InlinePreviewTextEditorMenuContent({
     const isBorderEnabled = controls.art?.borderEnabled?.checked ?? true
     const isBorderAvailable = !controls.art?.borderEnabled?.disabled
     const areBorderFieldsEnabled = isBorderAvailable && isBorderEnabled
+    const targets = []
+    const art = controls.art
+    if (art?.color) {
+      const color = art.color
+      targets.push({ label: 'Text', apply: (hex: string) => color.onChange(hex, getCommandSelection()) })
+    }
+    if (isBackgroundEnabled && art?.backgroundColor) {
+      const fill = art.backgroundColor
+      targets.push({ label: 'Backplate', apply: (hex: string) => fill.onChange(hex) })
+    }
+    if (areBorderFieldsEnabled && art?.borderColor) {
+      const line = art.borderColor
+      targets.push({ label: 'Border', apply: (hex: string) => line.onChange(hex) })
+    }
 
     return renderContextualTextRibbonRow({
       className: 'contextual-text-ribbon-control-row--artistic',
@@ -328,6 +346,12 @@ export function InlinePreviewTextEditorMenuContent({
               controls.art?.contrast,
               selection,
             ),
+          })}
+          {artwork.images.length > 0 && targets.length > 0 && renderContextualTextRibbonGroup({
+            id: 'artwork-colors',
+            label: 'Palette',
+            className: 'contextual-text-ribbon-group--span-rows',
+            children: <ArtworkPaletteControls targets={targets} />,
           })}
           {renderInlinePreviewTextArtisticFeatureGroup({
             id: 'background',

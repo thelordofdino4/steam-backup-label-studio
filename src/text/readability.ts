@@ -19,7 +19,7 @@ function linear(channel: number) {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 }
 
-function luminance([r, g, b]: RGB) {
+export function luminance([r, g, b]: RGB) {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
