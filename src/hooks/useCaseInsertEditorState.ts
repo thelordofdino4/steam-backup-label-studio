@@ -35,6 +35,10 @@ export function useCaseInsertEditorState() {
   const projectJewelCase = useMemo(() => {
     const project = caseInsertDocumentView(selected)
     if (!draft) return project
+    if ('archiveCode' in draft) {
+      const { templates } = project
+      return { ...project, templates: { ...templates, tray: { ...templates.tray, archiveCode: draft.archiveCode } } }
+    }
     if ('text' in draft) {
       let preview = project
       for (const field of ['x', 'y', 'width'] as const) {
@@ -115,6 +119,11 @@ export function useCaseInsertEditorState() {
     if (!current || current.id !== id) return false
     const updated = update(readProjectJewelCase()).templates[pane]
     const basis = { sessionId: current.id, expectedRevision: current.revision, pane }
+    if (target === 'archiveCode') {
+      if (pane !== 'tray' || !updated.archiveCode) return false
+      const result = root.commitCaseArchiveCode({ ...basis, code: updated.archiveCode })
+      return result === 'committed' || result === 'no-op'
+    }
     const result = target === 'steamBanner' ? root.commitCaseBanner({ ...basis, change: { pane, banner: updated.steamBanner } })
       : target === 'logoSlots' ? root.commitCaseTemplateLogos({ ...basis, slots: updated.logoSlots })
       : target ? root.commitCasePrimaryArtwork({ ...basis, key: target, slot: updated[target] })

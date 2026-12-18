@@ -310,3 +310,13 @@ Related issues and completed migration context:
   lifecycle contract documented in `docs/GUIDED_PRESET_SLOT_MODEL.md`.
 - #272/#274: Completed visible role-panel migration work, with implementation
   evidence in the current role shell and panel mappings.
+
+## Case Archive Code (#177)
+
+Front, Back and Spine each expose **Show archive code** under Game Info
+Logos > Archive code. Code style and its dependent settings appear only
+when checked.
+They edit the same optional Tray Card record. Only the Back Panel receives
+ink. This is a generated personal archive identifier. It has no uploaded
+mark slot, Steam Branding toggle, retail product number or preset binding.
+Placement uses the existing Case range controls and checked document history.

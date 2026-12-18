@@ -101,7 +101,11 @@ export function normalizeSavedCaseInsertProject(
   const templateType = normalizeCaseInsertTemplateType(
     templateRecord?.variant ?? caseInsertRecord?.templateType ?? templateRecord?.type,
   )
-  const metadataRecord = asRecord(record?.metadata)
+  const rawMetadata = asRecord(record?.metadata)
+  // Only a missing key may inherit the imported game's ID. An explicit
+  // invalid JSON value must never silently produce a different archive code.
+  const metadataRecord = rawMetadata && 'steamAppId' in rawMetadata && typeof rawMetadata.steamAppId !== 'string'
+    ? { ...rawMetadata, steamAppId: '' } : rawMetadata
   const editorRecord = asRecord(record?.editor)
   const activeCaseInsertTemplatePane = normalizeCaseInsertTemplatePaneId(
     editorRecord?.activeCaseInsertTemplatePane,

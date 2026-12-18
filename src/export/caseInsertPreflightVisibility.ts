@@ -183,8 +183,9 @@ export function formatVisibleElementStatus(
   viewportContext?: CaseInsertArtworkViewportVisibilityContext & Readonly<{
     owner: 'cover' | 'tray'
   }>,
+  archiveVisible = false,
 ) {
-  const visibleCount =
+  const visibleCount = Number(archiveVisible) +
     Number(slotWillRender(surface.background)) +
     Number(steamBannerWillRender(surface.steamBanner)) +
     Number(slotWillRender(surface.titleArtwork)) +

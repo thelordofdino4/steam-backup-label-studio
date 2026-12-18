@@ -8,6 +8,34 @@ From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine
 
 The first hosted #306 release check at 900x650 showed all tabs reachable after 640 px of sidebar scroll, with 24 px of older panel text visible above them. The sticky row started at the sidebar content inset. Align the row with the visible top edge and check its bounds after scroll. Starting the next size from Home also revealed the retained disposable project's unsaved-changes dialog. When intentionally replacing that fixture, use its Discard Changes button, then observe the fresh editor before proceeding.
 
+## Case archive code (#177)
+
+Open Game Info Logos on Front, Back or Spine. Under **Archive code**,
+**Show archive code** is the only control while hidden. Check it, then
+choose **Code style**. QR Code uses Game > Additional metadata > Steam
+App ID. For Scanner Code choose Steam App ID or Archive ID under **Code
+source**. Enter an Archive ID only for the latter.
+
+**Place on Back** from Front or Spine takes focus to **X position**.
+Back also provides **Y position** and **Reset archive code layout**.
+Reset affects only position. Uncheck Show archive code, save and reopen.
+Check it again and verify the style, source, ID and position all return.
+Move the code clear of other text and artwork.
+At the position limits, inspect the white margin next to the safe guide.
+The initial 1 px inset allowed the guide to intrude by 3 px at 300 DPI.
+Reserve its full stroke even when guides are off, then check both extremes.
+Spine shows the same Tray Card. The Cover Sheet has no symbol.
+
+Use Project File to save, load another disposable document, then reopen
+the package. Export the Tray Card with guides off. Compare the saved and
+reopened pixels and decode both symbols independently. Print proof needs
+separate permission and an actual-size scan.
+
+The mounted history fixture caps the stack at four. A fifth edit still
+shows four entries. Compare revisions across a complete slider gesture
+and verify Undo and Redo separately. Both code styles decoded in this
+diagnostic. This does not establish native or paper acceptance.
+
 ## Preview Space and pointer ownership (#298)
 
 Use Home > New Disc or New Case Insert. Keep focus on the tested control while moving the pointer to a noninteractive preview region. Check the viewport while Space is held and again after keyup. In Case, select Spine and Tab to Mirror. In both editors, Label title is under Game > Additional metadata. Test camera movement at a zoom with measured pan room. Verify the actual button state throughout a middle drag and its release. An owned Save As dialog can establish real WebView blur while Space is held on a disposable project.

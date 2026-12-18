@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { chromium } from 'playwright'
+import { BinaryBitmap, Code128Reader, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
 import { createServer } from 'vite'
 import { makeDiscSteamPngFixtures } from './testing/discSteamPngFixtures.mjs'
 import { decodePngRgba } from '../../scripts/text-editor-smoke-png.mjs'
@@ -5768,5 +5769,124 @@ test('Disc catalog starters require a decision, preserve metadata and undo rich 
       assert.deepEqual(output.project, expected.project)
       assert.equal(output.png.pixels, expected.png.pixels)
     }
+  } finally { await page.close() }
+})
+
+test('Case archive codes use one Tray owner and independently decode from the real exported PNG', { timeout: 90_000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  try {
+    await page.goto(origin + route)
+    await page.locator('[data-smoke-id="home-new-case-insert"]').click()
+    await reveal(page, 'Game')
+    await reveal(page, 'Additional metadata')
+    await page.locator('#game-metadata-app-id').fill('620')
+    await reveal(page, 'Project File')
+    await revealInspectorRole(page, 'Game Info Logos')
+    const panel = page.getByRole('region', { name: 'Archive code', exact: true })
+    const show = panel.getByRole('checkbox', { name: 'Show archive code' })
+    const style = panel.getByLabel('Code style', { exact: true })
+    const checkHidden = async () => {
+      assert.equal(await show.count(), 1, 'Archive code must start with its Show checkbox')
+      assert.equal(await show.isChecked(), false)
+      assert.equal(await panel.locator('input, select, button').count(), 1)
+      assert.equal(await panel.getByRole('status').count(), 0)
+      assert.equal(await symbol.count(), 0)
+    }
+    const symbol = page.locator('.case-insert-archive-code')
+    const back = page.getByRole('tab', { name: 'Back', exact: true })
+    const read = () => page.evaluate(() => {
+      const { project, past } = window.readCaseSteamDiagnostic()
+      return { code: project.caseInsert.templates.tray.archiveCode, past }
+    })
+    const step = async direction => {
+      assert.equal(await page.evaluate(d => window.stepCaseHistoryDiagnostic(d), direction), 'committed')
+      await page.waitForFunction(() => !window.readCaseSteamDiagnostic().pending)
+    }
+    const check = async (label, reader, payload) => {
+      const preview = await symbol.evaluate(async svg => {
+        const rect = svg.querySelector('rect')
+        const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(rect.getAttribute(name)))
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const image = new Image()
+        image.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
+        await image.decode()
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(image, -x, -y, svg.viewBox.baseVal.width, svg.viewBox.baseVal.height)
+        const rgba = ctx.getImageData(0, 0, width, height).data
+        return { x, y, width, height, red: Array.from(rgba.filter((_, i) => i % 4 === 0)) }
+      })
+      const output = await captureProjectAndPng(page, label, true)
+      assert.deepEqual(output.project.project.caseInsert.templates.tray.archiveCode, (await read()).code)
+      const png = decodePngRgba(Buffer.from(output.pngBase64, 'base64'))
+      const { x, y, width, height, red } = preview
+      const pixels = new Uint8ClampedArray(width * height)
+      for (let i = 0; i < pixels.length; i++) {
+        pixels[i] = png.data[((y + Math.floor(i / width)) * png.width + x + i % width) * 4]
+      }
+      assert.ok(pixels.every((value, i) => value === red[i]), 'the rasterized preview must match every printed module')
+      const source = new RGBLuminanceSource(pixels, width, height)
+      assert.equal(reader.decode(new BinaryBitmap(new HybridBinarizer(source))).getText(), payload)
+    }
+
+    await checkHidden()
+    const initial = await read()
+    await show.press('Space')
+    assert.equal(await show.isChecked(), true)
+    await page.keyboard.press('Tab')
+    assert.equal(await style.evaluate(el => el === document.activeElement), true)
+    assert.deepEqual(await style.locator('option').allTextContents(), ['QR Code', 'Scanner Code'])
+    assert.equal(await style.inputValue(), 'qr')
+    assert.equal(await panel.locator('#case-archive-source').count(), 0)
+    assert.equal(await symbol.count(), 0)
+    const enabled = await read()
+    assert.equal(enabled.past, initial.past + 1)
+    await step('undo')
+    assert.deepEqual(await read(), initial)
+    await step('redo')
+    assert.deepEqual(await read(), enabled)
+    await page.getByRole('button', { name: 'Place on Back' }).press('Enter')
+    await page.waitForFunction(() => document.activeElement?.id === 'case-archive-x')
+    assert.equal(await back.getAttribute('aria-selected'), 'true')
+    await check('before', new QRCodeReader(), 'https://store.steampowered.com/app/620/')
+    await page.getByRole('tab', { name: 'Spine', exact: true }).click()
+    await revealInspectorRole(page, 'Game Info Logos')
+    assert.equal(await style.inputValue(), 'qr')
+    await style.selectOption('scanner')
+    await page.locator('#case-archive-source').selectOption('archive')
+    assert.equal(await symbol.count(), 0)
+    await page.locator('#case-archive-id').fill('Arc-007')
+    await page.getByRole('button', { name: 'Place on Back' }).click()
+    const slider = page.locator('#case-archive-x')
+    await slider.scrollIntoViewIfNeeded()
+    const box = await slider.boundingBox()
+    const position = await read()
+    const revision = () => page.evaluate(() => window.readCaseSteamDiagnostic().revision)
+    const start = await revision()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 4 })
+    assert.deepEqual(await read(), position)
+    await page.mouse.up()
+    const moved = await read()
+    assert.equal(await revision(), start + 1)
+    assert.notEqual(moved.code.x, position.code.x)
+    await show.uncheck()
+    await checkHidden()
+    const hidden = await read()
+    assert.deepEqual(hidden.code, { ...moved.code, mode: 'off', hiddenStyle: 'scanner' })
+    await step('undo')
+    assert.deepEqual((await read()).code, moved.code)
+    await step('redo')
+    await checkHidden()
+    await show.check()
+    assert.equal(await style.inputValue(), 'scanner')
+    assert.deepEqual((await read()).code, moved.code)
+    await check('applied', new Code128Reader(), 'Arc-007')
+    await page.getByRole('button', { name: 'Reset archive code layout' }).click()
+    assert.deepEqual((await read()).code, position.code)
+    await step('undo')
+    assert.deepEqual((await read()).code, moved.code)
   } finally { await page.close() }
 })

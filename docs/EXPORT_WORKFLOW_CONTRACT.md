@@ -307,6 +307,16 @@ before preflight. Zoom/pan and late DOM size may not determine output pixels.
 
 ## 9. Preflight inputs, diagnostics, severity, and purity
 
+For #177 the Tray Card renders one optional Archive Code within the safe Back
+Panel. The Cover Sheet has no archive ink or warning. The shared offline
+resolver supplies the preview and PNG with the same black rectangles on white
+and supplies preflight with the readable payload or an omission warning.
+QR Code uses the Steam store app URL and a four-module margin on every side.
+Scanner Code uses Code 128 B for the exact chosen ID with ten modules of
+white on each side. At 300 DPI the module widths are 7 and 4 pixels respectively.
+A decoded PNG verifies digital output only. Check each symbol on actual-size
+paper with scaling and guides off, including the destination of the QR link.
+
 Preflight is a pure deterministic function of `ExportPngRequest`. It must not
 mutate or repair project state, choose a path, open a dialog, load UI state,
 render/encode/write a PNG, or publish feedback.
