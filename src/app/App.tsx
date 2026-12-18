@@ -1508,6 +1508,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function resetCaseInsertProjectState() {
     cancelCaseInsertPreviewPointerDrag()
+    resetSteamImportState()
     activeDiscPreset.clearActivePreset()
 
     resetProjectLogoAssets(defaultDiscTemplate)
