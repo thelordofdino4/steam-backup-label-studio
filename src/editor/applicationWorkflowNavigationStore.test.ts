@@ -12,7 +12,39 @@ import {
   createBlankJewelCaseSavedProject,
 } from '../project/caseInsertProjectAdapters.ts'
 import { ApplicationWorkflowNavigationStore } from './applicationWorkflowNavigationStore.ts'
+import { focusApplicationEditorSurface } from './applicationEditorFocusAdapter.ts'
 import type { EditorDestination } from './editorNavigationRouter.ts'
+
+test('Home already owns keyboard focus and does not request native WebView focus', async () => {
+  const globals = ['document', 'window', 'isTauri'] as const
+  const original = globals.map(name => Object.getOwnPropertyDescriptor(globalThis, name))
+  let focused = true
+  const requests: string[] = []
+  try {
+    Object.defineProperties(globalThis, {
+      isTauri: { configurable: true, value: true },
+      document: { configurable: true, value: { hasFocus: () => focused } },
+      window: { configurable: true, value: { __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+        invoke: async (name: string) => {
+          requests.push(name)
+          throw new Error('native focus unavailable')
+        },
+      } } },
+    })
+    await focusApplicationEditorSurface()
+    assert.deepEqual(requests, [])
+    focused = false
+    await assert.rejects(focusApplicationEditorSurface(), /native focus unavailable/)
+    assert.deepEqual(requests, ['plugin:webview|set_webview_focus'])
+  } finally {
+    globals.forEach((name, index) => {
+      const descriptor = original[index]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
+})
 
 class FakeElement {
   isConnected = true
