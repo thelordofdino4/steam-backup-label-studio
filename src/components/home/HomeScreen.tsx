@@ -1,7 +1,12 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { GuidedStart, type GuidedStartChoice } from './GuidedStart'
+import { HomeMenuItem } from './HomeMenuItem'
+
 export type HomeScreenProps = {
   onOpenHelp?: () => void
   helpDisabled?: boolean
   onLoadProject: () => void
+  onGuidedStart: (choice: GuidedStartChoice) => Promise<void>
   onNewDisc: () => void
   onNewCaseInsert: () => void
   onResumeProject: () => void
@@ -13,55 +18,26 @@ export type HomeScreenProps = {
   statusMessage?: string | null
 }
 
-type HomeMenuItemProps = {
-  icon: string
-  title: string
-  description: string
-  status: string
-  onClick: () => void
-  elementId?: string
-  smokeId?: string
-}
-
-function HomeMenuItem({
-  icon,
-  title,
-  description,
-  status,
-  onClick,
-  elementId,
-  smokeId,
-}: HomeMenuItemProps) {
-  return (
-    <button
-      className="home-menu-card"
-      id={elementId}
-      type="button"
-      data-smoke-id={smokeId}
-      onClick={onClick}
-    >
-      <span className="home-menu-card-icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="home-menu-card-copy">
-        <span className="home-menu-card-title">{title}</span>
-        <span className="home-menu-card-description">{description}</span>
-        <span className="home-menu-card-status">{status}</span>
-      </span>
-    </button>
-  )
-}
-
 export function HomeScreen({
   onOpenHelp,
   helpDisabled,
   onLoadProject,
+  onGuidedStart,
   onNewDisc,
   onNewCaseInsert,
   onResumeProject,
   resumeProject,
   statusMessage,
 }: HomeScreenProps) {
+  const [guiding, setGuiding] = useState(false)
+  const returnToGuide = useRef(false)
+  useLayoutEffect(() => {
+    if (!guiding && returnToGuide.current) {
+      returnToGuide.current = false
+      document.getElementById('home-guided-start')?.focus()
+    }
+  }, [guiding])
+
   return (
     <main
       className="home-shell"
@@ -72,52 +48,73 @@ export function HomeScreen({
       }}
     >
       <section className="home-panel" aria-labelledby="home-title">
-        <div className="home-heading">
-          <p className="home-kicker">Steam Backup Label Studio</p>
-          <h1 id="home-title" tabIndex={-1}>
-            Start a project
-          </h1>
-        </div>
+        {guiding ? (
+          <GuidedStart
+            onStart={onGuidedStart}
+            onCancel={() => {
+              returnToGuide.current = true
+              setGuiding(false)
+            }}
+          />
+        ) : (
+          <>
+            <div className="home-heading">
+              <p className="home-kicker">Steam Backup Label Studio</p>
+              <h1 id="home-title" tabIndex={-1}>
+                Start a project
+              </h1>
+            </div>
 
-        <div className="home-menu-grid">
-          {resumeProject ? (
-            <HomeMenuItem
-              icon="RS"
-              title={resumeProject.title}
-              description={resumeProject.description}
-              status={resumeProject.status}
-              elementId="home-resume-project"
-              smokeId="home-resume-project"
-              onClick={onResumeProject}
-            />
-          ) : null}
-          <HomeMenuItem
-            icon="LD"
-            title="Load Project"
-            description="Open an existing Steam Backup Label Studio project."
-            status="Disc and jewel case projects supported"
-            smokeId="home-load-project"
-            onClick={onLoadProject}
-          />
-          <HomeMenuItem
-            icon="CD"
-            title="New Disc"
-            description="Create a circular Steam backup disc label."
-            status="Alpha"
-            smokeId="home-new-disc"
-            onClick={onNewDisc}
-          />
-          <HomeMenuItem
-            icon="CI"
-            title="New Case Insert"
-            description="Create a jewel case cover, tray card, and spines."
-            status="Jewel case editor - in development"
-            smokeId="home-new-case-insert"
-            onClick={onNewCaseInsert}
-          />
-        </div>
+            <div className="home-menu-grid">
+              {resumeProject ? (
+                <HomeMenuItem
+                  icon="RS"
+                  title={resumeProject.title}
+                  description={resumeProject.description}
+                  status={resumeProject.status}
+                  elementId="home-resume-project"
+                  smokeId="home-resume-project"
+                  onClick={onResumeProject}
+                />
+              ) : null}
+              <HomeMenuItem
+                icon="LD"
+                title="Load Project"
+                description="Open an existing Steam Backup Label Studio project."
+                status="Disc and jewel case projects supported"
+                smokeId="home-load-project"
+                onClick={onLoadProject}
+              />
+              <HomeMenuItem
+                icon="CD"
+                title="New Disc"
+                description="Create a circular Steam backup disc label."
+                status="Alpha"
+                smokeId="home-new-disc"
+                onClick={onNewDisc}
+              />
+              <HomeMenuItem
+                icon="CI"
+                title="New Case Insert"
+                description="Create a jewel case cover, tray card, and spines."
+                status="Jewel case editor - in development"
+                smokeId="home-new-case-insert"
+                onClick={onNewCaseInsert}
+              />
+              <HomeMenuItem
+                icon="GS"
+                title="Guided Start"
+                description="Start with a Steam game, a local image, or a layout preset."
+                status="Disc or jewel case"
+                elementId="home-guided-start"
+                smokeId="home-guided-start"
+                onClick={() => setGuiding(true)}
+              />
+            </div>
 
-        {onOpenHelp ? <button type="button" onClick={onOpenHelp} disabled={helpDisabled}>Help and local diagnostics</button> : null}
+            {onOpenHelp ? <button type="button" onClick={onOpenHelp} disabled={helpDisabled}>Help and local diagnostics</button> : null}
+          </>
+        )}
 
         {statusMessage ? (
           <p

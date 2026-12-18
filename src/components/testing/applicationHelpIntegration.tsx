@@ -63,7 +63,7 @@ export function Harness() {
   }, [help.menuPort])
   return <>
     <h1 ref={fallback} tabIndex={-1} id="help-fallback">Workspace heading</h1>
-    {showHome ? <HomeScreen onLoadProject={() => {}} onNewDisc={() => {}} onNewCaseInsert={() => {}} onResumeProject={() => {}} resumeProject={null} onOpenHelp={help.open} helpDisabled={!help.canOpen} /> : null}
+    {showHome ? <HomeScreen onGuidedStart={async () => {}} onLoadProject={() => {}} onNewDisc={() => {}} onNewCaseInsert={() => {}} onResumeProject={() => {}} resumeProject={null} onOpenHelp={help.open} helpDisabled={!help.canOpen} /> : null}
     {modal ? <div role="dialog" aria-modal="true">Existing modal</div> : null}
     {move ? <div>{help.surface}</div> : help.surface}
   </>

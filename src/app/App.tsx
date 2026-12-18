@@ -86,6 +86,7 @@ import { focusApplicationEditorSurface } from '../editor/applicationEditorFocusA
 import {
   getEditorNavigationShellRoleSectionItems,
 } from '../components/editor/editorNavigationShellViewModel'
+import { useGuidedStart } from './useGuidedStart'
 import { HomeScreen } from '../components/home/HomeScreen'
 import type { EditorWorkspace } from '../editor/editorTypes'
 import {
@@ -1937,6 +1938,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   })
   useApplicationDocumentSelectionOwnership()
 
+  const guidedStart = useGuidedStart({
+    root: applicationLifecycleRoot,
+    dispatch: dispatchApplicationCommand,
+    navigation: workflowNavigationRouter.menuPort,
+    setGameSearchQuery,
+    announceStatus,
+    modalActive: applicationModalActive,
+  })
   const renderedSessionId = applicationCommandSnapshot.lifecycle.activeSession?.id
   const historyProjectionPending =
     applicationLifecycleRoot.getStateSnapshot().discHistoryProjectionPending === true
@@ -2261,6 +2270,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     return (
       <>
         <HomeScreen
+          onGuidedStart={guidedStart.start}
           onOpenHelp={applicationHelp.open}
           helpDisabled={!applicationHelp.canOpen}
           onLoadProject={handleLoadProject}
@@ -2286,6 +2296,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           controller={workflowNavigationRouter.controller}
           hostContentRef={workflowNavigationRouter.hostContentRef}
         >
+        {guidedStart.handoff}
         <CaseInsertEditorShell
         sessionId={renderedSessionId}
         menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
@@ -2379,6 +2390,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         controller={workflowNavigationRouter.controller}
         hostContentRef={workflowNavigationRouter.hostContentRef}
       >
+      {guidedStart.handoff}
       <main className="app-shell">
       <aside className="sidebar">
         <h1 id="disc-editor-heading" ref={discEditorHeadingRef} tabIndex={-1}>

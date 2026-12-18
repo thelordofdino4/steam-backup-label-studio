@@ -38,7 +38,7 @@ The app should support manual overrides for users who want control, but its defa
 
 The app should avoid unnecessary hand-holding in blank projects. Users should be allowed to upload one image and export if that is all they need. Guidance should appear through Guided Start or export-time summaries/warnings, not through a permanent project-health checklist.
 
-Guided Start should wait until the editor systems are stable. It is closer to a last step before beta than a blocker for the disc editor or jewel case editor to move forward.
+Guided Start (#17) is an optional Home choice. It asks which editor to open and which existing tool to focus first. The broader setup wizard and shared asset library remain deferred.
 
 ## Current Editor Navigation
 
@@ -62,7 +62,7 @@ This is current implementation context. Product goals and future requirements el
 12. Review export preflight information.
 13. Export a print-ready PNG.
 
-Guided Start remains a future workflow that should be added after the editor feature set is stable.
+Choosing Guided Start leaves the same template, branding, metadata, text, marks and export defaults in the editor. The optional Steam query only prefills Game. The local image choice opens the background controls (Front for Case). The preset choice focuses the appropriate selector. The user still decides what to search for, upload, import or apply.
 
 ## Disc Editor Alpha Status
 
@@ -300,10 +300,7 @@ The preview pane should have a clear label and a top-right stacked toast notific
 
 The toast system is part of disc-editor alpha readiness, not just optional polish. The foundation should be preserved, wording should stay user-facing, and built-in icon/generic asset behavior should stay routed through the centralized asset manifest.
 
-After the editor systems are stable, the app should eventually include an opening screen with two main choices:
-
-- Guided Start.
-- Blank Project.
+Home keeps New Disc and New Case Insert as direct blank-project actions alongside Load Project, Guided Start and Resume when a session exists. In Guided Start, Back revisits the editor choice. Cancel or Escape returns focus to Guided Start and preserves the retained document and its history. Open editor runs the existing New command, including its unsaved-work guard. Cancelling the guard keeps the choices editable. A successful New hands off once. Temporary answers never become project fields.
 
 ## Export and Preflight Requirements
 
@@ -380,7 +377,7 @@ The current MVP focuses on one complete path:
 - DVD case support.
 - Blu-ray case support.
 - Multi-disc wizard.
-- Guided Start / setup wizard.
+- Full setup wizard beyond the two Guided Start choices.
 - Complete native package workflow and termination acceptance. Content-recognized `.sbls` Open/Save and dirty-aware New/Open/Close/Quit are already source-connected.
 - Official asset/logo packs.
 - IGDB or automatic rating lookup.

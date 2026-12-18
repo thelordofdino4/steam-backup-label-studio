@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { canDeliverGuidedStart } from './guidedStartSession.ts'
 import type { EditorProjectType } from '../editor/editorTypes.ts'
 import { commandSucceeded } from '../lifecycle/applicationCommandTypes.ts'
 import {
@@ -84,6 +85,25 @@ function createHarness(options: Readonly<{
 
 for (const kind of ['disc', 'caseInsert'] as const) {
   const commandId = kind === 'disc' ? 'project.new-disc' : 'project.new-case'
+  test(`Guided Start for ${kind} rejects late focus after edits, navigation or replacement`, async () => {
+    const { root } = createHarness({ decisions: ['discard'] })
+    await root.dispatch(commandId)
+    const snapshot = root.getStateSnapshot()
+    const session = snapshot.state.activeSession!
+    const target = { kind, sessionId: session.id, generation: snapshot.generation }
+    assert.ok(canDeliverGuidedStart(snapshot, target))
+    assert.equal(canDeliverGuidedStart({ ...snapshot, generation: snapshot.generation + 1 }, target), false)
+    assert.equal(canDeliverGuidedStart({
+      ...snapshot, state: { ...snapshot.state, visibleWorkspace: 'home' },
+    }, target), false)
+    assert.equal(canDeliverGuidedStart({
+      ...snapshot, state: { ...snapshot.state, activeSession: { ...session, revision: 1 } },
+    }, target), false)
+    await root.dispatch(commandId)
+    assert.notEqual(root.getLifecycleState().activeSession?.id, session.id)
+    assert.equal(canDeliverGuidedStart(root.getStateSnapshot(), target), false)
+  })
+
   test(`Home ${commandId} creates one pathless dirty revision-zero session`, async () => {
     const harness = createHarness({})
     const result = await harness.root.dispatch(commandId)

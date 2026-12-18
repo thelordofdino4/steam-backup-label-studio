@@ -94,7 +94,9 @@ export function WorkflowPresentationOutlet({
       ? controller.getHostContent()
       : sidebarSlot
     if (!target) return
-    target.appendChild(container)
+    // Completing a request updates the controller. Re-appending to the same
+    // host would detach the control that the router just focused.
+    if (container.parentElement !== target) target.appendChild(container)
     if (isActive) {
       controller.presentationCommitted(workflowId)
     } else {

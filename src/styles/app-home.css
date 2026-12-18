@@ -135,3 +135,71 @@
   font-size: 14px;
   line-height: 1.4;
 }
+
+.guided-start fieldset {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+
+.guided-start legend {
+  font-weight: 700;
+  padding: 0;
+}
+
+.guided-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #465165;
+  background: #181b22;
+  color: #d1d5db;
+  cursor: pointer;
+}
+
+.guided-choice strong {
+  color: #f9fafb;
+  margin-right: 6px;
+}
+
+.guided-choice:has(:checked) {
+  border-color: #93c5fd;
+  background: #1b2b44;
+}
+
+.guided-choice:has(:focus-visible) {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.guided-query {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.guided-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.guided-actions button {
+  width: auto;
+  margin-top: 0;
+}
+
+.guided-actions button[type="submit"] {
+  background: #214679;
+  border-color: #739ed4;
+}
+
+.guided-actions button[type="submit"]:hover {
+  background: #2a5795;
+}

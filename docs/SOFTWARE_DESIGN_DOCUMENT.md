@@ -3127,11 +3127,15 @@ Consequences:
 - Final reports for visual/editor work must state what was actually verified.
 - Documentation-only work must not claim runtime validation.
 
+### Optional Home handoff (#17)
+
+[Guided Start](../src/components/home/GuidedStart.tsx) collects a project kind and initial tool on Home. [The handoff](../src/app/useGuidedStart.tsx) uses the normal guarded New commands. Delivery requires a current, new revision-zero session in its original workspace and generation. Game and preset destinations use the Tools registry and registered controls. Background upload uses Disc role focus or the Case Front sidebar control. The handoff adds no document edit, preference, package data or navigation history.
+
 ## 21. Future Plans And Non-Current Behavior
 
 The following are documented future plans or active gaps, not current implemented guarantees:
 
-- Guided Start (Home with New/Open/Resume is already implemented).
+- Full asset and template setup wizard beyond the Home handoff.
 - Full native workflow acceptance is distinct from source-connected lifecycle
   behavior. #417 integrated guarded Close Window/Quit; #360 records remaining
   acceptance. Home Return/Resume keeps the exact retained session; New Disc,

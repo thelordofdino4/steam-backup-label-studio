@@ -2,6 +2,16 @@
 
 > Read before starting any SBLS testing and before every navigation/interaction attempt, including retries. Updated 2026-11-15 UTC. Subordinate to AGENTS.md, user authorization, and platform safety.
 
+## Guided Start from Home (#17)
+
+New Disc and New Case Insert still go directly to their blank editors. For the optional path choose Guided Start, then Disc or Jewel Case. Tab to the tool group and use the arrow keys. Back returns to the editor choice. Cancel or Escape returns focus to Guided Start. Open editor uses the usual Save Changes, Discard Changes or Cancel decision if a retained project is dirty. Escape inside that dialog cancels replacement and keeps the guide open. Resume remains on Home.
+
+- Find a Steam game optionally takes a title or App ID. Verify the value and focus in Game > Steam search. Enter there starts a search. Selecting a result is separate.
+- Use a local image focuses the file control under Background Image on Disc or Case Front. Activate it to open the system chooser. Cancelling the picker leaves the new editor open.
+- Choose a layout preset focuses the editor's preset selector. Inspect the choices before using Apply.
+
+During the mounted check both Game panels displayed the correct query but keyboard focus returned to the page body. Waiting for the navigation request to finish confirmed that the workflow host reattached the same control after focus. Moving its container only on a parent change preserved focus. Check the actual focused field and Enter response, not just panel visibility. Direct and guided uploads of the same fixture produced equal project data and decoded pixels in both mounted editors. Native file dialogs and package round trips require a separate Windows check.
+
 ## Case surface navigation (#306)
 
 From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine for the jewel case. Front opens the Cover Sheet. Back and Spine share the Tray Card. Template reports the sheet and its dimensions. The selected tab is the tab stop. Left/Right wrap and Home/End choose the first/last available surface. On Spine, Tab reaches the separate Mirror control. To check scrolling, expand a role and scroll the sidebar while observing the tab row and preview. On fresh Open, the saved sheet determines Front or Back.
