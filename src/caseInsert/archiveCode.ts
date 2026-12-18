@@ -7,12 +7,22 @@ export const DEFAULT_ARCHIVE_CODE: Readonly<CaseArchiveCode> = Object.freeze({
 
 export function readArchiveCode(value: unknown): CaseArchiveCode | undefined {
   if (!value || typeof value !== 'object') return
-  const { mode, source, archiveId, x, y } = value as Partial<CaseArchiveCode>
+  const { mode, hiddenStyle, source, archiveId, x, y } = value as Partial<CaseArchiveCode>
   if ((mode !== 'off' && mode !== 'qr' && mode !== 'scanner') ||
       (source !== 'steam' && source !== 'archive') || typeof archiveId !== 'string' ||
       typeof x !== 'number' || !(x >= 0 && x <= 100) ||
       typeof y !== 'number' || !(y >= 0 && y <= 100)) return
-  return { mode, source, archiveId, x, y }
+  const code = { mode, source, archiveId, x, y }
+  return mode === 'off' && (hiddenStyle === 'qr' || hiddenStyle === 'scanner')
+    ? { ...code, hiddenStyle }
+    : code
+}
+
+// Keep the original off mode so older readers never print a hidden symbol.
+export function archiveVisibilityChange(code: CaseArchiveCode, enabled: boolean): Partial<CaseArchiveCode> {
+  if (enabled === (code.mode !== 'off')) return {}
+  if (code.mode === 'off') return { mode: code.hiddenStyle ?? 'qr', hiddenStyle: undefined }
+  return { mode: 'off', hiddenStyle: code.mode }
 }
 
 export function archivePayload(code: CaseArchiveCode, steamAppId: string) {

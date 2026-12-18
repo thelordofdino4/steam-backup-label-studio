@@ -616,7 +616,8 @@ export function replaceCapturedArchiveCode(project: NormalizedCaseInsertProject,
   if (!isCapturedCaseProject(project) || !code) throw new TypeError('Invalid Case archive code.')
   const tray = project.caseInsert.templates.tray
   const previous = tray.archiveCode ?? DEFAULT_ARCHIVE_CODE
-  if (code.mode === previous.mode && code.source === previous.source && code.archiveId === previous.archiveId &&
+  if (code.mode === previous.mode && code.hiddenStyle === previous.hiddenStyle &&
+      code.source === previous.source && code.archiveId === previous.archiveId &&
       code.x === previous.x && code.y === previous.y) return project
   return replaceCapturedCaseTemplateSurface(project, 'tray', { ...tray, archiveCode: sortedFrozen(code) })
 }

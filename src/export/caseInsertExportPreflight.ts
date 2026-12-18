@@ -235,7 +235,7 @@ function getTemplateSurfaceWarnings(
 
   const archive = resolveArchiveCode(templateState.archiveCode, brandingSources.projectMetadata.steamAppId, layout)
   if (archive && 'warning' in archive) {
-    warnings.push('Archive Code will not print. ' + archive.warning)
+    warnings.push('Archive code will not print. ' + archive.warning)
   }
   if (!(archive && 'symbol' in archive) && !surfaceHasVisibleContent(
     templateState,

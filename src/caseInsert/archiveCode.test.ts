@@ -4,7 +4,7 @@ import { createApplicationLifecycleCompositionRoot } from '../lifecycle/applicat
 import { createLoadedProjectSession } from '../lifecycle/projectSession.ts'
 import { resolveArchiveCode } from '../layout/caseArchiveCode.ts'
 import { createBlankJewelCaseSavedProject, normalizeSavedCaseInsertProject } from '../project/caseInsertProjectAdapters.ts'
-import { archivePayload, DEFAULT_ARCHIVE_CODE } from './archiveCode.ts'
+import { archivePayload, archiveVisibilityChange, DEFAULT_ARCHIVE_CODE, readArchiveCode } from './archiveCode.ts'
 import { getCaseInsertGuideLineWidth } from './guideStyles.ts'
 import { createCaseInsertPngExportLayout } from './exportLayout.ts'
 import { validateCapturedCasePresetAggregate } from './presetAggregateIdentity.ts'
@@ -32,6 +32,21 @@ test('only an absent legacy App ID can inherit the imported ID for a Case archiv
   for (const archiveId of ['', ' ', 'id 7', 'x\n', 'A'.repeat(25), '\u00e9']) {
     assert.ok(archivePayload({ ...custom, archiveId }, id)?.warning)
   }
+})
+
+test('Show archive code restores the exact style independently of the retained Scanner source', () => {
+  const legacy = readArchiveCode(DEFAULT_ARCHIVE_CODE)!
+  assert.equal(archiveVisibilityChange(legacy, true).mode, 'qr')
+  for (const choice of [qr, scanner, custom, { ...custom, mode: 'qr' } as const]) {
+    const visible = { ...choice, x: 17.2, y: 53.1 }
+    const hidden = readArchiveCode({ ...visible, ...archiveVisibilityChange(visible, false) })!
+    assert.equal(hidden.mode, 'off')
+    assert.equal(hidden.hiddenStyle, choice.mode)
+    assert.equal(archivePayload(hidden, '620'), null)
+    const saved = readArchiveCode(JSON.parse(JSON.stringify(hidden)))!
+    assert.deepEqual(readArchiveCode({ ...saved, ...archiveVisibilityChange(saved, true) }), visible)
+  }
+  assert.deepEqual(readArchiveCode({ ...legacy, hiddenStyle: 'invalid' }), legacy)
 })
 
 test('archive quiet zones, extremes and deterministic sizing stay inside the safe Back Panel', () => {
@@ -85,7 +100,7 @@ test('Case archive changes are checked Tray-only edits and survive normalization
   assert.ok(validateCapturedCasePresetAggregate(after.project).ok)
   assert.equal(after.project.caseInsert.templates.cover, before.project.caseInsert.templates.cover)
   assert.equal(after.project.caseInsert.spine, before.project.caseInsert.spine)
-  const code = { ...custom, mode: 'off', x: 30 } as const
+  const code = { ...custom, mode: 'off', hiddenStyle: 'scanner', x: 30 } as const
   assert.equal(root.commitCaseArchiveCode({ ...basis, expectedRevision: after.revision, code }), 'committed')
   const reopened = normalizeSavedCaseInsertProject(JSON.parse(JSON.stringify(read().project)))
   assert.deepEqual(reopened.caseInsert.templates.tray.archiveCode, code)

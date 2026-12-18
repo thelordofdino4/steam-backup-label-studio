@@ -401,8 +401,12 @@ The optional Case Archive Code (#177) belongs to
 The object stores `mode` (off, qr, scanner), the Scanner Code `source` (steam
 or archive), the exact `archiveId` string and numeric `x` and `y` percentages
 of travel inside the Back Panel safe area. Both axes range from 0 to 100.
-Off retains the source, identifier and position. Position reset changes only
-the two percentages. The generated pixels and store URL are derived.
+Unchecking Show archive code sets mode to off and stores the last style
+(qr or scanner) in the optional `hiddenStyle` field. Source, identifier
+and position stay intact. Older off records without a remembered style
+start with QR Code when first enabled. Enabled records use mode alone.
+Reset archive code layout changes only the two percentages. The generated
+pixels and store URL are derived.
 
 The Steam source reads `metadata.steamAppId` as a positive decimal uint32
 without leading zeroes. A missing key may inherit the imported game's ID

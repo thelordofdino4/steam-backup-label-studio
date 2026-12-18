@@ -484,8 +484,10 @@ export type ProjectCaseInsertTextList = {
   style: ProjectCaseInsertTextStyle
 }
 
+export type CaseArchiveCodeStyle = 'qr' | 'scanner'
 export type CaseArchiveCode = {
-  mode: 'off' | 'qr' | 'scanner'
+  mode: 'off' | CaseArchiveCodeStyle
+  hiddenStyle?: CaseArchiveCodeStyle
   source: 'steam' | 'archive'
   archiveId: string
   x: number

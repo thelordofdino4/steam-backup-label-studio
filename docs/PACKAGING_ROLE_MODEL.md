@@ -313,7 +313,9 @@ Related issues and completed migration context:
 
 ## Case Archive Code (#177)
 
-Front, Back and Spine each expose Archive Code within Game Info Logos.
+Front, Back and Spine each expose **Show archive code** under Game Info
+Logos > Archive code. Code style and its dependent settings appear only
+when checked.
 They edit the same optional Tray Card record. Only the Back Panel receives
 ink. This is a generated personal archive identifier. It has no uploaded
 mark slot, Steam Branding toggle, retail product number or preset binding.

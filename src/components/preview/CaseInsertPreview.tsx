@@ -313,7 +313,7 @@ export function CaseInsertPreview({
     'case-archive-code': archive && 'symbol' in archive ? (
       <svg
         className="case-insert-archive-code" role="img"
-        aria-label={'Archive Code: ' + archive.symbol.payload}
+        aria-label={'Archive code: ' + archive.symbol.payload}
         viewBox={[0, 0, layout.width, layout.height].join(' ')}
         shapeRendering="crispEdges"
       >
