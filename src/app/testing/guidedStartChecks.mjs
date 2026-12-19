@@ -29,6 +29,22 @@ async function jump(page, index) {
   await requireFocus(page, 'guided-heading')
 }
 
+async function tabToLocalFile(page, upload) {
+  for (let count = 0; count < 12; count++) {
+    await page.keyboard.press('Tab')
+    if (await page.evaluate(id => document.activeElement?.id === id, upload)) break
+  }
+  await requireFocus(page, upload)
+  const bounds = await page.evaluate(id => {
+    const label = document.getElementById(id).labels[0]
+    const rect = label.getBoundingClientRect()
+    const column = label.closest('.guided-fields').getBoundingClientRect()
+    return { scrollY, top: rect.top, bottom: rect.bottom, start: column.top, end: column.bottom }
+  }, upload)
+  assert.ok(bounds.scrollY === 0 && bounds.top >= bounds.start && bounds.bottom <= bounds.end,
+    'visible focused upload label in its column ' + JSON.stringify(bounds))
+}
+
 async function review(page) {
   await button(page, 'Review').press('Enter')
   await page.locator('.guided-fields .preview-design-check-status').waitFor()
@@ -116,6 +132,7 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
           }
         } else {
           await jump(page, 2)
+          await tabToLocalFile(page, upload)
           await page.locator('#' + upload).setInputFiles(file(image))
           await page.getByText(/embedded in project/i).first().waitFor()
         }

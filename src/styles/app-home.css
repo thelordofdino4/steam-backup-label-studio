@@ -194,6 +194,8 @@
 }
 
 .guided-fields {
+  /* Keep focus on clipped file inputs inside the scrolling controls column. */
+  position: relative;
   min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;

@@ -18,6 +18,8 @@ Mounted checks caught a full-window height rule cutting off the proof at 900 × 
 
 The initial draft handoff passed an internal background handle to saved-project validation and reset the Case preset application revision. The corrected path projects Disc image data and rebinds the Case preset record to the new session. Compare direct and guided uploads using the same file and decoded output. Check Jewel Case Essentials revision 2 by its three reserved screenshot frames. Its one-shot Apply does not attach a template.
 
+On Windows at `6b1d07d`, tabbing to **Choose background** in the third Jewel Case step moved the entire guide off screen. The control remained reachable in the accessibility tree. At 900 × 650 the mounted check measured a 2190 px page scroll to the clipped file input. The controls column now provides its positioning context. Tab from the step heading to the local file control and check the focus outline, heading, preview and footer stay visible. Use Enter and the native Open dialog, check the embedded image, then Review. The native Disc picker uses a regular button. Its file input fallback also needs the bounded scroll check.
+
 ## Case surface navigation (#306)
 
 From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine for the jewel case. Front opens the Cover Sheet. Back and Spine share the Tray Card. Template reports the sheet and its dimensions. The selected tab is the tab stop. Left/Right wrap and Home/End choose the first/last available surface. On Spine, Tab reaches the separate Mirror control. To check scrolling, expand a role and scroll the sidebar while observing the tab row and preview. On fresh Open, the saved sheet determines Front or Back.
