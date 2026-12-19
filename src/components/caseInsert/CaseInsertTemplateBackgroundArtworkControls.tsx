@@ -1,3 +1,4 @@
+import { caseBackgroundUploadId } from './caseArtworkUploadId'
 import type {
   CaseInsertTemplateControlsProps,
 } from './CaseInsertTemplateControls.types'
@@ -18,7 +19,7 @@ export function CaseInsertTemplateBackgroundArtworkControls({
       slot={templateState.background}
       title="background"
       enableLabel="Show background image"
-      uploadId={`${paneId}-background-upload`}
+      uploadId={caseBackgroundUploadId(paneId)}
       isBackground
       imageSources={imageSources}
       actions={actions}

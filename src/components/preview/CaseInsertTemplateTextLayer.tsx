@@ -270,6 +270,9 @@ function CaseInsertTemplateTextBlock({
         layout,
         getCaseInsertBackTextBlockRole(layoutTextBlock),
         textAvoidanceRegions,
+        // A game without Steam copy still needs an editing target. Only the
+        // selected preview gets it. An untouched empty block stays out of print.
+        isSelected,
       )
 
   if (!textLayout) {

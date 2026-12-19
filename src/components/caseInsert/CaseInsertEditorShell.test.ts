@@ -173,7 +173,7 @@ test('case insert editor shell renders setup panels before roles', () => {
   assertSourceOrder(shellSource, [
     '<CaseInsertSurfaceTabs',
     '{setupSidebarPanels.map(renderCaseInsertSidebarPanel)}',
-    '{renderCaseInsertSteamBrandingPanel()}',
+    '{!flow && renderCaseInsertSteamBrandingPanel()}',
     '{roleSectionItems.map',
   ])
   assert.match(shellSource, /case 'layoutPresets':/)
@@ -693,8 +693,9 @@ test('case insert Steam Branding setup owns visible cover and spine controls onl
   )
   assertSourceOrder(shellSource, [
     '{setupSidebarPanels.map(renderCaseInsertSidebarPanel)}',
-    '{renderCaseInsertSteamBrandingPanel()}',
+    '{!flow && renderCaseInsertSteamBrandingPanel()}',
     '{roleSectionItems.map',
+    '{flow && renderCaseInsertSteamBrandingPanel()}',
   ])
 
   assert.equal(existsSync(templateBrandingPath), false)

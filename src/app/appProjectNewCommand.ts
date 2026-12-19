@@ -1,3 +1,5 @@
+import type { ActiveDiscPresetState } from '../presets/discPresetTargetedApplication.ts'
+import type { PreparedCaseInsertPresetProjectRecovery } from '../project/caseInsertPresetProjectPersistence.ts'
 import type { EditorProjectType } from '../editor/editorTypes.ts'
 import {
   commandFailed,
@@ -26,11 +28,20 @@ import type {
   PreparedNewProjectEditorApply,
 } from './appProjectNewEditorApply.ts'
 
+export type GuidedStartSeed = Readonly<{
+  project: SavedProject
+  caseInsertPresetRecovery?: PreparedCaseInsertPresetProjectRecovery
+  preset: ActiveDiscPresetState | null
+  current(): boolean
+}>
+
 export type ApplicationProjectNewRuntimeDependencies = Readonly<{
+  readSeed?(): GuidedStartSeed | null
   createBlankProject(kind: EditorProjectType): SavedProject
   prepareEditorApply(
     kind: EditorProjectType,
     project: SavedProject,
+    seed?: GuidedStartSeed | null,
   ): PreparedNewProjectEditorApply
 }>
 
@@ -78,27 +89,29 @@ function createNewProjectOwner(
       )
     }
 
+    const seed = dependencies.readSeed?.()
     let project: ReturnType<typeof captureNormalizedProjectSnapshot>
     let prepared: PreparedNewProjectEditorApply
     try {
       project = captureNormalizedProjectSnapshot(
-        dependencies.createBlankProject(kind),
+        seed?.project ?? dependencies.createBlankProject(kind),
       )
       if (getNormalizedProjectKind(project) !== kind) {
         return failure(
           'project.new-kind-mismatch',
-          'The blank project could not be prepared.',
-          `The blank project aggregate did not match ${kind}.`,
+          'The project could not be prepared.',
+          `The project aggregate did not match ${kind}.`,
         )
       }
       prepared = dependencies.prepareEditorApply(
         kind,
         project as unknown as SavedProject,
+        seed,
       )
     } catch (error) {
       return failure(
         'project.new-preparation-failed',
-        'The blank project could not be prepared.',
+        'The project could not be prepared.',
         error instanceof Error ? error.message : String(error),
         error,
       )
@@ -107,6 +120,9 @@ function createNewProjectOwner(
     const guarded = await replacementGuard(context, operation)
     if (guarded.status !== 'success') return guarded
 
+    if (seed && !seed.current()) {
+      return failure('project.new-stale-draft', 'The draft changed. Review it again.', 'The guided draft advanced during replacement.')
+    }
     const latest = context.getCurrentStateSnapshot()
     if (!isProjectReplacementAuthorizationCurrent(
       latest.state,
@@ -128,6 +144,7 @@ function createNewProjectOwner(
           }
           return createNewProjectSession({
             sessionId: context.createSessionId(),
+            ...(seed?.caseInsertPresetRecovery && { caseInsertPresetRecovery: seed.caseInsertPresetRecovery }),
             project: project as unknown as SavedProject,
             lastEditorRoute: kind === 'disc'
               ? { workspace: 'disc' }
@@ -137,7 +154,7 @@ function createNewProjectOwner(
     } catch (error) {
       return failure(
         'project.new-commit-failed',
-        'The blank project could not be started.',
+        'The project could not be started.',
         error instanceof Error ? error.message : String(error),
         error,
       )
@@ -153,7 +170,7 @@ function createNewProjectOwner(
 
     return commandSucceeded(undefined, {
       kind: 'success',
-      message: kind === 'disc'
+      message: seed ? 'Opened your design for final adjustments.' : kind === 'disc'
         ? 'Started a new blank disc project.'
         : 'Started a new blank case insert project.',
       deduplicationKey: `project.new:${commit.snapshot.state.activeSession?.id}`,

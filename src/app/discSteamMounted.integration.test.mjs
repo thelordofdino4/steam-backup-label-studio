@@ -9,6 +9,7 @@ import test from 'node:test'
 import { chromium } from 'playwright'
 import { BinaryBitmap, Code128Reader, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
 import { createServer } from 'vite'
+import { exerciseGuidedStart, exerciseGuidedCancellation } from './testing/guidedStartChecks.mjs'
 import { makeDiscSteamPngFixtures } from './testing/discSteamPngFixtures.mjs'
 import { decodePngRgba } from '../../scripts/text-editor-smoke-png.mjs'
 
@@ -101,6 +102,7 @@ const testGames = new Map(${JSON.stringify([[retiredAppId, 'Retired Fixture Game
 const fixturePngBytes = new Map(${JSON.stringify([older, newer].map(({ id, bytes }) => [id, bytes]))})
 const pending = new Map()
 let requested = 0
+let searches = 0
 const legal = ${JSON.stringify(legal)}
 function expectApp(id) {
   if (!testGames.has(id)) throw Error('Unknown synthetic app ID')
@@ -109,6 +111,7 @@ function expectApp(id) {
 export async function invoke(command, args) {
   switch (command) {
     case 'search_steam_store': {
+      searches++
       const id = Number(args.term)
       return JSON.stringify({ items: [{ id, name: expectApp(id) }] })
     }
@@ -142,6 +145,7 @@ export async function invoke(command, args) {
 window.discSteamTransportFixture = Object.freeze({
   pending: id => pending.has(id),
   requested: () => requested,
+  searches: () => searches,
   rejectLogo(id) {
     const request = pending.get(id)
     if (!request) throw Error('Expected a requested synthetic logo')
@@ -826,6 +830,15 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
     assert.equal(await page.evaluate(() => window.readDiscLegacyWrites()), 0,
       'Guided preset and history render from committed revisions')
   } finally { await page.close() }
+})
+
+for (const kind of ['disc', 'case']) {
+  test('Guided Start and direct Home routes for ' + kind, { timeout: 90_000 }, async () => {
+    await exerciseGuidedStart({ browser, url: origin + route, kind, image: newer, reveal, captureProjectAndPng, drain })
+  })
+}
+test('Guided Start cancellation protects retained history and never replays a handoff', { timeout: 60_000 }, async () => {
+  await exerciseGuidedCancellation({ browser, url: origin + route, image: newer, reveal, drain })
 })
 
 async function captureProjectAndPng(page, label, retainPngBytes = false) {

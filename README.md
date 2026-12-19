@@ -22,7 +22,7 @@ The goal is to eliminate the most repetitive parts of making personal Steam back
 
 A user who wants a basic backup disc label should be able to choose a template, search for a game, select artwork, make small placement adjustments, add optional label text/marks, save, and export a printable result in five minutes or less.
 
-Blank-project workflows must remain supported. A user should be able to upload one image and export without being forced through a checklist. Guided help belongs in a future Guided Start flow or in export-time summaries and warnings.
+Blank-project workflows must remain supported. A user should be able to upload one image and export without being forced through a checklist. Home offers Guided Start alongside New Disc and New Case Insert. Choose Disc or Jewel Case, find and select a Steam game or work locally, then build and review the design before opening the editor. Each step is optional. See the [Guided Start walkthrough](docs/SOFTWARE_NAVIGATION.md#guided-start-from-home-17).
 
 ## Current Status
 
@@ -138,7 +138,7 @@ The project should not bundle official trademarked assets unless licensing is cl
 - Add or update fixture coverage for title artwork, additional artwork, technical marks, metadata-bound text, export preflight, and future case layouts so manual preview/export checks match the current feature set.
 - Continue architecture cleanup tracked by open issues such as #44, #46, and #47 only where it supports alpha work; #48 is the closed schema-validation/migration baseline, and future schema work follows `docs/PROJECT_FILE_SPEC.md`.
 - Use `docs/PROJECT_PACKAGE_FORMAT_CONTRACT.md` as the package authority; closed issue #56 remains the historical ZIP-container decision record. Codec, bounded native recognition/read/decode, shared immutable staging, session format identity, authoritative current-project and exact route synchronization, package Open/Save/Save As, the shared dirty-aware New/Open replacement guard, Home Return/Resume, and shared command feedback are source-connected. Guarded native Close Window/Quit is source-connected; see the bounded Windows receipt. Full native workflow and release acceptance remain separate.
-- Defer Guided Start (#17), DVD/Amaray and Blu-ray case editors, direct printer support, official asset packs, automatic rating lookup, full arbitrary layer management, and broad refactors unless they become necessary for a focused alpha blocker.
+- Defer DVD/Amaray and Blu-ray case editors, direct printer support, official asset packs, automatic rating lookup, full arbitrary layer management, and broad refactors unless they become necessary for a focused alpha blocker.
 
 ## Platform Targets And Acceptance
 

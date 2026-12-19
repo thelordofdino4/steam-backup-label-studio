@@ -2,6 +2,24 @@
 
 > Read before starting any SBLS testing and before every navigation/interaction attempt, including retries. Updated 2026-11-15 UTC. Subordinate to AGENTS.md, user authorization, and platform safety.
 
+## Guided Start from Home (#17)
+
+Choose **Guided Start** on Home, then **Disc** or **Jewel Case**. New Disc, New Case Insert and Load Project stay direct. Resume is available for a retained project.
+
+1. On **Choose your game**, type a Steam title or App ID. Press Enter or Search Steam. Select the actual result by title and App ID. Check its selected game card and loaded artwork before continuing. No editor or Tools window is needed. To work locally, enter a label title under Additional metadata or go straight to a design step.
+2. Use **Next**, **Back** or **Jump to step**. On **Layout & preset**, check the stock and apply a preset explicitly if desired. A preset selection alone does not apply it. Scroll the controls and collapse a heading to reach the next group. Use the existing background file chooser, artwork results and logo controls. Text roles have an enable control and **Edit in preview**. Finish typing before moving on.
+3. On Disc check background and branding, title, game info marks, company logos, legal text and extras. For Jewel Case check Front, then Back artwork and screenshots, description and features, marks, requirements and notices, then both spines. Mirror is separate. Archive Code placement leads to Back logos.
+4. **Review** shows the live design checks. On Case inspect both Front and Back & spines. Go back to change anything. **Open editor** creates the working project with the chosen content. Use the ordinary editor for final adjustments, saving and export.
+5. Cancel or Escape from the guide returns focus to Guided Start on Home and discards the temporary design. Finish a modal or preview interaction first. Only Open editor asks about a retained dirty project. Escape inside the replacement dialog returns to review with the draft intact. Check Resume and Undo after cancellation. Check a fresh search after replacement.
+
+The first version handed a query to the editor and could open a second Game surface. Check an actual result selection and a later design step in the same guide. A prior Windows Disc search also survived replacement with a new Case until Case New adopted the Disc search reset. Verify that returning to the old project on Cancel retains its results and replacement clears them.
+
+Mounted checks caught a full-window height rule cutting off the proof at 900 × 650. The guide now sizes the preview between its header and footer and puts feedback outside the artwork. Verify the complete circle or sheet, including the lower edge. A blank Steam description previously gave Edit in preview no target. An enabled selected block now has edit bounds until editing ends, with no filler text in the export. The shared input lives on the document body while the ribbon is on the proof.
+
+The initial draft handoff passed an internal background handle to saved-project validation and reset the Case preset application revision. The corrected path projects Disc image data and rebinds the Case preset record to the new session. Compare direct and guided uploads using the same file and decoded output. Check Jewel Case Essentials revision 2 by its three reserved screenshot frames. Its one-shot Apply does not attach a template.
+
+On Windows at `6b1d07d`, tabbing to **Choose background** in the third Jewel Case step moved the entire guide off screen. The control remained reachable in the accessibility tree. At 900 × 650 the mounted check measured a 2190 px page scroll to the clipped file input. The controls column now provides its positioning context. Tab from the step heading to the local file control and check the focus outline, heading, preview and footer stay visible. Use Enter and the native Open dialog, check the embedded image, then Review. The native Disc picker uses a regular button. Its file input fallback also needs the bounded scroll check.
+
 ## Case surface navigation (#306)
 
 From Home choose New Case Insert. The sidebar starts with Front, Back, and Spine for the jewel case. Front opens the Cover Sheet. Back and Spine share the Tray Card. Template reports the sheet and its dimensions. The selected tab is the tab stop. Left/Right wrap and Home/End choose the first/last available surface. On Spine, Tab reaches the separate Mirror control. To check scrolling, expand a role and scroll the sidebar while observing the tab row and preview. On fresh Open, the saved sheet determines Front or Back.

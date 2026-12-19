@@ -1,4 +1,6 @@
-import { useId, type CSSProperties } from 'react'
+import { useContext, useId, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
+import { GuidedReviewTarget } from '../home/guidedPresentation'
 import type { DesignCheckSummary } from '../../export/designChecklist'
 import { ChevronIcon, DesignCheckIcon } from '../sidebar/PanelIcons'
 
@@ -46,7 +48,8 @@ export function PreviewDesignCheckPanel({
     '--preview-design-check-closed-offset': `${closedOffset}px`,
     '--preview-guide-legend-closed-size': `${closedSize}px`,
   } as CSSProperties
-  const notes = summary.notes
+  const review = useContext(GuidedReviewTarget)
+  if (review) return createPortal(<DesignCheckItems summary={summary} />, review)
 
   return (
     <aside
@@ -89,6 +92,15 @@ export function PreviewDesignCheckPanel({
         className="preview-guide-legend-body"
         hidden={!isOpen}
       >
+        <DesignCheckItems summary={summary} />
+      </div>
+    </aside>
+  )
+}
+
+function DesignCheckItems({ summary }: { summary: PreviewDesignCheckSummary }) {
+  const notes = summary.notes
+  return (
         <div className="preview-design-check">
           <p
             className={[
@@ -139,7 +151,5 @@ export function PreviewDesignCheckPanel({
             null
           )}
         </div>
-      </div>
-    </aside>
   )
 }

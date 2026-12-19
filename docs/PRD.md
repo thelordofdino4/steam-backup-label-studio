@@ -38,7 +38,7 @@ The app should support manual overrides for users who want control, but its defa
 
 The app should avoid unnecessary hand-holding in blank projects. Users should be allowed to upload one image and export if that is all they need. Guidance should appear through Guided Start or export-time summaries/warnings, not through a permanent project-health checklist.
 
-Guided Start should wait until the editor systems are stable. It is closer to a last step before beta than a blocker for the disc editor or jewel case editor to move forward.
+Guided Start (#17) is an optional Home choice. Choose Disc or Jewel Case and build a temporary design before entering the editor. Steps may be skipped or revisited. The shared asset library remains deferred.
 
 ## Current Editor Navigation
 
@@ -62,7 +62,9 @@ This is current implementation context. Product goals and future requirements el
 12. Review export preflight information.
 13. Export a print-ready PNG.
 
-Guided Start remains a future workflow that should be added after the editor feature set is stable.
+Guided Start begins with the same defaults. Steam search presents selectable results in the guide. Typing a query never imports a title. A local image or manual metadata can be used without Steam. Choose a template, optionally apply a preset and prepare the content in the live preview. Review runs the existing design checks. Save, Load and Export remain in the editor.
+
+The [disc design guide](https://www.steamgamecovers.com/how-to-design-a-good-disc-face-cover) informs the emphasis on title, marks, company credits and legal copy. The [front](https://www.steamgamecovers.com/how-to-design-a-good-case-front-cover) and [back](https://www.steamgamecovers.com/how-to-design-a-good-case-back-cover) guides inform the separate front artwork, back description, feature bullets, screenshots, requirements, branding and spine steps. The [design mistakes guide](https://www.steamgamecovers.com/design-mistakes-and-how-to-avoid-them) informs the reminders about bleed, resolution, cropping, contrast, scale, typography and accurate marks. These are design suggestions. The user chooses content, verifies rights and checks legibility.
 
 ## Disc Editor Alpha Status
 
@@ -300,10 +302,7 @@ The preview pane should have a clear label and a top-right stacked toast notific
 
 The toast system is part of disc-editor alpha readiness, not just optional polish. The foundation should be preserved, wording should stay user-facing, and built-in icon/generic asset behavior should stay routed through the centralized asset manifest.
 
-After the editor systems are stable, the app should eventually include an opening screen with two main choices:
-
-- Guided Start.
-- Blank Project.
+Home keeps New Disc and New Case Insert as direct blank-project actions alongside Load Project, Guided Start and Resume when a session exists. In Guided Start, Back revisits the preceding design step. Cancel or Escape returns focus to Guided Start and preserves the retained document and its history. Open editor runs the existing New command, including its unsaved-work guard. Cancelling the guard keeps the choices editable. A successful New hands off once. Temporary answers never become project fields.
 
 ## Export and Preflight Requirements
 
@@ -380,7 +379,6 @@ The current MVP focuses on one complete path:
 - DVD case support.
 - Blu-ray case support.
 - Multi-disc wizard.
-- Guided Start / setup wizard.
 - Complete native package workflow and termination acceptance. Content-recognized `.sbls` Open/Save and dirty-aware New/Open/Close/Quit are already source-connected.
 - Official asset/logo packs.
 - IGDB or automatic rating lookup.

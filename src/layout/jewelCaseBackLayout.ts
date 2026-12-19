@@ -216,11 +216,12 @@ function getTextLayoutFromConfig(
   layout: CaseInsertPreviewLayout,
   config: typeof textBlockConfigByRole[JewelCaseBackTextBlockRole],
   avoidanceRegions: CaseInsertTextAvoidanceRegion[] = [],
+  editing = false,
 ): JewelCaseBackTextBlockLayout | null {
   const safeBounds = getJewelCaseBackPreviewRegionBounds(layout, 'backPanelSafe')
 
   if (!safeBounds || !textBlock.enabled ||
-      (textBlock.source === 'steam' && !getRenderablePlainText(textBlock, textBlock.value).trim())) {
+      (!editing && textBlock.source === 'steam' && !getRenderablePlainText(textBlock, textBlock.value).trim())) {
     return null
   }
 
@@ -459,12 +460,14 @@ export function getJewelCaseBackTextBlockPreviewLayout(
   layout: CaseInsertPreviewLayout,
   role: JewelCaseBackTextBlockRole,
   avoidanceRegions: CaseInsertTextAvoidanceRegion[] = [],
+  editing = false,
 ): JewelCaseBackTextBlockLayout | null {
   return getTextLayoutFromConfig(
     textBlock,
     layout,
     textBlockConfigByRole[role],
     avoidanceRegions,
+    editing,
   )
 }
 

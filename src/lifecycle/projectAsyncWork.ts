@@ -26,6 +26,7 @@ export type ProjectAsyncRequest = Readonly<{
 export type ProjectSessionContinuation = Readonly<{ sessionId: ProjectSessionId | null }>
 
 export interface ProjectAsyncWork {
+  hasPendingImage(): boolean
   getCurrentSessionId(): ProjectSessionId | null
   captureSessionContinuation(): ProjectSessionContinuation
   isSessionContinuationCurrent(continuation: ProjectSessionContinuation): boolean
@@ -136,6 +137,13 @@ export function createProjectAsyncWork(
   }
 
   return Object.freeze<ProjectAsyncWork>({
+    hasPendingImage() {
+      for (const [lane, request] of latest) {
+        if ((lane.startsWith('image:') || lane === 'background-artwork' || lane === 'title-artwork') &&
+            isCurrent(request)) return true
+      }
+      return false
+    },
     getCurrentSessionId: () => getState().state.activeSession?.id ?? null,
     captureSessionContinuation() {
       observeSessionRoute()
