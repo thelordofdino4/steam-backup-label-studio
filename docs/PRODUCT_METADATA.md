@@ -23,7 +23,7 @@ The frontend package is private and keeps its established name. No installer for
 
 [HomeScreen](../src/components/home/HomeScreen.tsx) now describes Load as accepting Disc and jewel case projects, and New Case as the available cover/tray/spine editor in development. [Shared Open staging](../src/app/appProjectLoad.ts) already restores either project kind. The existing conditional Resume card still receives its title, status and exact session/route behavior from the lifecycle owner. No command, state transition, route, control order, or layout changed.
 
-The Case editor remains short of alpha completion under #126/#149. DVD/Amaray, Blu-ray case editors and Guided Start are not advertised as implemented. Home copy is not proof of native or packaged acceptance.
+The Case editor remains short of alpha completion under #126/#149. Home offers an optional Guided Start for Disc and Jewel Case. DVD/Amaray and Blu-ray case editors remain outside this flow. Home copy is not proof of native or packaged acceptance.
 
 ## Packaged Acceptance Still Required
 

@@ -38,6 +38,7 @@ import type { ApplicationCaseInsertContinuousEditPort } from './applicationCaseI
 export type ApplicationLifecycleRuntime = Readonly<{
   root: ApplicationLifecycleCompositionRoot
   projectAsyncWork: ProjectAsyncWork
+  setGuidedStartActive(active: boolean): void
   connectNativeTerminationIngress(feedback: NativeTerminationFeedback): () => void
   diagnostics: ApplicationCommandDiagnostics
   updateProjectOpenDependencies(
@@ -92,6 +93,7 @@ export function createApplicationLifecycleRuntime(
   const discEdits = new Set<ApplicationCaseInsertContinuousEditPort>()
   let caseInsertContinuousEditPort: ApplicationCaseInsertContinuousEditPort | null = null
   let disposed = false
+  let guidedStartActive = false
   const createRoot = options.createRoot ??
     createApplicationLifecycleCompositionRoot
   const discContinuousEdit: ApplicationCaseInsertContinuousEditPort = {
@@ -145,7 +147,7 @@ export function createApplicationLifecycleRuntime(
       discHistoryLimit: options.documentHistoryLimit, caseHistoryLimit: options.documentHistoryLimit,
     }),
     getTerminationCapabilities: terminationRuntime.capabilities,
-    canAcceptCommands: () => !disposed && !terminationRuntime.isHandoffPending(),
+    canAcceptCommands: () => !disposed && !guidedStartActive && !terminationRuntime.isHandoffPending(),
     observeExecution: diagnostics.observeExecution,
     ports: {
       closeWindow: terminationOwners.closeWindow,
@@ -191,6 +193,11 @@ export function createApplicationLifecycleRuntime(
   return Object.freeze({
     root,
     projectAsyncWork,
+    setGuidedStartActive(active) {
+      if (disposed || guidedStartActive === active) return
+      guidedStartActive = active
+      root.refreshCommandCapabilities()
+    },
     connectNativeTerminationIngress: terminationRuntime.connect,
     diagnostics,
     updateProjectOpenDependencies(dependencies) {

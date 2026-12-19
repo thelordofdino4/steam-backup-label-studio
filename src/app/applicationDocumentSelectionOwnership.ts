@@ -86,6 +86,6 @@ export function installApplicationDocumentSelectionOwnership(
   return () => documentTarget.removeEventListener('keydown', handleKeyDown, true)
 }
 
-export function useApplicationDocumentSelectionOwnership(): void {
-  useEffect(() => installApplicationDocumentSelectionOwnership(document), [])
+export function useApplicationDocumentSelectionOwnership(enabled = true): void {
+  useEffect(() => enabled ? installApplicationDocumentSelectionOwnership(document) : undefined, [enabled])
 }

@@ -122,7 +122,9 @@ type ProjectSessionSeed = Readonly<{
   lastEditorRoute?: ProjectSessionEditorRoute
 }>
 
-export type NewProjectSessionInput = ProjectSessionSeed
+export type NewProjectSessionInput = ProjectSessionSeed & Readonly<{
+  caseInsertPresetRecovery?: PreparedCaseInsertPresetProjectRecovery
+}>
 
 export type LoadedProjectSessionInput = ProjectSessionSeed & Readonly<{
   currentPath: string
@@ -628,7 +630,7 @@ function captureNewInput(input: NewProjectSessionInput) {
     input,
     'newProjectSessionInput',
     ['sessionId', 'project'],
-    ['displayName', 'lastEditorRoute'],
+    ['displayName', 'lastEditorRoute', 'caseInsertPresetRecovery'],
   )
 }
 
@@ -644,6 +646,7 @@ export function createNewProjectSession(
     : requireDisplayName(captured.displayName)
 
   if (kind === 'disc') {
+    if (captured.caseInsertPresetRecovery !== undefined) throw new TypeError('Disc cannot adopt Case presets.')
     return Object.freeze({
       activeSession: Object.freeze({
         id,
@@ -677,7 +680,9 @@ export function createNewProjectSession(
         'caseInsert',
         captured.lastEditorRoute,
       ),
-      caseInsertPresetApplication: createCaseApplication(id, caseProject),
+      caseInsertPresetApplication: captured.caseInsertPresetRecovery === undefined
+        ? createCaseApplication(id, caseProject)
+        : createRecoveredCaseApplication(id, caseProject, captured.caseInsertPresetRecovery as PreparedCaseInsertPresetProjectRecovery),
     }),
     visibleWorkspace: 'caseInsert',
   })

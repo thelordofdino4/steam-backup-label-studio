@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { GuidedStart, type GuidedStartChoice } from './GuidedStart'
+import { GuidedStart } from './GuidedStart'
+import type { EditorProjectType } from '../../editor/editorTypes'
 import { HomeMenuItem } from './HomeMenuItem'
 
 export type HomeScreenProps = {
   onOpenHelp?: () => void
   helpDisabled?: boolean
   onLoadProject: () => void
-  onGuidedStart: (choice: GuidedStartChoice) => Promise<void>
+  onGuidedStart: (kind: EditorProjectType) => void
   onNewDisc: () => void
   onNewCaseInsert: () => void
   onResumeProject: () => void
@@ -104,7 +105,7 @@ export function HomeScreen({
               <HomeMenuItem
                 icon="GS"
                 title="Guided Start"
-                description="Start with a Steam game, a local image, or a layout preset."
+                description="Choose a game, build your layout and review it before opening the editor."
                 status="Disc or jewel case"
                 elementId="home-guided-start"
                 smokeId="home-guided-start"

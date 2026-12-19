@@ -73,6 +73,17 @@ function createBrandingSources() {
   }
 }
 
+test('missing Steam story has edit bounds only while selected and no printable placeholder', () => {
+  const tray = createDefaultProjectJewelCaseState('Fixture').templates.tray
+  const block = { ...tray.textBlocks.find(item => item.id === 'tray-description')!,
+    enabled: true, value: '', source: 'steam' as const }
+  const layout = createJewelCasePreviewLayout('jewelCase', 'back')
+  assert.equal(getJewelCaseBackTextBlockPreviewLayout(block, layout, 'description'), null)
+  assert.ok(getJewelCaseBackTextBlockPreviewLayout(block, layout, 'description', [], true))
+  assert.equal(getJewelCaseBackTextBlockPreviewLayout({ ...block, enabled: false }, layout, 'description', [], true), null)
+  assert.equal(getJewelCaseBackTextBlockPreviewLayout(block, layout, 'description'), null)
+})
+
 test('tray text avoidance wraps opted-in text around occupied visuals', () => {
   let state = createDefaultProjectJewelCaseState('Portal 2')
   const layout = createJewelCasePreviewLayout('jewelCase', 'back')

@@ -3127,9 +3127,11 @@ Consequences:
 - Final reports for visual/editor work must state what was actually verified.
 - Documentation-only work must not claim runtime validation.
 
-### Optional Home handoff (#17)
+### Optional Home design draft (#17)
 
-[Guided Start](../src/components/home/GuidedStart.tsx) collects a project kind and initial tool on Home. [The handoff](../src/app/useGuidedStart.tsx) uses the normal guarded New commands. Delivery requires a current, new revision-zero session in its original workspace and generation. Game and preset destinations use the Tools registry and registered controls. Background upload uses Disc role focus or the Case Front sidebar control. The handoff adds no document edit, preference, package data or navigation history.
+[Guided Start](../src/components/home/GuidedStart.tsx) creates a [temporary design session](../src/app/guidedStartSession.ts) with its own checked project, history and asynchronous request authority. The host retains its current project while the guide is active. Only the host owns native menu and termination ingress. The child uses the normal application adapters in [a step layout](../src/components/home/GuidedWorkspace.tsx). [Step definitions](../src/components/home/guidedSteps.ts) choose which existing features to present. Search, upload, metadata editing, presets, text, artwork and preview rendering retain their ordinary owners. Review reuses the preview checklist.
+
+[Open editor](../src/app/useGuidedStart.tsx) takes a snapshot of the current, idle draft. Disc uses the committed image projection and restores the selected template and active preset. Case rebinds the preset record to the new session with its original application revision. Guarded New validates the host replacement and the draft generation before installing one pathless, dirty, revision-zero project. Draft history and cursor position are temporary. Rejection leaves the draft available. Cancellation retires its request authority and restores Home focus. No package schema changes.
 
 ## 21. Future Plans And Non-Current Behavior
 

@@ -19,10 +19,44 @@ async function guide(page, disc) {
   await page.keyboard.press('Tab')
   if (!disc) await page.keyboard.press('Tab')
   await page.keyboard.press('Space')
-  await requireFocus(page, 'home-title')
-  await page.getByRole('heading', { name: disc ? 'Start a disc label' : 'Start a jewel case insert' }).waitFor()
-  await page.keyboard.press('Tab')
-  assert.ok(await page.getByRole('radio', { name: /Find a Steam game/ }).isChecked())
+  await requireFocus(page, 'guided-heading')
+  await page.locator('.guided-fields #game-search').waitFor()
+  assert.equal(await page.locator('aside.sidebar, [role=dialog]').count(), 0)
+}
+
+async function jump(page, index) {
+  await page.getByLabel('Jump to step').selectOption(String(index))
+  await requireFocus(page, 'guided-heading')
+}
+
+async function review(page) {
+  await button(page, 'Review').press('Enter')
+  await page.locator('.guided-fields .preview-design-check-status').waitFor()
+  await requireFocus(page, 'guided-heading')
+}
+
+async function pickGame(page, image) {
+  const search = page.locator('.guided-fields #game-search')
+  await search.fill(String(image.id))
+  await search.press('Enter')
+  const result = page.getByRole('button', { name: new RegExp('App ID ' + image.id) })
+  await result.waitFor()
+  assert.equal(await page.evaluate(() => window.discSteamTransportFixture.requested()), 0)
+  await result.press('Enter')
+  await page.waitForFunction(id => window.discSteamTransportFixture.pending(id), image.id)
+  assert.ok(await button(page, 'Next').isDisabled())
+  await page.evaluate(id => window.discSteamTransportFixture.resolveLogo(id), image.id)
+  await page.locator('.guided-fields .selected-game-card').waitFor()
+  assert.equal(await page.locator('aside.sidebar, [role=dialog]').count(), 0)
+}
+
+async function report(page, error, errors = []) {
+  const context = await page.evaluate(() => ({
+    text: document.body.innerText.slice(0, 450),
+    remaining: document.body.innerText.slice(-200),
+    focus: document.activeElement?.id,
+  }))
+  throw new Error(JSON.stringify({ context, errors }), { cause: error })
 }
 
 export async function exerciseGuidedStart({ browser, url, kind, image, reveal, captureProjectAndPng, drain }) {
@@ -34,18 +68,63 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
   page.on('pageerror', error => errors.push(error.message))
   let direct
   try {
-    for (const source of ['direct', 'steam', 'preset', 'local']) {
+    for (const source of ['direct', 'local', 'steam']) {
       await page.goto(url)
       if (source === 'direct') {
         await page.locator(disc ? '[data-smoke-id=home-new-disc]' : '[data-smoke-id=home-new-case-insert]').click()
       } else {
         await guide(page, disc)
         if (source === 'steam') {
-          await page.keyboard.press('Tab')
-          await page.keyboard.type('  ' + image.id + '  ')
+          await pickGame(page, image)
+          await button(page, 'Next').click()
+          const selector = page.locator(disc ? '#disc-layout-preset' : '#case-layout-preset-selector')
+          if (disc) await selector.selectOption('classic-top-title')
+          else await selector.selectOption({ label: 'Jewel Case Essentials (revision 2)' })
+          await button(page, disc ? 'Apply preset' : 'Apply').click()
+          await drain(page)
+          await button(page, 'Back').click()
+          await page.locator('.guided-fields .selected-game-card').waitFor()
+          for (let index = 2; index < (disc ? 8 : 11); index++) {
+            await jump(page, index)
+            await page.locator('.guided-controls :is(button, input, summary, select)').first().waitFor({ state: 'attached' })
+            await drain(page)
+            const bounds = await page.locator('.guided-proof :is(.disc-preview, .case-insert-preview)').evaluate(node => {
+              const rect = node.getBoundingClientRect()
+              const proof = node.closest('.guided-proof').getBoundingClientRect()
+              const fields = document.querySelector('.guided-fields')
+              return { width: rect.width, height: rect.height,
+                fits: rect.left >= proof.left - 1 && rect.right <= proof.right + 1 &&
+                  rect.top >= proof.top - 1 && rect.bottom <= proof.bottom + 1,
+                overflow: fields.scrollWidth - fields.clientWidth }
+            })
+            assert.ok(bounds.width > 150 && bounds.height > 150 && bounds.fits && !bounds.overflow, JSON.stringify({ index, bounds }))
+            assert.ok((await page.locator('.guided-controls').innerText()).length > 10, 'empty step ' + index)
+            if (index === 6) {
+              const field = page.locator(disc ? '[data-smoke-id=disc-sidebar-text-copyright]' :
+                '[data-smoke-id=case-sidebar-text-block-tray-tray-description]')
+              await field.getByRole('checkbox').check()
+              await field.getByRole('button', { name: 'Edit in preview' }).click()
+              const editor = page.locator('[data-smoke-id=inline-text-input]')
+              await editor.waitFor({ state: 'attached' })
+              await editor.press('Control+a')
+              await page.keyboard.insertText('Written during setup')
+              await drain(page)
+              assert.equal(await editor.inputValue(), 'Written during setup')
+              await page.getByLabel('Jump to step').focus()
+              await drain(page)
+            }
+          }
         } else {
-          await page.keyboard.press('ArrowDown')
-          if (source === 'preset') await page.keyboard.press('ArrowDown')
+          await jump(page, 2)
+          await page.locator('#' + upload).setInputFiles(file(image))
+          await page.getByText(/embedded in project/i).first().waitFor()
+        }
+        await review(page)
+        if (!disc) {
+          await button(page, 'Back & spines').click()
+          await page.locator('[data-smoke-id="case-preview-tray"]').waitFor()
+          await button(page, 'Front').click()
+          await page.locator('[data-smoke-id="case-preview-cover"]').waitFor()
         }
         await button(page, 'Open editor').press('Enter')
       }
@@ -54,39 +133,33 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
       const state = await page.evaluate(disc => disc ? window.readDiscHistoryDiagnostic() : window.readCaseSteamDiagnostic(), disc)
       assert.equal(state.revision, 0, source)
       assert.equal(state.past, 0, source)
-      assert.equal(await page.evaluate(() => window.discSteamTransportFixture.searches()), 0)
-      if (source === 'steam') {
-        await requireFocus(page, 'game-search')
-        assert.equal(await page.locator('#game-search').inputValue(), String(image.id))
-        await page.keyboard.press('Enter')
-        await page.getByRole('button', { name: new RegExp('App ID ' + image.id) }).waitFor()
-        assert.equal(await page.evaluate(() => window.discSteamTransportFixture.requested()), 0)
-      } else if (source === 'preset') {
-        await requireFocus(page, disc ? 'disc-layout-preset' : 'case-layout-preset-selector')
-      } else {
-        if (source === 'local') {
-          await requireFocus(page, upload)
-          const label = page.locator('label[for="' + upload + '"]')
-          assert.ok(await label.isVisible())
-          assert.ok(await label.evaluate(node => {
-            const rect = node.getBoundingClientRect()
-            return rect.top >= 0 && rect.bottom <= innerHeight && node.matches(':has(+ input:focus-visible)')
-          }), 'the keyboard user can see the focused upload label')
-        }
+      assert.equal(await page.evaluate(() => window.discSteamTransportFixture.searches()), source === 'steam' ? 1 : 0)
+      if (source === 'direct') {
         await page.locator('#' + upload).setInputFiles(file(image))
         await page.waitForFunction(disc => (disc ? window.readDiscHistoryDiagnostic() : window.readCaseSteamDiagnostic()).revision === 1, disc)
-        await reveal(page, 'Project File')
-        const output = await captureProjectAndPng(page, 'before')
-        assert.ok(output.project.assetUrls.length > 0)
-        if (direct) {
-          assert.deepEqual(output.project.project, direct.project.project)
-          assert.deepEqual(output.project.assetUrls, direct.project.assetUrls)
-          assert.equal(output.png.pixels, direct.png.pixels)
-        } else direct = output
       }
+      await reveal(page, 'Project File')
+      const output = await captureProjectAndPng(page, 'before')
+      assert.ok(output.project.assetUrls.length > 0)
+      if (source === 'steam') {
+        assert.equal(output.project.project.game.selectedSteamGame.appId, image.id)
+        if (disc) {
+          assert.equal(output.project.project.editor.guidedLayout.id, 'disc:guided-layout:classic-top-title')
+          assert.equal(output.project.project.discText.values.copyright, 'Written during setup')
+        } else {
+          const tray = output.project.project.caseInsert.templates.tray
+          assert.equal(output.project.project.caseInsertLayoutPreset.attachment.status, 'unattached')
+          assert.equal(tray.artworkSlots.filter(slot => slot.reservedArtworkViewport?.widthPercent === 26).length, 3)
+          assert.equal(tray.textBlocks.find(block => block.id === 'tray-description').value, 'Written during setup')
+        }
+      } else if (direct) {
+        assert.deepEqual(output.project.project, direct.project.project)
+        assert.deepEqual(output.project.assetUrls, direct.project.assetUrls)
+        assert.equal(output.png.pixels, direct.png.pixels)
+      } else direct = output
     }
     assert.deepEqual(errors, [])
-  } finally { await page.close() }
+  } catch (error) { await report(page, error, errors) } finally { await page.close() }
 }
 
 export async function exerciseGuidedCancellation({ browser, url, image, reveal, drain }) {
@@ -98,13 +171,13 @@ export async function exerciseGuidedCancellation({ browser, url, image, reveal, 
     for (const [width, height] of [[1000, 720], [800, 540], [900, 650]]) {
       await page.setViewportSize({ width, height })
       await guide(page, true)
-      for (const name of ['Back', 'Cancel', 'Open editor']) {
-        await page.keyboard.press('Tab')
-        if (name === 'Back') await page.keyboard.press('Tab')
+      await button(page, 'Next').press('Enter')
+      await requireFocus(page, 'guided-heading')
+      for (const name of ['Back', 'Cancel', 'Next', 'Review']) {
         assert.ok(await button(page, name).evaluate(node => {
           const rect = node.getBoundingClientRect()
-          const shell = node.closest('.home-shell')
-          return node.matches(':focus-visible') && rect.top >= 0 && rect.bottom <= innerHeight &&
+          const shell = node.closest('.guided-board')
+          return rect.top >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth &&
             shell.scrollWidth <= shell.clientWidth
         }), 'visible ' + name + ' at ' + width)
       }
@@ -127,13 +200,14 @@ export async function exerciseGuidedCancellation({ browser, url, image, reveal, 
     await reveal(page, 'Project File')
     await button(page, 'Main Menu').click()
     await guide(page, false)
-    await page.getByRole('textbox').fill('Discarded draft')
+    await page.locator('#game-search').fill('Discarded draft')
+    await button(page, 'Next').click()
     await button(page, 'Back').click()
     await button(page, 'Cancel').click()
     await requireFocus(page, 'home-guided-start')
     await guide(page, false)
-    assert.equal(await page.getByRole('textbox').inputValue(), '')
-    await page.getByRole('textbox').fill('Test query')
+    assert.equal(await page.locator('#game-search').inputValue(), '')
+    await review(page)
     await button(page, 'Open editor').click()
     await page.getByRole('dialog').waitFor()
     await page.keyboard.press('Escape')
@@ -152,13 +226,13 @@ export async function exerciseGuidedCancellation({ browser, url, image, reveal, 
     await reveal(page, 'Project File')
     await button(page, 'Main Menu').click()
     await guide(page, false)
+    await review(page)
     await button(page, 'Open editor').click()
     await button(page, 'Discard Changes').click()
     await page.locator('aside.sidebar').waitFor()
     await drain(page)
-    await requireFocus(page, 'game-search')
     assert.equal(await page.locator('#game-search').inputValue(), '')
     assert.equal(await result.count(), 0)
     assert.equal(await page.evaluate(() => window.discSteamTransportFixture.searches()), 1)
-  } finally { await page.close() }
+  } catch (error) { await report(page, error) } finally { await page.close() }
 }

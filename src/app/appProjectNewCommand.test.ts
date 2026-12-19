@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canDeliverGuidedStart } from './guidedStartSession.ts'
+import { createGuidedDraft, type GuidedStartSeed } from './guidedStartSession.ts'
 import type { EditorProjectType } from '../editor/editorTypes.ts'
 import { commandSucceeded } from '../lifecycle/applicationCommandTypes.ts'
 import {
@@ -37,6 +37,7 @@ function createHarness(options: Readonly<{
   initialState?: ApplicationLifecycleState
   decisions?: ProjectReplacementDecision[]
   guard?: ProjectReplacementGuard
+  seed?: GuidedStartSeed | null
 }>) {
   const decisions = [...(options.decisions ?? [])]
   const applied: EditorProjectType[] = []
@@ -55,6 +56,7 @@ function createHarness(options: Readonly<{
   )
   const owners = createApplicationProjectNewCommandOwners(
     () => ({
+      readSeed: () => options.seed ?? null,
       createBlankProject: blank,
       prepareEditorApply: (kind) => ({
         commitLifecycleAndApply(commitLifecycle) {
@@ -85,23 +87,40 @@ function createHarness(options: Readonly<{
 
 for (const kind of ['disc', 'caseInsert'] as const) {
   const commandId = kind === 'disc' ? 'project.new-disc' : 'project.new-case'
-  test(`Guided Start for ${kind} rejects late focus after edits, navigation or replacement`, async () => {
-    const { root } = createHarness({ decisions: ['discard'] })
-    await root.dispatch(commandId)
-    const snapshot = root.getStateSnapshot()
-    const session = snapshot.state.activeSession!
-    const target = { kind, sessionId: session.id, generation: snapshot.generation }
-    assert.ok(canDeliverGuidedStart(snapshot, target))
-    assert.equal(canDeliverGuidedStart({ ...snapshot, generation: snapshot.generation + 1 }, target), false)
-    assert.equal(canDeliverGuidedStart({
-      ...snapshot, state: { ...snapshot.state, visibleWorkspace: 'home' },
-    }, target), false)
-    assert.equal(canDeliverGuidedStart({
-      ...snapshot, state: { ...snapshot.state, activeSession: { ...session, revision: 1 } },
-    }, target), false)
-    await root.dispatch(commandId)
-    assert.notEqual(root.getLifecycleState().activeSession?.id, session.id)
-    assert.equal(canDeliverGuidedStart(root.getStateSnapshot(), target), false)
+  test(`Guided Start for ${kind} isolates a draft and retires old snapshots`, async () => {
+    const draft = createGuidedDraft(kind)
+    const upload = draft.runtime.projectAsyncWork.begin('image:background')
+    assert.equal(draft.capture(null), null)
+    draft.runtime.projectAsyncWork.publish(upload, () => {})
+    const seed = draft.capture(null)!
+    assert.ok(seed.current())
+    assert.equal(draft.runtime.root.getLifecycleState().visibleWorkspace, kind)
+    assert.equal(draft.runtime.root.getLifecycleState().activeSession?.currentPath, null)
+    draft.dispose()
+    assert.equal(seed.current(), false)
+    assert.equal(draft.capture(null), null)
+  })
+
+  test(`Guided Start rejects a retired ${kind} draft after the replacement decision`, async () => {
+    const draft = createGuidedDraft(kind)
+    const initial = createNewProjectSession({ sessionId: 'retained', project: blank(kind) })
+    const harness = createHarness({
+      initialState: initial,
+      seed: draft.capture(null),
+      guard: async () => {
+        draft.dispose()
+        return commandSucceeded({ sessionId: 'retained', revision: 0 })
+      },
+    })
+    const result = await harness.root.dispatch(commandId)
+    assert.equal(result.disposition, 'executed')
+    if (result.disposition === 'executed') {
+      assert.equal(result.result.status, 'failure')
+      if (result.result.status === 'failure') assert.equal(result.result.error.code, 'project.new-stale-draft')
+    }
+    assert.deepEqual(harness.applied, [])
+    assert.equal(harness.getSessionIdCount(), 0)
+    assert.equal(harness.root.getLifecycleState().activeSession?.id, 'retained')
   })
 
   test(`Home ${commandId} creates one pathless dirty revision-zero session`, async () => {
