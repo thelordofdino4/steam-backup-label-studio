@@ -37,7 +37,7 @@ test('Disc Layout Presets uses the workflow panel shell and explicit apply', () 
   assert.match(panelSource, /value=\{selectedPresetId\}/)
   assert.match(
     panelSource,
-    /onChange=\{\(event\) => setSelectedPresetId\(event\.target\.value\)\}/,
+    /onChange=\{event => \{\s*setSelectedPresetId\(event\.target\.value\)\s*peek\.preview\(event\.target\.value\)\s*\}\}/,
   )
   assert.match(panelSource, /disabled=\{!selectedPreset\}/)
   assert.match(panelSource, /onClick=\{handleApplyPreset\}/)
