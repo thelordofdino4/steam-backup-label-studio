@@ -86,7 +86,7 @@ export function CaseInsertLayoutPresetsPanel({ controller, onPreview }: Readonly
       )}
       <label className="field-label" htmlFor="case-layout-preset-selector">Preset</label>
       <select {...peek.list} id="case-layout-preset-selector" ref={node => { selector.current = node; controlRef(node) }} value={selection} disabled={pending}
-        onChange={event => { setSelection(event.target.value); setNotice(null); peek.preview(event.target.value) }}>
+        onChange={event => { setSelection(event.target.value); setNotice(null) }}>
         <option value="">Choose a preset</option>
         {controller.options.map(option => {
           const value = JSON.stringify([option.id, option.revision])

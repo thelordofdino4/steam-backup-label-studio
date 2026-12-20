@@ -47,7 +47,7 @@ export function LocalFileArtworkControls({
                 className="logo-file-input"
                 type="file"
                 accept={IMPORTED_IMAGE_ACCEPT}
-                onChange={event => { void handleBackgroundUpload(event); event.currentTarget.value = '' }}
+                onChange={handleBackgroundUpload}
               />
             </>
           )}

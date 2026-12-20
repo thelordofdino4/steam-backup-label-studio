@@ -2542,7 +2542,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
       </aside>
 
       <DiscPreview
-        layoutGuides={layoutPreview?.guides}
         sessionId={renderedSessionId}
         menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
         discPreviewRef={discPreviewRef}
@@ -2631,7 +2630,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
             label: artworkPanelProps.backgroundFitButtonLabel,
             run: handleFitBackgroundToSteamBannerOpenArea,
           } : undefined,
-          guidedPlaceholders: discGuidedPlaceholderPreview.placeholders,
+          previewing: !!layoutPreview,
+          guidedPlaceholders: layoutPreview?.guides ?? discGuidedPlaceholderPreview.placeholders,
           guidedWorkflow: discGuidedWorkflow,
           onOmitGuidedSlot: discGuidedPlaceholderPreview.omitSlot,
         }}

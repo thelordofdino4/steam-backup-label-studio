@@ -94,7 +94,7 @@ export function DiscLayoutPresetsPanel({
         id="disc-layout-preset"
         data-smoke-id="disc-layout-preset-select"
         value={selectedPresetId}
-        onChange={(event) => { setSelectedPresetId(event.target.value); peek.preview(event.target.value) }}
+        onChange={(event) => setSelectedPresetId(event.target.value)}
       >
         <option value="">Choose a preset</option>
         {DISC_ROLE_PRESETS.map((preset) => (

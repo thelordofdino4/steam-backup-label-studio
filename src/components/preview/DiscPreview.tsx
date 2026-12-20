@@ -242,8 +242,8 @@ export type DiscPreviewProps = {
     safeInsetPercent: number
     physicalCenterHolePercent: number
   }
-  layoutGuides?: NonNullable<DiscPreviewProps['editorAffordances']>['guidedPlaceholders']
   editorAffordances?: DiscMenuOwners & {
+    previewing?: boolean
     guidedPlaceholders: readonly DiscGuidedPlaceholderViewModel[]
     guidedWorkflow: DiscGuidedWorkflowState
     onOmitGuidedSlot: (slotId: DiscGuidedSlotId) => void
@@ -267,7 +267,6 @@ export function DiscPreview({
   pointerHandlers,
   guideOverlay,
   editorAffordances,
-  layoutGuides,
 }: DiscPreviewProps) {
   const commands = useDiscPreviewCommands(
     artwork.additionalArtwork, artwork.logoAssets, marks, discText.settings.customNote, discText.values.customNote,
@@ -542,13 +541,13 @@ export function DiscPreview({
               {DISC_EDITOR_PREVIEW_LAYER_ORDER.map((layerId) => (
                 <Fragment key={layerId}>{previewLayers[layerId]}</Fragment>
               ))}
-              {layoutGuides || editorAffordances ? (
+              {editorAffordances ? (
                 <DiscGuidedPlaceholderOverlay
-                  placeholders={layoutGuides ?? editorAffordances!.guidedPlaceholders}
+                  placeholders={editorAffordances.guidedPlaceholders}
                   physicalCenterHolePercent={guideOverlay.physicalCenterHolePercent}
                 />
               ) : null}
-              {!layoutGuides && editorAffordances && !editorAffordances.guided ? (
+              {editorAffordances && !editorAffordances.guided && !editorAffordances.previewing ? (
                 <DiscGuidedPlaceholderActions
                   placeholders={editorAffordances.guidedPlaceholders}
                   workflowRevision={editorAffordances.guidedWorkflow}

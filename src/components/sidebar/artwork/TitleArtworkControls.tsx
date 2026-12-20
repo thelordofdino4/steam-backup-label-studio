@@ -65,6 +65,10 @@ export function TitleArtworkControls({
   }
 
   return (
+    <>
+      <p className="hint">If Steam had a logo for your game, it should already be here.
+        You can replace it with your own image. To use text instead, turn off Show game logo
+        and check Show Game Title Text below.</p>
     <OptionalFeatureSection
       className="feature-control-body title-artwork-control"
       enabled={isFeatureEnabled}
@@ -178,5 +182,6 @@ export function TitleArtworkControls({
         />
       </div>
     </OptionalFeatureSection>
+    </>
   )
 }

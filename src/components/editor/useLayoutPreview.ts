@@ -17,7 +17,7 @@ export function useLayoutPreview(show: (id: string) => void, revision?: string) 
   }
   function clear() { preview('') }
   return {
-    clear, preview,
+    clear,
     list: {
       size: 4,
       className: 'layout-preview-options',
@@ -25,6 +25,7 @@ export function useLayoutPreview(show: (id: string) => void, revision?: string) 
         if (event.target instanceof HTMLOptionElement) preview(event.target.value)
         else clear()
       },
+      onInput(event: { currentTarget: HTMLSelectElement }) { preview(event.currentTarget.value) },
       onMouseLeave: clear,
       onBlur: clear,
       onKeyDown(event: { key: string; preventDefault(): void }) {
