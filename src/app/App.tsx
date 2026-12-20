@@ -1055,7 +1055,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
             projectTemplate()
             if (accepted.revision === basis.current.revision) return
             if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
-            setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
+            // Stock selection is immediate. Keep geometry recovery for custom dimension edits.
+            if (next.selectedDiscTemplateId === 'custom' && selectedDiscTemplateId === 'custom')
+              setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
           })
       },
     }
@@ -1176,6 +1178,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
       } },
     }, { kind: 'preset', fields, guidedLayout: createSavedDiscGuidedLayout(guided) }, mirror => {
       if (!mirror.currentInteraction) return
+      const accepted = getDiscSession()
+      if (accepted?.id === session.id && accepted.revision === session.revision + 1)
+        presetHistory.remember(accepted)
       if (preparedBackground) invalidateBackgroundWorkAfterPreset()
       activeDiscPreset.recordPresetApplication(
         result.activePresetRef,
@@ -2495,7 +2500,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
             onStepHistory={() => {
               if (finishBackgroundDrag().status !== 'success') return
               const direction = presetHistory.direction
-              if (presetHistory.step(getDiscSession, stepDiscHistory)) announceStatus(direction === 'undo' ? 'Preset undone.' : 'Preset redone.')
+              if (presetHistory.step(getDiscSession, stepDiscHistory)) announceStatus(direction === 'undo' ? 'Previous layout restored.' : 'Preset redone.')
               else announceStatus('The preset history step is unavailable.')
             }}
             captureCurrentLayout={() => captureCurrentDiscPreset(applicationLifecycleRoot, renderedDisc, selectedDiscTemplate, discPreviewRef.current)}

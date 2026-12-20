@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { decodeHtml } from '../../steam/steamLogoCandidateSignals'
 import {
   formatRatingValueForSystem,
   getRatingMetadataForSystemChange,
@@ -125,7 +126,7 @@ export function GamePanel({
         <div className="selected-game-card">
           <h3>{selectedSteamGame.title}</h3>
           {selectedSteamGame.shortDescription && (
-            <p>{selectedSteamGame.shortDescription}</p>
+            <p>{decodeHtml(selectedSteamGame.shortDescription)}</p>
           )}
           <dl className="template-metrics">
             <div>

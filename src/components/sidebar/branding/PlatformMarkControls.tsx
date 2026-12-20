@@ -10,7 +10,6 @@ import {
   getPlatformMarkValuesForRemember,
   getPlatformMarkValuesForRestore,
   getProjectPlatformMarkAsset,
-  getProjectPlatformMarkInference,
   platformMarkSupportsTheme,
 } from '../../../project/projectPlatformMarks'
 import type {
@@ -64,8 +63,6 @@ export function PlatformMarkSetupControls({
   const currentLabel = enabledValues.length > 0
     ? enabledValues.map(getPlatformMarkLabel).join(', ')
     : 'None selected'
-  const inference = getProjectPlatformMarkInference(projectPlatformMarks)
-  const shouldShowInferenceHint = inference.source !== 'none'
 
   const toggleEnabled = (enabled: boolean) => {
     if (handlePlatformMarkGroupVisibility) {
@@ -85,7 +82,6 @@ export function PlatformMarkSetupControls({
   return (
     <div>
       <label className="field-label"><input ref={enableControlRef} type="checkbox" checked={isEnabled} onChange={(event) => toggleEnabled(event.target.checked)} /> Show operating system marks</label>
-      {shouldShowInferenceHint ? <p className="hint">{inference.message}</p> : null}
       {!isEnabled ? null : (
         <>
           <div className="platform-mark-selection-group spacing-top">

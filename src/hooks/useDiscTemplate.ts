@@ -89,7 +89,8 @@ export function useDiscTemplate({
 
   function accept(plan: PreparedTemplateChange, candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string) {
     if (plan.apply(() => setDraft(dimensionDraft(candidate)))) {
-      if (plan.moved.length) announceStatus('Disc geometry applied. You can restore the previous layout in Template.')
+      if (plan.moved.length && candidate.templateState.selectedDiscTemplateId === discTemplateState.selectedDiscTemplateId)
+        announceStatus('Disc geometry applied. You can restore the previous layout in Template.')
       else if (message) announceStatus(message)
     } else {
       announceStatus('The project changed or is busy. Choose the template or dimensions again.')

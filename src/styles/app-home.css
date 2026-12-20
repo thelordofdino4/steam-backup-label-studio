@@ -270,6 +270,13 @@
   flex-wrap: wrap;
 }
 
+.guided-review-actions {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
 .guided-footer [role=status] {
   flex: 1;
   max-height: 3.5em;

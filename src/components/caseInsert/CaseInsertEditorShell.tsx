@@ -110,6 +110,7 @@ import {
   getEditorNavigationShellRoleSectionItems,
 } from '../editor/editorNavigationShellViewModel'
 import { GamePanel, type GamePanelProps } from '../sidebar/GamePanel'
+import { usePresetHistory } from '../../hooks/usePresetHistory'
 import { CaseInsertLayoutPresetsPanel } from './CaseInsertLayoutPresetsPanel'
 import type {
   CasePresetControls,
@@ -440,6 +441,7 @@ export function CaseInsertEditorShell({
   onTextTargetEditComplete,
   previewTextControlHandlers,
 }: CaseInsertEditorShellProps) {
+  const presetHistory = usePresetHistory(caseInsertPresetPresentation.head)
   const [peek, setPeek] = useState<ReturnType<typeof caseInsertPresetPresentation.preview>>()
   const activeTemplateState = caseInsert.templates[activeTemplatePane]
   const setupSidebarPanels =
@@ -507,6 +509,7 @@ export function CaseInsertEditorShell({
             <CaseInsertLayoutPresetsPanel
               key={caseInsertPresetPresentation.sessionId}
               controller={caseInsertPresetPresentation}
+              history={presetHistory}
               onPreview={setPeek}
             />
           </WorkflowPresentationOutlet>

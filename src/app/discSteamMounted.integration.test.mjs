@@ -127,6 +127,7 @@ export async function invoke(command, args) {
         release_date:{ date:'2001-02-03' },
         platforms:{ windows:true, linux:true, mac:false },
         ratings:args.appid === ${uskAppId} ? { usk:{ rating:'16' } } : { esrb:{ rating:'m', descriptors:'Violence' } },
+        short_description:name.includes('&quot;') ? 'A &quot;quoted&quot; description &amp; more' : undefined,
         legal_notice:legal,
       } } })
     }
@@ -5659,7 +5660,7 @@ test('Disc style profile survives reload, reviews changes and commits as one rev
     assert.equal(await page.locator('#disc-custom-physicalCenterHoleDiameterMm').inputValue(), '16')
     assert.equal(await guide.isChecked(), true)
     assert.doesNotMatch(JSON.stringify(applied.project), /Test shelf|user:disc-preset:/)
-    await button('Undo preset').click()
+    await button('Restore previous layout').click()
     assert.deepEqual((await read()).project, original.project)
     assert.equal(await stock.inputValue(), 'standardPrintableDisc')
     assert.equal(await guide.isChecked(), false)

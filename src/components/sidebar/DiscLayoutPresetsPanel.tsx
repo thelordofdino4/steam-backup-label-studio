@@ -135,7 +135,7 @@ export function DiscLayoutPresetsPanel({
       </>}
       {historyDirection && (
         <button className="secondary-button" type="button" onClick={onStepHistory}>
-          {historyDirection === 'undo' ? 'Undo preset' : 'Redo preset'}
+          {historyDirection === 'undo' ? 'Restore previous layout' : 'Redo preset'}
         </button>
       )}
       {!guided && <>

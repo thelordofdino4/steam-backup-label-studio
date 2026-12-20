@@ -57,8 +57,6 @@ export function GuidedBoard({ flow, children, className, smokeId }: {
                 <button className="secondary-button" onClick={() => flow.changeSurface('front')}>Front</button>
                 <button className="secondary-button" onClick={() => flow.changeSurface('back')}>Back &amp; spines</button>
               </div>}
-              <button type="button" className="secondary-button" disabled={busy || flow.exportDisabled}
-                onClick={() => void flow.exportPng()}>Save as PNG</button>
               <p className="hint">{isCase && 'This saves the sheet shown above. Switch sheets to save the other PNG. '}
                 To keep an editable copy, choose Open editor, then Project File → Save Project.</p>
               <div ref={setReview} />
@@ -75,7 +73,11 @@ export function GuidedBoard({ flow, children, className, smokeId }: {
         {!step.review && flow.index < last - 1 &&
           <button className="secondary-button" disabled={busy} onClick={() => go(last)}>Review</button>}
         {step.review
-          ? <button className="secondary-button guided-next" ref={finish} disabled={busy} onClick={flow.submit}>Open editor</button>
+          ? <div className="guided-review-actions">
+              <button type="button" className="secondary-button" disabled={busy || flow.exportDisabled}
+                onClick={() => void flow.exportPng()}>Save as PNG</button>
+              <button className="secondary-button guided-next" ref={finish} disabled={busy} onClick={flow.submit}>Open editor</button>
+            </div>
           : <button className="secondary-button guided-next" disabled={busy} onClick={() => go(flow.index + 1)}>{flow.index === last - 1 ? 'Review' : 'Next'}</button>}
       </footer>
     </main>

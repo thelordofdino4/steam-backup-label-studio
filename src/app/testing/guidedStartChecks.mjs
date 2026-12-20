@@ -64,6 +64,7 @@ async function pickGame(page, image) {
   assert.ok(await button(page, 'Next').isDisabled())
   await page.evaluate(id => window.discSteamTransportFixture.resolveLogo(id), image.id)
   await page.locator('.guided-fields .selected-game-card').waitFor()
+  assert.equal(await page.locator('.selected-game-card p').first().innerText(), 'A "quoted" description & more')
   assert.ok((await page.locator('.guided-fields .selected-game-card').innerText()).includes('A "quoted" game'))
   assert.equal(await page.locator('aside.sidebar, [role=dialog]').count(), 0)
 }
@@ -104,16 +105,17 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
             const apply = page.getByRole('region', { name: 'Review disc placement changes' }).getByRole('button', { name: 'Apply' })
             assert.equal(await apply.count(), 0)
             assert.equal(await type.inputValue(), 'stickyLabelDisc')
-            await button(page, 'Restore previous layout').click()
-            await drain(page)
-            assert.equal(await type.inputValue(), 'standardPrintableDisc')
+            assert.equal(await button(page, 'Restore previous layout').count(), 0)
             await type.selectOption('custom')
-            await button(page, 'Restore previous layout').click()
+            assert.equal(await button(page, 'Restore previous layout').count(), 0)
+            await type.selectOption('standardPrintableDisc')
+            await drain(page)
             assert.equal(await type.inputValue(), 'standardPrintableDisc')
           }
           const preset = disc ? selector.locator('[value="classic-top-title"]') : selector.locator('option').filter({ hasText: 'Jewel Case Essentials (revision 2)' })
           const proof = page.locator('.guided-proof :is(.disc-preview, .case-insert-preview)')
-          const contents = () => proof.evaluate(node => node.innerHTML)
+          // Mask IDs are allocated on mount. Keep the layer name and all fitted geometry.
+          const contents = () => proof.evaluate(node => node.innerHTML.replace(/(disc-guided-placeholder-[\w-]+-mask-)_r_\w+_/g, '$1'))
           const baseline = await contents()
           await preset.hover()
           await drain(page)
@@ -134,6 +136,17 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
           else await selector.selectOption({ label: 'Jewel Case Essentials (revision 2)' })
           await button(page, disc ? 'Apply preset' : 'Apply').click()
           await drain(page)
+          const applied = await contents()
+          assert.ok(applied !== baseline)
+          await jump(page, 0)
+          await jump(page, disc ? 7 : 10)
+          assert.equal(await button(page, 'Restore previous layout').count(), 1, 'Unedited preset survives step navigation')
+          await button(page, 'Restore previous layout').click()
+          await drain(page)
+          assert.ok(await contents() === baseline, 'Restore must match the pre-preset design')
+          await button(page, 'Redo preset').click()
+          await drain(page)
+          assert.ok(await contents() === applied, 'Redo must restore the applied design')
           await jump(page, 0)
           await page.locator('.guided-fields .selected-game-card').waitFor()
           for (let index = 1; index < (disc ? 7 : 10); index++) {
@@ -151,6 +164,9 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
             })
             assert.ok(bounds.width > 150 && bounds.height > 150 && bounds.fits && !bounds.overflow, JSON.stringify({ index, bounds }))
             assert.ok((await page.locator('.guided-controls').innerText()).length > 10, 'empty step ' + index)
+            if (disc && index === 3) {
+              assert.equal(await page.getByText(/operating system marks were manually edited/i).count(), 0)
+            }
             if (index === 5) {
               const field = page.locator(disc ? '[data-smoke-id=disc-sidebar-text-copyright]' :
                 '[data-smoke-id=case-sidebar-text-block-tray-tray-description]')
@@ -187,6 +203,17 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
                     const point = el.getStartPositionOfChar(i).matrixTransform(el.getScreenCTM())
                     return { x: point.x, y: point.y }
                   })
+                  const clearOfText = () => lettering.evaluate(el => {
+                    const r = document.querySelector('[data-smoke-id=inline-text-move-handle]').getBoundingClientRect()
+                    const matrix = el.getScreenCTM()
+                    const margin = parseFloat(getComputedStyle(el).fontSize) * Math.hypot(matrix.a, matrix.b)
+                    for (let i = 0; i < el.getNumberOfChars(); i++) {
+                      const p = el.getStartPositionOfChar(i).matrixTransform(matrix)
+                      if (p.x > r.left - margin && p.x < r.right + margin && p.y > r.top - margin && p.y < r.bottom + margin) return false
+                    }
+                    return true
+                  })
+                  assert.ok(await clearOfText(), 'Move overlaps the ' + side + ' arc')
                   const before = await middleGlyph()
                   const box = await handle.boundingBox()
                   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -195,6 +222,7 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
                   await page.mouse.up()
                   await drain(page)
                   const after = await middleGlyph()
+                  assert.ok(await clearOfText(), 'Move overlaps the dragged ' + side + ' arc')
                   assert.ok(after.x > before.x && after.y > before.y, JSON.stringify({ side, before, after }))
                 }
               }
@@ -229,7 +257,13 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
           await page.locator('[data-smoke-id="case-preview-cover"]').waitFor()
         }
         await page.evaluate(() => window.armDiscHistoryOutput('guided', false))
-        await button(page, 'Save as PNG').click()
+        const png = button(page, 'Save as PNG')
+        assert.ok(await png.evaluate(node => {
+          const next = node.nextElementSibling
+          return !!node.closest('.guided-footer') && next?.textContent === 'Open editor' &&
+            Math.abs(node.getBoundingClientRect().top - next.getBoundingClientRect().top) < 1
+        }), 'Save as PNG is next to Open editor')
+        await png.click()
         await page.waitForFunction(() => !!window.readDiscHistoryOutput('guided')?.png)
         await drain(page)
         reviewPixels = await page.evaluate(() => {

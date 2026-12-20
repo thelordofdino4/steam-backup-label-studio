@@ -9,9 +9,10 @@ import { useRegisteredWorkflowNavigationControl } from '../editor/applicationWor
 
 import { listNamedCaseLayouts, saveCaseLayout } from '../../presets/caseUserPresetLibrary.ts'
 import type { NamedCaseLayout } from '../../presets/caseUserLayout.ts'
-import { usePresetHistory } from '../../hooks/usePresetHistory.ts'
+import type { usePresetHistory } from '../../hooks/usePresetHistory.ts'
 
-export function CaseInsertLayoutPresetsPanel({ controller, onPreview }: Readonly<{
+export function CaseInsertLayoutPresetsPanel({ controller, history, onPreview }: Readonly<{
+  history: ReturnType<typeof usePresetHistory>
   controller: CasePresetControls
   onPreview?: (value: ReturnType<CasePresetControls['preview']>) => void
 }>) {
@@ -34,7 +35,6 @@ export function CaseInsertLayoutPresetsPanel({ controller, onPreview }: Readonly
   }, [pending, notice])
   const [library, setLibrary] = useState<NamedCaseLayout[]>([])
   const [loading, setLoading] = useState(true)
-  const history = usePresetHistory(controller.head)
   useEffect(() => {
     let active = true
     listNamedCaseLayouts().then(items => {
@@ -65,7 +65,10 @@ export function CaseInsertLayoutPresetsPanel({ controller, onPreview }: Readonly
     try {
       const result = await controller.apply({ id: selected.id, revision: selected.revision }, named)
       const after = controller.readHead()
-      if (named && result.status === 'applied' && after?.id === controller.head?.id && after && controller.head && after.revision === controller.head.revision + 1) history.remember(after)
+      if (result.status === 'applied' && after && controller.head &&
+          after.id === controller.head.id && after.revision === controller.head.revision + 1) {
+        history.remember(after)
+      }
       if (result.status === 'blocked') setNotice({ error: true, text: result.message })
       else if (result.status === 'no-op') setNotice({ error: false, text: 'The layout already matches this preset.' })
     } finally {
@@ -105,8 +108,8 @@ export function CaseInsertLayoutPresetsPanel({ controller, onPreview }: Readonly
       {history.direction && controller.stepHistory && <button className="secondary-button" type="button"
         onClick={() => {
           if (controller.stepHistory && history.step(controller.readHead, controller.stepHistory))
-            setNotice({ error: false, text: history.direction === 'undo' ? 'Preset undone.' : 'Preset redone.' })
-        }}>{history.direction === 'undo' ? 'Undo preset' : 'Redo preset'}</button>}
+            setNotice({ error: false, text: history.direction === 'undo' ? 'Previous layout restored.' : 'Preset redone.' })
+        }}>{history.direction === 'undo' ? 'Restore previous layout' : 'Redo preset'}</button>}
       {!guided && <>
       <SaveLayoutPresetButton editor="case" presets={library}
         disabled={loading || pending || !controller.available} onSave={saveLayout} />

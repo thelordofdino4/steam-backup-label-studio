@@ -315,7 +315,8 @@ choose candidate
   -> Custom dimension edit moving placements: review all affected owners
      -> Cancel leaves the project unchanged
      -> Apply commits the exact after-state
-  -> offer Restore previous layout for the accepted session and revision
+  -> offer Restore previous layout for a committed Custom dimension edit only
+  -> switching Disc type alone never shows a dedicated Restore button
 ```
 
 | Claim class | Stage | Allowed next state | Canonical project effects | Failure/cancel behavior |
@@ -613,7 +614,7 @@ identifies the proposed stock before Apply. Stock changes use the same
 geometry plan as Template. A stock-only change commits immediately when
 nothing moves. Review lists any affected placements, including hidden ones.
 Changes to style, marks or exported guides can independently need confirmation.
-Cancel preserves the project and history. Undo preset restores the entire edit.
+Cancel preserves the project and history. Restore previous layout in Layout Presets restores the entire profile edit.
 
 **TARGET REQUIREMENT —** This contract is Disc-only. It does not rename the
 current Case “Template” navigation selector, change `cover`/`tray` compatibility,
