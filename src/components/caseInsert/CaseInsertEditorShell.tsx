@@ -110,7 +110,7 @@ import {
   getEditorNavigationShellRoleSectionItems,
 } from '../editor/editorNavigationShellViewModel'
 import { GamePanel, type GamePanelProps } from '../sidebar/GamePanel'
-import { usePresetHistory } from '../../hooks/usePresetHistory'
+import type { usePresetHistory } from '../../hooks/usePresetHistory'
 import { CaseInsertLayoutPresetsPanel } from './CaseInsertLayoutPresetsPanel'
 import type {
   CasePresetControls,
@@ -160,6 +160,7 @@ export type CaseInsertEditorShellProps = {
   handleFindLogoCandidates: (logoKey: LogoAssetKey) => void | Promise<void>
   gamePanelProps: GamePanelProps
   caseInsertPresetPresentation: CasePresetControls
+  presetHistory: ReturnType<typeof usePresetHistory>
   projectStatus: string
   statusToasts: PreviewToast[]
   onMainMenu: () => void
@@ -239,6 +240,7 @@ function CaseInsertProjectPanel({
   | 'handleFindLogoCandidates'
   | 'gamePanelProps'
   | 'caseInsertPresetPresentation'
+  | 'presetHistory'
   | 'statusToasts'
   | 'onNavigationSurfaceChange'
   | 'onSelectedTextTargetChange'
@@ -425,6 +427,7 @@ export function CaseInsertEditorShell({
   handleFindLogoCandidates,
   gamePanelProps,
   caseInsertPresetPresentation,
+  presetHistory,
   projectStatus,
   statusToasts,
   onMainMenu,
@@ -441,7 +444,6 @@ export function CaseInsertEditorShell({
   onTextTargetEditComplete,
   previewTextControlHandlers,
 }: CaseInsertEditorShellProps) {
-  const presetHistory = usePresetHistory(caseInsertPresetPresentation.head)
   const [peek, setPeek] = useState<ReturnType<typeof caseInsertPresetPresentation.preview>>()
   const activeTemplateState = caseInsert.templates[activeTemplatePane]
   const setupSidebarPanels =

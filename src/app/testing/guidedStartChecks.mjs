@@ -314,7 +314,32 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
         assert.deepEqual(output.project.project, expected)
         assert.deepEqual(output.project.assetUrls, direct.project.assetUrls)
         assert.equal(output.png.pixels, direct.png.pixels)
-      } else direct = output
+      } else {
+        direct = output
+        const panel = disc ? 'Layout Presets' : 'Case Layout Presets'
+        await reveal(page, panel)
+        if (disc) await page.locator('#disc-layout-preset').selectOption('classic-top-title')
+        else await page.locator('#case-layout-preset-selector').selectOption({ label: 'Jewel Case Essentials (revision 2)' })
+        await button(page, disc ? 'Apply preset' : 'Apply').click()
+        const restore = button(page, 'Restore previous layout')
+        await restore.waitFor()
+        await reveal(page, 'Project File')
+        await button(page, 'Main Menu').click()
+        await guide(page, !disc)
+        await button(page, 'Cancel').click()
+        await requireFocus(page, 'home-guided-start')
+        await page.locator('#home-resume-project').press('Enter')
+        await page.locator('aside.sidebar').waitFor()
+        await reveal(page, panel)
+        await drain(page)
+        assert.equal(await restore.count(), 1, 'Resume keeps Restore for the retained revision')
+        await restore.click()
+        await button(page, 'Redo preset').waitFor()
+        await reveal(page, 'Project File')
+        const recovered = await captureProjectAndPng(page, 'undo')
+        assert.equal(recovered.png.pixels, direct.png.pixels)
+        assert.deepEqual(recovered.project.assetUrls, direct.project.assetUrls)
+      }
     }
     assert.deepEqual(errors, [])
   } catch (error) { await report(page, error, errors) } finally { await page.close() }

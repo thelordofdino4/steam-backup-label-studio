@@ -317,7 +317,6 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
   const [homeStatusMessage, setHomeStatusMessage] = useState<string | null>(null)
   const editorField = useDiscDocumentField('editor')
   const renderedDisc = editorField.readSession()
-  const presetHistory = usePresetHistory(activeWorkspace === 'disc' ? renderedDisc : null)
   const discGuidedWorkflow = useMemo(() => restoreSavedDiscGuidedWorkflow(editorField.value), [editorField.value])
   const { projectStatus, statusToasts, announceStatus } = useStatusToasts()
   const replacementPrompt = useProjectReplacementPrompt()
@@ -1920,6 +1919,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
     applicationLifecycleRoot.getSnapshot,
     applicationLifecycleRoot.getSnapshot,
   )
+  const presetHistory = usePresetHistory(applicationCommandSnapshot.lifecycle.activeSession ?? null)
   const caseInsertPresetPresentation = casePresetControls(applicationLifecycleRoot, dispatch =>
     publishApplicationCommandFeedback(dispatch, { announceStatus, setHomeStatusMessage }), stepCaseHistory)
   const exportPngDisabled =
@@ -2381,6 +2381,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
         handleFindLogoCandidates={findLogoCandidates}
         gamePanelProps={caseInsertGamePanelProps}
         caseInsertPresetPresentation={caseInsertPresetPresentation}
+        presetHistory={presetHistory}
         projectStatus={projectStatus}
         statusToasts={statusToasts}
         onMainMenu={handleReturnToHome}
