@@ -10,6 +10,7 @@ const html = `<!doctype html><div id="root"></div><script type="module">
 import { act, createElement, StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useStatusToasts } from '/src/hooks/useStatusToasts.ts'
+import { usePresetHistory } from '/src/hooks/usePresetHistory.ts'
 import { publishApplicationCommandFeedback } from '/src/app/appApplicationCommandFeedback.ts'
 import { casePresetControls } from '/src/app/appCaseInsertPresetWorkflow.ts'
 import { CaseInsertLayoutPresetsPanel } from '/src/components/caseInsert/CaseInsertLayoutPresetsPanel.tsx'
@@ -38,9 +39,10 @@ function Owner() {
   const status=useStatusToasts()
   const [home,setHomeStatusMessage]=useState('')
   const controller=casePresetControls(root,result=>publishApplicationCommandFeedback(result,{announceStatus:status.announceStatus,setHomeStatusMessage}))
+  const history=usePresetHistory(controller.head)
   api={status,home,setHomeStatusMessage}
   return createElement('div',null,
-    createElement(CaseInsertLayoutPresetsPanel,{controller}),
+    createElement(CaseInsertLayoutPresetsPanel,{controller,history}),
     createElement('p',{id:'persistent-project'},status.projectStatus),
     createElement('p',{id:'persistent-home'},home),
     createElement(PreviewToastStack,{statusToasts:status.statusToasts}))
