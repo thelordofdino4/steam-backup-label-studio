@@ -3,6 +3,31 @@ import assert from 'node:assert/strict'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const file = image => ({ name: 'background.png', mimeType: 'image/png', buffer: Buffer.from(image.bytes) })
 
+async function measureCopyrightArc(page) {
+  // Drag commits replace the SVG. Sample the connected lettering and handle together.
+  const sample = await page.waitForFunction(() => {
+    const el = document.querySelector('[data-smoke-id=disc-text-layer-hit-target] text[data-disc-text-key=copyright]')
+    const r = document.querySelector('[data-smoke-id=inline-text-move-handle]')?.getBoundingClientRect()
+    const matrix = el?.getScreenCTM()
+    const count = el?.getNumberOfChars()
+    if (!count || !matrix || !r?.width || !r.height) return false
+    const position = i => el.getStartPositionOfChar(i).matrixTransform(matrix)
+    const { x, y } = position(Math.floor(count / 2))
+    const margin = parseFloat(getComputedStyle(el).fontSize) * Math.hypot(matrix.a, matrix.b)
+    let clear = true
+    for (let i = 0; i < count; i++) {
+      const p = position(i)
+      if (p.x > r.left - margin && p.x < r.right + margin && p.y > r.top - margin && p.y < r.bottom + margin) clear = false
+    }
+    return { x, y, clear, handle: r.toJSON() }
+  })
+  try {
+    return await sample.jsonValue()
+  } finally {
+    await sample.dispose()
+  }
+}
+
 async function requireFocus(page, id) {
   await page.waitForFunction(id => document.activeElement?.id === id, id, { timeout: 3000 }).catch(async () => {
     assert.fail(JSON.stringify(await page.evaluate(id => ({
@@ -197,32 +222,18 @@ export async function exerciseGuidedStart({ browser, url, kind, image, firstImag
                     return [r.left + 2, r.right - 2].every(x => [r.top + 6, r.bottom - 6].every(y =>
                       document.elementFromPoint(x, y) === node))
                   }), 'Move must remain hit-testable on ' + side)
-                  const lettering = page.locator('[data-smoke-id=disc-text-layer-hit-target] text[data-disc-text-key=copyright]').first()
-                  const middleGlyph = () => lettering.evaluate(el => {
-                    const i = Math.floor(el.getNumberOfChars() / 2)
-                    const point = el.getStartPositionOfChar(i).matrixTransform(el.getScreenCTM())
-                    return { x: point.x, y: point.y }
-                  })
-                  const clearOfText = () => lettering.evaluate(el => {
-                    const r = document.querySelector('[data-smoke-id=inline-text-move-handle]').getBoundingClientRect()
-                    const matrix = el.getScreenCTM()
-                    const margin = parseFloat(getComputedStyle(el).fontSize) * Math.hypot(matrix.a, matrix.b)
-                    for (let i = 0; i < el.getNumberOfChars(); i++) {
-                      const p = el.getStartPositionOfChar(i).matrixTransform(matrix)
-                      if (p.x > r.left - margin && p.x < r.right + margin && p.y > r.top - margin && p.y < r.bottom + margin) return false
-                    }
-                    return true
-                  })
-                  assert.ok(await clearOfText(), 'Move overlaps the ' + side + ' arc')
-                  const before = await middleGlyph()
-                  const box = await handle.boundingBox()
+                  assert.equal(await layout.inputValue(), side + '-arc')
+                  const before = await measureCopyrightArc(page)
+                  assert.ok(before.clear, 'Move overlaps the ' + side + ' arc')
+                  const box = before.handle
                   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
                   await page.mouse.down()
                   await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2 + 10, { steps: 5 })
                   await page.mouse.up()
                   await drain(page)
-                  const after = await middleGlyph()
-                  assert.ok(await clearOfText(), 'Move overlaps the dragged ' + side + ' arc')
+                  const after = await measureCopyrightArc(page)
+                  assert.equal(await layout.inputValue(), 'custom')
+                  assert.ok(after.clear, 'Move overlaps the dragged ' + side + ' arc')
                   assert.ok(after.x > before.x && after.y > before.y, JSON.stringify({ side, before, after }))
                 }
               }
