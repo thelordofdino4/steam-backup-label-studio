@@ -53,16 +53,18 @@ async function review(page) {
 
 async function pickGame(page, image) {
   const search = page.locator('.guided-fields #game-search')
-  await search.fill(String(image.id))
+  await search.fill('quoted fixture')
   await search.press('Enter')
   const result = page.getByRole('button', { name: new RegExp('App ID ' + image.id) })
   await result.waitFor()
+  assert.ok((await result.innerText()).includes('A "quoted" game'))
   assert.equal(await page.evaluate(() => window.discSteamTransportFixture.requested()), 0)
   await result.press('Enter')
   await page.waitForFunction(id => window.discSteamTransportFixture.pending(id), image.id)
   assert.ok(await button(page, 'Next').isDisabled())
   await page.evaluate(id => window.discSteamTransportFixture.resolveLogo(id), image.id)
   await page.locator('.guided-fields .selected-game-card').waitFor()
+  assert.ok((await page.locator('.guided-fields .selected-game-card').innerText()).includes('A "quoted" game'))
   assert.equal(await page.locator('aside.sidebar, [role=dialog]').count(), 0)
 }
 
@@ -75,7 +77,7 @@ async function report(page, error, errors = []) {
   throw new Error(JSON.stringify({ context, errors }), { cause: error })
 }
 
-export async function exerciseGuidedStart({ browser, url, kind, image, reveal, captureProjectAndPng, drain }) {
+export async function exerciseGuidedStart({ browser, url, kind, image, firstImage, reveal, captureProjectAndPng, drain }) {
   const disc = kind === 'disc'
   const upload = disc ? 'background-upload' : 'cover-background-upload'
   const page = await browser.newPage({ viewport: { width: 900, height: 650 } })
@@ -86,21 +88,47 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
   try {
     for (const source of ['direct', 'local', 'steam']) {
       await page.goto(url)
+      let reviewPixels
       if (source === 'direct') {
         await page.locator(disc ? '[data-smoke-id=home-new-disc]' : '[data-smoke-id=home-new-case-insert]').click()
       } else {
         await guide(page, disc)
         if (source === 'steam') {
           await pickGame(page, image)
-          await button(page, 'Next').click()
+          await jump(page, disc ? 7 : 10)
+          assert.equal(await page.getByRole('button', { name: /Save current layout/i }).count(), 0)
           const selector = page.locator(disc ? '#disc-layout-preset' : '#case-layout-preset-selector')
+          if (disc) {
+            const type = page.getByLabel('Disc type', { exact: true })
+            await type.selectOption('stickyLabelDisc')
+            const apply = page.getByRole('region', { name: 'Review disc placement changes' }).getByRole('button', { name: 'Apply' })
+            assert.equal(await apply.count(), 0)
+            assert.equal(await type.inputValue(), 'stickyLabelDisc')
+            await button(page, 'Restore previous layout').click()
+            await drain(page)
+            assert.equal(await type.inputValue(), 'standardPrintableDisc')
+            await type.selectOption('custom')
+            await button(page, 'Restore previous layout').click()
+            assert.equal(await type.inputValue(), 'standardPrintableDisc')
+          }
+          const preset = disc ? selector.locator('[value="classic-top-title"]') : selector.locator('option').filter({ hasText: 'Jewel Case Essentials (revision 2)' })
+          const proof = page.locator('.guided-proof :is(.disc-preview, .case-insert-preview)')
+          const contents = () => proof.evaluate(node => node.innerHTML)
+          const baseline = await contents()
+          await preset.hover()
+          await drain(page)
+          assert.ok((await contents()) !== baseline, 'hover projects the pending layout onto the design')
+          await page.locator('#guided-heading').hover()
+          await drain(page)
+          assert.equal(await selector.inputValue(), '')
+          assert.ok((await contents()) === baseline, 'hover out restores the original preview')
           if (disc) await selector.selectOption('classic-top-title')
           else await selector.selectOption({ label: 'Jewel Case Essentials (revision 2)' })
           await button(page, disc ? 'Apply preset' : 'Apply').click()
           await drain(page)
-          await button(page, 'Back').click()
+          await jump(page, 0)
           await page.locator('.guided-fields .selected-game-card').waitFor()
-          for (let index = 2; index < (disc ? 8 : 11); index++) {
+          for (let index = 1; index < (disc ? 7 : 10); index++) {
             await jump(page, index)
             await page.locator('.guided-controls :is(button, input, summary, select)').first().waitFor({ state: 'attached' })
             await drain(page)
@@ -115,10 +143,11 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
             })
             assert.ok(bounds.width > 150 && bounds.height > 150 && bounds.fits && !bounds.overflow, JSON.stringify({ index, bounds }))
             assert.ok((await page.locator('.guided-controls').innerText()).length > 10, 'empty step ' + index)
-            if (index === 6) {
+            if (index === 5) {
               const field = page.locator(disc ? '[data-smoke-id=disc-sidebar-text-copyright]' :
                 '[data-smoke-id=case-sidebar-text-block-tray-tray-description]')
               await field.getByRole('checkbox').check()
+              if (disc) await field.locator('[data-smoke-id=disc-sidebar-mode-copyright]').selectOption('curved')
               await field.getByRole('button', { name: 'Edit in preview' }).click()
               const editor = page.locator('[data-smoke-id=inline-text-input]')
               await editor.waitFor({ state: 'attached' })
@@ -126,15 +155,63 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
               await page.keyboard.insertText('Written during setup')
               await drain(page)
               assert.equal(await editor.inputValue(), 'Written during setup')
+              if (disc) {
+                await page.locator('[data-smoke-id=inline-text-tab-presets]').click()
+                const layout = page.locator('[data-smoke-id=inline-text-select-layout-preset]')
+                await page.waitForFunction(() => {
+                  const a = document.querySelector('.contextual-text-ribbon-group--preset-layout select')?.getBoundingClientRect()
+                  const b = document.querySelector('.contextual-text-ribbon-group--preset-style select')?.getBoundingClientRect()
+                  return a?.width && b?.width && Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1
+                })
+                for (const side of ['top', 'bottom']) {
+                  await layout.selectOption(side + '-arc')
+                  await drain(page)
+                  await page.locator('.steam-brand-banner.' + (side === 'top' ? 'bottom' : 'top')).waitFor()
+                  const handle = page.locator('[data-smoke-id=inline-text-move-handle]')
+                  assert.ok(await handle.evaluate(node => {
+                    const r = node.getBoundingClientRect()
+                    return [r.left + 2, r.right - 2].every(x => [r.top + 6, r.bottom - 6].every(y =>
+                      document.elementFromPoint(x, y) === node))
+                  }), 'Move must remain hit-testable on ' + side)
+                  const lettering = page.locator('[data-smoke-id=disc-text-layer-hit-target] text[data-disc-text-key=copyright]').first()
+                  const middleGlyph = () => lettering.evaluate(el => {
+                    const i = Math.floor(el.getNumberOfChars() / 2)
+                    const point = el.getStartPositionOfChar(i).matrixTransform(el.getScreenCTM())
+                    return { x: point.x, y: point.y }
+                  })
+                  const before = await middleGlyph()
+                  const box = await handle.boundingBox()
+                  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+                  await page.mouse.down()
+                  await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2 + 10, { steps: 5 })
+                  await page.mouse.up()
+                  await drain(page)
+                  const after = await middleGlyph()
+                  assert.ok(after.x > before.x && after.y > before.y, JSON.stringify({ side, before, after }))
+                }
+              }
               await page.getByLabel('Jump to step').focus()
               await drain(page)
             }
           }
         } else {
-          await jump(page, 2)
+          await jump(page, 1)
           await tabToLocalFile(page, upload)
-          await page.locator('#' + upload).setInputFiles(file(image))
+          await page.locator('#' + upload).setInputFiles(file(firstImage))
           await page.getByText(/embedded in project/i).first().waitFor()
+          const bg = page.locator(disc ? '[data-preview-editable-id="disc:background"]' : '[data-preview-editable-id="case:cover:background"]').first()
+          await bg.waitFor()
+          const rect = await page.locator('.guided-proof :is(.disc-preview,.case-insert-preview)').boundingBox()
+          await page.mouse.click(rect.x + rect.width * .29, rect.y + rect.height * .54, { button: 'right' })
+          await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+          await bg.waitFor({ state: 'detached' })
+          const enable = page.locator('.guided-fields').getByRole('checkbox', { name: /Show background/i }).first()
+          if (await enable.count()) {
+            assert.equal(await enable.isChecked(), false)
+          }
+          await page.locator('#' + upload).setInputFiles(file(image))
+          await bg.waitFor()
+          assert.deepEqual(await page.evaluate(() => window.readDiscSteamImageValidation()), [firstImage.id, image.id])
         }
         await review(page)
         if (!disc) {
@@ -143,6 +220,14 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
           await button(page, 'Front').click()
           await page.locator('[data-smoke-id="case-preview-cover"]').waitFor()
         }
+        await page.evaluate(() => window.armDiscHistoryOutput('guided', false))
+        await button(page, 'Save as PNG').click()
+        await page.waitForFunction(() => !!window.readDiscHistoryOutput('guided')?.png)
+        await drain(page)
+        reviewPixels = await page.evaluate(() => {
+          window.finishDiscHistoryOutput('guided')
+          return window.readDiscHistoryOutput('guided').png.pixels
+        })
         await button(page, 'Open editor').press('Enter')
       }
       await page.locator('aside.sidebar').waitFor()
@@ -157,6 +242,7 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
       }
       await reveal(page, 'Project File')
       const output = await captureProjectAndPng(page, 'before')
+      if (source !== 'direct') assert.equal(output.png.pixels, reviewPixels)
       assert.ok(output.project.assetUrls.length > 0)
       if (source === 'steam') {
         assert.equal(output.project.project.game.selectedSteamGame.appId, image.id)
@@ -170,7 +256,9 @@ export async function exerciseGuidedStart({ browser, url, kind, image, reveal, c
           assert.equal(tray.textBlocks.find(block => block.id === 'tray-description').value, 'Written during setup')
         }
       } else if (direct) {
-        assert.deepEqual(output.project.project, direct.project.project)
+        const expected = structuredClone(direct.project.project)
+        if (!disc) expected.caseInsertLayoutPreset.applicationRevision += 2 // Delete and re-upload
+        assert.deepEqual(output.project.project, expected)
         assert.deepEqual(output.project.assetUrls, direct.project.assetUrls)
         assert.equal(output.png.pixels, direct.png.pixels)
       } else direct = output

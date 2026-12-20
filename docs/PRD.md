@@ -62,7 +62,7 @@ This is current implementation context. Product goals and future requirements el
 12. Review export preflight information.
 13. Export a print-ready PNG.
 
-Guided Start begins with the same defaults. Steam search presents selectable results in the guide. Typing a query never imports a title. A local image or manual metadata can be used without Steam. Choose a template, optionally apply a preset and prepare the content in the live preview. Review runs the existing design checks. Save, Load and Export remain in the editor.
+Guided Start begins with the same defaults. Steam search presents selectable results in the guide. Typing a query never imports a title. A local image or manual metadata can be used without Steam. Prepare content in the live preview, then check the stock and try a layout. Review runs the existing design checks and can save the displayed design as a PNG. Open the editor to save an editable project or create a named preset.
 
 The [disc design guide](https://www.steamgamecovers.com/how-to-design-a-good-disc-face-cover) informs the emphasis on title, marks, company credits and legal copy. The [front](https://www.steamgamecovers.com/how-to-design-a-good-case-front-cover) and [back](https://www.steamgamecovers.com/how-to-design-a-good-case-back-cover) guides inform the separate front artwork, back description, feature bullets, screenshots, requirements, branding and spine steps. The [design mistakes guide](https://www.steamgamecovers.com/design-mistakes-and-how-to-avoid-them) informs the reminders about bleed, resolution, cropping, contrast, scale, typography and accurate marks. These are design suggestions. The user chooses content, verifies rights and checks legibility.
 

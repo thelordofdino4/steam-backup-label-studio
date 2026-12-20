@@ -205,7 +205,7 @@ export function EditorSteamBannerControls({
               className="secondary-button logo-upload-button"
               htmlFor={`${idPrefix}-lockup-upload`}
             >
-              Choose banner lockup image
+              Upload banner lockup image
             </label>
             <input
               id={`${idPrefix}-lockup-upload`}

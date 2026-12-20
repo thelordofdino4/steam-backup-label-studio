@@ -10,7 +10,7 @@ window.enableDiscHistoryPackageRelay = () => { packageRelay = new Map() }
 window.readDiscHistoryPackageRequest = label => Array.from(packageRelay?.get(label) ?? [])
 
 window.armDiscHistoryOutput = (label, retainBytes = false) => {
-  if (armed || results.has(label) || !['before', 'applied', 'undo', 'redo', 'hidden', 'shown', 'source-mode'].includes(label))
+  if (armed || results.has(label) || !['before', 'applied', 'undo', 'redo', 'hidden', 'shown', 'source-mode', 'guided'].includes(label))
     throw Error('Invalid output checkpoint')
   armed = label
   retainPngBytes = retainBytes
@@ -19,6 +19,10 @@ window.armDiscHistoryOutput = (label, retainBytes = false) => {
 window.readDiscHistoryOutput = label => structuredClone(results.get(label))
 window.finishDiscHistoryOutput = label => {
   const captured = results.get(label)
+  if (armed === 'guided' && label === armed && captured?.png && !captured.project) {
+    armed = undefined
+    return
+  }
   if (armed !== label || !captured?.project || !captured?.png)
     throw Error('Both real output payloads must reach the sink')
   armed = undefined

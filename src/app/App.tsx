@@ -1,3 +1,5 @@
+import { previewDiscLayout } from './appDiscLayoutPreview'
+import { projectBackgroundImageLayout, resolveBackgroundImageLayout } from '../image/backgroundImage'
 import { getBackgroundCoordinateSize } from '../image/backgroundImage.ts'
 import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
@@ -919,6 +921,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
       cancel: cancelBackgroundDrag,
     },
     discText: {
+      placement: steamLogoPlacement,
       layout: discTextLayout,
       titleEnabled: discTextSettings.title,
       styles: discTextStyles,
@@ -1052,7 +1055,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
             projectTemplate()
             if (accepted.revision === basis.current.revision) return
             if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
-            if (moved.length) setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
+            setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
           })
       },
     }
@@ -1080,22 +1083,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
     }
   }
 
-  function handleApplyDiscRolePreset(presetId: string, named?: NamedDiscPreset) {
-    if (finishBackgroundDrag().status !== 'success') return false
-    if (named && named.id === presetId) {
-      const result = unstable_batchedUpdates(() => applyNamedDiscPreset(applicationLifecycleRoot, renderedDisc,
-        selectedDiscTemplate, named, changed => {
-          activeDiscPreset.recordPresetApplication(null, null, true)
-          const accepted = getDiscSession()
-          if (changed && accepted) presetHistory.remember(accepted)
-        }))
-      announceStatus(result.message, { wrapDescription: true })
-      return result.ok
-    }
-    const session = getDiscSession()
-    if (!session || !applicationLifecycleRoot.canCommitDiscBackground()) return false
-    const background = session.project.background
-    const currentState = {
+  function currentLayoutOwners(background: NonNullable<typeof renderedDisc>['project']['background']) {
+    return {
       background: {
         enabled: background.enabled ?? true,
         scale: background.scale,
@@ -1120,6 +1109,35 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
       additionalArtwork: projectAdditionalArtwork,
       metadata: projectMetadata,
     }
+  }
+
+  const [peek, setPeek] = useState<ReturnType<typeof previewDiscLayout>>()
+  const layoutPreview = peek && peek.current === renderedDisc ? peek : undefined
+  const look = layoutPreview?.owners
+  function previewLayout(id: string, named?: NamedDiscPreset) {
+    if (!id || !renderedDisc || geometryReview) return setPeek(undefined)
+    setPeek(previewDiscLayout(renderedDisc, {
+      presetId: id, currentState: currentLayoutOwners(renderedDisc.project.background), selectedDiscTemplate,
+      clampDiscTextLayout: planDiscTextLayoutClamp,
+    }, discGuidedSlotState, named))
+  }
+
+  function handleApplyDiscRolePreset(presetId: string, named?: NamedDiscPreset) {
+    if (finishBackgroundDrag().status !== 'success') return false
+    if (named && named.id === presetId) {
+      const result = unstable_batchedUpdates(() => applyNamedDiscPreset(applicationLifecycleRoot, renderedDisc,
+        selectedDiscTemplate, named, changed => {
+          activeDiscPreset.recordPresetApplication(null, null, true)
+          const accepted = getDiscSession()
+          if (changed && accepted) presetHistory.remember(accepted)
+        }))
+      announceStatus(result.message, { wrapDescription: true })
+      return result.ok
+    }
+    const session = getDiscSession()
+    if (!session || !applicationLifecycleRoot.canCommitDiscBackground()) return false
+    const background = session.project.background
+    const currentState = currentLayoutOwners(background)
     const plan = planDiscPresetDocument({
       presetId, currentState, selectedDiscTemplate, clampDiscTextLayout: planDiscTextLayoutClamp,
     })
@@ -1953,6 +1971,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
 
   const flow = useGuidedSteps(
     draft, handleCaseInsertNavigationSurfaceChange, activeDiscPreset.getActivePresetState,
+    handleExportPng, exportPngDisabled,
     isSteamSearchLoading || isSteamImportLoading || isArtworkLoading ||
       !!geometryReview || (isCustomDiscTemplate && customDimensionFields.some(field => field.messages.length > 0)),
     projectMetadata.title || manualGameTitle, statusToasts.at(-1)?.message,
@@ -2318,6 +2337,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
           hostContentRef={workflowNavigationRouter.hostContentRef}
         >
         <CaseInsertEditorShell
+        deleteOwners={{ editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText }}
         flow={flow}
         sessionId={renderedSessionId}
         menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
@@ -2460,6 +2480,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
 
         {(!flow || flow.show('layoutPresets')) && <WorkflowPresentationOutlet workflowId="workflow.disc-layout-presets">
           <DiscLayoutPresetsPanel
+            onPreviewPreset={previewLayout}
+            revision={renderedDisc?.id + ':' + renderedDisc?.revision}
             onApplyPreset={handleApplyDiscRolePreset}
             profiles={discProfileActions({
               root: applicationLifecycleRoot, rendered: renderedDisc,
@@ -2520,6 +2542,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
       </aside>
 
       <DiscPreview
+        layoutGuides={layoutPreview?.guides}
         sessionId={renderedSessionId}
         menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
         discPreviewRef={discPreviewRef}
@@ -2528,41 +2551,43 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
         background={{
           imageUrl: effectiveBackgroundImageUrl,
           imageSize: effectiveBackgroundImageSize,
-          layout: backgroundLayout,
-          offset: backgroundOffset,
-          scale: backgroundScale,
+          layout: look ? projectBackgroundImageLayout(resolveBackgroundImageLayout(
+            effectiveBackgroundImageSize, look.backgroundScale, look.backgroundOffset, backgroundCoordinateSize,
+          ), discPreviewSize) : backgroundLayout,
+          offset: look?.backgroundOffset ?? backgroundOffset,
+          scale: look?.backgroundScale ?? backgroundScale,
         }}
         steamBanner={{
-          logoPlacement: steamLogoPlacement,
-          colors: steamBannerColors,
+          logoPlacement: look?.steamLogoPlacement ?? steamLogoPlacement,
+          colors: look?.steamBannerColors ?? steamBannerColors,
           lockupImageUrl: steamBannerLockupImageUrl,
           lockupImageSize: steamBannerLockupImageSize,
-          lockupLayout: steamBannerLockupLayout,
+          lockupLayout: look?.steamBannerLockupLayout ?? steamBannerLockupLayout,
           useTextFallback: steamBannerUseTextFallback,
           fallbackText: steamBannerFallbackText,
         }}
         artwork={{
-          logoAssets: visibleLogoAssets,
-          titleArtwork: visibleTitleArtwork,
-          additionalArtwork: visibleAdditionalArtwork,
+          logoAssets: look?.projectLogoAssets ?? visibleLogoAssets,
+          titleArtwork: look?.projectTitleArtwork ?? visibleTitleArtwork,
+          additionalArtwork: look?.projectAdditionalArtwork ?? visibleAdditionalArtwork,
         }}
         metadata={projectMetadata}
         marks={{
-          ratingBadge: visibleRatingBadge,
-          mediaMark: visibleMediaMark,
-          platformMarks: visiblePlatformMarks,
-          technicalMarks: visibleTechnicalMarks,
+          ratingBadge: look?.projectRatingBadge ?? visibleRatingBadge,
+          mediaMark: look?.projectMediaMark ?? visibleMediaMark,
+          platformMarks: look?.projectPlatformMarks ?? visiblePlatformMarks,
+          technicalMarks: look?.projectTechnicalMarks ?? visibleTechnicalMarks,
         }}
         discText={{
-          settings: discTextSettings,
+          settings: look?.discTextSettings ?? discTextSettings,
           values: discTextValues,
           valueSources: discTextValueSources,
           htmlSources: discTextHtmlSources,
-          styles: visibleDiscTextStyles,
+          styles: look?.discTextStyles ?? visibleDiscTextStyles,
           manualGameTitle: resolvedDiscTextTitle,
-          layout: visibleDiscTextLayout,
+          layout: look?.discTextLayout ?? visibleDiscTextLayout,
           rangeGestures: discTextRangeGestures,
-          discNumberArtwork: projectDiscNumberArtwork,
+          discNumberArtwork: look?.projectDiscNumberArtwork ?? projectDiscNumberArtwork,
           selectedDiscTemplate,
           selectedKey: selectedDiscTextKey,
           getPreviewTransform: getDiscTextPreviewTransform,
@@ -2589,7 +2614,17 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft
         }}
         pointerHandlers={previewPointerHandlers}
         guideOverlay={guideOverlay}
-        editorAffordances={flow ? undefined : {
+        editorAffordances={{
+          guided: !!flow,
+          deleteItem: id => {
+            if (finishBackgroundDrag().status !== 'success') return
+            const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
+            if (!basis) return
+            applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'delete-preview-item', id }, unstable_batchedUpdates, () => {
+              if (id === 'disc:background') clearSelectedArtwork()
+              announceStatus('Removed from the design.')
+            })
+          },
           editNote: () => handleDiscTextPreviewEditStart('customNote'),
           addArtwork: handleAddAdditionalArtworkElement,
           fitBackground: effectiveBackgroundImageUrl ? {

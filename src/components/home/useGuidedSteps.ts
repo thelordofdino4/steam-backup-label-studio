@@ -9,6 +9,8 @@ export function useGuidedSteps(
   workspace: GuidedWorkspace | undefined,
   changeSurface: (surface: CaseInsertNavigationSurfaceId) => void,
   preset: () => ActiveDiscPresetState | null,
+  exportPng: () => Promise<void>,
+  exportDisabled: boolean,
   working: boolean,
   game: string,
   feedback: string | undefined,
@@ -27,7 +29,7 @@ export function useGuidedSteps(
     setIndex(next)
   }
   return {
-    ...workspace, busy, game, feedback, index, step, steps, go,
+    ...workspace, busy, exportPng, exportDisabled, game, feedback, index, step, steps, go,
     show: (id: SetupPanel) => step.panels.includes(id),
     placeOnBack: () => go(steps.findIndex(s => s.surface === 'back' && s.panels.includes('game-info-logos'))),
     submit: () => workspace.finish(preset()),

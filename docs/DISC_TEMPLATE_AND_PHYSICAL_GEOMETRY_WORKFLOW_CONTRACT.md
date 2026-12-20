@@ -310,19 +310,21 @@ choose candidate
   -> retain valid candidate or show recoverable diagnostics
   -> capture project revision and ask every affected owner for an impact
   -> immutable no-change / blocked / ready plan
-  -> no placements move: commit valid geometry immediately
-  -> placements move: review the affected placements, including hidden owners
-     -> Cancel leaves the project unchanged; Apply commits the exact after-state
-     -> offer Restore previous layout for that session and revision
+  -> Disc type selection: commit valid geometry and fitted placements immediately
+  -> Custom dimension edit with no placement change: commit immediately
+  -> Custom dimension edit moving placements: review all affected owners
+     -> Cancel leaves the project unchanged
+     -> Apply commits the exact after-state
+  -> offer Restore previous layout for the accepted session and revision
 ```
 
 | Claim class | Stage | Allowed next state | Canonical project effects | Failure/cancel behavior |
 | --- | --- | --- | --- | --- |
-| **TARGET REQUIREMENT** | Choose built-in | Plan the choice | Commit immediately if no placements move | Otherwise review or return to committed choice |
-| **TARGET REQUIREMENT** | Choose Custom | Draft visible | None | Discard restores baseline draft/choice |
+| **TARGET REQUIREMENT** | Choose built-in | Plan the choice | Commit a valid plan immediately | Retain committed choice on failure |
+| **TARGET REQUIREMENT** | Choose Custom | Show valid dimensions | Commit the valid stock selection immediately | Retain committed choice on failure |
 | **TARGET REQUIREMENT** | Update draft | Validate and plan | Commit a valid no-move edit immediately | Otherwise keep the raw input and committed preview |
 | **TARGET REQUIREMENT** | Plan | `no-change`, `blocked`, or `ready` | None | Diagnostics remain actionable; no setters/dirty/revision |
-| **TARGET REQUIREMENT** | Review a plan that moves placements | Apply or cancel | None | Cancel/dismiss returns lifecycle `cancelled`; project remains byte-for-byte equivalent |
+| **TARGET REQUIREMENT** | Review a Custom dimension edit that moves placements | Apply or cancel | None | Cancel/dismiss returns lifecycle `cancelled`; project remains byte-for-byte equivalent |
 | **TARGET REQUIREMENT** | Apply | Success or failure | One atomic canonical transition on success | Stale/block/failure commits nothing |
 | **TARGET REQUIREMENT** | Restore | Success or unavailable/failure | One atomic inverse transition on success | Unavailable/stale token commits nothing |
 
@@ -330,9 +332,10 @@ choose candidate
 returns `no-change`, closes any transient review, creates no recovery token,
 does not increment revision/history, and does not make the project dirty.
 
-**TARGET REQUIREMENT —** Jp selected conditional review for #311. A valid selection
-or custom edit commits immediately when the checked plan moves no saved placement.
-When any saved placement moves, including that of a disabled or repeated item,
+**TARGET REQUIREMENT —** The #17 decision supersedes the #311 review for the
+Disc type dropdown in Guided Start and the regular editor. A valid dropdown choice
+commits the checked plan immediately. Custom dimension edits retain conditional
+review. If any saved placement moves, including a disabled or repeated item,
 show the affected items before Apply. Cancel leaves history and the project intact.
 An invalid or incomplete draft stays uncommitted under #307.
 
@@ -602,10 +605,9 @@ unless their own contract defines a separately explicit operation. Re-resolved
 geometry affects future guidance/targeted placement only; the geometry plan's
 committed owner after-state remains preview/export truth.
 
-**TARGET REQUIREMENT —** A future Guided Start flow from issue
+**TARGET REQUIREMENT —** Guided Start from issue
 [#17](https://github.com/thelordofdino4/steam-backup-label-studio/issues/17)
-may ask for a Disc template, but it must call this workflow before applying
-Guided/preset steps. A Disc style profile from issue
+uses this same workflow for stock selection before applying a layout preset. A Disc style profile from issue
 [#180](https://github.com/thelordofdino4/steam-backup-label-studio/issues/180)
 identifies the proposed stock before Apply. Stock changes use the same
 geometry plan as Template. A stock-only change commits immediately when

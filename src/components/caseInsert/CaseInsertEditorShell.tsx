@@ -1,6 +1,7 @@
 import { GuidedBoard, type GuidedFlow } from '../home/GuidedWorkspace'
 import { CaseArchiveCodeControls } from './CaseArchiveCodeControls'
 import { ArtworkColorSources, caseColorSources } from '../editor/artworkColorSources'
+import { useState } from 'react'
 import type { MouseEvent, RefObject } from 'react'
 import {
   getCaseInsertTemplatePaneConfig,
@@ -136,6 +137,7 @@ import type {
 
 export type CaseInsertEditorShellProps = {
   flow?: GuidedFlow
+  deleteOwners?: import('../../caseInsert/deletePreviewItem').CaseDeleteOwners
   sessionId?: string
   menuRevision?: number
   editorHeadingRef: RefObject<HTMLHeadingElement | null>
@@ -404,6 +406,7 @@ function CaseInsertTemplatePanel({
 export function CaseInsertEditorShell({
   flow,
   sessionId,
+  deleteOwners,
   menuRevision,
   editorHeadingRef,
   caseInsert,
@@ -437,6 +440,7 @@ export function CaseInsertEditorShell({
   onTextTargetEditComplete,
   previewTextControlHandlers,
 }: CaseInsertEditorShellProps) {
+  const [peek, setPeek] = useState<ReturnType<typeof caseInsertPresetPresentation.preview>>()
   const activeTemplateState = caseInsert.templates[activeTemplatePane]
   const setupSidebarPanels =
     getCaseInsertSidebarSetupPanels(activeTemplatePane)
@@ -503,6 +507,7 @@ export function CaseInsertEditorShell({
             <CaseInsertLayoutPresetsPanel
               key={caseInsertPresetPresentation.sessionId}
               controller={caseInsertPresetPresentation}
+              onPreview={setPeek}
             />
           </WorkflowPresentationOutlet>
         )
@@ -854,7 +859,8 @@ export function CaseInsertEditorShell({
 
       <CaseInsertPreview
         menuRevision={menuRevision}
-        menuOwners={flow ? undefined : {
+        menuOwners={{
+          guided: !!flow, deleteOwners,
           session: sessionId,
           surface: activeNavigationSurface,
           navigate: onNavigationSurfaceChange,
@@ -862,7 +868,7 @@ export function CaseInsertEditorShell({
           addSpineSlot: spineEditor.handleAddSpineGroupedImageSlot,
         }}
         inspectorKey={JSON.stringify([sessionId, caseInsert.templateType, activeTemplatePane, activeNavigationSurface])}
-        caseInsert={caseInsert}
+        caseInsert={peek && peek.session === caseInsertPresetPresentation.head ? peek.design : caseInsert}
         activeTemplatePane={activeTemplatePane}
         brandingSources={brandingSources}
         selectedTextTarget={selectedTextTarget}

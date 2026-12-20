@@ -99,7 +99,7 @@ export function EditorMarkImageSourceControls({
             className="logo-file-input"
             type="file"
             accept={IMPORTED_IMAGE_ACCEPT}
-            onChange={(event) => void onUpload(event)}
+            onChange={event => { void onUpload(event); event.currentTarget.value = '' }}
           />
 
           {sourceStatus.hasCustomImage ? (

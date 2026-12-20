@@ -97,6 +97,15 @@ export function EditorLogoAssetControls({
 
   return (
     <>
+      <EditorLogoCandidateControls
+        logoKey={logoKey}
+        label={resolvedCandidateLabel}
+        discovery={logoCandidateDiscovery[logoKey]}
+        helpText={candidateHelpText}
+        handleFindLogoCandidates={handleFindLogoCandidates}
+        handleApplyLogoCandidate={handleApplyLogoCandidate}
+      />
+
       <label className="secondary-button logo-upload-button" htmlFor={uploadId}>
         {getLogoAssetUploadActionLabel({ hasImage: hasLogoImage, label })}
       </label>
@@ -106,16 +115,7 @@ export function EditorLogoAssetControls({
         className="logo-file-input"
         type="file"
         accept={IMPORTED_IMAGE_ACCEPT}
-        onChange={(event) => void onUpload(event)}
-      />
-
-      <EditorLogoCandidateControls
-        logoKey={logoKey}
-        label={resolvedCandidateLabel}
-        discovery={logoCandidateDiscovery[logoKey]}
-        helpText={candidateHelpText}
-        handleFindLogoCandidates={handleFindLogoCandidates}
-        handleApplyLogoCandidate={handleApplyLogoCandidate}
+        onChange={event => { void onUpload(event); event.currentTarget.value = '' }}
       />
 
       <EditorImageAssetStatusCard

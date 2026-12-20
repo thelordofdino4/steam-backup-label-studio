@@ -96,14 +96,14 @@ export function useDiscTemplate({
     }
   }
 
-  function propose(candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string) {
+  function propose(candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string, immediate = false) {
     setReview(null)
     const plan = prepareTemplateChange(candidate.templateState)
     if (!plan || !session) {
       announceStatus('The project is busy. Choose the template or dimensions again.')
       return
     }
-    if (plan.moved.length) {
+    if (!immediate && plan.moved.length) {
       setReview({ basis: { id: session.id, revision: session.revision }, plan, candidate, message })
     } else {
       accept(plan, candidate, message)
@@ -116,7 +116,7 @@ export function useDiscTemplate({
       return
     }
     const change = createDiscTemplateSelectionChange(discTemplateState, templateId)
-    propose(createDiscDimensionEditingState(change.state), change.statusMessage)
+    propose(createDiscDimensionEditingState(change.state), change.statusMessage, true)
   }
 
   function handleCustomDimensionChange(

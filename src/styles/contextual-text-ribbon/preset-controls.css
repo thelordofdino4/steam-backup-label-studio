@@ -62,6 +62,17 @@
   max-width: 100%;
 }
 
+.contextual-text-ribbon-control-row--presets .contextual-text-ribbon-group-header {
+  flex: 0 0 5em;
+  font-size: 10px;
+}
+
+.contextual-text-ribbon-control-row--presets:has(.contextual-text-ribbon-card-reset-slot)
+  .contextual-text-ribbon-group--preset-layout .contextual-text-ribbon-group-body::after {
+  content: "";
+  flex: 0 0 61px;
+}
+
 .contextual-text-ribbon-card-reset-slot {
   box-sizing: border-box;
   display: inline-flex;

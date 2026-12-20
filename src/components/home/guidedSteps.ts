@@ -12,45 +12,47 @@ export type SetupStep = {
 
 const game: SetupStep = {
   title: 'Choose your game',
-  hint: 'Search Steam and select a result to bring its details and artwork into this draft. For a local design, enter a title under Additional metadata or continue without a game.',
+  hint: 'Search Steam by name or App ID, then select your game. Steam can supply the title, artwork, studio credits and other details so you have less to enter by hand. You can change them later. To use your own files, enter a title under Additional metadata or just choose Next.',
   panels: ['game'],
 }
 const layout: SetupStep = {
-  title: 'Layout & preset',
-  hint: 'Choose the stock you will print on. Apply a preset for a starting layout, or keep the defaults. Fit artwork to the template so the physical size stays accurate.',
+  title: 'Layout & presets',
+  hint: 'Check the size of your paper or disc first. Try a layout to arrange the elements you chose. Use Apply to keep the preset, or leave your design as it is.',
   panels: ['template', 'layoutPresets'],
 }
-const art = 'Choose high-resolution art. Crop or scale it proportionally and keep important details clear of the trim. Check the Steam banner against the image.'
-const title = 'Give the game name the most visual weight. Use a clean, transparent logo or readable text. Check that the image does not already include the title.'
-const marks = 'Use the correct regional rating and media format. Include only technologies the game uses. Check small marks for sharp edges.'
-const companies = 'Use the developer and publisher credited for this game, with their original branding. Choose clean cutouts and keep these marks smaller than the title.'
-const legal = 'Check the actual copyright, dates and notices. Use Edit in preview to write the copy and adjust contrast. Keep small type clear of the edges.'
+const art = 'Pick an image from your Steam results, look for screenshots or upload a local file. Use a high-resolution image and adjust its scale and position to fill the print area without stretching it. Keep important details clear of the trim and Steam banner.'
+const title = 'Make the title easy to read. Steam may have already supplied a logo. You can replace it or use text instead. If the artwork already includes the name, leave both off.'
+const marks = 'These small symbols tell people which disc format, platforms, age rating and technologies apply to the game. Turn on only the ones you need and check the rating for your region.'
+const companies = 'Add the developer and publisher credited for this game. Try Find logo candidates first, or upload a clean copy from your computer. Keep the company logos smaller than the game title.'
+const legal = 'Check the copyright, year and notices against the game credits. Enable the text and choose Edit in preview. Type on the design, then use the ribbon to adjust font, layout and contrast. Click outside the text to finish.'
 const review: SetupStep = {
   title: 'Review your design',
   hint: 'Check contrast, font size, duplicate lettering, blurry edges and unwanted overlaps. Match the colors and type to the game. Check each mark belongs to this game. Use Back or jump to a step to make changes.',
   panels: [], review: true,
 }
 const disc: SetupStep[] = [
-  game, layout,
+  game,
   { title: 'Disc background', hint: art + ' Keep faces clear of the hub.', panels: ['background-artwork', 'branding'] },
-  { title: 'Game title', hint: title, panels: ['game-title'] },
+  { title: 'Game title', hint: title + ' Use the checkboxes below to choose what prints. Select Edit in preview to style the text.', panels: ['game-title'] },
   { title: 'Game info logos', hint: marks, panels: ['game-info-logos'] },
   { title: 'Company logos', hint: companies, panels: ['company-logos'] },
-  { title: 'Legal info', hint: legal, panels: ['legal-info'] },
-  { title: 'Extra text & artwork', hint: 'Add disc numbers, installation notes or extra images where useful. Leave room around the center hole.', panels: ['additional-text', 'additional-artwork'] },
+  { title: 'Legal info', hint: legal + ' On a disc, you can curve the notice around the rim and choose the top or bottom arc.', panels: ['legal-info'] },
+  { title: 'Extra text & artwork', hint: 'Use extra text for a disc number, backup date or installation instructions. Turn on a field and choose Edit in preview to change it. Use Additional Artwork to add an image, then position and resize it clear of the center hole.', panels: ['additional-text', 'additional-artwork'] },
+  layout,
   review,
 ]
 const jewel: SetupStep[] = [
-  game, layout,
+  game,
   { title: 'Front · Artwork & title', hint: art + ' ' + title, panels: ['background-artwork', 'game-title', 'branding'] },
   { title: 'Front · Logos', hint: marks + ' ' + companies, panels: ['game-info-logos', 'company-logos'] },
-  { title: 'Front · Extras', hint: 'Add an optional edition callout, quote or tagline. Keep it secondary to the title.', panels: ['additional-text', 'additional-artwork', 'legal-info'] },
+  { title: 'Front · Extras', hint: 'Use Additional Text for an edition label, quote or tagline. Choose Edit in preview to write it. Add an image under Additional Artwork and adjust its position and size.', panels: ['additional-text', 'additional-artwork', 'legal-info'] },
   { surface: 'back', title: 'Back · Background & screenshots', hint: 'Extend the background to the bleed and keep text inside the safe area. Pick a few distinct gameplay scenes. Three is a starting point. Drop a frame if the back feels crowded.', panels: ['background-artwork', 'screenshots'] },
   { surface: 'back', title: 'Back · Story & features', hint: 'Lead with a short description. Add feature bullets beside the screenshots. Trim wording before shrinking the type.', panels: ['game-description-text', 'feature-bullets-callouts', 'game-title', 'additional-text'] },
   { surface: 'back', title: 'Back · Logos & marks', hint: marks + ' ' + companies, panels: ['game-info-logos', 'company-logos'] },
   { surface: 'back', title: 'Back · Requirements & legal', hint: 'Use readable text for system requirements. ' + legal, panels: ['system-requirements', 'legal-info'] },
   { surface: 'spine', title: 'Spines · Title & company', hint: 'Center the title and place the company mark near the end of each spine. Check both sides for bleed across the folds.', panels: ['vertical-game-logo-title', 'company-logo', 'spine-background-artwork', 'branding'] },
   { surface: 'spine', title: 'Spines · Marks & extras', hint: 'Keep both spines legible. Leave space between the format mark, logo and title.', panels: ['optional-media-format-type', 'game-info-logos', 'legal-info', 'additional-text', 'additional-artwork'] },
+  layout,
   review,
 ]
 

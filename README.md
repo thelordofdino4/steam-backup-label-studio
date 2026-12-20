@@ -22,7 +22,7 @@ The goal is to eliminate the most repetitive parts of making personal Steam back
 
 A user who wants a basic backup disc label should be able to choose a template, search for a game, select artwork, make small placement adjustments, add optional label text/marks, save, and export a printable result in five minutes or less.
 
-Blank-project workflows must remain supported. A user should be able to upload one image and export without being forced through a checklist. Home offers Guided Start alongside New Disc and New Case Insert. Choose Disc or Jewel Case, find and select a Steam game or work locally, then build and review the design before opening the editor. Each step is optional. See the [Guided Start walkthrough](docs/SOFTWARE_NAVIGATION.md#guided-start-from-home-17).
+Blank-project workflows must remain supported. A user should be able to upload one image and export without being forced through a checklist. Home offers Guided Start alongside New Disc and New Case Insert. Choose Disc or Jewel Case, find and select a Steam game or work locally, then build and review the design. Save a PNG from Review or open the editor for final adjustments and project saving. Each step is optional. See the [Guided Start walkthrough](docs/SOFTWARE_NAVIGATION.md#guided-start-from-home-17).
 
 ## Current Status
 

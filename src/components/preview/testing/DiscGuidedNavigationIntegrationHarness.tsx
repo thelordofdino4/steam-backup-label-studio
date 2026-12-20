@@ -546,7 +546,7 @@ function GuidedNavigationHarnessContent() {
               onOpenChange={setBackgroundPanelOpen}
             >
               <label className="secondary-button logo-upload-button" htmlFor="integration-background-upload">
-                Choose local image
+                Upload local image
               </label>
               <input
                 ref={backgroundUploadRef}

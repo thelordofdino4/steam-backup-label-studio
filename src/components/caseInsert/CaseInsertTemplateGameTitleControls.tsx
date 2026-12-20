@@ -31,7 +31,7 @@ export function CaseInsertTemplateGameTitleControls({
             'titleArtwork',
             templateState.titleArtwork,
           )}
-          helpText="This is the game title/logo artwork on the case insert. Steam import can seed the best available Steam title/logo artwork; title text fallback stays independently editable in this Game Title panel."
+          helpText="Steam selects a logo when one is available. Replace it with your own image, or turn off the logo and enable the title text below."
           onEnabledChange={(enabled) =>
             actions.handleImageSlotEnabledChange(
               paneId,

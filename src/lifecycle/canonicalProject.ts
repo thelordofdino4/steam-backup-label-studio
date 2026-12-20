@@ -1361,6 +1361,7 @@ export type DiscTextContentEdit = Readonly<{
 
 export type DiscTextAppearanceEdit = Readonly<{
   kind: 'text-appearance'
+  alignBannerToArc?: true
   key: DiscTextKey
   fittedLayout: DiscTextLayout
   style?: DiscTextStyle
@@ -1436,6 +1437,11 @@ export function replaceCapturedDiscPrintedText(project: CommittedDiscProject, ed
     editor = completeCapturedDiscSlot(editor, slot)
   }
   const discText = Object.keys(changes).length ? sortedFrozen({ ...text, ...changes }) : text
+  // Only an explicit arc choice may move the banner. Preserve all other placements.
+  if (edit.kind === 'text-appearance' && edit.alignBannerToArc && key === 'copyright' &&
+      edit.fittedLayout.mode === 'curved' && project.steamBackupLogo.placement === edit.fittedLayout.arcSide) {
+    project = flipCapturedDiscBanner(project, edit.fittedLayout.arcSide === 'top' ? 'bottom' : 'top')
+  }
   if (discText === text && editor === project.editor) return project
   const next = sortedFrozen({ ...project, ...(discText && { discText }), ...(editor && { editor }) })
   discRemainders.set(next, {})

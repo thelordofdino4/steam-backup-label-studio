@@ -88,7 +88,7 @@ export function TitleArtworkControls({
         className="secondary-button logo-upload-button"
         htmlFor="title-artwork-upload"
       >
-        {hasTitleArtwork ? 'Replace game logo image' : 'Choose game logo image'}
+        {hasTitleArtwork ? 'Replace game logo image' : 'Upload game logo image'}
       </label>
       <input
         ref={uploadControlRef}
@@ -96,12 +96,12 @@ export function TitleArtworkControls({
         className="logo-file-input"
         type="file"
         accept={IMPORTED_IMAGE_ACCEPT}
-        onChange={handleTitleArtworkUpload}
+        onChange={event => { void handleTitleArtworkUpload(event); event.currentTarget.value = '' }}
       />
 
       <EditorImageAssetStatusCard
         cardClassName="title-artwork-status-card"
-        emptyHint="No game logo image is selected yet. Importing a Steam game can seed Steam title/logo artwork automatically, or upload a custom image here."
+        emptyHint="No logo is available yet. Upload one or use the title text below."
         fallbackLabel="Game logo image"
         formatSize={formatTitleArtworkSize}
         imageDataUrl={projectTitleArtwork.imageDataUrl}
@@ -123,10 +123,6 @@ export function TitleArtworkControls({
       {defaultSteamLogo ? (
         <p className="hint">Steam default: {defaultSteamLogo.sourceLabel}.</p>
       ) : null}
-
-      <p className="hint">
-        This is the game title/logo artwork on the disc face, not the Steam banner lockup in Branding. Steam import can seed the best available Steam title/logo artwork; rendered title text fallback stays independently available in this Game Title panel.
-      </p>
 
       <div
         className="editor-control-grid"

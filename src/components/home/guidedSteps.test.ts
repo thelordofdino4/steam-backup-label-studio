@@ -7,7 +7,7 @@ for (const kind of ['disc', 'caseInsert'] as const) {
   test(`Guided Start covers each ${kind} role once on the right sheet before review`, () => {
     const steps = guidedSteps(kind)
     assert.deepEqual(steps[0].panels, ['game'])
-    assert.deepEqual(steps[1].panels, ['template', 'layoutPresets'])
+    assert.deepEqual(steps.at(-2)?.panels, ['template', 'layoutPresets'])
     assert.equal(steps.at(-1)?.review, true)
     assert.equal(steps.filter(step => step.review).length, 1)
     for (const surface of ['disc-label', 'front', 'back', 'spine'] as const) {

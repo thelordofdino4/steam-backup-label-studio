@@ -1010,6 +1010,44 @@ export function InlinePreviewTextEditor({
       onMoveHandlePointerUp(event)
     }
   }
+  useLayoutEffect(() => {
+    if (!isCurvedTextSource) return
+    const handle = moveHandleRef.current
+    const disc = handle?.closest<HTMLElement>('.disc-preview')
+    const viewport = disc?.closest<HTMLElement>('.preview-viewport')
+    if (!disc || !handle || !viewport) return
+    // A wide arc can extend all the way to the circular clip. Keep its
+    // handle inward, in the visible portion of the disc, at any camera zoom.
+    function position() {
+      if (!disc || !handle || !viewport) return
+      const sheet = disc.getBoundingClientRect()
+      const frame = viewport.getBoundingClientRect()
+      const scale = sheet.width / disc.offsetWidth
+      if (!scale) return
+      handle.style.translate = ''
+      const rect = handle.getBoundingClientRect()
+      const cx = sheet.left + sheet.width / 2
+      const cy = sheet.top + sheet.height / 2
+      const halfW = rect.width / 2 + 5
+      const halfH = rect.height / 2 + 5
+      const x = Math.min(frame.right - halfW, Math.max(frame.left + halfW, cx))
+      const span = Math.sqrt(Math.max(0, (sheet.width / 2) ** 2 - (Math.abs(cx - x) + halfW) ** 2))
+      const y = Math.min(Math.min(frame.bottom, cy + span) - halfH,
+        Math.max(Math.max(frame.top, cy - span) + halfH, rect.top + rect.height / 2))
+      handle.style.translate = `${(x - rect.left - rect.width / 2) / scale}px ${(y - rect.top - rect.height / 2) / scale}px`
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(viewport)
+    observer.observe(disc)
+    const camera = new MutationObserver(position)
+    camera.observe(viewport, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      observer.disconnect()
+      camera.disconnect()
+      handle.style.translate = ''
+    }
+  })
   useEffect(() => {
     const edgeRing = moveEdgeRef.current
 

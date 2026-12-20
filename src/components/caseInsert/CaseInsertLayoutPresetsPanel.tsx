@@ -1,3 +1,6 @@
+import { useLayoutPreview } from '../editor/useLayoutPreview'
+import { useContext } from 'react'
+import { GuidedPanelContext } from '../home/guidedPresentation.ts'
 import { SaveLayoutPresetButton } from '../editor/SaveLayoutPresetButton.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CasePresetControls } from '../../app/appCaseInsertPresetWorkflow.ts'
@@ -8,10 +11,14 @@ import { listNamedCaseLayouts, saveCaseLayout } from '../../presets/caseUserPres
 import type { NamedCaseLayout } from '../../presets/caseUserLayout.ts'
 import { usePresetHistory } from '../../hooks/usePresetHistory.ts'
 
-export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controller: CasePresetControls }>) {
+export function CaseInsertLayoutPresetsPanel({ controller, onPreview }: Readonly<{
+  controller: CasePresetControls
+  onPreview?: (value: ReturnType<CasePresetControls['preview']>) => void
+}>) {
   const { detailsRef, controlRef } = useRegisteredWorkflowNavigationControl<HTMLSelectElement>({
     workflowId: 'workflow.case-layout-presets', ownerId: 'owner.case-layout-presets', controlId: 'control.case-layout-presets.selector',
   })
+  const guided = useContext(GuidedPanelContext)
   const [selection, setSelection] = useState('')
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null)
   const [pending, setPending] = useState(false)
@@ -44,7 +51,13 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
   }
   const named = library.find(item => item.id === selection)
   const selected = named ? { id: named.id, revision: named.version } : controller.options.find(option => JSON.stringify([option.id, option.revision]) === selection)
+  const peek = useLayoutPreview(id => {
+    const user = library.find(item => item.id === id)
+    const entry = user ? { id, revision: user.version } : controller.options.find(row => JSON.stringify([row.id, row.revision]) === id)
+    onPreview?.(entry && controller.preview(entry, user))
+  }, controller.head?.id + ':' + controller.head?.revision)
   async function apply() {
+    peek.clear()
     if (!selected || inFlight.current) return
     inFlight.current = true
     setPending(true)
@@ -72,8 +85,8 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
         </p>
       )}
       <label className="field-label" htmlFor="case-layout-preset-selector">Preset</label>
-      <select id="case-layout-preset-selector" ref={node => { selector.current = node; controlRef(node) }} value={selection} disabled={pending}
-        onChange={event => { setSelection(event.target.value); setNotice(null) }}>
+      <select {...peek.list} id="case-layout-preset-selector" ref={node => { selector.current = node; controlRef(node) }} value={selection} disabled={pending}
+        onChange={event => { setSelection(event.target.value); setNotice(null); peek.preview(event.target.value) }}>
         <option value="">Choose a preset</option>
         {controller.options.map(option => {
           const value = JSON.stringify([option.id, option.revision])
@@ -82,6 +95,7 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
         {!!library.length && <optgroup label="Your layouts">{library.map(item =>
           <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>}
       </select>
+      <p className="hint">Hover or use the arrow keys to preview a layout on this sheet. Choose Apply to keep it.</p>
       <button className="secondary-button" type="button" disabled={!selected || !controller.available || pending}
         onClick={() => { void apply() }}>Apply</button>
       {history.direction && controller.stepHistory && <button className="secondary-button" type="button"
@@ -89,9 +103,11 @@ export function CaseInsertLayoutPresetsPanel({ controller }: Readonly<{ controll
           if (controller.stepHistory && history.step(controller.readHead, controller.stepHistory))
             setNotice({ error: false, text: history.direction === 'undo' ? 'Preset undone.' : 'Preset redone.' })
         }}>{history.direction === 'undo' ? 'Undo preset' : 'Redo preset'}</button>}
+      {!guided && <>
       <SaveLayoutPresetButton editor="case" presets={library}
         disabled={loading || pending || !controller.available} onSave={saveLayout} />
       <p className="hint">Save included Front, Back and Spine items. The destination keeps its artwork, text, word-level formatting and visibility.</p>
+      </>}
       {notice && <p className={notice.error ? 'case-layout-preset-error' : 'case-layout-preset-result'}
         ref={error} tabIndex={-1} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {!pending && !controller.available && controller.reason && <p role="status">{controller.reason}</p>}

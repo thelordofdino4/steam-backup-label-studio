@@ -112,6 +112,11 @@ export async function invoke(command, args) {
   switch (command) {
     case 'search_steam_store': {
       searches++
+      if (args.term === 'quoted fixture') {
+        const id = ${incomingAppId}
+        testGames.set(id, 'A &quot;quoted&quot; game')
+        return JSON.stringify({ items: [{ id, name: expectApp(id) }] })
+      }
       const id = Number(args.term)
       return JSON.stringify({ items: [{ id, name: expectApp(id) }] })
     }
@@ -834,7 +839,7 @@ test('mounted Guided Classic history restores fitted placeholder geometry and sl
 
 for (const kind of ['disc', 'case']) {
   test('Guided Start and direct Home routes for ' + kind, { timeout: 90_000 }, async () => {
-    await exerciseGuidedStart({ browser, url: origin + route, kind, image: newer, reveal, captureProjectAndPng, drain })
+    await exerciseGuidedStart({ browser, url: origin + route, kind, image: newer, firstImage: older, reveal, captureProjectAndPng, drain })
   })
 }
 test('Guided Start cancellation protects retained history and never replays a handoff', { timeout: 60_000 }, async () => {
@@ -904,11 +909,11 @@ test('custom Disc dimensions keep rejected input transient and export the accept
       assert.equal(output.png.pixels, expected.png.pixels)
     }
     await type.selectOption('stickyLabelDisc')
-    assert.equal(await page.getByLabel('Proposed disc dimensions').locator('dd').first().textContent(), '117 mm')
-    await review.getByRole('button', { name: 'Apply' }).click()
+    assert.equal(await page.getByLabel('Disc dimensions').locator('dd').first().textContent(), '117 mm')
+    assert.equal(await review.count(), 0)
     await outer.waitFor({ state: 'detached' })
     await type.selectOption('custom')
-    if (await review.isVisible()) await review.getByRole('button', { name: 'Apply' }).click()
+    assert.equal(await review.count(), 0)
     assert.equal(await outer.inputValue(), '125.5')
   } finally { await page.close() }
 })
@@ -2595,9 +2600,7 @@ test('template changes and omission keep every earlier Disc operation reachable 
     await titleSlot.waitFor()
     await template.selectOption('stickyLabelDisc')
     const review = page.getByRole('region', { name: 'Review disc placement changes' })
-    await review.waitFor()
-    assert.deepEqual(await capture(), applied)
-    await review.getByRole('button', { name: 'Apply' }).click()
+    assert.equal(await review.count(), 0)
     const switched = await settle(applied, 2)
     assert.equal(switched.project.template.variant, 'stickyLabelDisc')
     assert.deepEqual(switched.project.editor, applied.project.editor)
@@ -3698,7 +3701,7 @@ for (const pane of ['cover', 'tray']) {
       await page.getByRole('tab', { name: pane === 'cover' ? 'Front' : 'Back', exact: true }).click()
       await revealInspectorRole(page, 'Game Title')
       const card = page.locator('[data-smoke-id="case-sidebar-text-block-' + pane + '-' + pane + '-title-text"]')
-      const enabled = card.getByRole('checkbox', { name: 'Game title', exact: true })
+      const enabled = card.getByRole('checkbox', { name: 'Show Game Title Text', exact: true })
       const read = () => page.evaluate(p => {
         const state = window.readCaseSteamDiagnostic()
         const block = state.project.caseInsert.templates[p].textBlocks.find(b => b.id === p + '-title-text')
@@ -4717,7 +4720,7 @@ async function openCaseTextHistoryTarget(page, target) {
     await revealInspectorRole(page, list ? 'Feature Bullets / Callouts' : 'Game Title')
     const card = page.locator(list ? '[data-smoke-id="case-sidebar-text-list-tray-tray-feature-bullets"]'
       : '[data-smoke-id="case-sidebar-text-block-' + target + '-' + target + '-title-text"]')
-    await card.getByRole('checkbox', { name: list ? 'Feature bullets' : 'Game title', exact: true }).check()
+    await card.getByRole('checkbox', { name: list ? 'Feature bullets' : 'Show Game Title Text', exact: true }).check()
     if (list) await card.getByRole('button', { name: 'Add item', exact: true }).click()
     await card.getByRole('button', { name: 'Edit in preview' }).click()
   }
@@ -5024,6 +5027,16 @@ test('preview quick menu uses the clicked Disc owner and keeps unfilled guides i
     assert.equal(await menu.getByText('Settings').count(), 0)
     await page.keyboard.press('Escape')
     assert.deepEqual(await read(), before)
+    await logo.click({ button: 'right' })
+    await menu.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+    await drain(page)
+    const deleted = await read()
+    assert.equal(deleted[1].revision, before[1].revision + 1)
+    assert.equal(deleted[0].titleArtwork.imageDataUrl, null)
+    assert.equal(await enabled.isChecked(), false)
+    assert.equal(await page.evaluate(() => window.stepDiscHistoryDiagnostic('undo')), 'committed')
+    await drain(page)
+    assert.deepEqual((await read())[0], before[0])
     await reveal(page, 'Layout Presets')
     await page.locator('#disc-layout-preset').selectOption('classic-top-title')
     await page.locator('[data-smoke-id=disc-layout-preset-apply]').click()

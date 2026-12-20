@@ -32,6 +32,16 @@
   margin-top: 12px;
 }
 
+.template-review-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.template-review-actions .secondary-button {
+  flex: 1;
+}
+
+.title-artwork-control,
 .editor-text-control {
   padding: 10px;
   border: 1px solid #2a2e38;
@@ -842,4 +852,19 @@ button.inline-preview-text-planned-control:disabled {
 .inline-preview-text-move-handle:active,
 .inline-preview-text-move-handle.is-dragging {
   cursor: grabbing;
+}
+
+select.layout-preview-options[size] {
+  height: auto;
+  max-width: 100%;
+  padding: 3px;
+}
+
+.layout-preview-options option {
+  padding: 4px 6px;
+}
+
+.layout-preview-options option:hover {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
 }

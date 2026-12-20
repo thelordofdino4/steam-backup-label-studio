@@ -596,7 +596,6 @@ function renderInlinePreviewHtmlSourceControl({
     <div className="contextual-text-ribbon-source-control is-source-mode-active">
       <div className="contextual-text-ribbon-source-status">
         <span>{control.checked ? 'HTML source active' : 'HTML source ready'}</span>
-        <span>Preview updates live</span>
         {status.message ? (
           <span className="contextual-text-ribbon-source-validation">
             {status.message}

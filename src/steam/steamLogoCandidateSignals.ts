@@ -1,8 +1,8 @@
 export function decodeHtml(value: string) {
   return value
     .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&(?:quot|#0*34|#x0*22);/gi, '"')
+    .replace(/&#(?:0*39|x0*27);/gi, "'")
     .replace(/&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')

@@ -13,7 +13,7 @@ export type { GuidedStartSeed } from './appProjectNewCommand.ts'
 import type { GuidedStartSeed } from './appProjectNewCommand.ts'
 
 // A draft gets the real document, feature and request owners but no native menu,
-// close listener, file commands or second webview. Home keeps the live session.
+// close listener, project file commands or second webview. Home keeps the live session.
 export function createGuidedDraft(kind: EditorProjectType) {
   const initialState = createNewProjectSession({
     sessionId: 'draft-' + crypto.randomUUID(),
@@ -21,6 +21,7 @@ export function createGuidedDraft(kind: EditorProjectType) {
     lastEditorRoute: kind === 'disc' ? { workspace: 'disc' } : { workspace: 'caseInsert', surface: 'front' },
   })
   const runtime = createApplicationLifecycleRuntime({
+    documentHistoryLimit: 16,
     createRoot: options => createApplicationLifecycleCompositionRoot({ ...options, initialState }),
   })
   let active = true

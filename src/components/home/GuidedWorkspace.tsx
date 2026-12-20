@@ -57,11 +57,15 @@ export function GuidedBoard({ flow, children, className, smokeId }: {
                 <button className="secondary-button" onClick={() => flow.changeSurface('front')}>Front</button>
                 <button className="secondary-button" onClick={() => flow.changeSurface('back')}>Back &amp; spines</button>
               </div>}
+              <button type="button" className="secondary-button" disabled={busy || flow.exportDisabled}
+                onClick={() => void flow.exportPng()}>Save as PNG</button>
+              <p className="hint">{isCase && 'This saves the sheet shown above. Switch sheets to save the other PNG. '}
+                To keep an editable copy, choose Open editor, then Project File → Save Project.</p>
               <div ref={setReview} />
             </>}
             <GuidedPanelContext.Provider value>{children[0]}</GuidedPanelContext.Provider>
           </div>
-          <div className="guided-proof" inert={!!step.review || flow.index === 0}>{children[1]}</div>
+          <div className="guided-proof" inert={busy}>{children[1]}</div>
         </div>
       </GuidedReviewTarget.Provider>
       <footer className="guided-footer">

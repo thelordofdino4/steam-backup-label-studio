@@ -15,7 +15,7 @@ export function GuidedStart({ onStart, onCancel }: {
       <div className="home-heading">
         <p className="home-kicker">Guided Start</p>
         <h1 id="home-title" ref={heading} tabIndex={-1}>What are you making?</h1>
-        <p>Choose your game, artwork and details here. You can skip any step and fine-tune the result in the editor.</p>
+        <p>Welcome to Steam Backup Label Studio. Start with a disc label or a jewel case. Choose a game, add artwork and credits, then try a layout. You can skip steps or go back at any time. When you're ready, save a PNG or open the editor to fine-tune the design and save your project.</p>
       </div>
       <div className="home-menu-grid">
         <HomeMenuItem icon="CD" title="Disc" description="Design a circular label." status="Disc face" onClick={() => onStart('disc')} />

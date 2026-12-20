@@ -7,6 +7,8 @@ import { useOptionalEditorRoleFocus } from '../editor/editorRoleFocusContext'
 import { canQuickAddArtwork, discSettingsTarget, noteCommandLabel, type PreviewCommands, type PreviewCommand } from '../../editor/previewQuickActions'
 
 export type DiscMenuOwners = {
+  guided?: boolean
+  deleteItem?: (id: string) => void
   editNote: () => void
   addArtwork: () => string | undefined
   fitBackground?: PreviewCommand
@@ -49,8 +51,12 @@ export function useDiscPreviewCommands(
   const { addArtwork, editNote, fitBackground } = owners
   return hit => {
     const commands: PreviewCommand[] = []
-    const destination = discSettingsTarget(hit.id, group)
-    const control = hit.id && !destination ? extraDiscControl(hit.id, logos, marks) : undefined
+    const id = hit.id
+    const destination = discSettingsTarget(id, group)
+    const control = id && !destination ? extraDiscControl(id, logos, marks) : undefined
+    const remove = id && (destination || control) && owners.deleteItem
+      ? { label: 'Delete', run: () => owners.deleteItem?.(id) } : undefined
+    if (owners.guided) return remove ? [remove] : []
     if (control && document.getElementById(control)) commands.push({
       label: 'Settings', settings: true, run: () => revealSidebarControl(control),
     })
@@ -72,6 +78,7 @@ export function useDiscPreviewCommands(
         })
       } })
     }
+    if (remove) commands.push(remove)
     return commands
   }
 }
