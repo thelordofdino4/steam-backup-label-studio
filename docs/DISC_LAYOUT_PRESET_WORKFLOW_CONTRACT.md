@@ -5,6 +5,10 @@
 > Authoritative source: This document for target application-level Disc Layout Preset workflow semantics; current source and the SDD remain authoritative for as-built behavior; focused model, geometry, lifecycle, navigation, export, Game, and project-file documents retain the authorities assigned below.
 > Last reviewed against commit: `f750a5c4b8721e6de4912a9be5ef26a05cddab5e`.
 
+## Layout recovery in the editor and Guided Start
+
+After applying a built-in or named layout, **Restore previous layout** uses that exact document history step. **Redo preset** can reapply it. Another edit or a different project ends the offer. Hover, preview and switching setup steps do not create history. Stock selection alone has no dedicated Restore button.
+
 ## 1. Status, scope, and authority
 
 **TARGET REQUIREMENT —** This is the proposed normative contract for selecting,

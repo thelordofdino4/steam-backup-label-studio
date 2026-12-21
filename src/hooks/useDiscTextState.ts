@@ -217,6 +217,9 @@ export function useDiscTextState({
     layout: DiscTextLayoutSettings['copyright']
     styles?: DiscTextStyleSettings
   }) {
+    // Typing into a manually curved notice must not switch it back to
+    // the preset's straight line or reset its angle and inset.
+    if (discTextSettings.copyright && layout.mode === 'curved') return layout
     return applyActivePresetLegalPlacement({
       enabled,
       content,
@@ -747,12 +750,12 @@ export function useDiscTextState({
     }, transition.renderedContent)
   }
 
-  function commitTextAppearance(key: DiscTextKey, layout: DiscTextLayoutSettings, style?: DiscTextStyle) {
+  function commitTextAppearance(key: DiscTextKey, layout: DiscTextLayoutSettings, style?: DiscTextStyle, alignBannerToArc?: true) {
     if (finishOtherGesture && !finishOtherGesture()) return false
     return textField.edit((root, session) => {
       if (session.id !== renderedSession?.id || session.revision !== renderedSession.revision || !root.canCommitDiscBackground()) return false
       return applyDiscEditorDocumentEdit(root, { current: session, expectedGeneration: root.getStateSnapshot().generation },
-        { kind: 'text-appearance', key, fittedLayout: layout[key], style }, unstable_batchedUpdates)
+        { kind: 'text-appearance', key, fittedLayout: layout[key], style, alignBannerToArc }, unstable_batchedUpdates)
     }) ?? false
   }
 
@@ -808,7 +811,7 @@ export function useDiscTextState({
   }
 
   function handleDiscTextArcSideChange(key: DiscTextKey, side: DiscTextArcSide) {
-    commitTextAppearance(key, updateDiscTextArcSide(discTextLayout, key, side))
+    commitTextAppearance(key, updateDiscTextArcSide(discTextLayout, key, side), undefined, true)
   }
 
   function handleDiscTextVisualAvoidanceChange(key: DiscTextKey, avoid: boolean) {
@@ -833,7 +836,7 @@ export function useDiscTextState({
       onDiscTextAlignmentChange: (_, align) => { next = planTextAlignment(key, next, align) },
       onDiscTextArcSideChange: (_, side) => { next = updateDiscTextArcSide(next, key, side) },
     })
-    return commitTextAppearance(key, next)
+    return commitTextAppearance(key, next, undefined, preset.layout.mode === 'curved' ? true : undefined)
   }
 
   function handleDiscTextStyleChange(

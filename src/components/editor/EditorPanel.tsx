@@ -1,4 +1,5 @@
 import { useContext, type ReactNode, type Ref } from 'react'
+import { GuidedPanelContext } from '../home/guidedPresentation.ts'
 import { EditorInspectorDepthContext } from './editorInspectorContext'
 import { EditorInspectorSection } from './EditorInspectorSection'
 import {
@@ -36,6 +37,16 @@ export function EditorPanel({
   className,
   headerActions,
 }: EditorPanelProps) {
+  if (useContext(GuidedPanelContext)) {
+    return (
+      <GuidedPanelContext.Provider value={false}>
+        <details className="guided-panel" open>
+          <summary className="guided-panel-heading">{title}{headerActions}</summary>
+          <div className="panel-content">{children}</div>
+        </details>
+      </GuidedPanelContext.Provider>
+    )
+  }
   return (
     <details
       ref={detailsRef}

@@ -60,7 +60,7 @@ export function DiscTextControl({
           checked={isTextEnabled}
           onChange={(event) => handleDiscTextToggle(key, event.target.checked)}
         />
-        <span>{controlLabel}</span>
+        <span>{key === 'title' ? 'Show Game Title Text' : controlLabel}</span>
       </label>
 
       {!isTextEnabled ? null : (

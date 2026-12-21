@@ -5,6 +5,7 @@ import {
   type DiscTextKey,
 } from '../../discText/index.ts'
 import { createDefaultDiscTextStyle } from '../../discText/styles.ts'
+import { getDiscTextLayoutPresetsForKey } from '../../layout/presets.ts'
 import {
   createCurvedDiscTextEditorControls,
   type CurvedDiscTextEditorControlParams,
@@ -70,6 +71,19 @@ function createCurvedControls(
 
   return { calls, controls, layout, style }
 }
+
+test('curved layout selection follows the applied arc side even with the banner visible', () => {
+  const presets = getDiscTextLayoutPresetsForKey('copyright')
+  for (const id of ['top-arc', 'bottom-arc']) {
+    const preset = presets.find((candidate) => candidate.id === id)
+    assert.ok(preset)
+    const layout = { ...createDefaultDiscTextLayout('top').copyright, ...preset.layout }
+    const { controls } = createCurvedControls({ layout, canChangeArcSide: false })
+    assert.equal(controls.presets?.layout?.value, id)
+    const moved = createCurvedControls({ layout: { ...layout, x: layout.x + 5 } })
+    assert.equal(moved.controls.presets?.layout?.value, 'custom')
+  }
+})
 
 test('curved disc artistic controls omit unsupported background and border groups', () => {
   const key: DiscTextKey = 'copyright'

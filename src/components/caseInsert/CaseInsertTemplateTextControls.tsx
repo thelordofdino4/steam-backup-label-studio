@@ -112,7 +112,7 @@ function TextBlockControls({
               event.target.checked,
             )}
         />
-        <span>{textBlock.label}</span>
+        <span>{textBlock.id === paneId + '-title-text' ? 'Show Game Title Text' : textBlock.label}</span>
       </label>
 
       {!textBlock.enabled ? null : (

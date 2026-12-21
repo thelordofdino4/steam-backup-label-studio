@@ -131,12 +131,14 @@ export function TemplatePanel({
             <h3>Review placement changes</h3>
             <p>{geometryReview.template.name} will move these placements to fit the new printable area.</p>
             <ul>{geometryReview.moved.map((label, index) => <li key={index}>{label}</li>)}</ul>
-            <button type="button" onClick={() => finishReview(geometryReview.apply)}>Apply</button>
-            <button type="button" onClick={() => finishReview(geometryReview.cancel)}>Cancel</button>
+            <div className="template-review-actions">
+              <button className="secondary-button" type="button" onClick={() => finishReview(geometryReview.apply)}>Apply</button>
+              <button className="secondary-button" type="button" onClick={() => finishReview(geometryReview.cancel)}>Cancel</button>
+            </div>
           </section>
         )}
         {!geometryReview && restorePreviousLayout && (
-          <button type="button" onClick={() => finishReview(restorePreviousLayout)}>Restore previous layout</button>
+          <button className="secondary-button" type="button" onClick={() => finishReview(restorePreviousLayout)}>Restore previous layout</button>
         )}
 
         {displayedTemplate.geometryNote && (

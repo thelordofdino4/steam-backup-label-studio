@@ -1,3 +1,4 @@
+import { deleteDiscPreviewItem } from './discPreviewDelete.ts'
 import { isCurrentDiscStylePlan, type DiscStylePlan } from './discStyleProfilePlan.ts'
 import { completeNamedGuideFills, applyDiscPresetSettings } from './discNamedGuideCompletion.ts'
 import type { NamedGuideId } from '../presets/discNamedGuideSlots.ts'
@@ -194,6 +195,7 @@ type DiscEditorDocumentEdit = Readonly<{ sessionId: ProjectSessionId; expectedGe
   (Readonly<{ kind: 'template'; fields: DiscTemplateDocumentFields }> |
    Readonly<{ kind: 'style-profile'; plan: DiscStylePlan }> |
    DiscMetadataSuggestionsEdit | DiscTextAppearanceEdit | DiscTextContentEdit | DiscTextVisibilityEdit | DiscGameTextFieldEdit | DiscPrimaryRatingEdit | DiscRatingAppearanceEdit | DiscAdditionalArtworkEdit | DiscTitleArtworkEdit | DiscBrandingMarkEdit | Readonly<{ kind: 'technical-marks'; marks: ProjectTechnicalMarks }> |
+   Readonly<{ kind: 'delete-preview-item'; id: string }> |
    Readonly<{ kind: 'flip-banner'; placement: 'top' | 'bottom'; artworkLayout: TitleArtworkLayout; discTextLayout: DiscTextLayoutSettings }> |
    Readonly<{ kind: 'steam-import'; expectedRevision: number; after: DiscSteamImportAfterState }> |
    Readonly<{ kind: 'reset-title-artwork-layout'; layout: TitleArtworkLayout }> |
@@ -790,6 +792,12 @@ export function createApplicationLifecycleCompositionRoot(
       if (session?.kind !== 'disc') return 'unavailable'
       try {
         if (edit.sessionId !== session.id || edit.expectedGeneration !== snapshot.generation) return 'stale'
+        if (edit.kind === 'delete-preview-item') {
+          const project = deleteDiscPreviewItem(session.project, edit.id)
+          if (!project) return 'invalid'
+          return commitDiscTransition(snapshot.generation, state => replaceActiveDiscDocumentHead(state, session, project),
+            'record-disc-transaction-with-projection').status
+        }
         if (edit.kind === 'style-profile') {
           if (!isCurrentDiscStylePlan(edit.plan, session)) return 'stale'
           if (edit.plan.target === session.project) return 'no-op'

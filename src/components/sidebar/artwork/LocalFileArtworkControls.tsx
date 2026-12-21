@@ -34,12 +34,12 @@ export function LocalFileArtworkControls({
               className="secondary-button logo-upload-button"
               onClick={() => void handlePickNativeBackgroundFile()}
             >
-              Choose local image
+              Upload local image
             </button>
           ) : (
             <>
               <label className="secondary-button logo-upload-button" htmlFor="background-upload">
-                Choose local image
+                Upload local image
               </label>
               <input
                 ref={uploadControlRef}

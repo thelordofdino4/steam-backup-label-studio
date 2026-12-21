@@ -1,9 +1,11 @@
+import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import type { ApplicationLifecycleCompositionRoot } from '../lifecycle/applicationLifecycleCompositionRoot.ts'
 import type { ApplicationCommandDispatchResult } from '../lifecycle/applicationCommandTypes.ts'
 import { CASE_INSERT_PRESET_CATALOG } from '../presets/caseInsertPresetCatalog.ts'
 import { selectApplicationCommandFeedback } from './appApplicationCommandFeedback.ts'
 
-import { captureCaseLayout, type NamedCaseLayout } from '../presets/caseUserLayout.ts'
+import { planCasePresetRecipe } from '../presets/caseInsertPresetRecipe.ts'
+import { planNamedCaseLayout, captureCaseLayout, type NamedCaseLayout } from '../presets/caseUserLayout.ts'
 import type { ProjectJewelCaseState } from '../project/projectTypes.ts'
 
 export function casePresetControls(
@@ -36,6 +38,12 @@ export function casePresetControls(
     reason: !capability.canExecute ? capability.userMessage : undefined,
     savedPreset: attachment?.status === 'attached' ? attachment.configuration.preset : null,
     recovery,
+    preview(preset: { id: string; revision: number }, named?: NamedCaseLayout) {
+      if (!session || !capability.canExecute || session !== root.getLifecycleState().activeSession) return
+      const plan = named ? planNamedCaseLayout(session.project, named)
+        : planCasePresetRecipe(session.project, { sessionId: session.id, expectedRevision: session.revision, preset }, CASE_INSERT_PRESET_CATALOG)
+      if (plan.ok) return { session, design: caseInsertDocumentView(plan.project.caseInsert) }
+    },
     async apply(preset: { id: string; revision: number }, namedLayout?: NamedCaseLayout) {
       const result = await root.dispatch<'applied' | 'no-op'>('case.layoutPreset.apply', {
         sessionId: session?.id, expectedRevision: session?.revision, preset, ...(namedLayout ? { namedLayout } : {}),

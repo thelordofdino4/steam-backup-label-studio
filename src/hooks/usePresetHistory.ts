@@ -3,8 +3,8 @@ type HistoryHead = { id: string; revision: number }
 
 type HistoryOffer = { id: string; revision: number; direction: 'undo' | 'redo' }
 
-/** The button points to one existing history edge. A later edit or workspace
- * change retires it instead of undoing whatever the new history head contains. */
+/** The button points to one history edge in the retained project. Visiting Home
+ * keeps it. Editing or replacing the project retires it. */
 export function usePresetHistory(rendered: HistoryHead | null) {
   const [offer, setOffer] = useState<HistoryOffer | null>(null)
   const currentOffer = offer && rendered?.id === offer.id && rendered.revision === offer.revision ? offer : null

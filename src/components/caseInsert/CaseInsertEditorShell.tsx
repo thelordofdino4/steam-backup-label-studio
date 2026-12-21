@@ -1,5 +1,7 @@
+import { GuidedBoard, type GuidedFlow } from '../home/GuidedWorkspace'
 import { CaseArchiveCodeControls } from './CaseArchiveCodeControls'
 import { ArtworkColorSources, caseColorSources } from '../editor/artworkColorSources'
+import { useState } from 'react'
 import type { MouseEvent, RefObject } from 'react'
 import {
   getCaseInsertTemplatePaneConfig,
@@ -108,6 +110,7 @@ import {
   getEditorNavigationShellRoleSectionItems,
 } from '../editor/editorNavigationShellViewModel'
 import { GamePanel, type GamePanelProps } from '../sidebar/GamePanel'
+import type { usePresetHistory } from '../../hooks/usePresetHistory'
 import { CaseInsertLayoutPresetsPanel } from './CaseInsertLayoutPresetsPanel'
 import type {
   CasePresetControls,
@@ -134,6 +137,8 @@ import type {
 } from '../../editor/editorNavigationShell'
 
 export type CaseInsertEditorShellProps = {
+  flow?: GuidedFlow
+  deleteOwners?: import('../../caseInsert/deletePreviewItem').CaseDeleteOwners
   sessionId?: string
   menuRevision?: number
   editorHeadingRef: RefObject<HTMLHeadingElement | null>
@@ -155,6 +160,7 @@ export type CaseInsertEditorShellProps = {
   handleFindLogoCandidates: (logoKey: LogoAssetKey) => void | Promise<void>
   gamePanelProps: GamePanelProps
   caseInsertPresetPresentation: CasePresetControls
+  presetHistory: ReturnType<typeof usePresetHistory>
   projectStatus: string
   statusToasts: PreviewToast[]
   onMainMenu: () => void
@@ -234,6 +240,7 @@ function CaseInsertProjectPanel({
   | 'handleFindLogoCandidates'
   | 'gamePanelProps'
   | 'caseInsertPresetPresentation'
+  | 'presetHistory'
   | 'statusToasts'
   | 'onNavigationSurfaceChange'
   | 'onSelectedTextTargetChange'
@@ -400,7 +407,9 @@ function CaseInsertTemplatePanel({
 }
 
 export function CaseInsertEditorShell({
+  flow,
   sessionId,
+  deleteOwners,
   menuRevision,
   editorHeadingRef,
   caseInsert,
@@ -418,6 +427,7 @@ export function CaseInsertEditorShell({
   handleFindLogoCandidates,
   gamePanelProps,
   caseInsertPresetPresentation,
+  presetHistory,
   projectStatus,
   statusToasts,
   onMainMenu,
@@ -434,15 +444,19 @@ export function CaseInsertEditorShell({
   onTextTargetEditComplete,
   previewTextControlHandlers,
 }: CaseInsertEditorShellProps) {
+  const [peek, setPeek] = useState<ReturnType<typeof caseInsertPresetPresentation.preview>>()
   const activeTemplateState = caseInsert.templates[activeTemplatePane]
   const setupSidebarPanels =
     getCaseInsertSidebarSetupPanels(activeTemplatePane)
   const supportedNavigationSurfaces =
     getCaseInsertFormatNavigationSurfaces(getCaseInsertTemplate(caseInsert.templateType))
-  const roleSectionItems =
-    getEditorNavigationShellRoleSectionItems(activeNavigationSurface)
+  const availableRoles = getEditorNavigationShellRoleSectionItems(activeNavigationSurface)
+  const roleSectionItems = flow
+    ? flow.step.panels.flatMap(id => availableRoles.filter(section => section.id === id))
+    : availableRoles
 
   function renderCaseInsertSidebarPanel(panel: CaseInsertSidebarPanel) {
+    if (flow && (panel.id === 'projectFile' || panel.id === 'exportOptions' || !flow.show(panel.id))) return null
     switch (panel.id) {
       case 'projectFile':
         return (
@@ -497,6 +511,8 @@ export function CaseInsertEditorShell({
             <CaseInsertLayoutPresetsPanel
               key={caseInsertPresetPresentation.sessionId}
               controller={caseInsertPresetPresentation}
+              history={presetHistory}
+              onPreview={setPeek}
             />
           </WorkflowPresentationOutlet>
         )
@@ -506,6 +522,7 @@ export function CaseInsertEditorShell({
   }
 
   function renderCaseInsertSteamBrandingPanel() {
+    if (flow && !flow.show('branding')) return null
     if (activeNavigationSurface === 'front' && activeTemplatePane === 'cover') {
       return (
         <EditorPanel title="Steam Branding">
@@ -548,14 +565,15 @@ export function CaseInsertEditorShell({
     <ArtworkColorSources.Provider value={caseColorSources(
       sessionId, selectedTextTarget, caseInsert, activeTemplatePane,
     )}>
-    <main
+    <GuidedBoard flow={flow}
       className="app-shell case-insert-app-shell"
-      data-smoke-id="case-insert-editor"
+      smokeId="case-insert-editor"
     >
       <aside
-        className="sidebar case-insert-sidebar"
-        data-smoke-id="case-insert-sidebar"
+        className={flow ? 'guided-controls' : 'sidebar case-insert-sidebar'}
+        data-smoke-id={flow ? undefined : 'case-insert-sidebar'}
       >
+        {!flow && <>
         <h1
           id="case-insert-editor-heading"
           ref={editorHeadingRef}
@@ -579,14 +597,18 @@ export function CaseInsertEditorShell({
           }
         />
 
+        </>}
+        {flow && activeNavigationSurface === 'spine' && !flow.step.review && (
+          <CaseInsertSpineMirrorToggle mirrored={caseInsert.spine.mirrored} onMirroredChange={spineEditor.handleSpineMirroredChange} />
+        )}
         {setupSidebarPanels.map(renderCaseInsertSidebarPanel)}
 
         <div
           id="case-surface-controls"
-          role="tabpanel"
-          aria-labelledby={`case-surface-${activeNavigationSurface}`}
+          role={flow ? undefined : 'tabpanel'}
+          aria-labelledby={flow ? undefined : `case-surface-${activeNavigationSurface}`}
         >
-          {renderCaseInsertSteamBrandingPanel()}
+          {!flow && renderCaseInsertSteamBrandingPanel()}
 
           {roleSectionItems.map((section) => (
             <EditorNavigationRolePanel
@@ -831,17 +853,19 @@ export function CaseInsertEditorShell({
                   steamAppId={brandingSources.projectMetadata.steamAppId}
                   surface={activeNavigationSurface}
                   actions={editor}
-                  onPlace={() => onNavigationSurfaceChange('back')}
+                  onPlace={flow?.placeOnBack ?? (() => onNavigationSurfaceChange('back'))}
                 />
               )}
             </EditorNavigationRolePanel>
           ))}
+          {flow && renderCaseInsertSteamBrandingPanel()}
         </div>
       </aside>
 
       <CaseInsertPreview
         menuRevision={menuRevision}
         menuOwners={{
+          guided: !!flow, deleteOwners,
           session: sessionId,
           surface: activeNavigationSurface,
           navigate: onNavigationSurfaceChange,
@@ -849,7 +873,7 @@ export function CaseInsertEditorShell({
           addSpineSlot: spineEditor.handleAddSpineGroupedImageSlot,
         }}
         inspectorKey={JSON.stringify([sessionId, caseInsert.templateType, activeTemplatePane, activeNavigationSurface])}
-        caseInsert={caseInsert}
+        caseInsert={peek && peek.session === caseInsertPresetPresentation.head ? peek.design : caseInsert}
         activeTemplatePane={activeTemplatePane}
         brandingSources={brandingSources}
         selectedTextTarget={selectedTextTarget}
@@ -861,7 +885,7 @@ export function CaseInsertEditorShell({
         onTextTargetEditComplete={onTextTargetEditComplete}
         previewTextControlHandlers={previewTextControlHandlers}
       />
-    </main>
+    </GuidedBoard>
     </ArtworkColorSources.Provider>
   )
 }

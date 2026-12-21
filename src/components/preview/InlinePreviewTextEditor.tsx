@@ -13,6 +13,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { placeCurvedMoveHandle } from './curvedMoveHandle'
 import {
   isInlinePreviewTextSelectAllShortcut,
 } from './inlinePreviewTextEditorInput'
@@ -1010,6 +1011,29 @@ export function InlinePreviewTextEditor({
       onMoveHandlePointerUp(event)
     }
   }
+  useLayoutEffect(() => {
+    if (!isCurvedTextSource) return
+    const handle = moveHandleRef.current
+    const disc = handle?.closest<HTMLElement>('.disc-preview')
+    const viewport = disc?.closest<HTMLElement>('.preview-viewport')
+    if (!disc || !handle || !viewport) return
+    const position = () => placeCurvedMoveHandle(disc, viewport, handle)
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(viewport)
+    observer.observe(disc)
+    const camera = new MutationObserver(position)
+    camera.observe(viewport, { attributes: true, attributeFilter: ['style'] })
+    const stage = disc.closest('.preview-viewport-stage')
+    const onStageTransition = (event: Event) => { if (event.target === stage) position() }
+    stage?.addEventListener('transitionend', onStageTransition)
+    return () => {
+      stage?.removeEventListener('transitionend', onStageTransition)
+      observer.disconnect()
+      camera.disconnect()
+      handle.style.translate = ''
+    }
+  })
   useEffect(() => {
     const edgeRing = moveEdgeRef.current
 

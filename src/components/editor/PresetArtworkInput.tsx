@@ -52,7 +52,7 @@ export function PresetArtworkInput({ guide, artworkControls }: {
         title={guide.label}
         hasImage={false}
         uploadId={'preset-artwork-upload-' + guide.id}
-        actionLabel={'Choose image for ' + guide.label}
+        actionLabel={'Upload image for ' + guide.label}
         localFilePanelOpen={localFileOpen || pending}
         onLocalFilePanelOpenChange={setLocalFileOpen}
         localFileUploadControlRef={uploadRef}

@@ -40,7 +40,7 @@ export function CaseInsertSpineGameTitleControls({
                   'titleArtwork',
                   layout,
                 )}
-                helpText="This is the game title/logo artwork on the spine. Steam import can seed the best available Steam title/logo artwork; game title text fallback stays independently editable in this role panel."
+                helpText="Steam selects a logo when one is available. Replace it with your own image, or turn off the logo and enable the title text below."
                 onEnabledChange={(enabled) =>
                   actions.handleSpineImageSlotEnabledChange(
                     side,

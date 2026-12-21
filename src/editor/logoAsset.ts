@@ -56,7 +56,7 @@ export function getLogoAssetUploadActionLabel({
 }) {
   const imageLabel = getLogoAssetImageLabel(label).toLocaleLowerCase()
 
-  return hasImage ? `Replace ${imageLabel}` : `Choose ${imageLabel}`
+  return hasImage ? `Replace ${imageLabel}` : `Upload ${imageLabel}`
 }
 
 export function getLogoAssetEmptyHint({

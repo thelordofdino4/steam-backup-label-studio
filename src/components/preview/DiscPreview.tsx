@@ -243,6 +243,7 @@ export type DiscPreviewProps = {
     physicalCenterHolePercent: number
   }
   editorAffordances?: DiscMenuOwners & {
+    previewing?: boolean
     guidedPlaceholders: readonly DiscGuidedPlaceholderViewModel[]
     guidedWorkflow: DiscGuidedWorkflowState
     onOmitGuidedSlot: (slotId: DiscGuidedSlotId) => void
@@ -546,7 +547,7 @@ export function DiscPreview({
                   physicalCenterHolePercent={guideOverlay.physicalCenterHolePercent}
                 />
               ) : null}
-              {editorAffordances ? (
+              {editorAffordances && !editorAffordances.guided && !editorAffordances.previewing ? (
                 <DiscGuidedPlaceholderActions
                   placeholders={editorAffordances.guidedPlaceholders}
                   workflowRevision={editorAffordances.guidedWorkflow}

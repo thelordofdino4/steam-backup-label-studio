@@ -70,6 +70,10 @@ export function getMatchingDiscLayoutPreset({
       return false
     }
 
+    if (preset.layout.arcSide && preset.layout.arcSide !== layout.arcSide) {
+      return false
+    }
+
     return (['x', 'y', 'width', 'arcDegrees'] as const)
       .every((field) =>
           typeof preset.layout[field] === 'number'

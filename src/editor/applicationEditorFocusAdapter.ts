@@ -7,6 +7,9 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
  * while the embedded WebView itself does not own keyboard focus.
  */
 export async function focusApplicationEditorSurface(): Promise<void> {
+  // Home hands off inside the focused WebView. Request native restoration
+  // only if keyboard focus actually left the document (for example, a menu).
+  if (typeof document !== 'undefined' && document.hasFocus()) return
   if (isTauri()) {
     await getCurrentWebview().setFocus()
     return

@@ -1,3 +1,5 @@
+import { previewDiscLayout } from './appDiscLayoutPreview'
+import { projectBackgroundImageLayout, resolveBackgroundImageLayout } from '../image/backgroundImage'
 import { getBackgroundCoordinateSize } from '../image/backgroundImage.ts'
 import { caseInsertDocumentView } from '../caseInsert/documentView.ts'
 import { readCommittedLogoAssets } from '../project/projectLogoAssets.ts'
@@ -86,6 +88,10 @@ import { focusApplicationEditorSurface } from '../editor/applicationEditorFocusA
 import {
   getEditorNavigationShellRoleSectionItems,
 } from '../components/editor/editorNavigationShellViewModel'
+import { useGuidedStart, type GuidedWorkspace } from './useGuidedStart'
+import { useGuidedSteps } from '../components/home/useGuidedSteps'
+import { GuidedBoard } from '../components/home/GuidedWorkspace'
+import { ApplicationLifecycleRuntimeContext } from './applicationLifecycleRuntimeContext'
 import { HomeScreen } from '../components/home/HomeScreen'
 import type { EditorWorkspace } from '../editor/editorTypes'
 import {
@@ -301,16 +307,16 @@ type CaseHistoryDiagnostic = (
   step: (direction: 'undo' | 'redo') => ReturnType<typeof stepProjectedCaseHistory>,
 ) => () => void
 
-function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
+function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic, draft }: {
+  draft?: GuidedWorkspace
   connectDiscHistoryDiagnostic?: DiscHistoryDiagnostic
   connectCaseHistoryDiagnostic?: CaseHistoryDiagnostic
 } = {}) {
-  const [activeWorkspace, setActiveWorkspace] = useState<EditorWorkspace>('home')
+  const [activeWorkspace, setActiveWorkspace] = useState<EditorWorkspace>(draft?.kind ?? 'home')
   const [restoreGeometry, setRestoreGeometry] = useState<{ id: string; revision: number } | null>(null)
   const [homeStatusMessage, setHomeStatusMessage] = useState<string | null>(null)
   const editorField = useDiscDocumentField('editor')
   const renderedDisc = editorField.readSession()
-  const presetHistory = usePresetHistory(activeWorkspace === 'disc' ? renderedDisc : null)
   const discGuidedWorkflow = useMemo(() => restoreSavedDiscGuidedWorkflow(editorField.value), [editorField.value])
   const { projectStatus, statusToasts, announceStatus } = useStatusToasts()
   const replacementPrompt = useProjectReplacementPrompt()
@@ -914,6 +920,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       cancel: cancelBackgroundDrag,
     },
     discText: {
+      placement: steamLogoPlacement,
       layout: discTextLayout,
       titleEnabled: discTextSettings.title,
       styles: discTextStyles,
@@ -1047,7 +1054,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             projectTemplate()
             if (accepted.revision === basis.current.revision) return
             if (guided) activeDiscPreset.restoreActivePresetState(guided.attachment)
-            if (moved.length) setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
+            // Stock selection is immediate. Keep geometry recovery for custom dimension edits.
+            if (next.selectedDiscTemplateId === 'custom' && selectedDiscTemplateId === 'custom')
+              setRestoreGeometry({ id: accepted.id, revision: accepted.revision })
           })
       },
     }
@@ -1075,22 +1084,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     }
   }
 
-  function handleApplyDiscRolePreset(presetId: string, named?: NamedDiscPreset) {
-    if (finishBackgroundDrag().status !== 'success') return false
-    if (named && named.id === presetId) {
-      const result = unstable_batchedUpdates(() => applyNamedDiscPreset(applicationLifecycleRoot, renderedDisc,
-        selectedDiscTemplate, named, changed => {
-          activeDiscPreset.recordPresetApplication(null, null, true)
-          const accepted = getDiscSession()
-          if (changed && accepted) presetHistory.remember(accepted)
-        }))
-      announceStatus(result.message, { wrapDescription: true })
-      return result.ok
-    }
-    const session = getDiscSession()
-    if (!session || !applicationLifecycleRoot.canCommitDiscBackground()) return false
-    const background = session.project.background
-    const currentState = {
+  function currentLayoutOwners(background: NonNullable<typeof renderedDisc>['project']['background']) {
+    return {
       background: {
         enabled: background.enabled ?? true,
         scale: background.scale,
@@ -1115,6 +1110,35 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       additionalArtwork: projectAdditionalArtwork,
       metadata: projectMetadata,
     }
+  }
+
+  const [peek, setPeek] = useState<ReturnType<typeof previewDiscLayout>>()
+  const layoutPreview = peek && peek.current === renderedDisc ? peek : undefined
+  const look = layoutPreview?.owners
+  function previewLayout(id: string, named?: NamedDiscPreset) {
+    if (!id || !renderedDisc || geometryReview) return setPeek(undefined)
+    setPeek(previewDiscLayout(renderedDisc, {
+      presetId: id, currentState: currentLayoutOwners(renderedDisc.project.background), selectedDiscTemplate,
+      clampDiscTextLayout: planDiscTextLayoutClamp,
+    }, discGuidedSlotState, named))
+  }
+
+  function handleApplyDiscRolePreset(presetId: string, named?: NamedDiscPreset) {
+    if (finishBackgroundDrag().status !== 'success') return false
+    if (named && named.id === presetId) {
+      const result = unstable_batchedUpdates(() => applyNamedDiscPreset(applicationLifecycleRoot, renderedDisc,
+        selectedDiscTemplate, named, changed => {
+          activeDiscPreset.recordPresetApplication(null, null, true)
+          const accepted = getDiscSession()
+          if (changed && accepted) presetHistory.remember(accepted)
+        }))
+      announceStatus(result.message, { wrapDescription: true })
+      return result.ok
+    }
+    const session = getDiscSession()
+    if (!session || !applicationLifecycleRoot.canCommitDiscBackground()) return false
+    const background = session.project.background
+    const currentState = currentLayoutOwners(background)
     const plan = planDiscPresetDocument({
       presetId, currentState, selectedDiscTemplate, clampDiscTextLayout: planDiscTextLayoutClamp,
     })
@@ -1153,6 +1177,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       } },
     }, { kind: 'preset', fields, guidedLayout: createSavedDiscGuidedLayout(guided) }, mirror => {
       if (!mirror.currentInteraction) return
+      const accepted = getDiscSession()
+      if (accepted?.id === session.id && accepted.revision === session.revision + 1)
+        presetHistory.remember(accepted)
       if (preparedBackground) invalidateBackgroundWorkAfterPreset()
       activeDiscPreset.recordPresetApplication(
         result.activePresetRef,
@@ -1507,6 +1534,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
 
   function resetCaseInsertProjectState() {
     cancelCaseInsertPreviewPointerDrag()
+    resetSteamImportState()
     activeDiscPreset.clearActivePreset()
 
     resetProjectLogoAssets(defaultDiscTemplate)
@@ -1743,6 +1771,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     await dispatchApplicationCommand('project.save')
   }
 
+  const guidedStart = useGuidedStart()
   const applicationLifecycleRoot = useApplicationLifecycleRoot({
     caseInsertContinuousEdit: artworkDraft,
     open: {
@@ -1805,12 +1834,19 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
       promptForReplacementDecision: replacementPrompt.requestDecision,
     },
     newProject: {
+      readSeed: guidedStart.readSeed,
       createBlankProject: (kind) => kind === 'disc'
         ? createBlankDiscSavedProject()
         : createBlankJewelCaseSavedProject(),
-      prepareEditorApply: (kind, project) => prepareNewProjectEditorApply({
+      prepareEditorApply: (kind, project, seed) => prepareNewProjectEditorApply({
         batchReactUpdates: (apply) => unstable_batchedUpdates(apply),
-        resetDiscProject: resetDiscProjectState,
+        resetDiscProject: () => {
+          resetDiscProjectState()
+          if (seed && project.template.type === 'disc') {
+            restoreDiscTemplateState(readSavedDiscTemplate(project.template))
+            activeDiscPreset.restoreActivePresetState(seed.preset)
+          }
+        },
         resetCaseProject: resetCaseInsertProjectState,
         setActiveWorkspace,
         setHomeStatusMessage,
@@ -1883,6 +1919,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     applicationLifecycleRoot.getSnapshot,
     applicationLifecycleRoot.getSnapshot,
   )
+  const presetHistory = usePresetHistory(applicationCommandSnapshot.lifecycle.activeSession ?? null)
   const caseInsertPresetPresentation = casePresetControls(applicationLifecycleRoot, dispatch =>
     publishApplicationCommandFeedback(dispatch, { announceStatus, setHomeStatusMessage }), stepCaseHistory)
   const exportPngDisabled =
@@ -1920,7 +1957,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     onCapabilitiesChanged:
       applicationLifecycleRoot.refreshCommandCapabilities,
   })
-  useApplicationTerminationIngress({ announceStatus, setHomeStatusMessage, applicationModalActive })
+  useApplicationTerminationIngress({ announceStatus, setHomeStatusMessage, applicationModalActive }, !draft)
 
   const applicationHelp = useApplicationHelp({
     getFallbackFocus: getWorkflowFallbackFocus,
@@ -1934,9 +1971,20 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
     setHomeStatusMessage,
     workflowNavigation: workflowNavigationRouter.menuPort,
     informational: applicationHelp.menuPort,
-  })
-  useApplicationDocumentSelectionOwnership()
+  }, !draft)
+  useApplicationDocumentSelectionOwnership(!draft)
 
+  const flow = useGuidedSteps(
+    draft, handleCaseInsertNavigationSurfaceChange, activeDiscPreset.getActivePresetState,
+    handleExportPng, exportPngDisabled,
+    isSteamSearchLoading || isSteamImportLoading || isArtworkLoading ||
+      !!geometryReview || (isCustomDiscTemplate && customDimensionFields.some(field => field.messages.length > 0)),
+    projectMetadata.title || manualGameTitle, statusToasts.at(-1)?.message,
+    () => {
+      setSelectedCaseInsertTextTarget(null)
+      setSelectedDiscTextKey(null)
+    },
+  )
   const renderedSessionId = applicationCommandSnapshot.lifecycle.activeSession?.id
   const historyProjectionPending =
     applicationLifecycleRoot.getStateSnapshot().discHistoryProjectionPending === true
@@ -2260,16 +2308,23 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
   if (activeWorkspace === 'home') {
     return (
       <>
-        <HomeScreen
-          onOpenHelp={applicationHelp.open}
-          helpDisabled={!applicationHelp.canOpen}
-          onLoadProject={handleLoadProject}
-          onNewDisc={handleStartNewDiscProject}
-          onNewCaseInsert={handleOpenCaseInsertEditor}
-          onResumeProject={handleResumeProject}
-          resumeProject={homeResumeProject}
-          statusMessage={homeStatusMessage}
-        />
+        {guidedStart.draft ? (
+          <ApplicationLifecycleRuntimeContext.Provider value={guidedStart.draft.runtime}>
+            <App draft={guidedStart.workspace} />
+          </ApplicationLifecycleRuntimeContext.Provider>
+        ) : (
+          <HomeScreen
+            onGuidedStart={guidedStart.start}
+            onOpenHelp={applicationHelp.open}
+            helpDisabled={!applicationHelp.canOpen}
+            onLoadProject={handleLoadProject}
+            onNewDisc={handleStartNewDiscProject}
+            onNewCaseInsert={handleOpenCaseInsertEditor}
+            onResumeProject={handleResumeProject}
+            resumeProject={homeResumeProject}
+            statusMessage={homeStatusMessage}
+          />
+        )}
         {applicationHelp.surface}
         <ProjectReplacementDialog
           onDecision={replacementPrompt.decide}
@@ -2287,6 +2342,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           hostContentRef={workflowNavigationRouter.hostContentRef}
         >
         <CaseInsertEditorShell
+        deleteOwners={{ editTemplateArtwork, editSpineArtwork, editTemplateTextContent, editSpineText }}
+        flow={flow}
         sessionId={renderedSessionId}
         menuRevision={applicationCommandSnapshot.lifecycle.activeSession?.revision}
         editorHeadingRef={caseEditorHeadingRef}
@@ -2324,6 +2381,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         handleFindLogoCandidates={findLogoCandidates}
         gamePanelProps={caseInsertGamePanelProps}
         caseInsertPresetPresentation={caseInsertPresetPresentation}
+        presetHistory={presetHistory}
         projectStatus={projectStatus}
         statusToasts={statusToasts}
         onMainMenu={handleReturnToHome}
@@ -2379,8 +2437,9 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         controller={workflowNavigationRouter.controller}
         hostContentRef={workflowNavigationRouter.hostContentRef}
       >
-      <main className="app-shell">
-      <aside className="sidebar">
+      <GuidedBoard flow={flow} className="app-shell">
+      <aside className={flow ? 'guided-controls' : 'sidebar'}>
+        {!flow && <>
         <h1 id="disc-editor-heading" ref={discEditorHeadingRef} tabIndex={-1}>
           Steam Backup Label Studio
         </h1>
@@ -2404,7 +2463,8 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
           />
         </WorkflowPresentationOutlet>
 
-        <WorkflowPresentationOutlet workflowId="workflow.disc-template">
+        </>}
+        {(!flow || flow.show('template')) && <WorkflowPresentationOutlet workflowId="workflow.disc-template">
           <TemplatePanel
             selectedDiscTemplateId={selectedDiscTemplateId}
             selectedDiscTemplate={selectedDiscTemplate}
@@ -2416,16 +2476,18 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             handleTemplateChange={handleTemplateChange}
             handleCustomDimensionChange={handleCustomDimensionChange}
           />
-        </WorkflowPresentationOutlet>
+        </WorkflowPresentationOutlet>}
 
-        <WorkflowPresentationOutlet workflowId="workflow.game">
+        {(!flow || flow.show('game')) && <WorkflowPresentationOutlet workflowId="workflow.game">
           <GamePanel {...gamePanelProps} />
-        </WorkflowPresentationOutlet>
+        </WorkflowPresentationOutlet>}
 
-        <DiscSteamBrandingControls {...brandingPanelProps} />
+        {!flow && <DiscSteamBrandingControls {...brandingPanelProps} />}
 
-        <WorkflowPresentationOutlet workflowId="workflow.disc-layout-presets">
+        {(!flow || flow.show('layoutPresets')) && <WorkflowPresentationOutlet workflowId="workflow.disc-layout-presets">
           <DiscLayoutPresetsPanel
+            onPreviewPreset={previewLayout}
+            revision={renderedDisc?.id + ':' + renderedDisc?.revision}
             onApplyPreset={handleApplyDiscRolePreset}
             profiles={discProfileActions({
               root: applicationLifecycleRoot, rendered: renderedDisc,
@@ -2439,14 +2501,14 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             onStepHistory={() => {
               if (finishBackgroundDrag().status !== 'success') return
               const direction = presetHistory.direction
-              if (presetHistory.step(getDiscSession, stepDiscHistory)) announceStatus(direction === 'undo' ? 'Preset undone.' : 'Preset redone.')
+              if (presetHistory.step(getDiscSession, stepDiscHistory)) announceStatus(direction === 'undo' ? 'Previous layout restored.' : 'Preset redone.')
               else announceStatus('The preset history step is unavailable.')
             }}
             captureCurrentLayout={() => captureCurrentDiscPreset(applicationLifecycleRoot, renderedDisc, selectedDiscTemplate, discPreviewRef.current)}
           />
-        </WorkflowPresentationOutlet>
+        </WorkflowPresentationOutlet>}
 
-        {discRoleSectionItems.map((section) => (
+        {discRoleSectionItems.map((section) => (!flow || flow.show(section.id)) && (
           <DiscEditorNavigationRolePanel
             key={section.id}
             label={section.label}
@@ -2482,6 +2544,7 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
             ) : null}
           </DiscEditorNavigationRolePanel>
         ))}
+        {flow?.show('branding') && <DiscSteamBrandingControls {...brandingPanelProps} />}
       </aside>
 
       <DiscPreview
@@ -2493,41 +2556,43 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         background={{
           imageUrl: effectiveBackgroundImageUrl,
           imageSize: effectiveBackgroundImageSize,
-          layout: backgroundLayout,
-          offset: backgroundOffset,
-          scale: backgroundScale,
+          layout: look ? projectBackgroundImageLayout(resolveBackgroundImageLayout(
+            effectiveBackgroundImageSize, look.backgroundScale, look.backgroundOffset, backgroundCoordinateSize,
+          ), discPreviewSize) : backgroundLayout,
+          offset: look?.backgroundOffset ?? backgroundOffset,
+          scale: look?.backgroundScale ?? backgroundScale,
         }}
         steamBanner={{
-          logoPlacement: steamLogoPlacement,
-          colors: steamBannerColors,
+          logoPlacement: look?.steamLogoPlacement ?? steamLogoPlacement,
+          colors: look?.steamBannerColors ?? steamBannerColors,
           lockupImageUrl: steamBannerLockupImageUrl,
           lockupImageSize: steamBannerLockupImageSize,
-          lockupLayout: steamBannerLockupLayout,
+          lockupLayout: look?.steamBannerLockupLayout ?? steamBannerLockupLayout,
           useTextFallback: steamBannerUseTextFallback,
           fallbackText: steamBannerFallbackText,
         }}
         artwork={{
-          logoAssets: visibleLogoAssets,
-          titleArtwork: visibleTitleArtwork,
-          additionalArtwork: visibleAdditionalArtwork,
+          logoAssets: look?.projectLogoAssets ?? visibleLogoAssets,
+          titleArtwork: look?.projectTitleArtwork ?? visibleTitleArtwork,
+          additionalArtwork: look?.projectAdditionalArtwork ?? visibleAdditionalArtwork,
         }}
         metadata={projectMetadata}
         marks={{
-          ratingBadge: visibleRatingBadge,
-          mediaMark: visibleMediaMark,
-          platformMarks: visiblePlatformMarks,
-          technicalMarks: visibleTechnicalMarks,
+          ratingBadge: look?.projectRatingBadge ?? visibleRatingBadge,
+          mediaMark: look?.projectMediaMark ?? visibleMediaMark,
+          platformMarks: look?.projectPlatformMarks ?? visiblePlatformMarks,
+          technicalMarks: look?.projectTechnicalMarks ?? visibleTechnicalMarks,
         }}
         discText={{
-          settings: discTextSettings,
+          settings: look?.discTextSettings ?? discTextSettings,
           values: discTextValues,
           valueSources: discTextValueSources,
           htmlSources: discTextHtmlSources,
-          styles: visibleDiscTextStyles,
+          styles: look?.discTextStyles ?? visibleDiscTextStyles,
           manualGameTitle: resolvedDiscTextTitle,
-          layout: visibleDiscTextLayout,
+          layout: look?.discTextLayout ?? visibleDiscTextLayout,
           rangeGestures: discTextRangeGestures,
-          discNumberArtwork: projectDiscNumberArtwork,
+          discNumberArtwork: look?.projectDiscNumberArtwork ?? projectDiscNumberArtwork,
           selectedDiscTemplate,
           selectedKey: selectedDiscTextKey,
           getPreviewTransform: getDiscTextPreviewTransform,
@@ -2555,18 +2620,29 @@ function App({ connectDiscHistoryDiagnostic, connectCaseHistoryDiagnostic }: {
         pointerHandlers={previewPointerHandlers}
         guideOverlay={guideOverlay}
         editorAffordances={{
+          guided: !!flow,
+          deleteItem: id => {
+            if (finishBackgroundDrag().status !== 'success') return
+            const basis = readDiscEditorDocumentBasis(applicationLifecycleRoot, renderedDisc)
+            if (!basis) return
+            applyDiscEditorDocumentEdit(applicationLifecycleRoot, basis, { kind: 'delete-preview-item', id }, unstable_batchedUpdates, () => {
+              if (id === 'disc:background') clearSelectedArtwork()
+              announceStatus('Removed from the design.')
+            })
+          },
           editNote: () => handleDiscTextPreviewEditStart('customNote'),
           addArtwork: handleAddAdditionalArtworkElement,
           fitBackground: effectiveBackgroundImageUrl ? {
             label: artworkPanelProps.backgroundFitButtonLabel,
             run: handleFitBackgroundToSteamBannerOpenArea,
           } : undefined,
-          guidedPlaceholders: discGuidedPlaceholderPreview.placeholders,
+          previewing: !!layoutPreview,
+          guidedPlaceholders: layoutPreview?.guides ?? discGuidedPlaceholderPreview.placeholders,
           guidedWorkflow: discGuidedWorkflow,
           onOmitGuidedSlot: discGuidedPlaceholderPreview.omitSlot,
         }}
       />
-      </main>
+      </GuidedBoard>
       </ApplicationWorkflowHostBoundary>
       </EditorRoleFocusProvider>
       </ArtworkColorSources.Provider>

@@ -1,3 +1,4 @@
+import { decodeHtml } from './steamLogoCandidateSignals.ts'
 import { invoke } from '@tauri-apps/api/core'
 import { readArtworkDataUrl } from '../tauri/artworkResponse.ts'
 import {
@@ -179,7 +180,7 @@ export async function searchSteamStore(term: string): Promise<SteamSearchResult[
 
   return (response.items ?? []).map((item) => ({
     appId: item.id,
-    title: item.name,
+    title: decodeHtml(item.name),
     tinyImage: item.tiny_image,
     price: formatPrice(item.price),
   }))
@@ -202,7 +203,7 @@ export async function importSteamApp(appId: number): Promise<SteamImportedGame> 
   }
 
   const data = entry.data
-  const title = data.name ?? `Steam App ${appId}`
+  const title = decodeHtml(data.name ?? `Steam App ${appId}`)
   const artwork = createSteamArtworkAssets(appId, {
     ...data,
     store_browse_items: storeBrowseItems,

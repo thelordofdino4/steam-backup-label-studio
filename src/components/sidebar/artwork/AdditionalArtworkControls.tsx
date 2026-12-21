@@ -141,7 +141,7 @@ export function AdditionalArtworkSources({
         hasImage={hasImage}
         imageSource={imageSource}
         localFileActionLabel={
-          actionLabel ?? (hasImage ? 'Replace with local image' : 'Choose local image')
+          actionLabel ?? (hasImage ? 'Replace with local image' : 'Upload local image')
         }
         localFileHint="Choose a local image from this computer when Steam, web, or screenshot sources do not have the artwork you want."
         localFilePanelOpen={localFilePanelOpen}

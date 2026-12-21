@@ -1,3 +1,6 @@
+import { useLayoutPreview } from '../editor/useLayoutPreview'
+import { useContext } from 'react'
+import { GuidedPanelContext } from '../home/guidedPresentation.ts'
 import { useEffect, useState } from 'react'
 import { SaveLayoutPresetButton } from '../editor/SaveLayoutPresetButton'
 import {
@@ -15,6 +18,8 @@ import { listNamedDiscPresets, saveNamedDiscPreset, saveNamedDiscProfile, type D
 import type { DiscUserPresetLayout } from '../../presets/discUserPresetLayout'
 
 export type DiscLayoutPresetsPanelProps = {
+  revision?: string
+  onPreviewPreset?: (presetId: string, named?: NamedDiscPreset) => void
   onApplyPreset: (presetId: string, named?: NamedDiscPreset) => boolean
   captureCurrentLayout: () => DiscUserPresetLayout
   profiles?: DiscProfileActions
@@ -23,12 +28,13 @@ export type DiscLayoutPresetsPanelProps = {
 }
 
 export function DiscLayoutPresetsPanel({
-  onApplyPreset,
+  onApplyPreset, revision, onPreviewPreset,
   captureCurrentLayout,
   profiles,
   historyDirection,
   onStepHistory,
 }: DiscLayoutPresetsPanelProps) {
+  const guided = useContext(GuidedPanelContext)
   const [selectedPresetId, setSelectedPresetId] = useState('')
   const { detailsRef, controlRef: registerPresetSelect } =
     useRegisteredWorkflowNavigationControl<HTMLSelectElement>({
@@ -53,6 +59,11 @@ export function DiscLayoutPresetsPanel({
   const named = layouts.find(item => item.id === selectedPresetId)
   const selectedPreset = named ?? getDiscRolePreset(selectedPresetId)
 
+  const peek = useLayoutPreview(id => {
+    const user = layouts.find(item => item.id === id)
+    onPreviewPreset?.(user || getDiscRolePreset(id) ? id : '', user)
+  }, revision)
+
   function remember(preset: DiscLibraryEntry) {
     setNamedPresets(current => [...current, preset].sort((a, b) => a.name.localeCompare(b.name)))
     setSelectedPresetId(preset.id)
@@ -64,6 +75,7 @@ export function DiscLayoutPresetsPanel({
   }
 
   function handleApplyPreset() {
+    peek.clear()
     if (!selectedPreset || !onApplyPreset(selectedPreset.id, named)) {
       return
     }
@@ -77,11 +89,15 @@ export function DiscLayoutPresetsPanel({
         Preset
       </label>
       <select
+        {...peek.list}
         ref={registerPresetSelect}
         id="disc-layout-preset"
         data-smoke-id="disc-layout-preset-select"
         value={selectedPresetId}
-        onChange={(event) => setSelectedPresetId(event.target.value)}
+        onChange={event => {
+          setSelectedPresetId(event.target.value)
+          peek.preview(event.target.value)
+        }}
       >
         <option value="">Choose a preset</option>
         {DISC_ROLE_PRESETS.map((preset) => (
@@ -105,8 +121,7 @@ export function DiscLayoutPresetsPanel({
           actions={profiles} dismiss={() => setSelectedPresetId('')} />
       ) : <>
         <p className="hint">
-          Presets are editable starting points. Applying one changes layout and
-          visibility without replacing your artwork or text.
+          Hover or use the arrow keys to preview a layout. Choose Apply preset to keep it. Your artwork and text stay yours.
         </p>
         <button
           className="secondary-button"
@@ -120,12 +135,14 @@ export function DiscLayoutPresetsPanel({
       </>}
       {historyDirection && (
         <button className="secondary-button" type="button" onClick={onStepHistory}>
-          {historyDirection === 'undo' ? 'Undo preset' : 'Redo preset'}
+          {historyDirection === 'undo' ? 'Restore previous layout' : 'Redo preset'}
         </button>
       )}
+      {!guided && <>
       <SaveLayoutPresetButton editor="disc" presets={namedPresets} disabled={loading} onSave={saveCurrentLayout}
         onSaveProfile={profiles && (async name => remember(await saveNamedDiscProfile(name, profiles.capture())))} />
       <p className="hint">Layouts keep destination content, word formatting and visibility. Choose a style profile in the Save dialog to reuse Disc settings instead.</p>
+      </>}
       <div role="status">{libraryStatus}</div>
     </EditorPanel>
   )

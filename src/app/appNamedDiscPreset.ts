@@ -25,14 +25,9 @@ export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, 
   const basis = readDiscEditorDocumentBasis(root, rendered)
   if (!basis) return { ok: false, message: 'Finish the current edit before applying the preset.' }
   const current = basis.current
-  const owners = readDiscUserPresetOwners(current.project, template)
-  const plan = planDiscUserPreset(preset.layout, owners, template, current.project.discText)
-  if (!plan.ok) return plan
-  const slots = namedGuideSlots(preset.layout)
-  const completed = slots.filter(slot => slot.targets(owners).length > slot.ordinal).map(slot => slot.id)
-  const missing = slots.length - completed.length
-  const guidedLayout = missing ? saveNamedGuidance({ id: preset.id, layout: preset.layout,
-    completedSlotIds: completed, omittedSlotIds: [] }) : null
+  const proposal = planNamedDiscLayout(current, template, preset)
+  if (!proposal.ok) return proposal
+  const { plan, slots, completed, missing, guidedLayout, owners } = proposal
   const bg = current.project.background
   const result = commitPreparedDiscBackgroundCompound(root, {
     sessionId: current.id, expectedRevision: current.revision, operation: { kind: 'asset', background: {
@@ -49,4 +44,16 @@ export function applyNamedDiscPreset(root: ApplicationLifecycleCompositionRoot, 
     slots.some(slot => slot.kind === 'text' && slot.role === 'copyright' && !completed.includes(slot.id))
   const hint = needsCopyright ? ' No copyright notice was imported. Use Legal Text to add your own.' : ''
   return { ok: true, message: 'Applied ' + preset.name + '.' + detail + hint }
+}
+
+export function planNamedDiscLayout(current: DiscProjectSession, template: DiscTemplate, preset: NamedDiscPreset) {
+  const owners = readDiscUserPresetOwners(current.project, template)
+  const plan = planDiscUserPreset(preset.layout, owners, template, current.project.discText)
+  if (!plan.ok) return plan
+  const slots = namedGuideSlots(preset.layout)
+  const completed = slots.filter(slot => slot.targets(owners).length > slot.ordinal).map(slot => slot.id)
+  const missing = slots.length - completed.length
+  const guidedLayout = missing ? saveNamedGuidance({ id: preset.id, layout: preset.layout,
+    completedSlotIds: completed, omittedSlotIds: [] }) : null
+  return { ok: true as const, plan, slots, completed, missing, guidedLayout, owners }
 }

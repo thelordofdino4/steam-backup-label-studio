@@ -41,6 +41,7 @@ export function connectApplicationMenuCommandIngress(
  */
 export function useApplicationMenuCommandIngress(
   dependencies: ApplicationMenuIngressDependencies,
+  enabled = true,
 ): void {
   const runtime = useContext(ApplicationMenuRuntimeContext)
   if (!runtime) {
@@ -53,13 +54,14 @@ export function useApplicationMenuCommandIngress(
     informational,
   } = dependencies
 
-  useLayoutEffect(() => connectApplicationMenuCommandIngress(runtime, {
+  useLayoutEffect(() => !enabled ? undefined : connectApplicationMenuCommandIngress(runtime, {
     announceStatus,
     setHomeStatusMessage,
     workflowNavigation,
     informational,
   }), [
     announceStatus,
+    enabled,
     informational,
     runtime,
     setHomeStatusMessage,

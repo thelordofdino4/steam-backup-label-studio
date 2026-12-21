@@ -1,3 +1,4 @@
+import { caseDeleteCommand, type CaseDeleteOwners } from '../../caseInsert/deletePreviewItem'
 import { useLayoutEffect, useRef } from 'react'
 import { getCaseInsertDiscTextBlockId } from '../../caseInsert/textContent'
 import { getJewelCaseSpineEditSides } from '../../caseInsert/jewelCaseTransitions'
@@ -15,6 +16,8 @@ import type { CaseInsertTemplatePaneId } from '../../caseInsert/templateSurfaces
 import { caseArtworkUploadId } from '../caseInsert/caseArtworkUploadId'
 
 export type CaseMenuOwners = {
+  guided?: boolean
+  deleteOwners?: CaseDeleteOwners
   session: string | undefined
   surface: CaseInsertNavigationSurfaceId
   navigate: (surface: CaseInsertNavigationSurfaceId) => void
@@ -72,6 +75,8 @@ export function useCasePreviewCommands(
       const tab = side ? 'spine' : face === 'cover' ? 'front' : 'back'
       const hitId = hit.id
       const control = casePreviewSettings(caseInsert, face, hitId)
+      const remove = hitId && menuOwners.deleteOwners && caseDeleteCommand(menuOwners.deleteOwners, caseInsert, face, hitId)
+      if (menuOwners.guided) return remove ? [{ label: 'Delete', run: remove }] : []
       if (hitId && control) commands.push({ label: 'Settings', settings: true, run: () => {
         if (surface === tab) return revealSidebarControl(control)
         pending.current = { action: 'settings', surface: face, tab, session, hitId, control }
@@ -93,6 +98,7 @@ export function useCasePreviewCommands(
           else addSlot(face, 'artworkSlots')
         } })
       }
+      if (remove) commands.push({ label: 'Delete', run: remove })
       return commands
     })
   }

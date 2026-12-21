@@ -105,7 +105,7 @@ export function CaseInsertSpineTitleTextControl({
           onChange={(event) =>
             actions.handleSpineTitleEnabledChange(side, event.target.checked)}
         />
-        <span>Game title</span>
+        <span>Show Game Title Text</span>
       </label>
 
       {!title.enabled ? null : (

@@ -83,14 +83,14 @@ export function CaseInsertTitleArtworkControls({
         className="secondary-button logo-upload-button"
         htmlFor={uploadId}
       >
-        {hasTitleArtwork ? 'Replace game logo image' : 'Choose game logo image'}
+        {hasTitleArtwork ? 'Replace game logo image' : 'Upload game logo image'}
       </label>
       <input
         id={uploadId}
         className="logo-file-input"
         type="file"
         accept={IMPORTED_IMAGE_ACCEPT}
-        onChange={onUpload}
+        onChange={event => { void onUpload(event); event.currentTarget.value = '' }}
       />
 
       <EditorImageAssetStatusCard

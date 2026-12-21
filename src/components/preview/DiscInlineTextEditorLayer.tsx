@@ -393,7 +393,6 @@ export function DiscInlineTextEditorLayer({
               sources: discTextValueSources,
             }),
             isHtmlSourceEnabled: isHtmlSourceEditing,
-            canChangeArcSide: steamLogoPlacement === 'none',
             onSelectedDiscTextKeyChange,
             onDiscTextEnabledChange,
             onDiscTextStyleChange,

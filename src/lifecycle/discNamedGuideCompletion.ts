@@ -65,23 +65,34 @@ export function completeNamedGuideFills(before: CommittedDiscProject, candidate:
     if (!plan.ok) continue
     consumed.add(key(id))
     completed.push(slot.id)
-    next = applyDiscPresetSettings(next, plan.fields)
-    if (plan.background) {
-      const { x, y, scale } = plan.background
-      next = replaceCapturedDiscBackground(next, { ...next.background, scale, offset: { x, y } })
-    }
-    const { background, ...remainder } = next
-    void background
-    const { discText, ratingBadge, steamBackupLogo, discNumberArtwork, ...direct } = plan.fields
-    void steamBackupLogo
-    void discNumberArtwork
-    const badge = next.ratingBadge
-    next = captureDiscRemainderWithOwnedBackground({ ...remainder, ...direct,
-      ...(discText && { discText: { ...next.discText, ...discText } }),
-      ...(ratingBadge && badge && { ratingBadge: { ...badge, layout: { ...badge.layout, ...ratingBadge.layout },
-        uskBadge: { ...badge.uskBadge, layout: { ...badge.uskBadge.layout, ...ratingBadge.uskLayout } } } }),
-      editor: { ...next.editor, guidedLayout: saveNamedGuidance({ ...named, completedSlotIds: completed }) },
-    }, next)
+    next = projectDiscLayoutFields(next, plan, {
+      ...next.editor, guidedLayout: saveNamedGuidance({ ...named, completedSlotIds: completed }),
+    })
   }
   return next
+}
+
+/** Materialize a proposed layout against existing asset handles only. */
+export function projectDiscLayoutFields(
+  project: CommittedDiscProject,
+  plan: { fields: DiscPresetSiblingFields; background?: {x: number; y: number; scale: number} | null },
+  editor = project.editor,
+) {
+  let next = applyDiscPresetSettings(project, plan.fields)
+  if (plan.background) {
+    const { x, y, scale } = plan.background
+    next = replaceCapturedDiscBackground(next, { ...next.background, scale, offset: { x, y } })
+  }
+  const { background, ...remainder } = next
+  void background
+  const { discText, ratingBadge, steamBackupLogo, discNumberArtwork, ...direct } = plan.fields
+  void steamBackupLogo
+  void discNumberArtwork
+  const badge = next.ratingBadge
+  return captureDiscRemainderWithOwnedBackground({ ...remainder, ...direct,
+    ...(discText && { discText: { ...next.discText, ...discText } }),
+    ...(ratingBadge && badge && { ratingBadge: { ...badge, layout: { ...badge.layout, ...ratingBadge.layout },
+      uskBadge: { ...badge.uskBadge, layout: { ...badge.uskBadge.layout, ...ratingBadge.uskLayout } } } }),
+    ...(editor && { editor }),
+  }, next)
 }

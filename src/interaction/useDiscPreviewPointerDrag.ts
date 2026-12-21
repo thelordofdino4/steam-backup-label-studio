@@ -3,6 +3,7 @@ import { createDiscTextPreviewEditableElementId, createPreviewEditableElementId 
 import { offsetPreviewPoint, previewSnapGuides, snapPreviewDrag, type PreviewMovement, type SnapGuides } from './previewMovement'
 import { useCallback, useState, type PointerEvent, type RefObject } from 'react'
 import {
+  getCopyrightArcSide,
   isCurvedCopyrightDiscTextLayout,
   updateDraggedDiscTextLayoutPosition,
   type DiscTextKey,
@@ -147,6 +148,7 @@ type UseDiscPreviewPointerDragOptions = {
     cancel: (key?: string) => void
   }
   discText: {
+    placement: Parameters<typeof getCopyrightArcSide>[0]
     layout: DiscTextLayoutSettings
     titleEnabled: boolean
     styles: DiscTextStyleSettings
@@ -220,8 +222,15 @@ export function useDiscPreviewPointerDrag({
   function moveText(gesture: string, key: DiscTextKey, point: DragPoint, drag?: PercentDragState) {
     let feedback: SnapGuides | undefined
     discText.update(gesture, current => {
+      if (isCurvedCopyrightDiscTextLayout(key, current[key]) && drag) {
+        // Angle increases clockwise, inset increases towards the hub. At
+        // the bottom both axes therefore run opposite to screen movement.
+        const bottom = getCopyrightArcSide(discText.placement, current[key]) === 'bottom'
+        return updateDraggedDiscTextLayoutPosition(current, key, bottom ? {
+          x: 2 * drag.startX - point.x, y: 2 * drag.startY - point.y,
+        } : point)
+      }
       const next = updateDraggedDiscTextLayoutPosition(current, key, point)
-      if (isCurvedCopyrightDiscTextLayout(key, current[key])) return next
       const content = discText.getTextContent(key)
       const ranges = snap && drag && getStraightDiscTextLayoutSliderRanges(
         key, content, next[key], selectedDiscTemplate, undefined, discText.styles)

@@ -3127,11 +3127,17 @@ Consequences:
 - Final reports for visual/editor work must state what was actually verified.
 - Documentation-only work must not claim runtime validation.
 
+### Optional Home design draft (#17)
+
+[Guided Start](../src/components/home/GuidedStart.tsx) creates a [temporary design session](../src/app/guidedStartSession.ts) with its own checked project, history and asynchronous request authority. The host retains its current project while the guide is active. Only the host owns native menu and termination ingress. The child uses the normal application adapters in [a step layout](../src/components/home/GuidedWorkspace.tsx). [Step definitions](../src/components/home/guidedSteps.ts) choose which existing features to present. Search, upload, metadata editing, presets, text, artwork and preview rendering retain their ordinary owners. Review reuses the preview checklist and PNG export. Selecting a layout for preview calls the same pure preset planners as Apply. The preview belongs to the current session head and never becomes the input to Save, export or handoff. The draft has a bounded history for Restore and preset Undo.
+
+[Open editor](../src/app/useGuidedStart.tsx) takes a snapshot of the current, idle draft. Disc uses the committed image projection and restores the selected template and active preset. Case rebinds the preset record to the new session with its original application revision. Guarded New validates the host replacement and the draft generation before installing one pathless, dirty, revision-zero project. Draft history and cursor position are temporary. Rejection leaves the draft available. Cancellation retires its request authority and restores Home focus. No package schema changes.
+
 ## 21. Future Plans And Non-Current Behavior
 
 The following are documented future plans or active gaps, not current implemented guarantees:
 
-- Guided Start (Home with New/Open/Resume is already implemented).
+- Full asset and template setup wizard beyond the Home handoff.
 - Full native workflow acceptance is distinct from source-connected lifecycle
   behavior. #417 integrated guarded Close Window/Quit; #360 records remaining
   acceptance. Home Return/Resume keeps the exact retained session; New Disc,

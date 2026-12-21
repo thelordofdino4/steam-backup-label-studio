@@ -329,7 +329,7 @@ Only included source roles contribute slots. A disabled subtitle contributes no 
 The capture copies the scalar layout values into fresh slots. The source
 project's names, object IDs, text, HTML, metadata, source bindings and image
 payloads stay in the project. Character-range formatting lives in that HTML.
-Whole-role styles transfer. Word-level formatting remains attached to the destination text. Missing repeated slots are skipped. Apply requires matching physical Disc dimensions and uses the existing checked document transaction. Undo preset restores the entire previous layout in one step. Redo preset reapplies it. These controls belong to the current project and expire after an intervening edit.
+Whole-role styles transfer. Word-level formatting remains attached to the destination text. Missing repeated slots are skipped. Apply requires matching physical Disc dimensions and uses the existing checked document transaction. Restore previous layout restores the entire previous layout in one step. Redo preset reapplies it. These controls belong to the current project and expire after an intervening edit.
 Marketplace, sharing and independent layer creation are outside #516.
 
 ### Disc style profiles (#180)
@@ -350,7 +350,7 @@ Case-specific style defaults are a follow-up.
 Apply presents the stock, reviews movement and changed appearance or output
 settings, then records one checked document edit. A stock-only change without
 movement stays immediate. Cancel, a stale review and a matching profile leave
-history alone. Undo preset and Redo preset operate on this edit. Project files
+history alone. Restore previous layout and Redo preset operate on this edit. Project files
 carry the resulting settings without a catalog reference, name or dependency.
 The profile stores no source game fields, images, identifiers or HTML.
 

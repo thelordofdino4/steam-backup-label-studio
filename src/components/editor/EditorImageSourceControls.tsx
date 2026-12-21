@@ -93,7 +93,7 @@ function getSelectedEditorImageSourceId(
 function getLocalFileActionLabel(title: string, hasImage: boolean) {
   const target = title.trim() || 'artwork'
 
-  return hasImage ? `Replace ${target}` : `Choose ${target}`
+  return hasImage ? `Replace ${target}` : `Upload ${target}`
 }
 
 export function EditorImageSourceControls({
@@ -335,7 +335,7 @@ export function EditorImageSourceControls({
             className="logo-file-input"
             type="file"
             accept={IMPORTED_IMAGE_ACCEPT}
-            onChange={(event) => void onUpload(event)}
+            onChange={event => { void onUpload(event); event.currentTarget.value = '' }}
           />
           {renderFineTuneControls?.(
             'local-file',

@@ -89,21 +89,22 @@ export function useDiscTemplate({
 
   function accept(plan: PreparedTemplateChange, candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string) {
     if (plan.apply(() => setDraft(dimensionDraft(candidate)))) {
-      if (plan.moved.length) announceStatus('Disc geometry applied. You can restore the previous layout in Template.')
+      if (plan.moved.length && candidate.templateState.selectedDiscTemplateId === discTemplateState.selectedDiscTemplateId)
+        announceStatus('Disc geometry applied. You can restore the previous layout in Template.')
       else if (message) announceStatus(message)
     } else {
       announceStatus('The project changed or is busy. Choose the template or dimensions again.')
     }
   }
 
-  function propose(candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string) {
+  function propose(candidate: ReturnType<typeof createDiscDimensionEditingState>, message?: string, immediate = false) {
     setReview(null)
     const plan = prepareTemplateChange(candidate.templateState)
     if (!plan || !session) {
       announceStatus('The project is busy. Choose the template or dimensions again.')
       return
     }
-    if (plan.moved.length) {
+    if (!immediate && plan.moved.length) {
       setReview({ basis: { id: session.id, revision: session.revision }, plan, candidate, message })
     } else {
       accept(plan, candidate, message)
@@ -116,7 +117,7 @@ export function useDiscTemplate({
       return
     }
     const change = createDiscTemplateSelectionChange(discTemplateState, templateId)
-    propose(createDiscDimensionEditingState(change.state), change.statusMessage)
+    propose(createDiscDimensionEditingState(change.state), change.statusMessage, true)
   }
 
   function handleCustomDimensionChange(

@@ -13,6 +13,10 @@ import {
   uniqueStrings,
 } from './steamLogoCandidateSignals.ts'
 
+test('Steam titles decode named, decimal and hexadecimal quotation marks as plain text', () => {
+  assert.equal(decodeHtml('A &quot;game&quot; &amp; &#34;part&#x22;'), 'A "game" & "part"')
+})
+
 test('Steam logo signal helpers decode HTML text and attributes', () => {
   assert.equal(
     decodeHtml('Valve &amp; Gearbox &quot;Logo&quot; &#39;A&#39; &lt;mark&gt;'),

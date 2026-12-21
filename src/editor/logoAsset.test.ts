@@ -32,7 +32,7 @@ test('logo asset control text keeps one logo suffix regardless of label shape', 
   )
   assert.equal(
     getLogoAssetUploadActionLabel({ hasImage: false, label: 'Publisher logo' }),
-    'Choose publisher logo',
+    'Upload publisher logo',
   )
   assert.match(
     getLogoAssetEmptyHint({
