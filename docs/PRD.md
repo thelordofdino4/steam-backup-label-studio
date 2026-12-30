@@ -12,7 +12,7 @@ Steam Backup Label Studio is a cross-platform desktop application for creating s
 
 The current app combines the alpha-capable Steam backup **disc-label editor** with an in-development **jewel case insert editor**. The disc editor lets users choose a real disc template, import Steam metadata and artwork where available, use local or custom assets, arrange real-disc-art elements visually, save projects, review export preflight information, and export print-accurate PNG files.
 
-The disc-label editor is the first alpha-capable surface. The jewel case insert editor is the active next surface tracked by #126, with structured tray/spine layouts tracked by #149. DVD/Amaray and Blu-ray case editors remain future planned surfaces.
+The disc-label editor is the first alpha-capable surface. The jewel case insert editor is the active next surface tracked by #126, with structured tray/spine layouts implemented under closed #149. DVD/Amaray and Blu-ray case editors remain future planned surfaces.
 
 ## Current Product Status
 
@@ -85,7 +85,7 @@ The disc editor should support common real-world disc artwork structures:
 - Copyright/legal text, straight or curved around the edge.
 - Text layouts that can account for nearby logos, badges, title art, marks, and other visual elements.
 
-Those categories now have an implementation path. Remaining disc-editor work is quality polish and future expansion: missing historical mark families (#125), optional feature state consistency, preview/export parity maintenance, fixture/manual smoke coverage, and honest runtime validation.
+Those categories have an implementation path, including the historical Disc mark expansion completed under #125. Remaining disc-editor work is quality polish and future expansion: built-in logo refresh (#555), optional feature state consistency, preview/export parity maintenance, fixture/manual smoke coverage, and honest runtime validation.
 
 The project should not bundle official trademarked assets unless licensing is clearly safe. Built-in user-facing assets should be original generic files checked into the repo or user-provided custom images.
 

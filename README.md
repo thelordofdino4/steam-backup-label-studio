@@ -30,7 +30,7 @@ The **disc-label editor** is now past the indev finish line and is the first alp
 
 The broader product is still early because the jewel case editor is active but not alpha-complete, and DVD/Amaray and Blu-ray case editors are not implemented yet. The next major milestone remains the **jewel case editor** finish line tracked by #126.
 
-Issue #69 is closed as the disc-editor alpha finish-line tracker. The large-file refactor tracker (#266) is also closed after merge commit `6feb262bed2abd36b1371e5c0674013018132d16`. Ongoing polish and future expansion remain tracked separately, including historical mark catalog expansion (#125), the closed schema/migration baseline (#48), the closed project-packaging decision (#56) now specified by `docs/PROJECT_PACKAGE_FORMAT_CONTRACT.md`, and architecture cleanup (#44, #46, #47).
+Issue #69 is closed as the disc-editor alpha finish-line tracker. The large-file refactor tracker (#266) is also closed after merge commit `6feb262bed2abd36b1371e5c0674013018132d16`. Historical Disc mark expansion (#125), schema/migration baseline (#48), project-packaging decision (#56), and architecture cleanup (#44, #46, #47) are closed. Ongoing polish and future expansion remain tracked separately; see `docs/PROJECT_PACKAGE_FORMAT_CONTRACT.md` for package rules.
 
 The latest diagnostic batch (#451) verified startup and the Help report through representative Windows standalone workflows. See the [diagnostics verification record](docs/RELEASE_DIAGNOSTICS_BATCH_VERIFICATION.md) for exact scope and limits. Historical receipts are not fresh tests of a later checkout.
 
@@ -112,7 +112,7 @@ The structural disc-face elements are now mostly represented:
 - Media-format and operating-system marks.
 - Additional artwork elements.
 
-Remaining work is polish, validation, and future expansion rather than an indev blocker. Historical technology mark families (#125), remaining schema/package limits, and additional runtime smoke continue as focused follow-up work. Guide Legend relocation (#124) is implemented and closed.
+Remaining work is polish, validation, and future expansion rather than an indev blocker. Historical technology mark expansion (#125) is implemented and closed; built-in logo refresh (#555), remaining schema/package limits, and broader runtime validation remain separate work. Guide Legend relocation (#124) is implemented and closed.
 
 Disabled optional visual features should hide dependent controls, should not render in preview or PNG export, and should preserve saved state so re-enabling restores previous selections, uploaded assets, layout, scale, source choices, and settings.
 
@@ -136,7 +136,7 @@ The project should not bundle official trademarked assets unless licensing is cl
 - Keep built-in asset routing centralized, keep official replacements in domain folders under `src/assets/`, and keep true placeholder-named fallbacks under `src/assets/placeholders/`.
 - Preserve the implemented preview-local Guide Legend; #124 is closed. New placement changes require their own scoped work.
 - Add or update fixture coverage for title artwork, additional artwork, technical marks, metadata-bound text, export preflight, and future case layouts so manual preview/export checks match the current feature set.
-- Continue architecture cleanup tracked by open issues such as #44, #46, and #47 only where it supports alpha work; #48 is the closed schema-validation/migration baseline, and future schema work follows `docs/PROJECT_FILE_SPEC.md`.
+- Keep future architecture cleanup focused on alpha needs. #44, #46, #47 and the #48 schema-validation/migration baseline are closed; future schema work follows `docs/PROJECT_FILE_SPEC.md`.
 - Use `docs/PROJECT_PACKAGE_FORMAT_CONTRACT.md` as the package authority; closed issue #56 remains the historical ZIP-container decision record. Codec, bounded native recognition/read/decode, shared immutable staging, session format identity, authoritative current-project and exact route synchronization, package Open/Save/Save As, the shared dirty-aware New/Open replacement guard, Home Return/Resume, and shared command feedback are source-connected. Guarded native Close Window/Quit is source-connected; see the bounded Windows receipt. Full native workflow and release acceptance remain separate.
 - Defer DVD/Amaray and Blu-ray case editors, direct printer support, official asset packs, automatic rating lookup, full arbitrary layer management, and broad refactors unless they become necessary for a focused alpha blocker.
 
