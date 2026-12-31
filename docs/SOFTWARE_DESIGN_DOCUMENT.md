@@ -73,17 +73,17 @@ Original broad-refresh working-tree note:
   and dormant binary project-I/O checkpoints are separately identified above
   and do not re-baseline unrelated editor architecture.
 
-Related current issue context:
+Related issue context (status reconciled against merged main `d435c135` on 2026-12-30; historical baselines above remain scoped):
 
-- `#44` remaining editor state extraction.
-- `#46` CSS organization.
+- `#44` closed editor state extraction.
+- `#46` closed CSS organization.
 - `#48` closed project schema validation and migration baseline; future schema
   changes remain owned by `PROJECT_FILE_SPEC.md`.
-- `#125` historical technology mark catalog expansion.
+- `#125` closed historical Disc technology mark catalog expansion.
 - `#126` jewel case editor alpha finish line.
-- `#149` structured tray/spine layouts for case inserts.
-- `#172`, `#174`, `#175`, `#176` preview editing and workflow improvements.
-- `#178`, `#181`, `#184` text system and preview-mounted text editing work.
+- `#149` closed structured tray/spine layout work for case inserts.
+- `#172`, `#174`, `#175`, `#176` closed scoped preview editing and workflow improvements; separate grid and image-ribbon follow-ups remain.
+- `#178`, `#181`, `#184` closed text system and preview-mounted editing work.
 - `#266` was the large-file refactor tracking issue and is closed as completed
   after merge commit `6feb262bed2abd36b1371e5c0674013018132d16`.
 
@@ -119,7 +119,7 @@ Steam Backup Label Studio is a cross-platform desktop application for creating s
 
 The current alpha-capable surface is the disc-label editor. It supports Steam/manual metadata, Steam and local artwork sources, real disc geometry, background editing, title/logo artwork, additional artwork, Steam banner branding, logos, badges, marks, optional text systems, save/load, export preflight, and 300 DPI PNG export.
 
-The case insert editor exists as an active implementation surface for jewel case cover, tray, and spine work. It is not yet documented as alpha-complete. Structured tray/spine layout work remains open under `#149`, and the broader jewel case alpha boundary remains open under `#126`.
+The case insert editor exists as an active implementation surface for jewel case cover, tray, and spine work. It is not yet documented as alpha-complete. Structured tray/spine layout work closed under `#149`; the broader jewel case alpha boundary remains open under `#126`.
 
 ## 3. Core Product Principles
 
@@ -421,7 +421,7 @@ Disc background rendering now consumes one immutable numeric layout from `image/
 ### 5.7 Known Risks
 
 - `App.tsx` is still large and remains a cross-feature coordination point.
-- Open issue `#44` tracks further state extraction.
+- State extraction scope `#44` is closed; retain focused ownership boundaries in future changes.
 - Tauri command behavior was not runtime-verified for this SDD.
 
 ### 5.8 Startup diagnostics and local Help
@@ -1317,7 +1317,7 @@ Acceptance criteria:
 - Browser caret measurement and wrapped text layout are fragile.
 - Right spine contextual-editor clipping remains a high-priority runtime smoke
   target whenever contextual editor positioning changes.
-- Open issues `#178`, `#181`, and `#184` track text expansion/redesign work.
+- Text expansion and redesign scopes `#178`, `#181`, and `#184` are closed. Their [#178](https://github.com/thelordofdino4/steam-backup-label-studio/issues/178#issuecomment-7794830139), [#181](https://github.com/thelordofdino4/steam-backup-label-studio/issues/181#issuecomment-7681367903) and [#184](https://github.com/thelordofdino4/steam-backup-label-studio/issues/184#issuecomment-4786256622) closeout receipts do not remove ongoing text parity and runtime regression gates.
 
 ## 10. Image And Artwork System Design
 
@@ -1445,7 +1445,7 @@ The app supports Steam banner branding, developer/publisher/additional logos, ra
 
 ### 11.7 Known Risks
 
-- Open issue `#125` tracks missing/historical mark families.
+- Historical Disc mark expansion `#125` is closed; its [catalog and print rules](EDITOR_INSPECTOR_STRUCTURE.md#disc-mark-catalog-125) describe the focused Disc options. Built-in logo refresh #555 remains separate.
 - Case insert branding sync is large and parity-sensitive.
 
 ## 12. Disc Editor Design
@@ -2356,7 +2356,7 @@ The case insert editor is a separate rectangular editor environment. Jewel case 
   have been split into focused case/spine modules. Further extraction should
   stop when it would obscure target identity, mirror behavior, save/load shape,
   or preview/export ordering.
-- Structured tray/spine layouts remain open under `#149`.
+- Structured tray/spine layout scope `#149` is closed with [bounded native Windows evidence](https://github.com/thelordofdino4/steam-backup-label-studio/issues/149#issuecomment-7679336968).
 - Jewel case alpha remains open under `#126`.
 - Broad case insert runtime behavior remains source-reviewed in this document.
   Manual app testing before the large refactor merge reported no regressions
@@ -2866,15 +2866,15 @@ Current tests cover broad helper and contract areas:
 ### 19.2 Known Gaps
 
 - Case insert editor is active but not alpha-complete.
-- Structured tray/spine layouts remain open under `#149`.
+- Structured tray/spine layout scope `#149` is closed with [bounded native Windows evidence](https://github.com/thelordofdino4/steam-backup-label-studio/issues/149#issuecomment-7679336968).
 - Jewel case alpha remains open under `#126`.
-- Historical mark families remain open under `#125`.
+- Historical Disc mark expansion `#125` is closed; newer logo-catalog polish is tracked by #555.
 - Issue `#48` is closed; current schema validation and the `0.1.0` to `0.2.0`
   baseline migration remain implemented. The focused `0.2.0` to `0.3.0` Case
   preset migration and pure `0.3.0` to `0.4.0` viewport-state version advance
   are now also implemented under
   [`PROJECT_FILE_SPEC.md`](PROJECT_FILE_SPEC.md).
-- Preview selection, snapping, keyboard nudging, inspector, and context-menu workflows remain open under related preview issues.
+- The scoped preview selection, snapping, keyboard nudging, inspector and context-menu issues #172/#174/#175/#176 are closed; grid behavior #534 and contextual image ribbon #524 remain separate.
 - Production [`.sbls` package Open and content recognition](PROJECT_PACKAGE_FORMAT_CONTRACT.md)
   are source-connected alongside package Save/Save As, legacy conversion,
   encoder/write composition, session format identity, and bounded binary I/O.
@@ -2889,7 +2889,7 @@ Current tests cover broad helper and contract areas:
 - Whether any future real source diffs should become part of the as-built baseline or stay local WIP.
 - Whether additional ADRs should be split into separate files later.
 - Which runtime scenarios should be prioritized for the next manual validation pass.
-- Whether the text editing contract should be considered already satisfied or still a gate for issue `#184`.
+- Text editing contract revalidation for subsequent changes remains necessary despite the closed #184 scope.
 
 ## 20. Architectural Decision Records
 
@@ -3095,7 +3095,7 @@ Decision:
 Consequences:
 
 - Future fixes should refactor ownership boundaries when hidden coupling causes regressions.
-- Open issue `#44` remains relevant.
+- The #44 extraction scope is closed; the ownership guardrail remains binding.
 
 ### ADR-011: Built-In Generic Assets Are Valid Output Sources
 
@@ -3155,8 +3155,7 @@ The following are documented future plans or active gaps, not current implemente
 - Direct printer integration.
 - Full arbitrary layer management.
 - Automated visual regression in CI.
-- Complete text-system redesign under `#184`.
-- Preview snapping, keyboard nudging, inspector, and context menus.
+- Further text and preview polish beyond closed #184 and #172/#174/#175/#176; grid #534 and contextual image ribbon #524 remain separate.
 - Complete jewel case alpha readiness.
 
 ## 22. SDD Change Rule

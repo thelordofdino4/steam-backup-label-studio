@@ -52,9 +52,9 @@ records evidence separately from the displayed-frame successor #422.
   documentation refresh. Manual app testing before the refactor merge was
   reported with no regressions spotted.
 
-## Open Issue Context
+## Historical Issue Context
 
-Open GitHub issues were reviewed during this task. Related open issues include:
+The following reflects the original inventory review; these issue references are not a current open-issue list. For live status see #355 and the reconciled documentation map. The focused #44, #46, #125, #149, #172, #174, #175, #176, #178, #181, #184, #308 and #312 scopes are closed as of merged main `d435c135` (2026-12-30).
 
 - `#44` Extract remaining editor state into focused hooks.
 - `#46` Organize CSS after component extraction.
@@ -405,7 +405,7 @@ Risks:
 
 - `src/app/App.tsx` is still large, around 1746 lines in this checkout, and
   remains a cross-feature orchestration point.
-- Open issue `#44` tracks further state extraction.
+- The #44 extraction scope is closed; the historical inventory above remains scoped.
 
 ## Project Save/Load Model
 
@@ -1430,10 +1430,8 @@ Risks:
   extraction.
 - `exportCaseInsertPng.ts` is around 332 lines after delegating template layer,
   image, and text drawing helpers. It remains layer-order sensitive.
-- Open issues `#126` and `#149` indicate case insert parity and structured layout work is still active.
-- Issue `#168` and the Case preset workflow contract retain future additional
-  Case definitions, user-authored preset management, interactive viewport
-  fitting/focal/zoom controls, and broader product work. Jewel Case Essentials
+- The #149 structured layout scope is closed; broader Case alpha acceptance remains open under #126.
+- #168 is closed with scoped named-layout acceptance. The following older Case preset ownership checkpoint does not represent all later preset work; consult the Case preset workflow contract and live source. Jewel Case Essentials
   revisions 1 and 2 are the first bounded production identity; pure definition/
   catalog/compatibility/provisioning owners reject
   malformed definitions; the pure snapshot/resolution boundary fails closed on
@@ -1699,7 +1697,7 @@ Risks:
 - Browser caret measurement, wrapped text layout, metadata-bound values, and export parity are fragile areas.
 - The legacy floating contextual menu code has been removed; new text-control
   work should target the app-shell ribbon and local preview affordance helpers.
-- Open issues `#178`, `#181`, and `#184` track text-system expansion and redesign.
+- The #178, #181 and #184 text-system scopes are closed; the historical ownership inventory is not a new acceptance receipt.
 
 ## Image and Artwork Systems
 
@@ -1897,7 +1895,7 @@ Risks:
 
 - Optional visual features must preserve disabled state and not render/export when disabled.
 - Optional feature shell reuse must remain UI/policy-only and must not force disc/case visuals into a single feature state model.
-- Open issue `#125` tracks missing/historical mark families.
+- #125 historical Disc mark expansion is closed; see the Disc mark catalog in `EDITOR_INSPECTOR_STRUCTURE.md`.
 - Case insert global-source sync has a large dedicated hook and is a parity risk.
 
 ## Drag, Resize, Selection, and Preview Interactions
@@ -2247,7 +2245,7 @@ Unknowns:
 - Preview and export rendering are separate paths for both disc and case insert editors.
 - Inline preview text editing depends on DOM measurement, caret math, wrapped text behavior, and CSS.
 - Case insert parity is active work, especially tray/spine structured layout and alpha finish-line work.
-- CSS ownership remains a known risk, with open issue `#46`.
+- CSS ownership remains a known risk after closure of #46.
 - Optional visual feature behavior must preserve disabled state without rendering/exporting disabled features.
 - Built-in mark/logo/rating catalogs are centralized but incomplete by open issue.
 - Current documentation refresh began from a clean `main` checkout at
